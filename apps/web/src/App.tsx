@@ -1,36 +1,39 @@
 import {
+  APP_DISPLAY_NAME,
   createDefaultProfileSettings,
   type AvatarId,
+  type GamePlayerSummary,
   type LeaderboardOpenTarget,
   type Profile,
   type ProfileAccentId,
   type ProfileSettings,
+  type SaveEnvelope,
   type SaveSlotSummary,
   type SaveSyncConflict,
   type SyncStatusState,
 } from '@hearthside/game-core';
 import { applyThemeToDocument } from '@hearthside/ui';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthProviders, getMe, hasSessionHint, isNavigatorOnline } from './api/client';
 import type { AuthProvidersInfo, AuthSessionPayload, RemoteHouseholdProfile } from './api/types';
 import { attachAudioUnlockListeners, audioService } from './audio/audioService';
 import type { AccountBackendState } from './components/AccountHouseholdSection';
+import { FamilyView } from './components/FamilyView';
 import { GameHost } from './components/GameHost';
-import { LeaderboardModal } from './components/LeaderboardModal';
-import { LibraryView, type SavedSlotsByGame } from './components/LibraryView';
+import { LeaderboardsView } from './components/LeaderboardsView';
+import { PlayView, type RecentSaveCardInfo, type SavedSlotsByGame } from './components/PlayView';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
+import { SettingsView } from './components/SettingsView';
 import { ShellHeader } from './components/ShellHeader';
+import { ShellNav, type ShellDestination } from './components/ShellNav';
 import { SyncConflictModal } from './components/SyncConflictModal';
-
-const LazySettingsModal = lazy(() =>
-  import('./components/SettingsModal').then((mod) => ({ default: mod.SettingsModal })),
-);
 import { shellGameRegistry } from './games/shellRegistry';
 import {
   DEFAULT_PROFILE_ID,
   DEFAULT_PROFILE_NAME,
   addRemoteProfileToDevice,
   countServerBankPuzzles,
+  createGameStorageService,
   createProfile,
   deleteProfile,
   ensureInitialized,
@@ -81,10 +84,13 @@ export function App() {
   const [profiles, setProfiles] = useState<readonly Profile[]>([FALLBACK_PROFILE]);
   const [activeProfile, setActiveProfile] = useState<Profile>(FALLBACK_PROFILE);
   const [settings, setSettings] = useState<ProfileSettings>(createInitialFallbackSettings);
+  const [activeTab, setActiveTab] = useState<ShellDestination>('play');
   const [activeLaunch, setActiveLaunch] = useState<ActiveGameLaunch | null>(null);
   const [savedSlotsByGame, setSavedSlotsByGame] = useState<SavedSlotsByGame>({});
-  const [libraryRefreshVersion, setLibraryRefreshVersion] = useState(0);
-  const [leaderboardModalOpen, setLeaderboardModalOpen] = useState(false);
+  const [recentSave, setRecentSave] = useState<RecentSaveCardInfo | null>(null);
+  const [playerSummaryByGame, setPlayerSummaryByGame] = useState<
+    Readonly<Record<string, GamePlayerSummary>>
+  >({});
   const [todayDateYYYYMMDD] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -95,7 +101,6 @@ export function App() {
     difficulty: 'easy',
   }));
   const [leaderboardRefreshVersion, setLeaderboardRefreshVersion] = useState(0);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingInviteToken, setPendingInviteToken] = useState<string | null>(null);
   const [session, setSession] = useState<AuthSessionPayload | null>(null);
   const [providers, setProviders] = useState<AuthProvidersInfo | null>(null);
@@ -119,7 +124,6 @@ export function App() {
   } | null>(null);
   const [gameReloadNonce, setGameReloadNonce] = useState(0);
   const initPromiseRef = useRef<Promise<void> | null>(null);
-  const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const conflictButtonRef = useRef<HTMLButtonElement>(null);
   const activeProfileIdRef = useRef<string>(activeProfile.id);
   activeProfileIdRef.current = activeProfile.id;
@@ -132,29 +136,97 @@ export function App() {
       ? (shellGameRegistry.get(activeLaunch.gameId)?.metadata.name ?? null)
       : null;
 
-  const refreshSavedSlots = useCallback(async (profileId: string) => {
-    const entries = shellGameRegistry.listMetadata();
-    const map: Record<string, Record<string, SaveSlotSummary>> = {};
+  const refreshProfileProgress = useCallback(
+    async (profileId: string) => {
+      const entries = shellGameRegistry.listMetadata();
+      const slotMapByGame: Record<string, Record<string, SaveSlotSummary>> = {};
+      const summaryMap: Record<string, GamePlayerSummary> = {};
+      let latestSaveCandidate: {
+        readonly envelope: SaveEnvelope;
+        readonly gameName: string;
+        readonly modeLabel: string;
+        readonly totalCells?: number;
+      } | null = null;
 
-    await Promise.all(
-      entries.map(async (game) => {
-        try {
-          const saves = await listSavesForProfileGame(profileId, game.id);
-          if (saves.length > 0) {
-            const slotMap: Record<string, SaveSlotSummary> = {};
+      await Promise.all(
+        entries.map(async (game) => {
+          const pluginEntry = shellGameRegistry.get(game.id);
+          const gameSlotMap: Record<string, SaveSlotSummary> = {};
+          let rawStats: unknown = null;
+
+          try {
+            const [saves, statsRecord] = await Promise.all([
+              listSavesForProfileGame(profileId, game.id),
+              createGameStorageService(profileId, game.id).loadStats(),
+            ]);
+            rawStats = statsRecord?.stats ?? null;
+
             for (const save of saves) {
-              slotMap[save.slot] = save.summary ?? {};
-            }
-            map[game.id] = slotMap;
-          }
-        } catch {
-          // Ignore unavailable IndexedDB reads in restricted environments.
-        }
-      }),
-    );
+              const summary = save.summary ?? {};
+              gameSlotMap[save.slot] = summary;
 
-    setSavedSlotsByGame(map);
-  }, []);
+              if (save.deleted !== true && summary.completed !== true) {
+                const candidateTime = Date.parse(save.updatedAt);
+                const latestTime = latestSaveCandidate
+                  ? Date.parse(latestSaveCandidate.envelope.updatedAt)
+                  : -1;
+                if (
+                  !latestSaveCandidate ||
+                  (Number.isFinite(candidateTime) && candidateTime > latestTime)
+                ) {
+                  latestSaveCandidate = {
+                    envelope: save,
+                    gameName: game.name,
+                    modeLabel:
+                      summary.label ?? pluginEntry?.formatSlotLabel?.(save.slot) ?? save.slot,
+                  };
+                }
+              }
+            }
+          } catch {
+            // Ignore unavailable IndexedDB reads in restricted environments.
+          }
+
+          if (Object.keys(gameSlotMap).length > 0) {
+            slotMapByGame[game.id] = gameSlotMap;
+          }
+          if (pluginEntry?.summarizePlayerProgress) {
+            summaryMap[game.id] = pluginEntry.summarizePlayerProgress(
+              rawStats,
+              gameSlotMap,
+              todayDateYYYYMMDD,
+            );
+          }
+        }),
+      );
+
+      setSavedSlotsByGame(slotMapByGame);
+      setPlayerSummaryByGame(summaryMap);
+
+      if (latestSaveCandidate) {
+        const picked: {
+          readonly envelope: SaveEnvelope;
+          readonly gameName: string;
+          readonly modeLabel: string;
+        } = latestSaveCandidate;
+        const summary = picked.envelope.summary;
+        const gameSummary = summaryMap[picked.envelope.gameId];
+        setRecentSave({
+          gameId: picked.envelope.gameId,
+          gameName: picked.gameName,
+          slot: picked.envelope.slot,
+          modeLabel: picked.modeLabel,
+          elapsedMs: summary?.elapsedMs ?? 0,
+          filledCells: summary?.filledCells,
+          totalCells: gameSummary?.totalCells,
+          updatedAt: picked.envelope.updatedAt,
+        });
+      } else {
+        setRecentSave(null);
+      }
+    },
+    [todayDateYYYYMMDD],
+  );
 
   const syncManagerRef = useRef<SyncManager | null>(null);
   if (syncManagerRef.current === null) {
@@ -170,8 +242,7 @@ export function App() {
       },
       onRemoteSavesApplied: (profileId, gameId, slots) => {
         if (activeProfileIdRef.current === profileId) {
-          void refreshSavedSlots(profileId);
-          setLibraryRefreshVersion((v) => v + 1);
+          void refreshProfileProgress(profileId);
           const currentLaunch = activeLaunchRef.current;
           if (currentLaunch && currentLaunch.gameId === gameId) {
             const activeSlot =
@@ -186,7 +257,7 @@ export function App() {
       },
       onRemoteRecordsApplied: (profileId) => {
         if (activeProfileIdRef.current === profileId) {
-          setLibraryRefreshVersion((v) => v + 1);
+          void refreshProfileProgress(profileId);
         }
       },
       onLeaderboardSubmitted: () => {
@@ -222,9 +293,9 @@ export function App() {
       applyThemeToDocument(themePref);
       void saveThemePreference(themePref);
       syncAudioFromSettings(nextSettings);
-      void refreshSavedSlots(nextProfile.id);
+      void refreshProfileProgress(nextProfile.id);
     },
-    [refreshSavedSlots],
+    [refreshProfileProgress],
   );
 
   const refreshCachedCounts = useCallback(async () => {
@@ -291,7 +362,7 @@ export function App() {
       const cleaned = `${url.pathname}${url.searchParams.toString() ? `?${url.searchParams.toString()}` : ''}${url.hash}`;
       window.history.replaceState({}, '', cleaned);
       setPendingInviteToken(invite);
-      setSettingsOpen(true);
+      setActiveTab('settings');
     }
   }, []);
 
@@ -330,10 +401,10 @@ export function App() {
   }, [applyActiveProfileState, refreshAccountStatus, refreshCachedCounts]);
 
   useEffect(() => {
-    if (settingsOpen) {
+    if (activeTab === 'settings' || activeTab === 'family') {
       void refreshAccountStatus();
     }
-  }, [settingsOpen, refreshAccountStatus]);
+  }, [activeTab, refreshAccountStatus]);
 
   async function waitForInit(): Promise<void> {
     if (initPromiseRef.current) {
@@ -418,6 +489,7 @@ export function App() {
     setProfiles(init.profiles);
     applyActiveProfileState(init.activeProfile, init.settings);
     setActiveLaunch(null);
+    setActiveTab('play');
   }
 
   async function handleSessionChanged(next: AuthSessionPayload | null) {
@@ -505,12 +577,21 @@ export function App() {
             activeProfile.id,
             activeLaunch.gameId,
             (target) => {
+              setActiveLaunch(null);
+              setPendingCloudUpdate(null);
               setLeaderboardTarget(target);
-              setLeaderboardModalOpen(true);
+              setActiveTab('leaderboards');
+              void refreshProfileProgress(activeProfile.id);
             },
           )
         : undefined,
-    [syncManager, activeProfile.id, activeProfile.remoteProfileId, activeLaunch],
+    [
+      syncManager,
+      activeProfile.id,
+      activeProfile.remoteProfileId,
+      activeLaunch,
+      refreshProfileProgress,
+    ],
   );
 
   function handleLaunchGame(gameId: string, modeId?: string) {
@@ -532,8 +613,7 @@ export function App() {
   function handleExitToLibrary() {
     setActiveLaunch(null);
     setPendingCloudUpdate(null);
-    setLibraryRefreshVersion((v) => v + 1);
-    void refreshSavedSlots(activeProfile.id);
+    void refreshProfileProgress(activeProfile.id);
   }
 
   async function finishConflictResolution(
@@ -587,22 +667,25 @@ export function App() {
   }
 
   const showHeaderSyncStatus = session !== null && Boolean(activeProfile.remoteProfileId);
+  const primaryGameSummary = playerSummaryByGame[games[0]?.id ?? 'sudoku'];
+  const primaryDailyStreak = primaryGameSummary?.currentDailyStreak ?? 0;
 
-  return (
-    <div className="hs-shell" data-view={activeLaunch ? 'game' : 'library'}>
+  const navigateToDestination = useCallback((destination: ShellDestination) => {
+    audioService.playSfx('tap');
+    setActiveTab(destination);
+  }, []);
+
+  const shellContent = (
+    <div className="hs-shell" data-view={activeLaunch ? 'game' : 'shell'}>
       <ShellHeader
-        profiles={profiles}
         activeProfile={activeProfile}
         activeGameName={activeGameName}
+        dailyStreak={primaryDailyStreak}
         showSyncStatus={showHeaderSyncStatus}
         syncState={syncState}
-        settingsButtonRef={settingsButtonRef}
         conflictButtonRef={conflictButtonRef}
-        onSelectProfile={(id) => void handleSelectProfile(id)}
-        onOpenSettings={() => {
-          audioService.playSfx('tap');
-          setSettingsOpen(true);
-        }}
+        onOpenFamily={() => navigateToDestination('family')}
+        onOpenSettings={() => navigateToDestination('settings')}
         onOpenConflicts={() => {
           audioService.playSfx('tap');
           setConflictTargetSlot(null);
@@ -610,14 +693,19 @@ export function App() {
           setConflictModalOpen(true);
         }}
         onNavigateHome={() => {
+          audioService.playSfx('tap');
           if (activeLaunch !== null) {
-            audioService.playSfx('tap');
             handleExitToLibrary();
+          } else {
+            setActiveTab('play');
           }
         }}
       />
 
-      <main className="hs-main">
+      <main
+        className="hs-main"
+        aria-label={activeLaunch ? (activeGameName ?? APP_DISPLAY_NAME) : undefined}
+      >
         {activeLaunch ? (
           <GameHost
             gameId={activeLaunch.gameId}
@@ -631,38 +719,60 @@ export function App() {
             leaderboardService={activeGameLeaderboardService}
             onExitToLibrary={handleExitToLibrary}
           />
-        ) : (
-          <LibraryView
+        ) : activeTab === 'play' ? (
+          <PlayView
             games={games}
             activeProfile={activeProfile}
             savedSlotsByGame={savedSlotsByGame}
-            refreshVersion={libraryRefreshVersion}
-            signedIn={session !== null}
+            recentSave={recentSave}
+            playerSummaryByGame={playerSummaryByGame}
             todayDateYYYYMMDD={todayDateYYYYMMDD}
-            leaderboardRefreshVersion={leaderboardRefreshVersion}
-            onOpenLeaderboard={(target) => {
-              setLeaderboardTarget(target);
-              setLeaderboardModalOpen(true);
-            }}
             onLaunchGame={handleLaunchGame}
           />
-        )}
-      </main>
-
-      {settingsOpen ? (
-        <Suspense fallback={null}>
-          <LazySettingsModal
-            open={settingsOpen}
+        ) : activeTab === 'leaderboards' ? (
+          <LeaderboardsView
+            signedIn={session !== null}
+            activeRemoteProfileId={activeProfile.remoteProfileId}
+            initialTarget={leaderboardTarget}
+            todayDateYYYYMMDD={todayDateYYYYMMDD}
+            refreshVersion={leaderboardRefreshVersion}
+            onOpenAccountSettings={() => navigateToDestination('settings')}
+          />
+        ) : activeTab === 'family' ? (
+          <FamilyView
             profiles={profiles}
             activeProfile={activeProfile}
-            settings={settings}
-            audio={audioService}
-            returnFocusRef={settingsButtonRef}
-            onClose={() => setSettingsOpen(false)}
+            activePlayerSummary={primaryGameSummary}
             onSelectProfile={(id) => void handleSelectProfile(id)}
             onCreateProfile={handleCreateProfile}
             onRenameProfile={handleRenameProfile}
             onDeleteProfile={handleDeleteProfile}
+            session={session}
+            providers={providers}
+            backendState={backendState}
+            cachedBankCount={cachedBankCount}
+            syncState={syncState}
+            pendingInviteToken={pendingInviteToken}
+            onRefreshAccountStatus={() => refreshAccountStatus()}
+            onSessionChanged={handleSessionChanged}
+            onLinkLocalProfile={handleLinkLocalProfile}
+            onUnlinkLocalProfile={handleUnlinkLocalProfile}
+            onAddRemoteProfileToDevice={handleAddRemoteProfileToDevice}
+            onSyncNow={handleSyncNow}
+            onOpenConflicts={() => {
+              setConflictTargetSlot(null);
+              setPendingLaunchAfterConflict(null);
+              setConflictModalOpen(true);
+            }}
+            onClearPendingInvite={() => setPendingInviteToken(null)}
+            onOpenAccountSettings={() => navigateToDestination('settings')}
+          />
+        ) : (
+          <SettingsView
+            profiles={profiles}
+            activeProfile={activeProfile}
+            settings={settings}
+            audio={audioService}
             onUpdateSettings={handleUpdateSettings}
             onDataImported={handleDataImported}
             session={session}
@@ -678,25 +788,14 @@ export function App() {
             onAddRemoteProfileToDevice={handleAddRemoteProfileToDevice}
             onSyncNow={handleSyncNow}
             onOpenConflicts={() => {
-              setSettingsOpen(false);
               setConflictTargetSlot(null);
               setPendingLaunchAfterConflict(null);
               setConflictModalOpen(true);
             }}
             onClearPendingInvite={() => setPendingInviteToken(null)}
           />
-        </Suspense>
-      ) : null}
-
-      <LeaderboardModal
-        open={leaderboardModalOpen}
-        signedIn={session !== null}
-        activeRemoteProfileId={activeProfile.remoteProfileId}
-        initialTarget={leaderboardTarget}
-        todayDateYYYYMMDD={todayDateYYYYMMDD}
-        refreshVersion={leaderboardRefreshVersion}
-        onClose={() => setLeaderboardModalOpen(false)}
-      />
+        )}
+      </main>
 
       <SyncConflictModal
         open={conflictModalOpen}
@@ -740,6 +839,23 @@ export function App() {
       ) : null}
 
       <PwaUpdateBanner />
+    </div>
+  );
+
+  if (activeLaunch) {
+    return shellContent;
+  }
+
+  return (
+    <div className="hs-app-frame" data-view="shell">
+      <ShellNav
+        activeDestination={activeTab}
+        activeProfile={activeProfile}
+        dailyStreak={primaryDailyStreak}
+        conflictCount={syncState.conflicts.length}
+        onSelectDestination={navigateToDestination}
+      />
+      {shellContent}
     </div>
   );
 }

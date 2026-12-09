@@ -10,7 +10,7 @@ import {
   type ProfileAccentId,
   type SyncStatusState,
 } from '@hearthside/game-core';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   bootstrapHousehold,
   buildOidcStartUrl,
@@ -36,8 +36,10 @@ import { NicknamePicker } from './NicknamePicker';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export type AccountBackendState = 'loading' | 'ready' | 'offline' | 'unavailable';
+export type AccountHouseholdVariant = 'all' | 'account-sync' | 'household-family';
 
 interface AccountHouseholdSectionProps {
+  readonly variant?: AccountHouseholdVariant;
   readonly session: AuthSessionPayload | null;
   readonly providers: AuthProvidersInfo | null;
   readonly backendState: AccountBackendState;
@@ -107,6 +109,7 @@ function formatInviteStatus(status: RemoteInvite['status']): string {
 }
 
 export function AccountHouseholdSection({
+  variant = 'all',
   session,
   providers,
   backendState,
@@ -124,6 +127,9 @@ export function AccountHouseholdSection({
   onOpenConflicts,
   onClearPendingInvite,
 }: AccountHouseholdSectionProps) {
+  const showAccountSync = variant === 'all' || variant === 'account-sync';
+  const showHouseholdFamily = variant === 'all' || variant === 'household-family';
+  const inviteInputRef = useRef<HTMLInputElement>(null);
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
     initialInviteToken ? 'register' : 'login',
   );
@@ -171,11 +177,16 @@ export function AccountHouseholdSection({
     if (initialInviteToken) {
       setRegInvite(initialInviteToken);
       setAuthTab('register');
+      if (showAccountSync) {
+        queueMicrotask(() => {
+          inviteInputRef.current?.focus();
+        });
+      }
     }
-  }, [initialInviteToken]);
+  }, [initialInviteToken, showAccountSync]);
 
   useEffect(() => {
-    if (!session) {
+    if (!session || !showHouseholdFamily) {
       setInvites([]);
       setCreatedInviteUrl(null);
       return;
@@ -189,7 +200,7 @@ export function AccountHouseholdSection({
     return () => {
       active = false;
     };
-  }, [session]);
+  }, [session, showHouseholdFamily]);
 
   const unlinkedLocalProfiles = localProfiles.filter((p) => !p.remoteProfileId);
   const isActiveProfileLinked = Boolean(activeProfile?.remoteProfileId);
@@ -422,459 +433,501 @@ export function AccountHouseholdSection({
     }
   }
 
+  if (!session && !showAccountSync) {
+    return null;
+  }
+
+  const sectionAriaLabel =
+    variant === 'account-sync'
+      ? 'Account and Sync Details'
+      : variant === 'household-family'
+        ? 'Household Profiles and Invites'
+        : 'Account and Household';
+
+  const sectionHeading =
+    variant === 'account-sync'
+      ? 'Account & Sync'
+      : variant === 'household-family'
+        ? 'Household & Family Invites'
+        : 'Account & Household';
+
   return (
-    <section className="hs-settings-section" aria-label="Account and Household">
-      <h3 className="hs-settings-heading">Account &amp; Household</h3>
+    <section
+      className={variant === 'all' ? 'hs-settings-section' : 'hs-account-section'}
+      aria-label={sectionAriaLabel}
+    >
+      <h3 className="hs-settings-heading">{sectionHeading}</h3>
 
       {session ? (
         <div className="hs-account-panel">
-          <div className="hs-profile-row">
-            <div className="hs-account-summary">
-              <div className="hs-account-title-row">
-                <strong className="hs-profile-row-name">{session.household.name}</strong>
-                <span className="hs-badge" data-tone="success">
-                  {session.user.role === 'owner' ? 'Owner' : 'Adult'}
-                </span>
-              </div>
-              <p className="hs-account-meta">
-                Signed in as {session.user.displayName} ({session.user.email})
-              </p>
-              <p className="hs-account-meta">
-                Server sync: {cachedBankCount} cached bank puzzle{cachedBankCount === 1 ? '' : 's'}
-              </p>
-            </div>
-            <div className="hs-btn-group">
-              {!isActiveProfileLinked ? (
-                <button
-                  type="button"
-                  className="hs-btn hs-btn-secondary"
-                  disabled={syncDisabled}
-                  onClick={() => {
-                    setSyncBusy(true);
-                    void onSyncNow().finally(() => setSyncBusy(false));
-                  }}
-                >
-                  {syncBusy ? 'Syncing...' : 'Sync Now'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="hs-btn hs-btn-secondary"
-                disabled={authBusy}
-                onClick={() => void handleSignOut()}
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-
-          {isActiveProfileLinked ? (
-            <section className="hs-sync-card" aria-label="Cloud Sync Status">
-              <div className="hs-sync-card-info">
-                <div className="hs-sync-card-header">
-                  <strong className="hs-profile-row-name">
-                    Cloud Sync ({activeProfile?.name})
-                  </strong>
-                  <span className="hs-badge" data-tone={syncBadge.tone}>
-                    {syncBadge.label}
-                  </span>
-                </div>
-                <p className="hs-sync-card-meta">
-                  {formatLastSynced(syncState?.lastSyncedAt)}
-                  {syncState && syncState.pendingCount > 0
-                    ? ` · ${syncState.pendingCount} pending change${syncState.pendingCount === 1 ? '' : 's'}`
-                    : ''}
-                </p>
-                {syncState?.status === 'error' && syncState.lastError ? (
-                  <p className="hs-sync-card-meta" role="status">
-                    {syncState.lastError}
+          {showAccountSync ? (
+            <>
+              <div className="hs-profile-row">
+                <div className="hs-account-summary">
+                  <div className="hs-account-title-row">
+                    <strong className="hs-profile-row-name">{session.household.name}</strong>
+                    <span className="hs-badge" data-tone="success">
+                      {session.user.role === 'owner' ? 'Owner' : 'Adult'}
+                    </span>
+                  </div>
+                  <p className="hs-account-meta">
+                    Signed in as {session.user.displayName} ({session.user.email})
                   </p>
-                ) : null}
+                  <p className="hs-account-meta">
+                    Server sync: {cachedBankCount} cached bank puzzle
+                    {cachedBankCount === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <div className="hs-btn-group">
+                  {!isActiveProfileLinked ? (
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      disabled={syncDisabled}
+                      onClick={() => {
+                        setSyncBusy(true);
+                        void onSyncNow().finally(() => setSyncBusy(false));
+                      }}
+                    >
+                      {syncBusy ? 'Syncing...' : 'Sync Now'}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-secondary"
+                    disabled={authBusy}
+                    onClick={() => void handleSignOut()}
+                  >
+                    Sign Out
+                  </button>
+                </div>
               </div>
 
-              <div className="hs-btn-group">
-                {syncState && syncState.conflicts.length > 0 && onOpenConflicts ? (
-                  <button type="button" className="hs-btn hs-btn-primary" onClick={onOpenConflicts}>
-                    {syncState.conflicts.length === 1
-                      ? 'Resolve Conflict'
-                      : `Resolve Conflicts (${syncState.conflicts.length})`}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="hs-btn hs-btn-secondary"
-                  disabled={syncDisabled}
-                  onClick={() => {
-                    setSyncBusy(true);
-                    void onSyncNow().finally(() => setSyncBusy(false));
-                  }}
-                >
-                  {syncBusy || syncState?.status === 'syncing' ? 'Syncing…' : 'Sync Now'}
-                </button>
-              </div>
-            </section>
+              {isActiveProfileLinked ? (
+                <section className="hs-sync-card" aria-label="Cloud Sync Status">
+                  <div className="hs-sync-card-info">
+                    <div className="hs-sync-card-header">
+                      <strong className="hs-profile-row-name">
+                        Cloud Sync ({activeProfile?.name})
+                      </strong>
+                      <span className="hs-badge" data-tone={syncBadge.tone}>
+                        {syncBadge.label}
+                      </span>
+                    </div>
+                    <p className="hs-sync-card-meta">
+                      {formatLastSynced(syncState?.lastSyncedAt)}
+                      {syncState && syncState.pendingCount > 0
+                        ? ` · ${syncState.pendingCount} pending change${syncState.pendingCount === 1 ? '' : 's'}`
+                        : ''}
+                    </p>
+                    {syncState?.status === 'error' && syncState.lastError ? (
+                      <p className="hs-sync-card-meta" role="status">
+                        {syncState.lastError}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="hs-btn-group">
+                    {syncState && syncState.conflicts.length > 0 && onOpenConflicts ? (
+                      <button
+                        type="button"
+                        className="hs-btn hs-btn-primary"
+                        onClick={onOpenConflicts}
+                      >
+                        {syncState.conflicts.length === 1
+                          ? 'Resolve Conflict'
+                          : `Resolve Conflicts (${syncState.conflicts.length})`}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      disabled={syncDisabled}
+                      onClick={() => {
+                        setSyncBusy(true);
+                        void onSyncNow().finally(() => setSyncBusy(false));
+                      }}
+                    >
+                      {syncBusy || syncState?.status === 'syncing' ? 'Syncing…' : 'Sync Now'}
+                    </button>
+                  </div>
+                </section>
+              ) : null}
+            </>
           ) : null}
 
-          <div className="hs-account-subsection">
-            <h4 className="hs-settings-subheading">Household Profiles</h4>
-            <div className="hs-profile-list">
-              {session.profiles.map((remote) => {
-                const linkedLocal = localProfiles.find((lp) => lp.remoteProfileId === remote.id);
-                const selectedLocalId =
-                  linkSelections[remote.id] ?? unlinkedLocalProfiles[0]?.id ?? '';
-                const safeAvatar: AvatarId = isAvatarId(remote.avatarId)
-                  ? remote.avatarId
-                  : 'hearth';
-                const safeAccent: ProfileAccentId = isProfileAccentId(remote.accentColor)
-                  ? remote.accentColor
-                  : 'cobalt';
-                const isEditing = editingChildId === remote.id;
-                const isConfirmingDelete = confirmDeleteChildId === remote.id;
-                const canToggleFriends = remote.isChild || remote.userId === session.user.id;
-                const isFriendsVisible = remote.friendsVisible ?? !remote.isChild;
+          {showHouseholdFamily ? (
+            <>
+              <div className="hs-account-subsection">
+                <h4 className="hs-settings-subheading">Household Profiles</h4>
+                <div className="hs-profile-list">
+                  {session.profiles.map((remote) => {
+                    const linkedLocal = localProfiles.find(
+                      (lp) => lp.remoteProfileId === remote.id,
+                    );
+                    const selectedLocalId =
+                      linkSelections[remote.id] ?? unlinkedLocalProfiles[0]?.id ?? '';
+                    const safeAvatar: AvatarId = isAvatarId(remote.avatarId)
+                      ? remote.avatarId
+                      : 'hearth';
+                    const safeAccent: ProfileAccentId = isProfileAccentId(remote.accentColor)
+                      ? remote.accentColor
+                      : 'cobalt';
+                    const isEditing = editingChildId === remote.id;
+                    const isConfirmingDelete = confirmDeleteChildId === remote.id;
+                    const canToggleFriends = remote.isChild || remote.userId === session.user.id;
+                    const isFriendsVisible = remote.friendsVisible ?? !remote.isChild;
 
-                return (
-                  <div key={remote.id} className="hs-profile-row">
-                    <div className="hs-profile-row-info">
-                      <ProfileAvatar avatarId={safeAvatar} accentColor={safeAccent} size="sm" />
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          className="hs-input"
-                          aria-label={`Edit child name for ${remote.name}`}
-                          value={editingChildName}
-                          maxLength={MAX_NICKNAME_LENGTH}
-                          onChange={(e) => setEditingChildName(e.target.value)}
-                        />
-                      ) : (
-                        <span className="hs-profile-row-name">{remote.name}</span>
-                      )}
-                      <span className="hs-badge" data-tone={remote.isChild ? 'warning' : 'success'}>
-                        {remote.isChild ? 'Child' : 'Adult'}
-                      </span>
-                      <span className="hs-badge" data-tone={linkedLocal ? 'success' : 'warning'}>
-                        {linkedLocal ? `On device (${linkedLocal.name})` : 'Not on device'}
-                      </span>
-                      {canToggleFriends ? (
-                        <label className="hs-checkbox-label hs-friends-toggle">
-                          <input
-                            type="checkbox"
-                            checked={isFriendsVisible}
-                            aria-label={`Show ${remote.name} on Friends leaderboards`}
-                            onChange={(e) =>
-                              void handleToggleFriendsVisible(remote, e.target.checked)
-                            }
-                          />
-                          <span>Show on Friends leaderboards</span>
-                        </label>
-                      ) : null}
-                    </div>
-
-                    <div className="hs-btn-group">
-                      {linkedLocal ? (
-                        <button
-                          type="button"
-                          className="hs-btn hs-btn-secondary"
-                          onClick={() => void onUnlinkLocalProfile(linkedLocal.id)}
-                        >
-                          Unlink
-                        </button>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="hs-btn hs-btn-primary"
-                            onClick={() => void onAddRemoteProfileToDevice(remote)}
+                    return (
+                      <div key={remote.id} className="hs-profile-row">
+                        <div className="hs-profile-row-info">
+                          <ProfileAvatar avatarId={safeAvatar} accentColor={safeAccent} size="sm" />
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              className="hs-input"
+                              aria-label={`Edit child name for ${remote.name}`}
+                              value={editingChildName}
+                              maxLength={MAX_NICKNAME_LENGTH}
+                              onChange={(e) => setEditingChildName(e.target.value)}
+                            />
+                          ) : (
+                            <span className="hs-profile-row-name">{remote.name}</span>
+                          )}
+                          <span
+                            className="hs-badge"
+                            data-tone={remote.isChild ? 'warning' : 'success'}
                           >
-                            Add to Device
-                          </button>
-                          {unlinkedLocalProfiles.length > 0 ? (
-                            <>
-                              <select
-                                className="hs-input"
-                                aria-label={`Choose local profile to link to ${remote.name}`}
-                                value={selectedLocalId}
+                            {remote.isChild ? 'Child' : 'Adult'}
+                          </span>
+                          <span
+                            className="hs-badge"
+                            data-tone={linkedLocal ? 'success' : 'warning'}
+                          >
+                            {linkedLocal ? `On device (${linkedLocal.name})` : 'Not on device'}
+                          </span>
+                          {canToggleFriends ? (
+                            <label className="hs-checkbox-label hs-friends-toggle">
+                              <input
+                                type="checkbox"
+                                checked={isFriendsVisible}
+                                aria-label={`Show ${remote.name} on Friends leaderboards`}
                                 onChange={(e) =>
-                                  setLinkSelections((prev) => ({
-                                    ...prev,
-                                    [remote.id]: e.target.value,
-                                  }))
+                                  void handleToggleFriendsVisible(remote, e.target.checked)
                                 }
-                              >
-                                {unlinkedLocalProfiles.map((lp) => (
-                                  <option key={lp.id} value={lp.id}>
-                                    {lp.name}
-                                  </option>
-                                ))}
-                              </select>
+                              />
+                              <span>Show on Friends leaderboards</span>
+                            </label>
+                          ) : null}
+                        </div>
+
+                        <div className="hs-btn-group">
+                          {linkedLocal ? (
+                            <button
+                              type="button"
+                              className="hs-btn hs-btn-secondary"
+                              onClick={() => void onUnlinkLocalProfile(linkedLocal.id)}
+                            >
+                              Unlink
+                            </button>
+                          ) : (
+                            <>
                               <button
                                 type="button"
-                                className="hs-btn hs-btn-secondary"
-                                onClick={() =>
-                                  selectedLocalId &&
-                                  void onLinkLocalProfile(selectedLocalId, remote)
-                                }
+                                className="hs-btn hs-btn-primary"
+                                onClick={() => void onAddRemoteProfileToDevice(remote)}
                               >
-                                Link Local
+                                Add to Device
                               </button>
+                              {unlinkedLocalProfiles.length > 0 ? (
+                                <>
+                                  <select
+                                    className="hs-input"
+                                    aria-label={`Choose local profile to link to ${remote.name}`}
+                                    value={selectedLocalId}
+                                    onChange={(e) =>
+                                      setLinkSelections((prev) => ({
+                                        ...prev,
+                                        [remote.id]: e.target.value,
+                                      }))
+                                    }
+                                  >
+                                    {unlinkedLocalProfiles.map((lp) => (
+                                      <option key={lp.id} value={lp.id}>
+                                        {lp.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    className="hs-btn hs-btn-secondary"
+                                    onClick={() =>
+                                      selectedLocalId &&
+                                      void onLinkLocalProfile(selectedLocalId, remote)
+                                    }
+                                  >
+                                    Link Local
+                                  </button>
+                                </>
+                              ) : null}
                             </>
-                          ) : null}
-                        </>
-                      )}
+                          )}
 
-                      {remote.isChild ? (
-                        isEditing ? (
-                          <>
-                            <button
-                              type="button"
-                              className="hs-btn hs-btn-primary"
-                              onClick={() => void handleSaveChildRename(remote.id)}
-                            >
-                              Save Child
-                            </button>
-                            <button
-                              type="button"
-                              className="hs-btn hs-btn-secondary"
-                              onClick={() => {
-                                setEditingChildId(null);
-                                setEditingChildName('');
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              className="hs-btn hs-btn-secondary"
-                              onClick={() => {
-                                setEditingChildId(remote.id);
-                                setEditingChildName(remote.name);
-                              }}
-                            >
-                              Edit Child
-                            </button>
-                            {isConfirmingDelete ? (
+                          {remote.isChild ? (
+                            isEditing ? (
                               <>
                                 <button
                                   type="button"
                                   className="hs-btn hs-btn-primary"
-                                  onClick={() => void handleConfirmDeleteChild(remote.id)}
+                                  onClick={() => void handleSaveChildRename(remote.id)}
                                 >
-                                  Confirm Remove
+                                  Save Child
                                 </button>
                                 <button
                                   type="button"
                                   className="hs-btn hs-btn-secondary"
-                                  onClick={() => setConfirmDeleteChildId(null)}
+                                  onClick={() => {
+                                    setEditingChildId(null);
+                                    setEditingChildName('');
+                                  }}
                                 >
                                   Cancel
                                 </button>
                               </>
                             ) : (
-                              <button
-                                type="button"
-                                className="hs-btn hs-btn-secondary"
-                                aria-label={`Remove child ${remote.name}`}
-                                onClick={() => setConfirmDeleteChildId(remote.id)}
-                              >
-                                Remove
-                              </button>
-                            )}
-                          </>
-                        )
-                      ) : null}
+                              <>
+                                <button
+                                  type="button"
+                                  className="hs-btn hs-btn-secondary"
+                                  onClick={() => {
+                                    setEditingChildId(remote.id);
+                                    setEditingChildName(remote.name);
+                                  }}
+                                >
+                                  Edit Child
+                                </button>
+                                {isConfirmingDelete ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="hs-btn hs-btn-primary"
+                                      onClick={() => void handleConfirmDeleteChild(remote.id)}
+                                    >
+                                      Confirm Remove
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="hs-btn hs-btn-secondary"
+                                      onClick={() => setConfirmDeleteChildId(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="hs-btn hs-btn-secondary"
+                                    aria-label={`Remove child ${remote.name}`}
+                                    onClick={() => setConfirmDeleteChildId(remote.id)}
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </>
+                            )
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <form
+                  className="hs-profile-form"
+                  onSubmit={(e) => void handleCreateChildSubmit(e)}
+                  aria-label="Add Child Profile"
+                >
+                  <div className="hs-form-row">
+                    <label className="hs-field-label" htmlFor="hs-child-name">
+                      Add child profile (no email or password needed)
+                    </label>
+                    <div className="hs-btn-group">
+                      <input
+                        id="hs-child-name"
+                        type="text"
+                        className="hs-input"
+                        placeholder="e.g. Sunny Otter"
+                        maxLength={MAX_NICKNAME_LENGTH}
+                        value={childName}
+                        onChange={(e) => setChildName(e.target.value)}
+                      />
+                      <button type="submit" className="hs-btn hs-btn-primary">
+                        Add Child Profile
+                      </button>
+                    </div>
+                    <NicknamePicker
+                      label="Fun Nicknames"
+                      currentValue={childName}
+                      onSelectNickname={(name) => {
+                        setChildName(name);
+                        setHouseholdStatus(null);
+                      }}
+                    />
+                  </div>
+
+                  <div className="hs-form-row">
+                    <label className="hs-checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={childFriendsVisible}
+                        onChange={(e) => setChildFriendsVisible(e.target.checked)}
+                      />
+                      <span>Show on Friends leaderboards</span>
+                    </label>
+                    <p className="hs-account-meta">
+                      Off by default for kids. Lets invited friend households see this profile on
+                      Friends boards.
+                    </p>
+                  </div>
+
+                  <div className="hs-picker-row">
+                    <span className="hs-field-label">Child avatar</span>
+                    <div className="hs-btn-group" role="group" aria-label="Choose child avatar">
+                      {AVATAR_IDS.map((avatarId) => (
+                        <button
+                          key={avatarId}
+                          type="button"
+                          className="hs-picker-btn"
+                          aria-label={`Child avatar ${avatarId}`}
+                          aria-pressed={childAvatar === avatarId}
+                          onClick={() => setChildAvatar(avatarId)}
+                        >
+                          <ProfileAvatar avatarId={avatarId} accentColor={childAccent} size="sm" />
+                        </button>
+                      ))}
                     </div>
                   </div>
-                );
-              })}
-            </div>
 
-            <form
-              className="hs-profile-form"
-              onSubmit={(e) => void handleCreateChildSubmit(e)}
-              aria-label="Add Child Profile"
-            >
-              <div className="hs-form-row">
-                <label className="hs-field-label" htmlFor="hs-child-name">
-                  Add child profile (no email or password needed)
-                </label>
-                <div className="hs-btn-group">
-                  <input
-                    id="hs-child-name"
-                    type="text"
-                    className="hs-input"
-                    placeholder="e.g. Sunny Otter"
-                    maxLength={MAX_NICKNAME_LENGTH}
-                    value={childName}
-                    onChange={(e) => setChildName(e.target.value)}
-                  />
-                  <button type="submit" className="hs-btn hs-btn-primary">
-                    Add Child Profile
-                  </button>
-                </div>
-                <NicknamePicker
-                  label="Fun Nicknames"
-                  currentValue={childName}
-                  onSelectNickname={(name) => {
-                    setChildName(name);
-                    setHouseholdStatus(null);
-                  }}
-                />
-              </div>
-
-              <div className="hs-form-row">
-                <label className="hs-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={childFriendsVisible}
-                    onChange={(e) => setChildFriendsVisible(e.target.checked)}
-                  />
-                  <span>Show on Friends leaderboards</span>
-                </label>
-                <p className="hs-account-meta">
-                  Off by default for kids. Lets invited friend households see this profile on
-                  Friends boards.
-                </p>
-              </div>
-
-              <div className="hs-picker-row">
-                <span className="hs-field-label">Child avatar</span>
-                <div className="hs-btn-group" role="group" aria-label="Choose child avatar">
-                  {AVATAR_IDS.map((avatarId) => (
-                    <button
-                      key={avatarId}
-                      type="button"
-                      className="hs-picker-btn"
-                      aria-label={`Child avatar ${avatarId}`}
-                      aria-pressed={childAvatar === avatarId}
-                      onClick={() => setChildAvatar(avatarId)}
-                    >
-                      <ProfileAvatar avatarId={avatarId} accentColor={childAccent} size="sm" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="hs-picker-row">
-                <span className="hs-field-label">Child accent</span>
-                <div className="hs-btn-group" role="group" aria-label="Choose child accent">
-                  {PROFILE_ACCENT_IDS.map((accentId) => (
-                    <button
-                      key={accentId}
-                      type="button"
-                      className="hs-btn hs-btn-secondary"
-                      aria-label={`Child accent ${accentId}`}
-                      aria-pressed={childAccent === accentId}
-                      onClick={() => setChildAccent(accentId)}
-                    >
-                      {accentId}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </form>
-          </div>
-
-          <div className="hs-account-subsection">
-            <h4 className="hs-settings-subheading">Household Invites</h4>
-            <form
-              className="hs-profile-form"
-              onSubmit={(e) => void handleCreateInviteSubmit(e)}
-              aria-label="Create Invite"
-            >
-              <div className="hs-form-grid">
-                <div className="hs-form-row">
-                  <label className="hs-field-label" htmlFor="hs-invite-mode">
-                    Invite type
-                  </label>
-                  <select
-                    id="hs-invite-mode"
-                    className="hs-input"
-                    value={inviteMode}
-                    onChange={(e) => setInviteMode(e.target.value as InviteMode)}
-                  >
-                    <option value="join_household">Join this household</option>
-                    <option value="new_household">Start a new household</option>
-                  </select>
-                </div>
-                <div className="hs-form-row">
-                  <label className="hs-field-label" htmlFor="hs-invite-email">
-                    Email hint (optional)
-                  </label>
-                  <input
-                    id="hs-invite-email"
-                    type="email"
-                    className="hs-input"
-                    placeholder="family@example.com"
-                    value={inviteEmailHint}
-                    onChange={(e) => setInviteEmailHint(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="hs-btn-group">
-                <button type="submit" className="hs-btn hs-btn-primary">
-                  Create Invite
-                </button>
-              </div>
-            </form>
-
-            {createdInviteUrl ? (
-              <div className="hs-profile-form" role="region" aria-label="Generated Invite Link">
-                <label className="hs-field-label" htmlFor="hs-created-invite-url">
-                  One-time invite link
-                </label>
-                <div className="hs-btn-group">
-                  <input
-                    id="hs-created-invite-url"
-                    type="text"
-                    readOnly
-                    className="hs-input hs-input-grow"
-                    value={createdInviteUrl}
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
-                  <button
-                    type="button"
-                    className="hs-btn hs-btn-primary"
-                    onClick={() => void handleCopyInvite()}
-                  >
-                    {copiedInvite ? 'Copied Link' : 'Copy Link'}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {invites.length > 0 ? (
-              <div className="hs-profile-list">
-                {invites.map((inv) => (
-                  <div key={inv.id} className="hs-profile-row">
-                    <div className="hs-profile-row-info">
-                      <span className="hs-profile-row-name">{formatInviteMode(inv.mode)}</span>
-                      {inv.emailHint ? (
-                        <span className="hs-account-meta">{inv.emailHint}</span>
-                      ) : null}
-                      <span
-                        className="hs-badge"
-                        data-tone={inv.status === 'active' ? 'success' : 'warning'}
-                      >
-                        {formatInviteStatus(inv.status)}
-                      </span>
+                  <div className="hs-picker-row">
+                    <span className="hs-field-label">Child accent</span>
+                    <div className="hs-btn-group" role="group" aria-label="Choose child accent">
+                      {PROFILE_ACCENT_IDS.map((accentId) => (
+                        <button
+                          key={accentId}
+                          type="button"
+                          className="hs-btn hs-btn-secondary"
+                          aria-label={`Child accent ${accentId}`}
+                          aria-pressed={childAccent === accentId}
+                          onClick={() => setChildAccent(accentId)}
+                        >
+                          {accentId}
+                        </button>
+                      ))}
                     </div>
-                    {inv.status === 'active' ? (
+                  </div>
+                </form>
+              </div>
+
+              <div className="hs-account-subsection">
+                <h4 className="hs-settings-subheading">Household Invites</h4>
+                <form
+                  className="hs-profile-form"
+                  onSubmit={(e) => void handleCreateInviteSubmit(e)}
+                  aria-label="Create Invite"
+                >
+                  <div className="hs-form-grid">
+                    <div className="hs-form-row">
+                      <label className="hs-field-label" htmlFor="hs-invite-mode">
+                        Invite type
+                      </label>
+                      <select
+                        id="hs-invite-mode"
+                        className="hs-input"
+                        value={inviteMode}
+                        onChange={(e) => setInviteMode(e.target.value as InviteMode)}
+                      >
+                        <option value="join_household">Join this household</option>
+                        <option value="new_household">Start a new household</option>
+                      </select>
+                    </div>
+                    <div className="hs-form-row">
+                      <label className="hs-field-label" htmlFor="hs-invite-email">
+                        Email hint (optional)
+                      </label>
+                      <input
+                        id="hs-invite-email"
+                        type="email"
+                        className="hs-input"
+                        placeholder="family@example.com"
+                        value={inviteEmailHint}
+                        onChange={(e) => setInviteEmailHint(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="hs-btn-group">
+                    <button type="submit" className="hs-btn hs-btn-primary">
+                      Create Invite
+                    </button>
+                  </div>
+                </form>
+
+                {createdInviteUrl ? (
+                  <div className="hs-profile-form" role="region" aria-label="Generated Invite Link">
+                    <label className="hs-field-label" htmlFor="hs-created-invite-url">
+                      One-time invite link
+                    </label>
+                    <div className="hs-btn-group">
+                      <input
+                        id="hs-created-invite-url"
+                        type="text"
+                        readOnly
+                        className="hs-input hs-input-grow"
+                        value={createdInviteUrl}
+                        onFocus={(e) => e.currentTarget.select()}
+                      />
                       <button
                         type="button"
-                        className="hs-btn hs-btn-secondary"
-                        onClick={() => void handleRevokeInvite(inv.id)}
+                        className="hs-btn hs-btn-primary"
+                        onClick={() => void handleCopyInvite()}
                       >
-                        Revoke
+                        {copiedInvite ? 'Copied Link' : 'Copy Link'}
                       </button>
-                    ) : null}
+                    </div>
                   </div>
-                ))}
+                ) : null}
+
+                {invites.length > 0 ? (
+                  <div className="hs-profile-list">
+                    {invites.map((inv) => (
+                      <div key={inv.id} className="hs-profile-row">
+                        <div className="hs-profile-row-info">
+                          <span className="hs-profile-row-name">{formatInviteMode(inv.mode)}</span>
+                          {inv.emailHint ? (
+                            <span className="hs-account-meta">{inv.emailHint}</span>
+                          ) : null}
+                          <span
+                            className="hs-badge"
+                            data-tone={inv.status === 'active' ? 'success' : 'warning'}
+                          >
+                            {formatInviteStatus(inv.status)}
+                          </span>
+                        </div>
+                        {inv.status === 'active' ? (
+                          <button
+                            type="button"
+                            className="hs-btn hs-btn-secondary"
+                            onClick={() => void handleRevokeInvite(inv.id)}
+                          >
+                            Revoke
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
+            </>
+          ) : null}
 
           {householdStatus ? (
             <p className="hs-diag-output" aria-live="polite">
@@ -1081,6 +1134,7 @@ export function AccountHouseholdSection({
                     Invite code
                   </label>
                   <input
+                    ref={inviteInputRef}
                     id="hs-register-invite"
                     type="text"
                     required

@@ -582,4 +582,86 @@ describe('AccountHouseholdSection', () => {
       expect(screen.getByText('Added child profile "Cozy Fox".')).toBeInTheDocument();
     });
   });
+
+  it('separates account-sync and household-family variants cleanly', () => {
+    const signedInSession: AuthSessionPayload = {
+      user: {
+        id: 'u-1',
+        householdId: 'hh-1',
+        email: 'alex@example.com',
+        displayName: 'Alex',
+        role: 'owner',
+        createdAt: '2026-11-27T00:00:00.000Z',
+      },
+      household: { id: 'hh-1', name: 'Oakwood', createdAt: '2026-11-27T00:00:00.000Z' },
+      profiles: [
+        {
+          id: 'remote-p1',
+          householdId: 'hh-1',
+          userId: 'u-1',
+          name: 'Alex',
+          avatarId: 'hearth',
+          accentColor: 'cobalt',
+          isChild: false,
+          friendsVisible: true,
+          createdAt: '2026-11-27T00:00:00.000Z',
+          updatedAt: '2026-11-27T00:00:00.000Z',
+        },
+      ],
+    };
+    const linkedLocal = { ...LOCAL_PROFILE, remoteProfileId: 'remote-p1', householdId: 'hh-1' };
+    const providers: AuthProvidersInfo = {
+      bootstrapRequired: false,
+      emailEnabled: true,
+      oidcEnabled: false,
+      oidcProviderName: '',
+    };
+
+    const { rerender } = render(
+      <AccountHouseholdSection
+        variant="account-sync"
+        session={signedInSession}
+        providers={providers}
+        backendState="ready"
+        cachedBankCount={3}
+        localProfiles={[linkedLocal]}
+        activeProfile={linkedLocal}
+        syncState={{ status: 'idle', pendingCount: 0, conflicts: [] }}
+        onRefreshStatus={vi.fn().mockResolvedValue(undefined)}
+        onSessionChanged={vi.fn().mockResolvedValue(undefined)}
+        onLinkLocalProfile={vi.fn()}
+        onUnlinkLocalProfile={vi.fn()}
+        onAddRemoteProfileToDevice={vi.fn()}
+        onSyncNow={vi.fn().mockResolvedValue(undefined)}
+        onClearPendingInvite={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('region', { name: 'Cloud Sync Status' })).toBeInTheDocument();
+    expect(screen.queryByText('Household Profiles')).not.toBeInTheDocument();
+
+    rerender(
+      <AccountHouseholdSection
+        variant="household-family"
+        session={signedInSession}
+        providers={providers}
+        backendState="ready"
+        cachedBankCount={3}
+        localProfiles={[linkedLocal]}
+        activeProfile={linkedLocal}
+        syncState={{ status: 'idle', pendingCount: 0, conflicts: [] }}
+        onRefreshStatus={vi.fn().mockResolvedValue(undefined)}
+        onSessionChanged={vi.fn().mockResolvedValue(undefined)}
+        onLinkLocalProfile={vi.fn()}
+        onUnlinkLocalProfile={vi.fn()}
+        onAddRemoteProfileToDevice={vi.fn()}
+        onSyncNow={vi.fn().mockResolvedValue(undefined)}
+        onClearPendingInvite={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Household Profiles')).toBeInTheDocument();
+    expect(screen.getByText('Household Invites')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cloud Sync Status' })).not.toBeInTheDocument();
+  });
 });

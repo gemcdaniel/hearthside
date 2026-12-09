@@ -1,5 +1,12 @@
-import { mergePuzzleRecordLists, type PuzzleRecordLogEntry } from '@hearthside/game-core';
-import { getLocalDateString, isSudokuDifficulty, isValidDateKey } from './daily';
+import {
+  mergePuzzleRecordLists,
+  type GameDailyTierStatus,
+  type GamePlayerSummary,
+  type PuzzleRecordLogEntry,
+  type SaveSlotSummary,
+} from '@hearthside/game-core';
+import { BOARD_SIZE } from './boardMath';
+import { dailySlotKey, getLocalDateString, isSudokuDifficulty, isValidDateKey } from './daily';
 import type { SudokuDifficulty, SudokuMode } from './types';
 
 export const SUDOKU_STATS_SCHEMA_VERSION = 1;
@@ -430,5 +437,95 @@ export function recomputeSudokuStatsFromRecords(
     dailySolvedKeys,
     currentDailyStreak: streaks.current,
     bestDailyStreak: Math.max(streaks.best, legacyBaseline?.bestDailyStreak ?? 0),
+  };
+}
+
+const SUDOKU_TIER_LABELS: Readonly<Record<SudokuDifficulty, string>> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
+
+/**
+ * Formats a Sudoku save slot key (e.g., `easy` or `daily:2026-12-08:medium`)
+ * into a concise player-facing label without exposing internal prefixes.
+ */
+export function formatSudokuSlotLabel(slot: string): string {
+  if (isSudokuDifficulty(slot)) {
+    return SUDOKU_TIER_LABELS[slot];
+  }
+  if (slot.startsWith('daily:')) {
+    const parts = slot.split(':');
+    const diff = parts[2] ?? parts[1] ?? '';
+    if (isSudokuDifficulty(diff)) {
+      return `Daily · ${SUDOKU_TIER_LABELS[diff]}`;
+    }
+    return 'Daily';
+  }
+  return slot;
+}
+
+/**
+ * Computes a framework-agnostic player progress & Daily summary for the shell
+ * without leaking Sudoku-internal storage or stats schemas into `apps/web`.
+ */
+export function summarizeSudokuPlayerProgress(
+  rawStats: unknown,
+  savedSlots: Readonly<Record<string, SaveSlotSummary>>,
+  todayDate = getLocalDateString(),
+): GamePlayerSummary {
+  const stats =
+    rawStats === null || rawStats === undefined
+      ? createEmptySudokuStats()
+      : normalizeSudokuStats(rawStats, todayDate);
+
+  const tiers: readonly SudokuDifficulty[] = ['easy', 'medium', 'hard'];
+  const dailyTiers: GameDailyTierStatus[] = tiers.map((tier) => {
+    const slot = dailySlotKey(todayDate, tier);
+    const save = savedSlots[slot];
+    const solvedMs = stats.dailySolvedKeys[`${todayDate}:${tier}`];
+
+    if (save) {
+      return {
+        id: tier,
+        label: SUDOKU_TIER_LABELS[tier],
+        slot,
+        status: 'in_progress',
+        elapsedMs: save.elapsedMs ?? 0,
+        filledCells: save.filledCells,
+      };
+    }
+    if (solvedMs !== undefined) {
+      return {
+        id: tier,
+        label: SUDOKU_TIER_LABELS[tier],
+        slot,
+        status: 'solved',
+        elapsedMs: solvedMs,
+      };
+    }
+    return {
+      id: tier,
+      label: SUDOKU_TIER_LABELS[tier],
+      slot,
+      status: 'not_started',
+    };
+  });
+
+  return {
+    gamesStarted: stats.gamesStarted,
+    gamesWon: stats.gamesWon,
+    winRatePercent: getWinRatePercent(stats),
+    currentDailyStreak: stats.currentDailyStreak,
+    bestDailyStreak: stats.bestDailyStreak,
+    bestTimes: tiers.map((tier) => ({
+      id: tier,
+      label: SUDOKU_TIER_LABELS[tier],
+      bestTimeMs: stats.byDifficulty[tier].bestTimeMs,
+      gamesWon: stats.byDifficulty[tier].gamesWon,
+    })),
+    dailyDate: todayDate,
+    dailyTiers,
+    totalCells: BOARD_SIZE,
   };
 }

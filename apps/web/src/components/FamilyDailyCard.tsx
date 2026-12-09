@@ -14,7 +14,8 @@ export interface FamilyDailyCardProps {
   readonly activeRemoteProfileId?: string;
   readonly dateYYYYMMDD: string;
   readonly refreshVersion: number;
-  readonly onOpenLeaderboard: (target: LeaderboardOpenTarget) => void;
+  readonly hideHeaderAction?: boolean;
+  readonly onOpenLeaderboard?: (target: LeaderboardOpenTarget) => void;
 }
 
 function formatMMSS(elapsedMs: number): string {
@@ -68,6 +69,7 @@ export function FamilyDailyCard({
   activeRemoteProfileId,
   dateYYYYMMDD,
   refreshVersion,
+  hideHeaderAction = false,
   onOpenLeaderboard,
 }: FamilyDailyCardProps) {
   const [summary, setSummary] = useState<HouseholdDailySummary | null>(null);
@@ -116,15 +118,17 @@ export function FamilyDailyCard({
           <h3 className="hs-settings-subheading">Today&rsquo;s Family Daily · {dateYYYYMMDD}</h3>
           {summary ? <p className="hs-account-meta">{summary.householdName}</p> : null}
         </div>
-        <button
-          type="button"
-          className="hs-btn hs-btn-secondary"
-          onClick={() =>
-            onOpenLeaderboard({ kind: 'daily', date: dateYYYYMMDD, difficulty: 'easy' })
-          }
-        >
-          Leaderboards
-        </button>
+        {!hideHeaderAction && onOpenLeaderboard ? (
+          <button
+            type="button"
+            className="hs-btn hs-btn-secondary"
+            onClick={() =>
+              onOpenLeaderboard({ kind: 'daily', date: dateYYYYMMDD, difficulty: 'easy' })
+            }
+          >
+            Leaderboards
+          </button>
+        ) : null}
       </div>
 
       {status === 'loading' && !summary ? (

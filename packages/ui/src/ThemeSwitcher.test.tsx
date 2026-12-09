@@ -32,5 +32,14 @@ describe('ThemeSwitcher', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
     expect(onModeChange).toHaveBeenCalledWith('dark');
+
+    expect(document.querySelector('[data-preview-theme="clean-minimal"]')).toHaveAttribute(
+      'data-preview-mode',
+      'light',
+    );
+    expect(document.querySelector('[data-preview-theme="warm-hearthside"]')).toHaveAttribute(
+      'data-preview-mode',
+      'light',
+    );
   });
 });

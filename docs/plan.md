@@ -1,14 +1,14 @@
-# Hearthside: Project Plan v1.6 (Phase 6 Complete)
+# Hearthside: Project Plan v1.7 (Phase 6.5 UI/UX & Art Pass)
 
-Version 1.6, November 28, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
+Version 1.7, December 8, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
 
-Version 1.6 completes **Phase 6: Leaderboards and family features** atop the Phase 5 cloud save/stats sync foundation: SQLite `0005_leaderboards.sql` (`leaderboard_entries` and profile `friends_visible`), pure-Go starter-bank lookup helpers in `engine/sudoku`, strict nickname guardrails (`ValidateNickname`), authoritative solution & bounds validation (`services/api/internal/leaderboards`), IndexedDB v5 submission outbox + `SyncManager` auto-flush, Household/Friends Leaderboards & Today's Family Daily UI, Victory rank snippet, kid-friendly Preset Nickname Picker, multi-household Playwright E2E + WCAG 2.1 AA verification, and ADRs D35–D39.
+Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phase 7 hardening: locking the **Matte Ceramic & Painted Wood** visual direction (D40), replacing the overloaded Settings mega-modal with a responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) hidden during active gameplay (D41), segmenting Settings into scannable cards with live theme previews (D42), and restricting modals to transient gameplay/conflict interruptions (D43).
 
 ## 1. Vision and scope
 
 Hearthside is a free, family-focused, all-in-one game app that grows over time to tens of puzzle and card games, including real-time and multiplayer ones. Sudoku is first. It must work offline, look polished in high definition, and run on Windows, Linux, Android (phone and tablet) and in the browser as a PWA.
 
-Non-goals (Confirmed): monetization, app-store publishing, user analytics, Apple platforms, RPG-style games.
+Non-goals (Confirmed): monetization, public app-store distribution or storefront clutter (while targeting flagship studio polish), user analytics, Apple platforms, RPG-style games.Non-goals (Confirmed): monetization, public app-store distribution or storefront clutter, user analytics, Apple platforms, RPG-style games. (Visual polish and UX should match flagship studio apps.)
 
 ## 2. Confirmed requirements
 
@@ -61,7 +61,7 @@ Non-goals (Confirmed): monetization, app-store publishing, user analytics, Apple
 
 ## 3. Decisions
 
-D1 to D39 are confirmed unless noted as Proposed.
+D1 to D43 are confirmed unless noted as Proposed.
 
 **D1. Backend audience (confirmed).** Private and invite-only, for the family, on the home server, eventually reachable from the internet. Adult accounts authenticate via Email + Password (Argon2id) or generic OpenID Connect (Google or any self-hosted OIDC provider via Discovery + PKCE). The account model is settled in D9 and D27.
 
@@ -146,6 +146,22 @@ D1 to D39 are confirmed unless noted as Proposed.
 **D38. Child-appropriate nicknames and zero free-text sharing (confirmed).** Enforce clean profile nicknames (`1–24` Unicode runes composed only of trimmed Unicode letters, digits, spaces, hyphens `-`, and apostrophes `'`, collapsing whitespace runs and rejecting control characters, HTML/angle brackets, and URL/domain patterns), paired with an optional preset kid-friendly nickname picker in the UI and zero comments or free-text sharing anywhere.
 
 **D39. Offline-resilient automatic submission (confirmed).** Signed-in/linked profiles queue verified puzzle completions—including `solutionGrid`—in an IndexedDB submission outbox and flush automatically alongside cloud sync triggers (D33) when online.
+
+**D40. Matte Ceramic & Painted Wood art direction and provenance (confirmed).** Hearthside follows a cohesive "Matte Ceramic & Painted Wood" visual direction across game covers, Daily Puzzle banners, brand emblems, and celebratory tokens while keeping vector UI chrome and boards in crisp SVG/CSS. All illustrations live in `assets/` and are recorded in `assets/manifest.json` with exact source, license, generating tool, and terms URL (D6).
+
+**D41. Responsive four-destination navigation shell (confirmed).** Primary shell navigation centers on four calm destinations—**Play**, **Leaderboards**, **Family**, and **Settings**—rendered as a fixed Bottom Tab Bar (`< 768px` with `env(safe-area-inset-bottom)` padding and `>= 48px` targets) and a Slim Left Navigation Rail (`>= 768px`). Primary navigation is hidden completely whenever a game is active so the `100dvh` zero-scroll board preserves 100% of its viewport geometry.
+
+**D42. Segmented Settings cards with live theme previews (confirmed).** Settings is organized into four scannable cards with generous breathing room—**Look & Sound** (side-by-side live token theme preview cards + Light/Dark + SFX/Music controls), **Gameplay** (Sudoku assist toggles), **Account & Sync** (household sign-in, sync status, Sync Now, conflicts), and a collapsed-by-default **Data & Diagnostics** accordion.
+
+**D43. Modal dialogs reserved for transient interruptions (confirmed).** Modal overlays are reserved strictly for transient gameplay or conflict interruptions (`SyncConflictModal`, Victory modal, Pause curtain, New Puzzle confirmation, in-game Statistics). Primary screens live as dedicated top-level destinations without stacked full-page modals.
+
+**D40. Art direction and asset pipeline (confirmed).** Adopt **Matte Ceramic & Painted Wood** (simplified linework, smooth beveled planes, warm terracotta/ivory/amber/slate-teal palette) across the Hearthside emblem, PWA launcher icons, game/daily artwork, and 9-character sculpted animal avatar pack (*Cozy Fox*, *Sunny Otter*, *Pixel Panda*, *Clever Owl*, *Breezy Bear*, *Maple Squirrel*, *Cozy Cat*, *Happy Pup*, *Starry Bunny*). Store optimized `.webp`/`.png`/`.svg` assets in `assets/` with strict `assets/manifest.json` provenance entries (D6).
+
+**D41. Four-destination shell navigation (confirmed).** Replace the overloaded Settings mega-modal with a responsive 4-destination navigation shell: **Play**, **Leaderboards**, **Family**, and **Settings**—rendered as a bottom tab bar on phones/portrait (`< 768px`, with safe-area padding) and a slim left navigation rail on tablets/desktop (`>= 768px`). Automatically hide shell navigation chrome when a game is active so the `100dvh` zero-scroll board remains untouched.
+
+**D42. Segmented Settings and live theme previews (confirmed).** Organize **Settings** into four focused cards—**Look & Sound** (visual theme swatch cards for *Clean Minimal* and *Warm Hearthside*, Light/Dark mode switch, independent SFX and Music controls), **Gameplay** (Sudoku assist toggles), **Account & Sync** (household status, Sync Now, sign-in/out), and a collapsed **Data & Diagnostics** drawer by default.
+
+**D43. Modal dialog discipline (confirmed).** Reserve modal dialogs strictly for transient gameplay or sync interruptions (Pause curtain, Hint drawer, Victory summary, Resolve Sync Conflict, and destructive confirmations), preserving Phase 3 focus trapping and keyboard restoration.
 
 ## 4. Architecture
 
@@ -289,6 +305,14 @@ Exit met: a game started on a laptop finishes cleanly on a tablet, divergent act
 3. Run 3 (Completed): Multi-household Playwright E2E suite (`apps/web/e2e/leaderboards.spec.ts`), tamper rejection verification, WCAG 2.1 AA Axe audits across Clean Minimal & Warm Hearthside Light/Dark, and Phase 6 exit sign-off.
 
 Exit met: household daily summary and per-puzzle/daily leaderboards work across devices with authoritative validation, parental child-visibility controls, and zero free-text sharing (Section 17).
+
+### Phase 6.5: App-quality UI/UX and art pass
+
+1. Run 1 (Completed): Responsive 4-destination shell navigation (Bottom Tab Bar / Left Navigation Rail, hidden during active play) and dedicated **Play**, **Leaderboards**, **Family** (*"Who's Playing?"* switcher + Stats + Household/Invites), and segmented **Settings** screens with live theme previews (D40–D43).
+2. Run 2: Matte Ceramic & Painted Wood artwork integration (Hearthside emblem, `192`/`512`/maskable PWA icons, Sudoku cover, Daily hero banner, and 9-character avatar pack), live theme swatch previews, unified SVG icons, and `assets/manifest.json` provenance entries (D40).
+3. Run 3: Playwright E2E migration for the 4-tab shell, `@axe-core/playwright` WCAG 2.1 AA audit across all 4 theme×mode variants on every screen, offline precache verification, and Phase 6.5 sign-off.
+
+Exit: calm, flagship-grade 4-tab navigation with bespoke artwork and avatars across mobile, tablet, and 4K desktop, zero critical/serious Axe violations, and zero offline/WASM regressions (Section 18).
 
 ### Phase 7: Hardening and release 2.0
 
@@ -603,6 +627,29 @@ Done when: multi-household leaderboard E2E tests pass with zero severe Axe viola
 - [x] Run 2: Offline submission outbox, Leaderboard & Family Daily UI, preset nickname picker, and `friendsVisible` toggle complete.
 - [x] Run 3: Multi-household Playwright E2E, WCAG 2.1 AA audit, and Phase 6 exit sign-off complete.
 
-## 18. Next step
+## 18. Phase 6.5 in detail (App-quality UI/UX and art pass)
 
-Start **Phase 7: Hardening and release 2.0**: security review of the internet-facing server (HTTPS, rate limiting, secrets handling, patching), backup/restore drill, update/rollback procedure, and family-scale load test with privacy-safe zero-PII logs.
+### 18.1 Run 1: 4-tab navigation and screen architecture (Completed)
+
+1. Build the responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) with `< 768px` Bottom Tab Bar and `>= 768px` Left Navigation Rail, hidden automatically during active Sudoku play (`100dvh` zero-scroll preserved).
+2. Split the Settings mega-modal into dedicated **Play** (header streak pill, featured Daily hero card, Continue Playing card, Sudoku launch card), **Leaderboards** (full-page Today's Family Daily + Household/Friends rankings), **Family** (*"Who's Playing?"* instant switcher, active stats/streaks, household & child profiles, invites), and segmented **Settings** (**Look & Sound**, **Gameplay**, **Account & Sync**, collapsed **Data & Diagnostics**).
+
+### 18.2 Run 2: Artwork, avatars, and tactile surface polish
+
+1. Optimize staged Matte Ceramic & Painted Wood assets into `assets/` (`hearthside-icon`, PWA `192`/`512`/maskable icons, `sudoku-cover.webp`, `daily-banner.webp`, and 9 `.webp` character avatars) and register every file in `assets/manifest.json`.
+2. Wire live visual theme swatches in **Look & Sound**, unified SVG navigation/status icons, and refined surface/elevation tokens across Clean Minimal & Warm Hearthside (Light & Dark).
+
+### 18.3 Run 3: Playwright E2E, WCAG 2.1 AA, and layout verification
+
+1. Update Playwright E2E suites (`a11y.spec.ts`, `cloud-sync.spec.ts`, `leaderboards.spec.ts`, `pwa-hardening.spec.ts`) for the 4-destination shell.
+2. Verify zero critical/serious `@axe-core/playwright` violations across all 4 theme×mode combinations, 0px horizontal/vertical overflow across phone/tablet/desktop viewports, and full Go/WASM/Web/E2E gates.
+
+### 18.4 Phase 6.5 exit checklist (In Progress)
+
+- [x] Run 1: Responsive Bottom Bar / Left Rail shell and dedicated Play, Leaderboards, Family, and segmented Settings screens complete.
+- [ ] Run 2: Hearthside emblem, PWA icons, Sudoku & Daily artwork, 9-character avatar pack, refined surface polish, and `assets/manifest.json` entries complete.
+- [ ] Run 3: Updated Playwright E2E suite, WCAG 2.1 AA audit across all 4 theme×mode variants, and offline PWA precache check passing cleanly.
+
+## 19. Next step
+
+Start **Phase 6.5, Run 2**: generate and register bundled "Matte Ceramic & Painted Wood" illustrations (`assets/manifest.json`), populate reserved Play `[data-art-slot]` artwork & character avatars, and polish visual elevation before Run 3 E2E/a11y sign-off and **Phase 7: Hardening and release 2.0**.

@@ -2,7 +2,7 @@ import type { DailyLeaderboardResponse, HouseholdDailySummary } from '@hearthsid
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FamilyDailyCard } from './FamilyDailyCard';
-import { LeaderboardModal } from './LeaderboardModal';
+import { LeaderboardsView } from './LeaderboardsView';
 
 const HOUSEHOLD_DAILY_RESPONSE: DailyLeaderboardResponse = {
   scope: 'household',
@@ -29,7 +29,7 @@ const HOUSEHOLD_DAILY_RESPONSE: DailyLeaderboardResponse = {
       profileId: 'remote-child-1',
       profileName: 'Sunny Otter',
       avatarId: 'owl',
-      accentColor: 'emerald',
+      accentColor: 'cobalt',
       isChild: true,
       householdName: 'Oakwood',
       isOwnHousehold: true,
@@ -83,7 +83,7 @@ const FAMILY_SUMMARY: HouseholdDailySummary = {
       profileId: 'remote-child-1',
       profileName: 'Sunny Otter',
       avatarId: 'owl',
-      accentColor: 'emerald',
+      accentColor: 'cobalt',
       isChild: true,
       friendsVisible: false,
       easy: { solved: true, elapsedMs: 95_000, hintsUsed: 2 },
@@ -93,15 +93,21 @@ const FAMILY_SUMMARY: HouseholdDailySummary = {
   ],
 };
 
-describe('LeaderboardModal & FamilyDailyCard', () => {
+describe('LeaderboardsView & FamilyDailyCard', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('switches Household vs Friends tabs, toggles No-Hint Only, renders Clean vs hint badges without PII, and handles offline/signed-out states', async () => {
+  it('switches Household vs Friends tabs, toggles No-Hint Only, steps dates with Today reset, and handles offline/signed-out states', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/household/daily-summary')) {
+        return new Response(JSON.stringify(FAMILY_SUMMARY), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       if (url.includes('scope=friends') && url.includes('noHintsOnly=true')) {
         return new Response(JSON.stringify(FRIENDS_NO_HINTS_RESPONSE), {
           status: 200,
@@ -122,70 +128,77 @@ describe('LeaderboardModal & FamilyDailyCard', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('navigator', { onLine: true });
 
+    const onOpenAccountSettings = vi.fn();
     const { rerender } = render(
-      <LeaderboardModal
-        open={true}
+      <LeaderboardsView
         signedIn={true}
         activeRemoteProfileId="remote-p1"
         initialTarget={{ kind: 'daily', date: '2026-11-28', difficulty: 'easy' }}
         todayDateYYYYMMDD="2026-11-28"
-        onClose={vi.fn()}
+        onOpenAccountSettings={onOpenAccountSettings}
       />,
     );
 
-    const dialog = screen.getByRole('dialog', { name: 'Leaderboards' });
-    await within(dialog).findByText('Alex');
-    expect(within(dialog).getByText('Sunny Otter')).toBeInTheDocument();
-    expect(within(dialog).getByText('Clean')).toBeInTheDocument();
-    expect(within(dialog).getByText('2 hints')).toBeInTheDocument();
-    expect(within(dialog).getByText('01:05')).toBeInTheDocument();
-    expect(within(dialog).queryByText(/@/)).not.toBeInTheDocument();
+    const view = screen.getByRole('region', { name: 'Leaderboards' });
+    const standings = within(view).getByRole('region', { name: 'Leaderboard Standings' });
+    await within(standings).findByText('Alex');
+    expect(within(standings).getByText('Sunny Otter')).toBeInTheDocument();
+    expect(within(standings).getByText('Clean')).toBeInTheDocument();
+    expect(within(standings).getByText('2 hints')).toBeInTheDocument();
+    expect(within(standings).getByText('01:05')).toBeInTheDocument();
+    expect(within(view).queryByText(/@/)).not.toBeInTheDocument();
 
     // Switch to Friends tab and toggle No-Hint Only
-    fireEvent.click(within(dialog).getByRole('tab', { name: 'Friends' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'No-Hint Only' }));
+    fireEvent.click(within(standings).getByRole('tab', { name: 'Friends' }));
+    fireEvent.click(within(standings).getByRole('button', { name: 'No-Hint Only' }));
 
     await waitFor(() => {
-      expect(within(dialog).getByText('Clever Owl')).toBeInTheDocument();
-      expect(within(dialog).getByText('Birch Lane')).toBeInTheDocument();
+      expect(within(standings).getByText('Clever Owl')).toBeInTheDocument();
+      expect(within(standings).getByText('Birch Lane')).toBeInTheDocument();
     });
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('scope=friends&noHintsOnly=true'),
       expect.any(Object),
     );
 
+    // Date navigation -> shows Today reset button when browsing past days
+    fireEvent.click(within(standings).getByRole('button', { name: 'Previous Day' }));
+    expect(within(standings).getByText('2026-11-27')).toBeInTheDocument();
+    fireEvent.click(within(standings).getByRole('button', { name: 'Today' }));
+    expect(within(standings).getByText('2026-11-28')).toBeInTheDocument();
+
     // Offline banner state
     vi.stubGlobal('navigator', { onLine: false });
     rerender(
-      <LeaderboardModal
-        open={true}
+      <LeaderboardsView
         signedIn={true}
         activeRemoteProfileId="remote-p1"
         initialTarget={{ kind: 'daily', date: '2026-11-28', difficulty: 'hard' }}
         todayDateYYYYMMDD="2026-11-28"
         refreshVersion={1}
-        onClose={vi.fn()}
+        onOpenAccountSettings={onOpenAccountSettings}
       />,
     );
     expect(
-      await within(dialog).findByText(
+      await within(view).findByText(
         'Offline — connect to your home server to load leaderboard standings.',
       ),
     ).toBeInTheDocument();
 
-    // Signed-out state
+    // Signed-out state offers Settings jump
     rerender(
-      <LeaderboardModal
-        open={true}
+      <LeaderboardsView
         signedIn={false}
         initialTarget={{ kind: 'daily', date: '2026-11-28', difficulty: 'easy' }}
         todayDateYYYYMMDD="2026-11-28"
-        onClose={vi.fn()}
+        onOpenAccountSettings={onOpenAccountSettings}
       />,
     );
     expect(
-      within(dialog).getByText(/Sign in to a household account in Settings/i),
+      within(view).getByText(/Sign in to a household account in Settings/i),
     ).toBeInTheDocument();
+    fireEvent.click(within(view).getByRole('button', { name: /Open Account & Sync/i }));
+    expect(onOpenAccountSettings).toHaveBeenCalledTimes(1);
   });
 
   it("renders Today's Family Daily pills cleanly, handles offline fallback, and stays hidden when signed out", async () => {

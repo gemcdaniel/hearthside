@@ -6,11 +6,13 @@ import { getStarterPuzzle } from './starterBank';
 import {
   computeDailyStreaks,
   createEmptySudokuStats,
+  formatSudokuSlotLabel,
   getAverageTimeMs,
   getWinRatePercent,
   recomputeSudokuStatsFromRecords,
   recordGameStarted,
   recordGameWon,
+  summarizeSudokuPlayerProgress,
 } from './stats';
 
 describe('Sudoku per-profile stats and daily streaks', () => {
@@ -226,5 +228,61 @@ describe('Sudoku per-profile stats and daily streaks', () => {
     expect(reversed.gamesWon).toBe(4);
     expect(reversed.currentDailyStreak).toBe(0);
     expect(reversed.bestDailyStreak).toBe(2);
+  });
+
+  it('summarizes player progress and formats save slot labels cleanly', () => {
+    expect(formatSudokuSlotLabel('easy')).toBe('Easy');
+    expect(formatSudokuSlotLabel('daily:2026-12-08:hard')).toBe('Daily · Hard');
+
+    let stats = createEmptySudokuStats();
+    stats = recordGameStarted(stats, 'easy');
+    stats = recordGameWon(stats, {
+      difficulty: 'easy',
+      mode: 'daily',
+      dailyDate: '2026-12-08',
+      elapsedMs: 72_000,
+      hintsUsed: 0,
+      todayDate: '2026-12-08',
+    }).stats;
+
+    const summary = summarizeSudokuPlayerProgress(
+      stats,
+      {
+        'daily:2026-12-08:medium': { elapsedMs: 18_000, filledCells: 41 },
+      },
+      '2026-12-08',
+    );
+
+    expect(summary).toMatchObject({
+      gamesWon: 1,
+      winRatePercent: 100,
+      currentDailyStreak: 1,
+      bestDailyStreak: 1,
+      dailyDate: '2026-12-08',
+      totalCells: 81,
+    });
+    expect(summary.dailyTiers).toEqual([
+      {
+        id: 'easy',
+        label: 'Easy',
+        slot: 'daily:2026-12-08:easy',
+        status: 'solved',
+        elapsedMs: 72_000,
+      },
+      {
+        id: 'medium',
+        label: 'Medium',
+        slot: 'daily:2026-12-08:medium',
+        status: 'in_progress',
+        elapsedMs: 18_000,
+        filledCells: 41,
+      },
+      {
+        id: 'hard',
+        label: 'Hard',
+        slot: 'daily:2026-12-08:hard',
+        status: 'not_started',
+      },
+    ]);
   });
 });

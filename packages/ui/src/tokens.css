@@ -1,5 +1,6 @@
 :root,
-:root[data-theme='clean-minimal'][data-mode='light'] {
+:root[data-theme='clean-minimal'][data-mode='light'],
+[data-preview-theme='clean-minimal'][data-preview-mode='light'] {
   color-scheme: light;
 
   /* Surfaces & text (Clean Minimal Light) */
@@ -141,7 +142,8 @@
   --hs-ease-pop: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root[data-theme='clean-minimal'][data-mode='dark'] {
+:root[data-theme='clean-minimal'][data-mode='dark'],
+[data-preview-theme='clean-minimal'][data-preview-mode='dark'] {
   color-scheme: dark;
 
   --hs-bg: #0b1120;
@@ -239,7 +241,8 @@
   --hs-error-text: #fecaca;
 }
 
-:root[data-theme='warm-hearthside'][data-mode='light'] {
+:root[data-theme='warm-hearthside'][data-mode='light'],
+[data-preview-theme='warm-hearthside'][data-preview-mode='light'] {
   color-scheme: light;
 
   /* Surfaces & text (Warm Hearthside Light: Paper & Terracotta) */
@@ -347,7 +350,8 @@
   --hs-radius-board: 0.625rem;
 }
 
-:root[data-theme='warm-hearthside'][data-mode='dark'] {
+:root[data-theme='warm-hearthside'][data-mode='dark'],
+[data-preview-theme='warm-hearthside'][data-preview-mode='dark'] {
   color-scheme: dark;
 
   /* Surfaces & text (Warm Hearthside Dark: Deep Stone Paper & Terracotta) */
@@ -466,13 +470,128 @@
 /* Shared ThemeSwitcher styles */
 .hs-theme-switcher {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+}
+
+.hs-theme-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: var(--hs-space-3);
+}
+
+.hs-theme-preview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--hs-space-2);
+  min-height: 44px;
+  padding: var(--hs-space-2);
+  border: 2px solid var(--hs-border);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface-elevated);
+  color: var(--hs-text);
+  font-family: var(--hs-font-sans);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    border-color var(--hs-motion-fast) ease-out,
+    background-color var(--hs-motion-fast) ease-out,
+    transform var(--hs-motion-fast) ease-out;
+}
+
+.hs-theme-preview-card:hover {
+  border-color: var(--hs-control-border);
+}
+
+.hs-theme-preview-card[aria-pressed='true'] {
+  border-color: var(--hs-accent);
+  box-shadow: 0 0 0 1px var(--hs-accent);
+}
+
+.hs-theme-preview-card:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-theme-preview-canvas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-2);
+  border-radius: var(--hs-radius-sm);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-bg);
+}
+
+.hs-theme-preview-swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hs-theme-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--hs-control-border);
+}
+
+.hs-theme-swatch-surface {
+  background-color: var(--hs-surface);
+}
+
+.hs-theme-swatch-accent {
+  background-color: var(--hs-accent);
+}
+
+.hs-theme-swatch-text {
+  background-color: var(--hs-text);
+}
+
+.hs-theme-preview-grid-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 0.55rem);
+  grid-template-rows: repeat(3, 0.55rem);
+  gap: 1px;
+  padding: 2px;
+  border: 1.5px solid var(--hs-grid-box-line);
+  border-radius: 3px;
+  background-color: var(--hs-surface);
+}
+
+.hs-theme-preview-cell {
+  background-color: var(--hs-cell-bg);
+  border: 0.5px solid var(--hs-grid-line);
+}
+
+.hs-theme-preview-cell-accent {
+  background-color: var(--hs-cell-selected-bg);
+}
+
+.hs-theme-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--hs-space-1);
+}
+
+.hs-theme-preview-title {
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  color: var(--hs-text);
+}
+
+.hs-theme-preview-subtitle {
+  font-size: var(--hs-text-xs);
+  color: var(--hs-text-muted);
 }
 
 .hs-switcher-group {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: var(--hs-space-1);
   padding: 2px;

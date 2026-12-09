@@ -25,10 +25,14 @@ export {
 } from './nickname';
 export type {
   GameCategory,
+  GameDailyTierStatus,
+  GameDailyTierStatusKind,
+  GameDifficultyBest,
   GameEvent,
   GameLibraryExtrasProps,
   GameMetadata,
   GameModeDescriptor,
+  GamePlayerSummary,
   GamePlugin,
   GamePluginDescriptor,
   GameReducer,

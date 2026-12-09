@@ -74,3 +74,33 @@ export interface GameLibraryExtrasProps {
   readonly refreshVersion: number;
   readonly onLaunchMode: (modeId?: string) => void;
 }
+
+export type GameDailyTierStatusKind = 'not_started' | 'in_progress' | 'solved';
+
+export interface GameDailyTierStatus {
+  readonly id: string;
+  readonly label: string;
+  readonly slot: string;
+  readonly status: GameDailyTierStatusKind;
+  readonly elapsedMs?: number;
+  readonly filledCells?: number;
+}
+
+export interface GameDifficultyBest {
+  readonly id: string;
+  readonly label: string;
+  readonly bestTimeMs: number | null;
+  readonly gamesWon: number;
+}
+
+export interface GamePlayerSummary {
+  readonly gamesStarted: number;
+  readonly gamesWon: number;
+  readonly winRatePercent: number;
+  readonly currentDailyStreak: number;
+  readonly bestDailyStreak: number;
+  readonly bestTimes: readonly GameDifficultyBest[];
+  readonly dailyDate?: string;
+  readonly dailyTiers?: readonly GameDailyTierStatus[];
+  readonly totalCells?: number;
+}
