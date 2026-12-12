@@ -59,18 +59,24 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
   let serverOrigin = '';
 
   test.beforeAll(async () => {
+    test.setTimeout(120_000);
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hearthside-e2e-'));
-    const binaryPath = path.join(tmpDir, 'hearthside-server');
     const goEnv = {
       ...process.env,
       PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:${os.homedir()}/go/bin`,
     };
-
-    execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
-      cwd: REPO_ROOT,
-      env: goEnv,
-      stdio: 'inherit',
-    });
+    const prebuiltBin = process.env.HEARTHSIDE_E2E_SERVER_BIN?.trim();
+    const binaryPath =
+      prebuiltBin && fs.existsSync(prebuiltBin)
+        ? prebuiltBin
+        : path.join(tmpDir, 'hearthside-server');
+    if (binaryPath !== prebuiltBin) {
+      execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
+        cwd: REPO_ROOT,
+        env: goEnv,
+        stdio: 'inherit',
+      });
+    }
 
     const port = await getFreePort();
     serverOrigin = `http://127.0.0.1:${port}`;
@@ -91,6 +97,8 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
         HEARTHSIDE_PUZZLE_POOL_LOW_WATER: '1',
         HEARTHSIDE_PUZZLE_POOL_MAX_TOTAL: '10',
         HEARTHSIDE_DAILY_LOOKAHEAD_DAYS: '0',
+        // E2E suites share 127.0.0.1; rate limiting is verified in Go security_test.go.
+        HEARTHSIDE_RATE_LIMIT_ENABLED: 'false',
       },
       stdio: 'pipe',
     });

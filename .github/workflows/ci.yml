@@ -109,10 +109,15 @@ jobs:
       - name: Build web app
         run: bun run build
 
+      - name: Build Go API server binary for E2E
+        run: go build -o /tmp/hearthside-e2e-server ./services/api/cmd/server
+
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium
 
       - name: Run Playwright E2E suite
+        env:
+          HEARTHSIDE_E2E_SERVER_BIN: /tmp/hearthside-e2e-server
         run: bun run test:e2e
 
       - name: Upload Playwright report on failure

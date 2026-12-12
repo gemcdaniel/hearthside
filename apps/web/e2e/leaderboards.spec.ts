@@ -217,18 +217,24 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
   let serverOrigin = '';
 
   test.beforeAll(async () => {
+    test.setTimeout(120_000);
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hearthside-lb-e2e-'));
-    const binaryPath = path.join(tmpDir, 'hearthside-server');
     const goEnv = {
       ...process.env,
       PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:${os.homedir()}/go/bin`,
     };
-
-    execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
-      cwd: REPO_ROOT,
-      env: goEnv,
-      stdio: 'inherit',
-    });
+    const prebuiltBin = process.env.HEARTHSIDE_E2E_SERVER_BIN?.trim();
+    const binaryPath =
+      prebuiltBin && fs.existsSync(prebuiltBin)
+        ? prebuiltBin
+        : path.join(tmpDir, 'hearthside-server');
+    if (binaryPath !== prebuiltBin) {
+      execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
+        cwd: REPO_ROOT,
+        env: goEnv,
+        stdio: 'inherit',
+      });
+    }
 
     const port = await getFreePort();
     serverOrigin = `http://127.0.0.1:${port}`;

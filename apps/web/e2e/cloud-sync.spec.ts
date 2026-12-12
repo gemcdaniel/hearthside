@@ -175,18 +175,24 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
   let serverOrigin = '';
 
   test.beforeAll(async () => {
+    test.setTimeout(120_000);
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hearthside-sync-e2e-'));
-    const binaryPath = path.join(tmpDir, 'hearthside-server');
     const goEnv = {
       ...process.env,
       PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:${os.homedir()}/go/bin`,
     };
-
-    execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
-      cwd: REPO_ROOT,
-      env: goEnv,
-      stdio: 'inherit',
-    });
+    const prebuiltBin = process.env.HEARTHSIDE_E2E_SERVER_BIN?.trim();
+    const binaryPath =
+      prebuiltBin && fs.existsSync(prebuiltBin)
+        ? prebuiltBin
+        : path.join(tmpDir, 'hearthside-server');
+    if (binaryPath !== prebuiltBin) {
+      execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
+        cwd: REPO_ROOT,
+        env: goEnv,
+        stdio: 'inherit',
+      });
+    }
 
     const port = await getFreePort();
     serverOrigin = `http://127.0.0.1:${port}`;
@@ -203,6 +209,8 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
         HEARTHSIDE_COOKIE_SECURE: 'false',
         HEARTHSIDE_LOG_LEVEL: 'warn',
         HEARTHSIDE_PUZZLE_SCHEDULER_ENABLED: 'false',
+        // Two browser contexts share 127.0.0.1 during rapid sync/offline bursts; rate limiting is tested in Go security_test.go.
+        HEARTHSIDE_RATE_LIMIT_ENABLED: 'false',
       },
       stdio: 'pipe',
     });
