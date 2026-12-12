@@ -57,13 +57,17 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/sudoku/... ./services/api/...
+        run: go vet ./engine/sudoku/... ./engine/wordtiles/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/sudoku/... ./services/api/...
+        run: go test -race ./engine/sudoku/... ./engine/wordtiles/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
+        run: GOOS=js GOARCH=wasm go build ./...
+
+      - name: Verify Wordtiles engine WASM build
+        working-directory: engine/wordtiles
         run: GOOS=js GOARCH=wasm go build ./...
 
       - name: Build WASM artifacts and manifest
@@ -74,6 +78,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: engine/sudoku
+          args: --config ../../.golangci.yml
+
+      - name: Lint engine/wordtiles
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: engine/wordtiles
           args: --config ../../.golangci.yml
 
       - name: Lint services/api

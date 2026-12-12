@@ -1,6 +1,6 @@
-# Hearthside: Project Plan v2.1 (Phase 9: Real-time Head-to-Head Sudoku)
+# Hearthside: Project Plan v2.2 (Phase 10: Wordtiles + Variations)
 
-Version 2.1, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
+Version 2.2, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
 
 Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phase 7 hardening: locking the **Matte Ceramic & Painted Wood** visual direction (D40), replacing the overloaded Settings mega-modal with a responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) hidden during active gameplay (D41), segmenting Settings into scannable cards with live theme previews (D42), and restricting modals to transient gameplay/conflict interruptions (D43).
 
@@ -61,7 +61,7 @@ Non-goals (Confirmed): monetization, public app-store distribution or storefront
 
 ## 3. Decisions
 
-D1 to D52 are confirmed unless noted as Proposed.
+D1 to D58 are confirmed unless noted as Proposed.
 
 **D1. Backend audience (confirmed).** Private and invite-only, for the family, on the home server, eventually reachable from the internet. Adult accounts authenticate via Email + Password (Argon2id) or generic OpenID Connect (Google or any self-hosted OIDC provider via Discovery + PKCE). The account model is settled in D9 and D27.
 
@@ -172,6 +172,18 @@ D1 to D52 are confirmed unless noted as Proposed.
 **D51. Authoritative server finish and podium (confirmed).** The Go server owns the canonical puzzle, countdown start timestamp (`startAt`), and `solution`, validates submitted 81-character `solutionGrid` values cell-for-cell, and locks official finish `rank`, `elapsedMs`, and `finishedAt`.
 
 **D52. Reconnect resiliency (confirmed).** Active rooms live in memory in `services/api` with a **60-second disconnect grace window** so dropped mobile/tablet connections rejoin seamlessly without losing their seat.
+
+**D53. Pure-Go Wordtiles engine and tiered dictionaries (confirmed).** `engine/wordtiles` is a pure-Go standard-library module (shared by `services/api` and compiled to Standard Go WASM for offline play). **4-letter** mode uses a curated, kid-friendly dictionary (common Answers + kid-friendly Valid Guesses). **5-letter** and **6-letter** modes use full standard English Wordle-style dictionaries (curated common Answer lists + full standard Valid Guess lists). Enforce standard two-pass duplicate-letter evaluation (exact matches consume target letters first; misplaced matches cap at remaining unconsumed counts).
+
+**D54. Wordtiles modes, lengths, and Hard Mode (confirmed).** Support **4-letter** (6 guesses), **5-letter** (6 guesses), **6-letter** (6 guesses), and **Quordle** (4 simultaneous 5-letter boards, 9 guesses total), optional per-profile **Hard Mode** (lock revealed greens in place and reuse revealed yellows respecting duplicate counts), deterministic **Daily** `(YYYY-MM-DD, mode, engineVersion)`, and Unlimited/Practice play.
+
+**D55. Plugin architecture proof (confirmed).** Keep `apps/web` strictly free of word-game rules; extend `packages/game-core` only with generic multi-game capabilities so Wordtiles (`games/wordtiles`) proves the plugin framework cleanly.
+
+**D56. Family Word Challenge (confirmed).** Signed-in household members can set a secret 4-, 5-, or 6-letter word—strictly validated against the mode's dictionary with zero arbitrary free text—for household members to solve.
+
+**D57. Head-to-Head word races (confirmed).** Generalize `services/api/internal/rooms` with `gameId` (`sudoku` | `wordtiles`) for 2–4 player races. The spoiler-free Opponent Strip displays each player's avatar, guess count, and live color-pip grid pattern (no letters). The official podium ranks racers by **fewest guesses**, with **verified solve time as the tie-breaker** (running out of guesses = DNF).
+
+**D58. Tactile ceramic word board and 100dvh fit (confirmed).** Sculpted matte-ceramic letter tiles, `>= 44×44px` on-screen QWERTY keyboard + physical keyboard support, non-color-only state cues, reduced-motion-safe tile flips, and `100dvh` zero-scroll fit (2×2 overview + tap-to-focus quadrant for Quordle on narrow screens).
 
 ## 4. Architecture
 
@@ -344,9 +356,15 @@ Desktop installers (Tauri) and an Android package (Capacitor) as thin wrappers o
 
 Exit met: 2–4 family members on different devices can race head-to-head on the same puzzle, view spoiler-free live progress and official podium rankings, rematch cleanly, and survive dropped connections within the 60s grace window with zero severe Axe violations (Section 20).
 
-### Phase 10: Second game
+### Phase 10: Wordtiles + Variations (Second Game)
 
-A card game that reuses the shell, accounts, sync, stats and real-time foundation, proving the plugin framework. Multiplayer card games follow on the same foundation.
+1. Run 1 (Completed): `engine/wordtiles` pure-Go engine (`CGO_ENABLED=0`), embedded tiered 4/5/6-letter dictionaries, two-pass duplicate evaluator, Hard Mode validator, Quordle 4-board evaluator, deterministic Daily/Practice generator, authoritative session verifier, `wordtiles.wasm` build integration, ADRs D53–D58, and `-race` unit/fuzz tests.
+2. Run 2 (Next): `games/wordtiles` plugin + offline WASM worker, generic `packages/game-core` extensions (D55), tactile matte-ceramic tile grid, `>= 44×44px` QWERTY keyboard + physical keys, Hard Mode toggle, 2×2 Quordle focus UI inside `100dvh` zero-scroll fit (D58), local stats/saves, and Vitest suite.
+3. Run 3: `services/api` Wordtiles Daily parity, verified Daily/Practice leaderboard validation, Family Word Challenge endpoints (D56), and `-race` API integration tests.
+4. Run 4: Generalized Head-to-Head `gameId` (`sudoku` | `wordtiles`) WebSocket rooms, spoiler-free color-pip Opponent Strip, fewest-guesses podium ranking (D57), and real-time Wordtiles UI.
+5. Run 5: Multi-device Playwright E2E suite (solo 4/5/6/Quordle, Hard Mode, Family Word Challenge, H2H Wordtiles race), 4-theme/mode WCAG 2.1 AA audits, and Phase 10 sign-off.
+
+Exit: complete offline-capable and multiplayer Wordtiles (4/5/6-letter + Quordle) shipped as a cleanly isolated plugin alongside Sudoku, with verified Family Word Challenges, Head-to-Head races, and green Go/WASM/Web/E2E CI gates (Section 21).
 
 Exit: second game ships without changes to the shell beyond the plugin interface.
 
@@ -715,6 +733,41 @@ Done when: two browser tabs/devices can host, join by code, race, see live spoil
 - [x] Run 2: Frontend WebSocket race client, Lobby/Countdown/Progress/Podium UI, and Vitest component tests complete.
 - [x] Run 3: Multi-device Playwright E2E race suite, WCAG 2.1 AA audit, and Phase 9 exit sign-off complete.
 
-## 21. Next step
+## 21. Phase 10 in detail (Wordtiles + Variations)
 
-**Phase 9 complete.** Proceed next to **Phase 10: Second game** (reusing the `packages/game-core` plugin framework, accounts, cloud sync, stats, and real-time room foundation for a card game).
+### 21.1 Run 1: Pure-Go Wordtiles engine, tiered dictionaries, and WASM build (Completed)
+
+1. Created the standalone pure-Go `engine/wordtiles` module joined into `go.work`, with embedded curated 4-letter kid-friendly dictionaries and full 5- and 6-letter English dictionaries (`engine/wordtiles/dict`), zero-allocation binary-search lookup, and explicit provenance in `engine/wordtiles/dict/README.md` (D53).
+2. Implemented strict two-pass duplicate-letter `EvaluateGuess`, `ValidateHardMode`, `EvaluateQuordle` (4 simultaneous 5-letter boards, 9 guesses max), deterministic `DailyPuzzle` / `PracticePuzzle`, authoritative `VerifySession`, JSON bridge helpers, and `engine/wordtiles/cmd/wasm` compiled alongside `sudoku` in `scripts/build-wasm.sh` (D53–D54).
+3. Verified all invariants with `-race` unit tests and `FuzzEvaluateGuess` fuzz tests, `go vet`, `golangci-lint`, and `GOOS=js GOARCH=wasm go build ./...`.
+
+Done when: `engine/wordtiles` passes `-race` unit & fuzz tests, `golangci-lint`, and `wordtiles-go.wasm` builds under budget cleanly via `scripts/build-wasm.sh`.
+
+### 21.2 Run 2: Wordtiles plugin, tactile tile UI, Quordle layout, and local stats (Next)
+
+1. Extend `packages/game-core` only with generic multi-game capabilities (`D55`) and implement `games/wordtiles` with its own WASM worker, pure reducer, `4-letter` / `5-letter` / `6-letter` / `quordle` modes, Hard Mode toggle, local streak/guess-distribution stats, and Play/Continue card integration.
+2. Build the matte-ceramic board (`>= 44×44px` on-screen + physical keyboard, non-color-only state cues, reduced-motion flips) and responsive `100dvh` zero-scroll fit including 2×2 overview + tap-to-focus quadrant for Quordle (`D58`).
+
+### 21.3 Run 3: Wordtiles API, leaderboards, and Family Word Challenge
+
+1. Wire server-side Wordtiles Daily generation & authoritative leaderboard verification (`engine/wordtiles.VerifySession`) plus SQLite migration & endpoints for **Family Word Challenge** (`D56`).
+
+### 21.4 Run 4: Generalized Head-to-Head Wordtiles races
+
+1. Generalize `services/api/internal/rooms` with `gameId` (`sudoku` | `wordtiles`) so 2–4 players race on shared Daily/Practice words with spoiler-free color-pip opponent strips and fewest-guesses / solve-time tiebreaker podium rankings (`D57`).
+
+### 21.5 Run 5: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off
+
+1. Add Playwright E2E coverage across solo modes, Hard Mode, Family Word Challenge, and two-player H2H Wordtiles races, audit all 4 theme×mode variants with `@axe-core/playwright`, and complete the full Go/WASM/Web/E2E gate.
+
+### 21.6 Phase 10 exit checklist (In progress)
+
+- [x] Run 1: ADRs D53–D58, `engine/wordtiles` pure-Go engine, tiered 4/5/6-letter dictionaries, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit + fuzz tests complete.
+- [ ] Run 2: `games/wordtiles` plugin, tactile ceramic UI, Quordle 2×2 zoom, Hard Mode, and local stats complete.
+- [ ] Run 3: Wordtiles backend leaderboards and Family Word Challenge API/UI complete.
+- [ ] Run 4: Generalized H2H `gameId` rooms and spoiler-free Wordtiles race UI complete.
+- [ ] Run 5: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off complete.
+
+## 22. Next step
+
+**Phase 10, Run 1 complete.** Proceed next to **Phase 10, Run 2** (`games/wordtiles` plugin, WASM worker, matte-ceramic board & Quordle `100dvh` UI, and Vitest suite).

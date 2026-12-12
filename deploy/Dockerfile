@@ -4,6 +4,7 @@ FROM golang:1.27.4-alpine AS wasm-builder
 WORKDIR /app
 
 COPY engine/sudoku ./engine/sudoku
+COPY engine/wordtiles ./engine/wordtiles
 COPY scripts/build-wasm.sh ./scripts/build-wasm.sh
 
 RUN sh ./scripts/build-wasm.sh
@@ -37,6 +38,7 @@ WORKDIR /src
 
 COPY go.work ./
 COPY engine/sudoku/ ./engine/sudoku/
+COPY engine/wordtiles/ ./engine/wordtiles/
 COPY services/api/ ./services/api/
 
 RUN mkdir -p /out /data && \
