@@ -3,6 +3,7 @@ module github.com/gemcdaniel/hearthside/services/api
 go 1.27.4
 
 require (
+	github.com/coder/websocket v1.8.16
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/gemcdaniel/hearthside/engine/sudoku v0.0.0
 	github.com/google/uuid v1.6.0
@@ -12,7 +13,6 @@ require (
 )
 
 require (
-	github.com/coder/websocket v1.8.16 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
