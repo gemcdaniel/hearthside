@@ -267,7 +267,10 @@ func (s *Service) generateNextBankPuzzle(ctx context.Context, diff sudoku.Diffic
 		rec, genErr = sudoku.GenerateWithOptions(
 			uint64(candidateSeed),
 			diff,
-			sudoku.GenerateOptions{Symmetry: sudoku.SymmetryMixed},
+			sudoku.GenerateOptions{
+				Symmetry:     sudoku.SymmetryMixed,
+				EasyMinClues: sudoku.DefaultEasyMinClues,
+			},
 		)
 		if genErr == nil {
 			usedSeed = candidateSeed

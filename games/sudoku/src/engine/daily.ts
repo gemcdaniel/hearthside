@@ -4,9 +4,14 @@ import type { SudokuDifficulty, SudokuMode, SudokuSymmetryMode } from './types';
 export const SUDOKU_ENGINE_VERSION = getStarterBank().engineVersion;
 export const STARTER_OVERFLOW_SEED_BASE = 1_000_000;
 export const DAILY_MIXED_SYMMETRY_START_DATE = '2026-12-13';
+export const DEFAULT_EASY_MIN_CLUES = 36;
 
 export function getDailySymmetryMode(dateStr: string): SudokuSymmetryMode {
   return dateStr >= DAILY_MIXED_SYMMETRY_START_DATE ? 'mixed' : 'rotational';
+}
+
+export function getDailyEasyMinClues(dateStr: string): number {
+  return dateStr >= DAILY_MIXED_SYMMETRY_START_DATE ? DEFAULT_EASY_MIN_CLUES : 0;
 }
 
 const FNV1A_64_OFFSET = 0xcbf29ce484222325n;

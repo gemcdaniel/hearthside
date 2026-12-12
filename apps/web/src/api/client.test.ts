@@ -295,7 +295,13 @@ describe('Hearthside same-origin API client', () => {
             profileId: 'rp-1',
             theme: 'warm-hearthside',
             mode: 'dark',
-            gameplay: { sudoku: { flagDuplicateConflicts: true, flagWrongValues: false } },
+            gameplay: {
+              sudoku: {
+                flagDuplicateConflicts: true,
+                flagWrongValues: false,
+                highlightMatchingNotes: true,
+              },
+            },
             updatedAt: '2026-11-27T16:00:00Z',
             serverUpdatedAt: '2026-11-27T16:00:01Z',
           },
@@ -308,7 +314,13 @@ describe('Hearthside same-origin API client', () => {
     const prefRes = await pushPreferences('rp-1', {
       theme: 'warm-hearthside',
       mode: 'dark',
-      gameplay: { sudoku: { flagDuplicateConflicts: true, flagWrongValues: false } },
+      gameplay: {
+        sudoku: {
+          flagDuplicateConflicts: true,
+          flagWrongValues: false,
+          highlightMatchingNotes: true,
+        },
+      },
       updatedAt: '2026-11-27T16:00:00Z',
     });
     expect(prefRes.status).toBe('ok');

@@ -227,6 +227,24 @@ func TestSubmitValidationSourcesClampingAndRanking(t *testing.T) {
 		t.Fatalf("SubmitResult(v2 starter) failed: %v", err)
 	}
 
+	v3StarterID := sudoku.FormatStarterBankV3ID(sudoku.EngineVersion, sudoku.DifficultyEasy, 2)
+	v3Rec, found, err := sudoku.GenerateStarterBankPuzzle(v3StarterID)
+	if err != nil || !found {
+		t.Fatalf("GenerateStarterBankPuzzle(%q) failed: found=%v err=%v", v3StarterID, found, err)
+	}
+	subV3, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:    child.ID,
+		GameID:       GameSudoku,
+		PuzzleID:     v3Rec.ID,
+		Mode:         ModeStandard,
+		SolutionGrid: v3Rec.Solution,
+		ElapsedMs:    38_000,
+		HintsUsed:    0,
+	})
+	if err != nil || !subV3.Created {
+		t.Fatalf("SubmitResult(v3 starter) failed: %v", err)
+	}
+
 	postNow := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 	postPuzzleSvc := puzzles.NewService(database, config.PuzzleConfig{}, nil, func() time.Time { return postNow })
 	postLbSvc := NewService(database, postPuzzleSvc, func() time.Time { return postNow })

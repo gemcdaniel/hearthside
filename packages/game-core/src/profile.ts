@@ -75,6 +75,8 @@ export interface SudokuProfileSettings {
   readonly flagDuplicateConflicts: boolean;
   /** Highlight entries that disagree with the unique solution even without a peer duplicate (D21, default OFF). */
   readonly flagWrongValues: boolean;
+  /** Subtly emphasize candidate notes matching the selected cell's digit (default ON). */
+  readonly highlightMatchingNotes: boolean;
 }
 
 export interface ProfileSettings {
@@ -90,6 +92,7 @@ export interface ProfileSettings {
 export const DEFAULT_SUDOKU_SETTINGS: SudokuProfileSettings = {
   flagDuplicateConflicts: true,
   flagWrongValues: false,
+  highlightMatchingNotes: true,
 };
 
 export function createDefaultProfileSettings(mode: ColorMode = 'light'): ProfileSettings {

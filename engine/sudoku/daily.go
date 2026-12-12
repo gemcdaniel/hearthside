@@ -37,13 +37,20 @@ func DailyPuzzleID(dateYYYYMMDD string, diff Difficulty, engineVersion string) (
 }
 
 // GenerateDaily deterministically generates the canonical Daily Puzzle for (dateYYYYMMDD, diff)
-// using EngineVersion and DailySymmetryMode(dateYYYYMMDD).
+// using EngineVersion, DailySymmetryMode(dateYYYYMMDD), and gentler Easy bounds on/after cutover.
 func GenerateDaily(dateYYYYMMDD string, diff Difficulty) (PuzzleRecord, error) {
 	seed, err := DailySeed(dateYYYYMMDD, diff, EngineVersion)
 	if err != nil {
 		return PuzzleRecord{}, err
 	}
-	return GenerateWithOptions(seed, diff, GenerateOptions{Symmetry: DailySymmetryMode(dateYYYYMMDD)})
+	easyMinClues := 0
+	if dateYYYYMMDD >= DailyMixedSymmetryStartDate {
+		easyMinClues = DefaultEasyMinClues
+	}
+	return GenerateWithOptions(seed, diff, GenerateOptions{
+		Symmetry:     DailySymmetryMode(dateYYYYMMDD),
+		EasyMinClues: easyMinClues,
+	})
 }
 
 // DailySeed computes the canonical deterministic 53-bit-safe seed from

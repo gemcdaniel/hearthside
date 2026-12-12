@@ -259,6 +259,7 @@ export function extractSyncedPreferences(
       sudoku: {
         flagDuplicateConflicts: settings.sudoku.flagDuplicateConflicts,
         flagWrongValues: settings.sudoku.flagWrongValues,
+        highlightMatchingNotes: settings.sudoku.highlightMatchingNotes,
       },
     },
     updatedAt,
@@ -315,6 +316,10 @@ export function mergePreferencesLWW(
         typeof rawSudoku.flagWrongValues === 'boolean'
           ? rawSudoku.flagWrongValues
           : localSettings.sudoku.flagWrongValues,
+      highlightMatchingNotes:
+        typeof rawSudoku.highlightMatchingNotes === 'boolean'
+          ? rawSudoku.highlightMatchingNotes
+          : localSettings.sudoku.highlightMatchingNotes,
     };
   }
 

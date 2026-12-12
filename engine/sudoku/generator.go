@@ -12,6 +12,11 @@ import (
 const (
 	maxGeneratorAttempts = 300
 	hardPolishSteps      = 24
+
+	// DefaultEasyMinClues sets the gentler minimum clue floor for newly generated Easy puzzles.
+	DefaultEasyMinClues = 36
+	minEasyCluesBound   = 28
+	maxEasyCluesBound   = 45
 )
 
 // SymmetryMode controls the clue-mask symmetry strategy used by the generator.
@@ -29,6 +34,8 @@ const (
 // GenerateOptions configures optional generation parameters for GenerateWithOptions.
 type GenerateOptions struct {
 	Symmetry SymmetryMode
+	// EasyMinClues enforces a minimum clue count (28..45, 0 = legacy default) and opening naked-single check for Easy puzzles.
+	EasyMinClues int
 }
 
 // PuzzleRecord represents a deterministic, uniquely solvable, graded Sudoku puzzle.
@@ -238,12 +245,25 @@ func shuffledIndices(rng *rand.Rand) [BoardSize]int {
 	return indices
 }
 
-func digSymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty) ([BoardSize]uint8, int) {
+func validateEasyMinClues(minClues int) (int, error) {
+	if minClues == 0 {
+		return 0, nil
+	}
+	if minClues < minEasyCluesBound || minClues > maxEasyCluesBound {
+		return 0, fmt.Errorf("%w: easyMinClues %d must be between %d and %d", ErrInvalidInput, minClues, minEasyCluesBound, maxEasyCluesBound)
+	}
+	return minClues, nil
+}
+
+func digSymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty, easyMinClues int) ([BoardSize]uint8, int) {
 	puzzle := solution
 	clues := BoardSize
 	groups := symmetricGroups(rng)
 
 	for _, g := range groups {
+		if target == DifficultyEasy && easyMinClues > 0 && clues <= easyMinClues {
+			break
+		}
 		a, b := g[0], g[1]
 		va := puzzle[a]
 		vb := uint8(0)
@@ -254,11 +274,17 @@ func digSymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty) 
 			continue
 		}
 
-		puzzle[a] = 0
 		removed := 1
 		if b >= 0 {
-			puzzle[b] = 0
 			removed = 2
+		}
+		if target == DifficultyEasy && easyMinClues > 0 && clues-removed < easyMinClues {
+			continue
+		}
+
+		puzzle[a] = 0
+		if b >= 0 {
+			puzzle[b] = 0
 		}
 
 		candidate := boardFromDigits(puzzle)
@@ -287,14 +313,20 @@ func digSymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty) 
 	return puzzle, clues
 }
 
-func digAsymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty) ([BoardSize]uint8, int) {
+func digAsymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty, easyMinClues int) ([BoardSize]uint8, int) {
 	puzzle := solution
 	clues := BoardSize
 	indices := shuffledIndices(rng)
 
 	for _, idx := range indices {
+		if target == DifficultyEasy && easyMinClues > 0 && clues <= easyMinClues {
+			break
+		}
 		va := puzzle[idx]
 		if va == 0 {
+			continue
+		}
+		if target == DifficultyEasy && easyMinClues > 0 && clues-1 < easyMinClues {
 			continue
 		}
 
@@ -401,6 +433,10 @@ func GenerateWithOptions(seed uint64, target Difficulty, opts GenerateOptions) (
 	if err != nil {
 		return PuzzleRecord{}, err
 	}
+	easyMinClues, err := validateEasyMinClues(opts.EasyMinClues)
+	if err != nil {
+		return PuzzleRecord{}, err
+	}
 
 	resolved := ResolveSymmetryMode(seed, target, validatedMode)
 	rng := newLocalRNGForSymmetry(seed, target, resolved)
@@ -409,15 +445,18 @@ func GenerateWithOptions(seed uint64, target Difficulty, opts GenerateOptions) (
 	for range maxGeneratorAttempts {
 		solution := generateSolvedGrid(rng)
 		var clues [BoardSize]uint8
+		var clueCount int
 		if resolved == SymmetryAsymmetric {
-			clues, _ = digAsymmetric(solution, rng, target)
+			clues, clueCount = digAsymmetric(solution, rng, target, easyMinClues)
 		} else {
-			clues, _ = digSymmetric(solution, rng, target)
+			clues, clueCount = digSymmetric(solution, rng, target, easyMinClues)
 		}
 		board := boardFromDigits(clues)
 
 		res, err := Grade(&board)
-		if err == nil && res.Difficulty == target && (resolved != SymmetryAsymmetric || !isDigitsSymmetric(clues)) {
+		easyGentleOK := target != DifficultyEasy || easyMinClues == 0 ||
+			(clueCount >= easyMinClues && len(res.Steps) > 0 && res.Steps[0].Technique == TechniqueNakedSingle)
+		if err == nil && res.Difficulty == target && easyGentleOK && (resolved != SymmetryAsymmetric || !isDigitsSymmetric(clues)) {
 			return PuzzleRecord{
 				ID:                 puzzleID,
 				Seed:               seed,

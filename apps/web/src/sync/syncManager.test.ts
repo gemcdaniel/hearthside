@@ -520,7 +520,11 @@ describe('SyncManager background orchestration and conflict flows', () => {
       sfxVolume: 0.15,
       musicEnabled: true,
       musicVolume: 0.85,
-      sudoku: { flagDuplicateConflicts: true, flagWrongValues: false },
+      sudoku: {
+        flagDuplicateConflicts: true,
+        flagWrongValues: false,
+        highlightMatchingNotes: true,
+      },
     };
     await saveProfileSettings(localId, audioCustomSettings);
     await linkLocalProfileToHousehold(localId, {
@@ -564,7 +568,13 @@ describe('SyncManager background orchestration and conflict flows', () => {
             profileId: 'remote-p1',
             theme: 'warm-hearthside',
             mode: 'dark',
-            gameplay: { sudoku: { flagDuplicateConflicts: false, flagWrongValues: true } },
+            gameplay: {
+              sudoku: {
+                flagDuplicateConflicts: false,
+                flagWrongValues: true,
+                highlightMatchingNotes: false,
+              },
+            },
             updatedAt: '2026-11-27T16:05:00.000Z',
             serverUpdatedAt: '2026-11-27T16:05:01.000Z',
           },
@@ -586,7 +596,11 @@ describe('SyncManager background orchestration and conflict flows', () => {
       sfxVolume: 0.15,
       musicEnabled: true,
       musicVolume: 0.85,
-      sudoku: { flagDuplicateConflicts: false, flagWrongValues: true },
+      sudoku: {
+        flagDuplicateConflicts: false,
+        flagWrongValues: true,
+        highlightMatchingNotes: false,
+      },
     });
     expect(onRemoteSettingsApplied).toHaveBeenCalledWith(localId, updatedSettings);
 

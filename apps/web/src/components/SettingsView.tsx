@@ -301,6 +301,23 @@ export function SettingsView({
           />
           <span>Flag wrong values live (kid-friendly)</span>
         </label>
+
+        <label className="hs-checkbox-label">
+          <input
+            type="checkbox"
+            checked={settings.sudoku.highlightMatchingNotes}
+            onChange={(event) =>
+              onUpdateSettings({
+                ...settings,
+                sudoku: {
+                  ...settings.sudoku,
+                  highlightMatchingNotes: event.target.checked,
+                },
+              })
+            }
+          />
+          <span>Highlight matching notes for selected number</span>
+        </label>
       </section>
 
       <section className="hs-card hs-settings-card" aria-label="Account and Sync">

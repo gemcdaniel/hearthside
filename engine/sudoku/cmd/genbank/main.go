@@ -176,7 +176,7 @@ func executeJobs(jobs []genJob) ([]sudoku.PuzzleRecord, error) {
 		go func() {
 			defer wg.Done()
 			for job := range jobCh {
-				rec, err := sudoku.GenerateStarterBankV2Puzzle(job.difficulty, job.seed)
+				rec, err := sudoku.GenerateStarterBankV3Puzzle(job.difficulty, job.seed)
 				if err != nil {
 					errOnce.Do(func() {
 						firstErr = fmt.Errorf("generate %s puzzle (seed=%d): %w", job.difficulty, job.seed, err)

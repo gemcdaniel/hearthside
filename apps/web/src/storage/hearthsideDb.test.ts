@@ -49,6 +49,7 @@ describe('hearthsideDb storage layer', () => {
     expect(init.settings.sudoku).toEqual({
       flagDuplicateConflicts: true,
       flagWrongValues: false,
+      highlightMatchingNotes: true,
     });
   });
 
@@ -68,7 +69,11 @@ describe('hearthsideDb storage layer', () => {
       ...createDefaultProfileSettings('dark'),
       theme: 'warm-hearthside',
       sfxEnabled: false,
-      sudoku: { flagDuplicateConflicts: true, flagWrongValues: true },
+      sudoku: {
+        flagDuplicateConflicts: true,
+        flagWrongValues: true,
+        highlightMatchingNotes: false,
+      },
     });
 
     const p1Storage = createGameStorageService(p1.id, 'sudoku');
@@ -129,7 +134,11 @@ describe('hearthsideDb storage layer', () => {
     const p2Settings = {
       ...createDefaultProfileSettings('dark'),
       theme: 'warm-hearthside' as const,
-      sudoku: { flagDuplicateConflicts: false, flagWrongValues: true },
+      sudoku: {
+        flagDuplicateConflicts: false,
+        flagWrongValues: true,
+        highlightMatchingNotes: true,
+      },
     };
     await saveProfileSettings(p2.id, p2Settings);
 
@@ -383,7 +392,13 @@ describe('hearthsideDb storage layer', () => {
         });
         tx.objectStore('settings').put({
           profileId: 'p-v3',
-          settings: createDefaultProfileSettings('dark'),
+          settings: {
+            ...createDefaultProfileSettings('dark'),
+            sudoku: {
+              flagDuplicateConflicts: true,
+              flagWrongValues: true,
+            },
+          },
         });
         tx.objectStore('saves').put({
           schemaVersion: 1,
@@ -413,6 +428,12 @@ describe('hearthsideDb storage layer', () => {
     });
 
     const storage = createGameStorageService('p-v3', 'sudoku');
+    const migratedSettings = await getProfileSettings('p-v3');
+    expect(migratedSettings.sudoku).toEqual({
+      flagDuplicateConflicts: true,
+      flagWrongValues: true,
+      highlightMatchingNotes: true,
+    });
     const preLinkSave = await storage.loadSave<{ board: string }>('medium');
     expect(preLinkSave).toMatchObject({
       baseRevision: 0,

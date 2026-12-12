@@ -16,12 +16,12 @@ test.describe('Sudoku Gameplay, D8/D12/D20 Notes, D21 Mistakes & Pause Curtain',
     const cellR1C2 = grid.getByRole('gridcell', { name: /Row 1, Column 2/ });
     const cellR1C6 = grid.getByRole('gridcell', { name: /Row 1, Column 6/ });
 
-    // Enter manual notes 1 and 4 in R1C1 (Notes mode)
+    // Enter manual notes 9 and 4 in R1C1 (Notes mode)
     await cellR1C1.click();
     await page.getByRole('button', { name: 'Notes' }).click();
-    await page.getByRole('button', { name: /Note 1,/ }).click();
+    await page.getByRole('button', { name: /Note 9,/ }).click();
     await page.getByRole('button', { name: /Note 4,/ }).click();
-    await expect(cellR1C1.locator('[data-note-digit="1"]')).toHaveAttribute('data-active', 'true');
+    await expect(cellR1C1.locator('[data-note-digit="9"]')).toHaveAttribute('data-active', 'true');
     await expect(cellR1C1.locator('[data-note-digit="4"]')).toHaveAttribute('data-active', 'true');
 
     // D8: place digit 4 in peer R1C2 -> hides note 4 in R1C1 without deleting; Undo restores it
@@ -29,13 +29,13 @@ test.describe('Sudoku Gameplay, D8/D12/D20 Notes, D21 Mistakes & Pause Curtain',
     await cellR1C2.click();
     await page.getByRole('button', { name: /Enter 4,/ }).click();
     await expect(cellR1C1.locator('[data-note-digit="4"]')).toHaveAttribute('data-active', 'false');
-    await expect(cellR1C1.locator('[data-note-digit="1"]')).toHaveAttribute('data-active', 'true');
+    await expect(cellR1C1.locator('[data-note-digit="9"]')).toHaveAttribute('data-active', 'true');
 
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(cellR1C1.locator('[data-note-digit="4"]')).toHaveAttribute('data-active', 'true');
 
     // D12/D20: toggle Auto-Show ON -> legal candidate 7 appears; toggle 7 off in Auto-Show,
-    // then toggle Auto-Show OFF -> overlay discards cleanly while manual notes 1 & 4 stay
+    // then toggle Auto-Show OFF -> overlay discards cleanly while manual notes 9 & 4 stay
     await page.getByRole('button', { name: 'Auto-Show' }).click();
     await expect(cellR1C1.locator('[data-note-digit="7"]')).toHaveAttribute('data-active', 'true');
     await cellR1C1.click();
@@ -46,7 +46,7 @@ test.describe('Sudoku Gameplay, D8/D12/D20 Notes, D21 Mistakes & Pause Curtain',
 
     await page.getByRole('button', { name: 'Auto-Show' }).click();
     await expect(cellR1C1.locator('[data-note-digit="7"]')).toHaveAttribute('data-active', 'false');
-    await expect(cellR1C1.locator('[data-note-digit="1"]')).toHaveAttribute('data-active', 'true');
+    await expect(cellR1C1.locator('[data-note-digit="9"]')).toHaveAttribute('data-active', 'true');
     await expect(cellR1C1.locator('[data-note-digit="4"]')).toHaveAttribute('data-active', 'true');
 
     // D21: place duplicate 8 in R1C1 (R1C6 has given 8) -> conflict highlight
@@ -55,8 +55,8 @@ test.describe('Sudoku Gameplay, D8/D12/D20 Notes, D21 Mistakes & Pause Curtain',
     await expect(cellR1C1).toHaveAttribute('data-conflict', 'true');
     await expect(cellR1C6).toHaveAttribute('data-conflict', 'true');
 
-    // Replace with non-conflicting wrong digit 1 (flagWrongValues=false) -> Check Board flags it
-    await page.getByRole('button', { name: /Enter 1,/ }).click();
+    // Replace with non-conflicting wrong digit 4 (flagWrongValues=false) -> Check Board flags it
+    await page.getByRole('button', { name: /Enter 4,/ }).click();
     await expect(cellR1C1).toHaveAttribute('data-conflict', 'false');
     await expect(cellR1C1).toHaveAttribute('data-wrong', 'false');
     await page.getByRole('button', { name: 'Check Board' }).click();

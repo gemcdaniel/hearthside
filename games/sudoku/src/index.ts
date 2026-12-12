@@ -1,12 +1,14 @@
 export { sudokuMetadata } from './metadata';
 export {
   DAILY_MIXED_SYMMETRY_START_DATE,
+  DEFAULT_EASY_MIN_CLUES,
   STARTER_OVERFLOW_SEED_BASE,
   SUDOKU_ENGINE_VERSION,
   computeDailySeed,
   computeOverflowSeed,
   dailyCacheKey,
   dailySlotKey,
+  getDailyEasyMinClues,
   getDailySymmetryMode,
   getLocalDateString,
   isSudokuDifficulty,

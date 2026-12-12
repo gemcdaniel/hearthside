@@ -316,7 +316,8 @@
 .hs-sudoku-note[data-note-match='true'] {
   background-color: var(--hs-cell-note-match-bg);
   color: var(--hs-cell-note-match-text);
-  font-weight: 800;
+  font-weight: 700;
+  border-radius: 3px;
 }
 
 .hs-sudoku-note[data-hint-elim='true'] {

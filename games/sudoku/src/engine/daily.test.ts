@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_EASY_MIN_CLUES,
   STARTER_OVERFLOW_SEED_BASE,
   computeDailySeed,
   computeOverflowSeed,
   dailyCacheKey,
   dailySlotKey,
+  getDailyEasyMinClues,
   getDailySymmetryMode,
   getLocalDateString,
   parseSudokuLaunchMode,
@@ -95,5 +97,8 @@ describe('Sudoku deterministic daily & overflow seeds (D22)', () => {
     expect(getDailySymmetryMode('2026-12-12')).toBe('rotational');
     expect(getDailySymmetryMode('2026-12-13')).toBe('mixed');
     expect(getDailySymmetryMode('2027-01-01')).toBe('mixed');
+    expect(getDailyEasyMinClues('2026-12-12')).toBe(0);
+    expect(getDailyEasyMinClues('2026-12-13')).toBe(DEFAULT_EASY_MIN_CLUES);
+    expect(getDailyEasyMinClues('2027-01-01')).toBe(DEFAULT_EASY_MIN_CLUES);
   });
 });

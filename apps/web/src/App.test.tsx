@@ -188,6 +188,13 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     fireEvent.click(wrongToggle);
     expect(wrongToggle).toBeChecked();
 
+    const noteHighlightToggle = within(gameplay).getByLabelText(
+      'Highlight matching notes for selected number',
+    );
+    expect(noteHighlightToggle).toBeChecked();
+    fireEvent.click(noteHighlightToggle);
+    expect(noteHighlightToggle).not.toBeChecked();
+
     await waitFor(() => {
       expect(document.documentElement.dataset.theme).toBe('warm-hearthside');
       expect(document.documentElement.dataset.mode).toBe('dark');
@@ -211,6 +218,9 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(
       within(p1Gameplay).getByLabelText('Flag wrong values live (kid-friendly)'),
     ).not.toBeChecked();
+    expect(
+      within(p1Gameplay).getByLabelText('Highlight matching notes for selected number'),
+    ).toBeChecked();
   });
 
   it('enables Background music & SFX sliders and keeps Data & Diagnostics accordion collapsed until opened', async () => {

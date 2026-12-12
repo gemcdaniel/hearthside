@@ -102,6 +102,7 @@ function createTestServices(
   overrides: {
     readonly flagDuplicateConflicts?: boolean;
     readonly flagWrongValues?: boolean;
+    readonly highlightMatchingNotes?: boolean;
     readonly storage?: GameStorageService;
     readonly audio?: AudioService;
   } = {},
@@ -121,6 +122,7 @@ function createTestServices(
       sudoku: {
         flagDuplicateConflicts: overrides.flagDuplicateConflicts ?? true,
         flagWrongValues: overrides.flagWrongValues ?? false,
+        highlightMatchingNotes: overrides.highlightMatchingNotes ?? true,
       },
     },
     storage: overrides.storage ?? createMemoryStorage(),
@@ -215,14 +217,34 @@ describe('SudokuGame UI', () => {
     expect(autoShowBtn).toHaveTextContent('ON');
     expect(screen.queryByText(/Auto-Show Candidates active/i)).not.toBeInTheDocument();
     expect(statusRail).toHaveAttribute('data-has-message', 'false');
-    expect(cell0!.querySelector('[data-note-digit="1"]')).toHaveAttribute('data-active', 'true');
+    expect(cell0!.querySelector('[data-note-digit="4"]')).toHaveAttribute('data-active', 'true');
 
     // Toggle Auto-Show OFF -> manual note 7 returns untouched while auto-show candidates vanish
     fireEvent.click(autoShowBtn);
     expect(autoShowBtn).toHaveAttribute('aria-pressed', 'false');
     expect(autoShowBtn).toHaveTextContent('OFF');
     expect(cell0!.querySelector('[data-note-digit="7"]')).toHaveAttribute('data-active', 'true');
-    expect(cell0!.querySelector('[data-note-digit="1"]')).toHaveAttribute('data-active', 'false');
+    expect(cell0!.querySelector('[data-note-digit="4"]')).toHaveAttribute('data-active', 'false');
+  });
+
+  it('disables matching-note highlight attribute when highlightMatchingNotes setting is off', async () => {
+    const services = createTestServices({ highlightMatchingNotes: false });
+    render(<SudokuGame services={services} initialMode="easy" />);
+
+    const grid = await screen.findByRole('grid', { name: '9 by 9 Sudoku board' });
+    const cells = within(grid).getAllByRole('gridcell');
+    const cell0 = cells[0]!;
+    const cell13 = cells[13]!; // given 7 in row 1 col 4
+
+    fireEvent.pointerDown(cell0);
+    fireEvent.click(screen.getByRole('button', { name: /^Notes/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Note 7,/ }));
+    fireEvent.pointerDown(cell13);
+
+    expect(cell0.querySelector('[data-note-digit="7"]')).toHaveAttribute(
+      'data-note-match',
+      'false',
+    );
   });
 
   it('enforces D21 mistake toggles cleanly (conflicts vs kid-friendly wrong values & Check Board)', async () => {
@@ -247,9 +269,9 @@ describe('SudokuGame UI', () => {
     expect(cell0).toHaveAttribute('data-nudge', 'true');
     expect(audio.playSfx).toHaveBeenCalledWith('conflict');
 
-    // Replace with 1 (no peer duplicate, but disagrees with solution=7).
+    // Replace with 4 (no peer duplicate, but disagrees with solution=7).
     // Because flagWrongValues=false, it is NOT flagged yet.
-    fireEvent.click(screen.getByRole('button', { name: /Enter 1,/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enter 4,/ }));
     expect(cell0).toHaveAttribute('data-conflict', 'false');
     expect(cell0).toHaveAttribute('data-wrong', 'false');
 

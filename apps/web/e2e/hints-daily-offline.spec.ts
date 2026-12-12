@@ -17,9 +17,9 @@ test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     const cellR1C1 = grid.getByRole('gridcell', { name: /Row 1, Column 1/ });
 
-    // Enter wrong digit 1 into R1C1 -> WASM Hint must flag it before giving a logical step
+    // Enter non-conflicting wrong digit 4 into R1C1 -> WASM Hint must flag it before giving a logical step
     await cellR1C1.click();
-    await page.getByRole('button', { name: /Enter 1,/ }).click();
+    await page.getByRole('button', { name: /Enter 4,/ }).click();
 
     await page.getByRole('button', { name: 'Hint' }).click();
     const hintCard = page.getByTestId('sudoku-hint-card');

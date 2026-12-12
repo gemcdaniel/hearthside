@@ -24,6 +24,7 @@ export type SudokuWorkerRequest =
       readonly seed: number;
       readonly difficulty: SudokuDifficulty;
       readonly symmetry?: SudokuSymmetryMode;
+      readonly easyMinClues?: number;
     };
 
 export type SudokuWorkerResponse =
@@ -167,6 +168,7 @@ async function handleRequest(request: SudokuWorkerRequest): Promise<SudokuWorker
       seed: request.seed,
       difficulty: request.difficulty,
       ...(request.symmetry ? { symmetry: request.symmetry } : {}),
+      ...(request.easyMinClues !== undefined ? { easyMinClues: request.easyMinClues } : {}),
     }),
   );
   const parsed = JSON.parse(raw) as GeneratePuzzleWasmResponse;

@@ -19,6 +19,7 @@ export interface SudokuBoardProps {
   readonly state: SudokuState;
   readonly flagDuplicateConflicts: boolean;
   readonly flagWrongValues: boolean;
+  readonly highlightMatchingNotes?: boolean;
   readonly activeHint?: ActiveHintState;
   readonly popCells?: ReadonlySet<number>;
   readonly popSeq?: number;
@@ -37,6 +38,7 @@ export function SudokuBoard({
   state,
   flagDuplicateConflicts,
   flagWrongValues,
+  highlightMatchingNotes = true,
   activeHint,
   popCells,
   popSeq = 0,
@@ -269,7 +271,8 @@ export function SudokuBoard({
                         {NOTE_DIGITS.map((digit) => {
                           const isElim = hasDigitBit(elimMask, digit);
                           const shown = hasDigitBit(visibleNotesMask, digit) || isElim;
-                          const matchesSelectedDigit = shown && !isElim && selectedDigit === digit;
+                          const matchesSelectedDigit =
+                            highlightMatchingNotes && shown && !isElim && selectedDigit === digit;
                           return (
                             <span
                               key={digit}

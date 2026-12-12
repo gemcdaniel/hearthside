@@ -91,4 +91,32 @@ func TestGenerateStarterBankPuzzle(t *testing.T) {
 	if _, found, err := GenerateStarterBankPuzzle(FormatStarterBankV2ID(EngineVersion, DifficultyEasy, 99)); err != nil || found {
 		t.Fatalf("out-of-range v2 seed should return found=false, nil; got found=%v err=%v", found, err)
 	}
+
+	// New v3 starter-bank IDs resolve authoritatively with balanced symmetry and >= DefaultEasyMinClues.
+	v3OddID := FormatStarterBankV3ID(EngineVersion, DifficultyEasy, 1)
+	v3Odd, found, err := GenerateStarterBankPuzzle(v3OddID)
+	if err != nil || !found {
+		t.Fatalf("GenerateStarterBankPuzzle(%q) failed: found=%v err=%v", v3OddID, found, err)
+	}
+	if v3Odd.ID != v3OddID || !IsSymmetric(v3Odd.Clues) {
+		t.Fatalf("expected symmetric v3 odd puzzle with ID %q, got id=%q sym=%v", v3OddID, v3Odd.ID, IsSymmetric(v3Odd.Clues))
+	}
+	v3Clues := 0
+	for i := range len(v3Odd.Clues) {
+		if v3Odd.Clues[i] >= '1' && v3Odd.Clues[i] <= '9' {
+			v3Clues++
+		}
+	}
+	if v3Clues < DefaultEasyMinClues {
+		t.Fatalf("expected v3 Easy clues >= %d, got %d", DefaultEasyMinClues, v3Clues)
+	}
+
+	v3EvenID := FormatStarterBankV3ID(EngineVersion, DifficultyEasy, 2)
+	v3Even, found, err := GenerateStarterBankPuzzle(v3EvenID)
+	if err != nil || !found {
+		t.Fatalf("GenerateStarterBankPuzzle(%q) failed: found=%v err=%v", v3EvenID, found, err)
+	}
+	if v3Even.ID != v3EvenID || IsSymmetric(v3Even.Clues) {
+		t.Fatalf("expected asymmetric v3 even puzzle with ID %q, got id=%q sym=%v", v3EvenID, v3Even.ID, IsSymmetric(v3Even.Clues))
+	}
 }

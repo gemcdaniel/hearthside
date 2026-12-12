@@ -754,7 +754,8 @@ export function App() {
       prev.theme !== next.theme ||
       prev.mode !== next.mode ||
       prev.sudoku.flagDuplicateConflicts !== next.sudoku.flagDuplicateConflicts ||
-      prev.sudoku.flagWrongValues !== next.sudoku.flagWrongValues;
+      prev.sudoku.flagWrongValues !== next.sudoku.flagWrongValues ||
+      prev.sudoku.highlightMatchingNotes !== next.sudoku.highlightMatchingNotes;
     setSettings(next);
     const themePref = { theme: next.theme, mode: next.mode };
     applyThemeToDocument(themePref);

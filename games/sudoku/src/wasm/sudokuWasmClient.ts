@@ -8,6 +8,7 @@ export interface SudokuWasmClient {
     seed: number,
     difficulty: SudokuDifficulty,
     symmetry?: SudokuSymmetryMode,
+    easyMinClues?: number,
   ): Promise<PuzzleRecord>;
 }
 
@@ -101,6 +102,7 @@ function createWorkerClient(): SudokuWasmClient {
       seed: number,
       difficulty: SudokuDifficulty,
       symmetry?: SudokuSymmetryMode,
+      easyMinClues?: number,
     ): Promise<PuzzleRecord> {
       const response = await sendRequest((id) => ({
         id,
@@ -108,6 +110,7 @@ function createWorkerClient(): SudokuWasmClient {
         seed,
         difficulty,
         ...(symmetry ? { symmetry } : {}),
+        ...(easyMinClues !== undefined ? { easyMinClues } : {}),
       }));
       if (!response.ok) {
         throw new Error(response.error);

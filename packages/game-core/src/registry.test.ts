@@ -80,6 +80,7 @@ describe('packages/game-core registry and profile defaults', () => {
     expect(DEFAULT_SUDOKU_SETTINGS).toEqual({
       flagDuplicateConflicts: true,
       flagWrongValues: false,
+      highlightMatchingNotes: true,
     });
 
     const defaults = createDefaultProfileSettings('dark');
@@ -93,6 +94,7 @@ describe('packages/game-core registry and profile defaults', () => {
       sudoku: {
         flagDuplicateConflicts: true,
         flagWrongValues: false,
+        highlightMatchingNotes: true,
       },
     });
 

@@ -140,7 +140,11 @@ describe('packages/game-core pure sync merge helpers', () => {
       sfxVolume: 0.25,
       musicEnabled: true,
       musicVolume: 0.9,
-      sudoku: { flagDuplicateConflicts: true, flagWrongValues: false },
+      sudoku: {
+        flagDuplicateConflicts: true,
+        flagWrongValues: false,
+        highlightMatchingNotes: true,
+      },
     };
 
     const syncedPayload = extractSyncedPreferences(localSettings, '2026-11-27T12:00:00.000Z');
@@ -151,7 +155,13 @@ describe('packages/game-core pure sync merge helpers', () => {
     const olderResult = mergePreferencesLWW(localSettings, '2026-11-27T12:05:00.000Z', {
       theme: 'warm-hearthside',
       mode: 'dark',
-      gameplay: { sudoku: { flagDuplicateConflicts: false, flagWrongValues: true } },
+      gameplay: {
+        sudoku: {
+          flagDuplicateConflicts: false,
+          flagWrongValues: true,
+          highlightMatchingNotes: false,
+        },
+      },
       updatedAt: '2026-11-27T12:04:00.000Z',
     });
     expect(olderResult.appliedRemote).toBe(false);
@@ -161,7 +171,13 @@ describe('packages/game-core pure sync merge helpers', () => {
     const newerResult = mergePreferencesLWW(localSettings, '2026-11-27T12:05:00.000Z', {
       theme: 'warm-hearthside',
       mode: 'dark',
-      gameplay: { sudoku: { flagDuplicateConflicts: false, flagWrongValues: true } },
+      gameplay: {
+        sudoku: {
+          flagDuplicateConflicts: false,
+          flagWrongValues: true,
+          highlightMatchingNotes: false,
+        },
+      },
       updatedAt: '2026-11-27T12:06:00.000Z',
     });
     expect(newerResult.appliedRemote).toBe(true);
@@ -172,7 +188,11 @@ describe('packages/game-core pure sync merge helpers', () => {
       sfxVolume: 0.25,
       musicEnabled: true,
       musicVolume: 0.9,
-      sudoku: { flagDuplicateConflicts: false, flagWrongValues: true },
+      sudoku: {
+        flagDuplicateConflicts: false,
+        flagWrongValues: true,
+        highlightMatchingNotes: false,
+      },
     });
   });
 });

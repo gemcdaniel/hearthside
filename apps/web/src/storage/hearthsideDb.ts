@@ -303,8 +303,21 @@ function isProfileSettings(value: unknown): value is ProfileSettings {
     typeof value.musicEnabled === 'boolean' &&
     isUnitVolume(value.musicVolume) &&
     typeof value.sudoku.flagDuplicateConflicts === 'boolean' &&
-    typeof value.sudoku.flagWrongValues === 'boolean'
+    typeof value.sudoku.flagWrongValues === 'boolean' &&
+    (value.sudoku.highlightMatchingNotes === undefined ||
+      typeof value.sudoku.highlightMatchingNotes === 'boolean')
   );
+}
+
+function normalizeProfileSettings(settings: ProfileSettings): ProfileSettings {
+  return {
+    ...settings,
+    sudoku: {
+      flagDuplicateConflicts: settings.sudoku.flagDuplicateConflicts,
+      flagWrongValues: settings.sudoku.flagWrongValues,
+      highlightMatchingNotes: settings.sudoku.highlightMatchingNotes ?? true,
+    },
+  };
 }
 
 function isStoredProfileSettingsRecord(value: unknown): value is StoredProfileSettingsRecord {
@@ -504,7 +517,7 @@ async function readProfileSettingsFromDb(profileId: string): Promise<ProfileSett
       'Failed to read profile settings.',
     );
     if (isStoredProfileSettingsRecord(raw)) {
-      return raw.settings;
+      return normalizeProfileSettings(raw.settings);
     }
     return createDefaultProfileSettings(getSystemThemeMode());
   });
@@ -531,7 +544,8 @@ function haveSyncedPreferencesChanged(
     prev.theme !== next.theme ||
     prev.mode !== next.mode ||
     prev.sudoku.flagDuplicateConflicts !== next.sudoku.flagDuplicateConflicts ||
-    prev.sudoku.flagWrongValues !== next.sudoku.flagWrongValues
+    prev.sudoku.flagWrongValues !== next.sudoku.flagWrongValues ||
+    prev.sudoku.highlightMatchingNotes !== next.sudoku.highlightMatchingNotes
   );
 }
 
@@ -1952,7 +1966,10 @@ export function validateImportBundle(raw: unknown): HearthsideExportBundle {
       throw new Error(`Duplicate settings entry for profile "${item.profileId}".`);
     }
     seenSettings.add(item.profileId);
-    validatedSettings.push(item);
+    validatedSettings.push({
+      profileId: item.profileId,
+      settings: normalizeProfileSettings(item.settings),
+    });
   }
 
   const validatedSaves: SaveEnvelope[] = [];

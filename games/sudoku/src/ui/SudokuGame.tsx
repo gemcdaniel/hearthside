@@ -3,9 +3,11 @@ import { useFocusTrap } from '@hearthside/ui';
 import { Suspense, lazy, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { BOARD_SIZE, COL_OF, GRID_SIZE, PEERS, ROW_OF } from '../engine/boardMath';
 import {
+  DEFAULT_EASY_MIN_CLUES,
   computeDailySeed,
   computeOverflowSeed,
   dailyCacheKey,
+  getDailyEasyMinClues,
   getDailySymmetryMode,
   parseSudokuLaunchMode,
 } from '../engine/daily';
@@ -379,7 +381,12 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       for (let attempt = 0; attempt < 10; attempt += 1) {
         const seed = computeOverflowSeed(difficulty, overflowCountRef.current);
         overflowCountRef.current += 1;
-        const generated = await wasmRef.current.generatePuzzle(seed, difficulty, 'mixed');
+        const generated = await wasmRef.current.generatePuzzle(
+          seed,
+          difficulty,
+          'mixed',
+          DEFAULT_EASY_MIN_CLUES,
+        );
         if (!excludeIds.has(generated.id)) {
           return generated;
         }
@@ -453,6 +460,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
               seed,
               difficulty,
               getDailySymmetryMode(dailyDate),
+              getDailyEasyMinClues(dailyDate),
             );
             if (!active) {
               return;
@@ -961,16 +969,23 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       return;
     }
 
-    const snapshot = current;
+    const snapshotPuzzleId = current.puzzle.id;
+    const snapshotSolution = current.puzzle.solution;
+    const snapshotBoardDigits = boardToDigitsString(current.cells);
     const reqId = ++hintRequestSeqRef.current;
     setActiveHint({ kind: 'loading' });
 
     try {
-      const response = await wasmRef.current.nextHint(
-        boardToDigitsString(snapshot.cells),
-        snapshot.puzzle.solution,
-      );
-      if (reqId !== hintRequestSeqRef.current || stateRef.current !== snapshot) {
+      const response = await wasmRef.current.nextHint(snapshotBoardDigits, snapshotSolution);
+      const latest = stateRef.current;
+      if (reqId !== hintRequestSeqRef.current) {
+        return;
+      }
+      if (
+        latest.puzzle.id !== snapshotPuzzleId ||
+        boardToDigitsString(latest.cells) !== snapshotBoardDigits
+      ) {
+        setActiveHint((prev) => (prev.kind === 'loading' ? { kind: 'idle' } : prev));
         return;
       }
 
@@ -981,8 +996,8 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
         servicesRef.current.audio.playSfx('hint');
         const msg = formatHintTierMessage(nextHint.step, nextHint.tier);
         setAnnouncement(`${msg.headline}. ${msg.detail}`);
-        const recorded = reduceSudoku(snapshot, sudokuActions.recordHintViewed());
-        if (recorded !== snapshot) {
+        const recorded = reduceSudoku(latest, sudokuActions.recordHintViewed());
+        if (recorded !== latest) {
           applyAndSave(recorded);
         }
       } else if (nextHint.kind === 'issue') {
@@ -1399,6 +1414,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
             state={state}
             flagDuplicateConflicts={services.settings.sudoku.flagDuplicateConflicts}
             flagWrongValues={services.settings.sudoku.flagWrongValues}
+            highlightMatchingNotes={services.settings.sudoku.highlightMatchingNotes}
             activeHint={activeHint}
             popCells={popEffect?.cells}
             popSeq={popEffect?.seq}

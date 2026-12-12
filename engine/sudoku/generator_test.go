@@ -149,6 +149,45 @@ func TestSymmetryGenerationModes(t *testing.T) {
 	if _, err := GenerateWithOptions(1, DifficultyEasy, GenerateOptions{Symmetry: SymmetryMode("diagonal")}); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for invalid symmetry mode, got %v", err)
 	}
+
+	// Gentler Easy options enforce EasyMinClues floor and opening NakedSingle across rotational and asymmetric modes.
+	for _, sym := range []SymmetryMode{SymmetryRotational, SymmetryAsymmetric} {
+		for _, seed := range []uint64{1, 2, 11} {
+			gentle, err := GenerateWithOptions(seed, DifficultyEasy, GenerateOptions{
+				Symmetry:     sym,
+				EasyMinClues: DefaultEasyMinClues,
+			})
+			if err != nil {
+				t.Fatalf("gentle Easy GenerateWithOptions(sym=%s, seed=%d) failed: %v", sym, seed, err)
+			}
+			cluesCount := 0
+			for i := range len(gentle.Clues) {
+				if gentle.Clues[i] >= '1' && gentle.Clues[i] <= '9' {
+					cluesCount++
+				}
+			}
+			if cluesCount < DefaultEasyMinClues {
+				t.Fatalf("gentle Easy clues = %d, want >= %d", cluesCount, DefaultEasyMinClues)
+			}
+			board, parseErr := ParseBoardString(gentle.Clues)
+			if parseErr != nil {
+				t.Fatalf("ParseBoardString failed: %v", parseErr)
+			}
+			gradeRes, gradeErr := Grade(&board)
+			if gradeErr != nil || gradeRes.Difficulty != DifficultyEasy {
+				t.Fatalf("gentle Easy Grade = (%v, %v), want Easy", gradeRes.Difficulty, gradeErr)
+			}
+			if len(gradeRes.Steps) == 0 || gradeRes.Steps[0].Technique != TechniqueNakedSingle {
+				t.Fatalf("expected opening NakedSingle for gentle Easy, got steps=%v", gradeRes.Steps)
+			}
+		}
+	}
+
+	for _, badMin := range []int{-1, 10, 27, 46} {
+		if _, err := GenerateWithOptions(1, DifficultyEasy, GenerateOptions{EasyMinClues: badMin}); !errors.Is(err, ErrInvalidInput) {
+			t.Fatalf("expected ErrInvalidInput for EasyMinClues=%d, got %v", badMin, err)
+		}
+	}
 }
 
 func TestIsSymmetric(t *testing.T) {
