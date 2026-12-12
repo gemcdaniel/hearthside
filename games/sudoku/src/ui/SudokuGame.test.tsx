@@ -5,7 +5,9 @@ import {
   type CompletedPuzzleRecord,
   type GameStatsRecord,
   type GameStorageService,
+  type HeadToHeadMatchService,
   type Profile,
+  type RoomSnapshot,
   type SaveEnvelope,
   type ShellServices,
 } from '@hearthside/game-core';
@@ -685,5 +687,122 @@ describe('SudokuGame UI', () => {
     expect(
       await within(victory2).findByText('Saved — will post to leaderboard when online'),
     ).toBeInTheDocument();
+  });
+
+  it('supports Head-to-Head countdown curtain, disabled hints, progress updates, local h2h save, and auto-submit', async () => {
+    const basePuzzle = getStarterPuzzle('easy', 0);
+    // Construct a nearly complete puzzle with 2 empty cells so we can place digits and trigger auto-submit.
+    const almostSolvedChars = basePuzzle.solution.split('');
+    almostSolvedChars[0] = '0';
+    almostSolvedChars[1] = '0';
+    const expectedDigit0 = basePuzzle.solution[0]!;
+    const expectedDigit1 = basePuzzle.solution[1]!;
+
+    const makeH2HRoom = (state: RoomSnapshot['state']): RoomSnapshot => ({
+      code: 'K7M4P2',
+      state,
+      hostProfileId: 'rp-1',
+      difficulty: 'easy',
+      hintsAllowed: false,
+      maxPlayers: 4,
+      minPlayers: 2,
+      matchNumber: 1,
+      createdAt: '2026-12-12T15:00:00.000000Z',
+      startAt: new Date(Date.now() + 2500).toISOString(),
+      serverTime: new Date().toISOString(),
+      puzzle: {
+        puzzleId: 'h2h-puzzle-1',
+        difficulty: 'easy',
+        clues: almostSolvedChars.join(''),
+        hintsAllowed: false,
+      },
+      players: [
+        {
+          profileId: 'rp-1',
+          nickname: 'Cozy Fox',
+          avatarId: 'fox',
+          accentColor: 'terracotta',
+          isChild: false,
+          isHost: true,
+          connected: true,
+          ready: true,
+          progress: 0,
+          status: 'active',
+        },
+        {
+          profileId: 'rp-2',
+          nickname: 'Sunny Otter',
+          avatarId: 'otter',
+          accentColor: 'sage',
+          isChild: true,
+          isHost: false,
+          connected: true,
+          ready: true,
+          progress: 12,
+          status: 'active',
+        },
+      ],
+    });
+
+    const storage = createMemoryStorage();
+    const reportProgress = vi.fn();
+    const submitSolution = vi.fn();
+    const leaveMatch = vi.fn();
+
+    const makeService = (room: RoomSnapshot): HeadToHeadMatchService => ({
+      roomCode: 'K7M4P2',
+      localRemoteProfileId: 'rp-1',
+      room,
+      connectionStatus: 'connected',
+      lastError: null,
+      reportProgress,
+      submitSolution,
+      requestRematch: vi.fn(),
+      leaveMatch,
+    });
+
+    const baseServices = createTestServices({ storage });
+    const { rerender } = render(
+      <SudokuGame
+        services={{ ...baseServices, headToHead: makeService(makeH2HRoom('countdown')) }}
+      />,
+    );
+
+    // During countdown, board digits are masked behind countdown overlay and Hint is disabled per hintsAllowed=false.
+    expect(await screen.findByTestId('h2h-countdown-overlay')).toBeInTheDocument();
+    const grid = screen.getByRole('grid', { name: '9 by 9 Sudoku board' });
+    expect(within(grid).getAllByRole('gridcell')[2]).toHaveTextContent('');
+    const disabledHintBtn = screen.getByRole('button', { name: 'Hints disabled for this race' });
+    expect(disabledHintBtn).toBeDisabled();
+
+    // Transition to playing -> countdown lifts, puzzle clues appear, and H2H local slot saves without touching solo stats.
+    rerender(
+      <SudokuGame
+        services={{ ...baseServices, headToHead: makeService(makeH2HRoom('playing')) }}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.queryByTestId('h2h-countdown-overlay')).not.toBeInTheDocument();
+    });
+    expect(within(grid).getAllByRole('gridcell')[2]).toHaveTextContent(basePuzzle.solution[2]!);
+    expect(reportProgress).toHaveBeenCalledWith(79);
+
+    // Place cell 0 -> progress updates to 80 and h2h:K7M4P2 save is written.
+    fireEvent.pointerDown(within(grid).getAllByRole('gridcell')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`Enter ${expectedDigit0},`) }));
+    expect(reportProgress).toHaveBeenCalledWith(80);
+    await waitFor(async () => {
+      const saved = await storage.loadSave('h2h:K7M4P2');
+      expect(saved).not.toBeNull();
+    });
+
+    // Place final cell 1 -> auto-submits 81-char solutionGrid cleanly.
+    fireEvent.pointerDown(within(grid).getAllByRole('gridcell')[1]!);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`Enter ${expectedDigit1},`) }));
+    expect(submitSolution).toHaveBeenCalledWith(basePuzzle.solution);
+
+    // Leave button exits H2H cleanly.
+    fireEvent.click(screen.getByRole('button', { name: 'Leave Room' }));
+    expect(leaveMatch).toHaveBeenCalledTimes(1);
   });
 });

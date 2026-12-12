@@ -1,6 +1,7 @@
 import type {
   AudioService,
   CloudSyncService,
+  HeadToHeadMatchService,
   LeaderboardService,
   Profile,
   ProfileSettings,
@@ -9,6 +10,8 @@ import { useMemo } from 'react';
 import { shellGameRegistry } from '../games/shellRegistry';
 import { createGameStorageService } from '../storage/hearthsideDb';
 import { createShellPuzzleSync } from '../sync/puzzleSync';
+import { H2HOpponentStrip } from './H2HOpponentStrip';
+import { H2HPodiumModal } from './H2HPodiumModal';
 
 interface GameHostProps {
   readonly gameId: string;
@@ -20,6 +23,7 @@ interface GameHostProps {
   readonly reloadKey?: number;
   readonly syncService?: CloudSyncService;
   readonly leaderboardService?: LeaderboardService;
+  readonly headToHeadService?: HeadToHeadMatchService;
   readonly onExitToLibrary: () => void;
 }
 
@@ -33,6 +37,7 @@ export function GameHost({
   reloadKey = 0,
   syncService,
   leaderboardService,
+  headToHeadService,
   onExitToLibrary,
 }: GameHostProps) {
   const entry = shellGameRegistry.get(gameId);
@@ -63,16 +68,51 @@ export function GameHost({
     puzzleSync,
     ...(syncService ? { sync: syncService } : {}),
     ...(leaderboardService ? { leaderboards: leaderboardService } : {}),
+    ...(headToHeadService ? { headToHead: headToHeadService } : {}),
     onExitToLibrary,
   };
 
+  const h2hRoom = headToHeadService?.room;
+  const h2hLocalPlayer = h2hRoom?.players.find(
+    (p) => p.profileId === headToHeadService?.localRemoteProfileId,
+  );
+  const podiumOpen = Boolean(
+    headToHeadService &&
+    h2hRoom &&
+    (h2hRoom.state === 'finished' || h2hLocalPlayer?.status === 'finished'),
+  );
+
   return (
-    <section className="hs-game-host" aria-label={entry.metadata.name}>
+    <section
+      className="hs-game-host"
+      aria-label={entry.metadata.name}
+      data-h2h={headToHeadService ? 'true' : 'false'}
+    >
+      {headToHeadService && h2hRoom ? (
+        <H2HOpponentStrip
+          room={h2hRoom}
+          localRemoteProfileId={headToHeadService.localRemoteProfileId}
+          connectionStatus={headToHeadService.connectionStatus}
+          lastError={headToHeadService.lastError}
+        />
+      ) : null}
+
       <GameComponent
-        key={`${activeProfile.id}:${gameId}:${initialMode ?? ''}:${reloadKey}`}
+        key={`${activeProfile.id}:${gameId}:${initialMode ?? ''}:${headToHeadService?.roomCode ?? ''}:${reloadKey}`}
         services={services}
         initialMode={initialMode}
       />
+
+      {headToHeadService && h2hRoom ? (
+        <H2HPodiumModal
+          open={podiumOpen}
+          room={h2hRoom}
+          localRemoteProfileId={headToHeadService.localRemoteProfileId}
+          connectionStatus={headToHeadService.connectionStatus}
+          onRematch={headToHeadService.requestRematch}
+          onLeaveToPlay={headToHeadService.leaveMatch}
+        />
+      ) : null}
     </section>
   );
 }

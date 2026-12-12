@@ -339,8 +339,8 @@ Desktop installers (Tauri) and an Android package (Capacitor) as thin wrappers o
 ### Phase 9: Real-time Sudoku play (Head-to-Head Races)
 
 1. Run 1 (Completed): Go WebSocket room manager (`services/api/internal/rooms`), authoritative head-to-head match lifecycle (`lobby -> countdown -> playing -> finished`), 6-character private room codes, spoiler-free progress broadcasts, cell-for-cell solution validation, 60-second reconnect grace window, HTTP/WS endpoints, ADRs D48–D52, and `-race` integration tests.
-2. Run 2 (Next): Frontend race client & Live Race UI (`Lobby`, 3-second synchronized countdown, live spoiler-free opponent progress strip, podium standings & rematch flow, and seamless reconnect UI).
-3. Run 3: Multi-device Playwright E2E race tests (2–4 players, reconnect within grace window, tampered solution rejection), WCAG 2.1 AA audit across all 4 theme×mode variants, and Phase 9 sign-off.
+2. Run 2 (Completed): Frontend WebSocket race client (`RoomClient` with 60s exponential-backoff reconnect) & Live Head-to-Head UI (Play Host/Join entry & `/?room=` deep links, H2H Lobby, synchronized 3-2-1 countdown, spoiler-free Opponent Strip inside `100dvh` play, `h2h:` IndexedDB match persistence, and Match Podium modal with Rematch).
+3. Run 3 (Next): Multi-device Playwright E2E race tests (2–4 players, reconnect within grace window, tampered solution rejection), WCAG 2.1 AA audit across all 4 theme×mode variants, and Phase 9 sign-off.
 
 Exit: 2–4 family members on different devices can race head-to-head on the same puzzle, view spoiler-free live progress and official podium rankings, rematch cleanly, and survive dropped connections within the 60s grace window.
 
@@ -697,10 +697,10 @@ Done when: deployment checklist, security/PII audits, backup drill, load test, a
 
 Done when: all Go `vet`, `-race` room/WebSocket unit & integration tests, `golangci-lint`, and `GOOS=js GOARCH=wasm` build checks pass cleanly.
 
-### 20.2 Run 2: Frontend WebSocket race client and Live Race UI
+### 20.2 Run 2: Frontend WebSocket race client and Live Race UI (Completed)
 
-1. Build typed `packages/game-core` / `apps/web` WebSocket race client handling room creation, code entry, automatic reconnect backoff inside the 60s grace window, and throttled spoiler-free progress updates.
-2. Build **Play Together / Head-to-Head Race** views (Room Create/Join card, Lobby with ready status & host rules, synchronized 3s countdown, active board with spoiler-free opponent progress strip & `hintsAllowed` enforcement, Podium & Rematch controls) styled strictly with `packages/ui` tokens while preserving `100dvh` zero-scroll play.
+1. Added `packages/game-core/src/room.ts` (`RoomSnapshot`, `RoomPlayerSnapshot`, `HeadToHeadMatchService`, unambiguous `normalizeRoomCode` / `formatRoomCodeDisplay`), REST helpers (`createRoom`, `getRoom`), and `RoomClient` (`apps/web/src/rooms/roomClient.ts`) with throttled progress reporting and automatic 60-second exponential-backoff reconnect recovery (D52).
+2. Added the **Head-to-Head Race** entry card + `/?room=<CODE>` deep linking (`PlayView`, `App`), `H2HLobbyView`, spoiler-free `H2HOpponentStrip`, `H2HPodiumModal` with host **Rematch**, and full solutionless H2H support in `games/sudoku` (3-2-1 countdown curtain, server-synced timer, `hintsAllowed` enforcement, local `h2h:` IndexedDB recovery saves isolated from solo sync, and auto-submit on solved grid) styled strictly with `packages/ui` tokens.
 
 Done when: two browser tabs/devices can host, join by code, race, see live spoiler-free opponent progress, finish with official podium rankings, and rematch cleanly.
 
@@ -712,9 +712,9 @@ Done when: two browser tabs/devices can host, join by code, race, see live spoil
 ### 20.4 Phase 9 exit checklist (In progress)
 
 - [x] Run 1: ADRs D48–D52, pure-Go WebSocket room manager (`services/api/internal/rooms`), authoritative finish validation, 60s reconnect grace window, HTTP/WS endpoints, and `-race` tests complete.
-- [ ] Run 2: Frontend WebSocket race client, Lobby/Countdown/Progress/Podium UI, and Vitest component tests complete.
+- [x] Run 2: Frontend WebSocket race client, Lobby/Countdown/Progress/Podium UI, and Vitest component tests complete.
 - [ ] Run 3: Multi-device Playwright E2E race suite, WCAG 2.1 AA audit, and Phase 9 exit sign-off complete.
 
 ## 21. Next step
 
-**Phase 9, Run 1 complete.** Proceed next to **Phase 9, Run 2** (Frontend WebSocket race client and Head-to-Head Live Race UI across `packages/game-core`, `games/sudoku`, `packages/ui`, and `apps/web`).
+**Phase 9, Run 2 complete.** Proceed next to **Phase 9, Run 3** (Multi-device Playwright E2E race suite, WCAG 2.1 AA audit across all 4 theme×mode variants, and Phase 9 exit sign-off).

@@ -62,6 +62,24 @@ export {
   type ThemeId,
 } from './profile';
 export { GameRegistry, createGameRegistry } from './registry';
+export {
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  formatRoomCodeDisplay,
+  normalizeRoomCode,
+  type HeadToHeadMatchService,
+  type RoomClientMessage,
+  type RoomConnectionStatus,
+  type RoomDifficulty,
+  type RoomErrorPayload,
+  type RoomPlayerSnapshot,
+  type RoomPlayerStatus,
+  type RoomPuzzleSnapshot,
+  type RoomServerMessage,
+  type RoomSnapshot,
+  type RoomState,
+  type RoomSummary,
+} from './room';
 export type {
   BaseGameStats,
   CachedPuzzleEntry,

@@ -8,6 +8,8 @@ import type {
   LeaderboardSubmissionResult,
   PuzzleLeaderboardResponse,
   PuzzleRecordLogEntry,
+  RoomSnapshot,
+  RoomSummary,
   SyncedProfilePreferences,
 } from '@hearthside/game-core';
 import type {
@@ -15,6 +17,7 @@ import type {
   AuthSessionPayload,
   BankPageResponse,
   CreateInviteResponse,
+  CreateRoomRequest,
   DailyAllResponse,
   DailySingleResponse,
   InviteMode,
@@ -27,6 +30,8 @@ import type {
   RemoteHouseholdProfile,
   RemoteInvite,
   RemotePuzzleRecord,
+  RoomEnvelopeResponse,
+  RoomSummaryResponse,
   SavePushResolution,
   SubmitLeaderboardResultOutcome,
   SyncApiClient,
@@ -648,6 +653,35 @@ export function getHouseholdDailySummary(date?: string): Promise<ApiResult<House
       ? `/api/v1/leaderboards/household/daily-summary?${qs}`
       : '/api/v1/leaderboards/household/daily-summary',
   );
+}
+
+export async function createRoom(input: CreateRoomRequest): Promise<ApiResult<RoomSnapshot>> {
+  const res = await requestJson<RoomEnvelopeResponse>('/api/v1/rooms', {
+    method: 'POST',
+    body: {
+      profileId: input.profileId,
+      difficulty: input.difficulty,
+      hintsAllowed: input.hintsAllowed,
+    },
+  });
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.room };
+}
+
+export async function getRoom(code: string, profileId?: string): Promise<ApiResult<RoomSummary>> {
+  const params = new URLSearchParams();
+  if (profileId) {
+    params.set('profileId', profileId);
+  }
+  const qs = params.toString();
+  const basePath = `/api/v1/rooms/${encodeURIComponent(code.trim().toUpperCase())}`;
+  const res = await requestJson<RoomSummaryResponse>(qs ? `${basePath}?${qs}` : basePath);
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.room };
 }
 
 export const defaultSyncApiClient: SyncApiClient = {

@@ -1,12 +1,17 @@
 import {
   APP_DISPLAY_NAME,
   createDefaultProfileSettings,
+  formatRoomCodeDisplay,
+  normalizeRoomCode,
   type AvatarId,
   type GamePlayerSummary,
+  type HeadToHeadMatchService,
   type LeaderboardOpenTarget,
   type Profile,
   type ProfileAccentId,
   type ProfileSettings,
+  type RoomDifficulty,
+  type RoomSnapshot,
   type SaveEnvelope,
   type SaveSlotSummary,
   type SaveSyncConflict,
@@ -15,8 +20,10 @@ import {
 import { applyThemeToDocument, type ThemeMode } from '@hearthside/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  createRoom,
   getAuthProviders,
   getMe,
+  getRoom,
   hasSessionHint,
   isNavigatorOnline,
   listHouseholdProfiles,
@@ -27,6 +34,7 @@ import { attachAudioUnlockListeners, audioService } from './audio/audioService';
 import type { AccountBackendState } from './components/AccountHouseholdSection';
 import { FamilyView } from './components/FamilyView';
 import { GameHost } from './components/GameHost';
+import { H2HLobbyView } from './components/H2HLobbyView';
 import { LeaderboardsView } from './components/LeaderboardsView';
 import { PlayView, type RecentSaveCardInfo, type SavedSlotsByGame } from './components/PlayView';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
@@ -46,6 +54,7 @@ import {
   deleteProfile,
   ensureInitialized,
   getProfileSettings,
+  isDeviceLocalSlot,
   linkLocalProfileToHousehold,
   listSavesForProfileGame,
   listSyncConflicts,
@@ -58,6 +67,7 @@ import {
   updateProfile,
 } from './storage/hearthsideDb';
 import { loadInitialThemePreference, saveThemePreference } from './storage/themeStorage';
+import { RoomClient, type RoomClientState } from './rooms/roomClient';
 import { prefetchDailyAndBank } from './sync/puzzleSync';
 import { SyncManager } from './sync/syncManager';
 
@@ -143,6 +153,11 @@ export function App() {
   }));
   const [leaderboardRefreshVersion, setLeaderboardRefreshVersion] = useState(0);
   const [pendingInviteToken, setPendingInviteToken] = useState<string | null>(null);
+  const [pendingRoomCode, setPendingRoomCode] = useState<string | null>(null);
+  const [pendingRoomError, setPendingRoomError] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(() => isNavigatorOnline());
+  const [roomClientState, setRoomClientState] = useState<RoomClientState | null>(null);
+  const roomClientRef = useRef<RoomClient | null>(null);
   const [session, setSession] = useState<AuthSessionPayload | null>(null);
   const [providers, setProviders] = useState<AuthProvidersInfo | null>(null);
   const [backendState, setBackendState] = useState<AccountBackendState>('loading');
@@ -184,7 +199,9 @@ export function App() {
   const activeGameName =
     activeLaunch !== null
       ? (shellGameRegistry.get(activeLaunch.gameId)?.metadata.name ?? null)
-      : null;
+      : roomClientState?.room && roomClientState.room.state !== 'lobby'
+        ? (shellGameRegistry.get('sudoku')?.metadata.name ?? 'Sudoku')
+        : null;
 
   const refreshProfileProgress = useCallback(
     async (profileId: string) => {
@@ -212,6 +229,9 @@ export function App() {
             rawStats = statsRecord?.stats ?? null;
 
             for (const save of saves) {
+              if (isDeviceLocalSlot(save.slot)) {
+                continue;
+              }
               const summary = save.summary ?? {};
               gameSlotMap[save.slot] = summary;
 
@@ -349,6 +369,11 @@ export function App() {
       },
       onUnauthorized: () => {
         setSession(null);
+        if (roomClientRef.current) {
+          roomClientRef.current.dispose();
+          roomClientRef.current = null;
+          setRoomClientState(null);
+        }
       },
     });
   }
@@ -512,15 +537,52 @@ export function App() {
     if (typeof window === 'undefined') {
       return;
     }
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
     const url = new URL(window.location.href);
+    let urlChanged = false;
     const invite = url.searchParams.get('invite')?.trim();
     if (invite) {
       url.searchParams.delete('invite');
-      const cleaned = `${url.pathname}${url.searchParams.toString() ? `?${url.searchParams.toString()}` : ''}${url.hash}`;
-      window.history.replaceState({}, '', cleaned);
+      urlChanged = true;
       setPendingInviteToken(invite);
       setActiveTab('settings');
     }
+    const roomParam = url.searchParams.get('room');
+    if (roomParam !== null) {
+      url.searchParams.delete('room');
+      urlChanged = true;
+      const normalized = normalizeRoomCode(roomParam);
+      if (normalized) {
+        setPendingRoomCode(normalized);
+        setPendingRoomError(null);
+      } else {
+        setPendingRoomError('The room invite link had an invalid 6-character code.');
+      }
+    }
+    if (urlChanged) {
+      const cleaned = `${url.pathname}${url.searchParams.toString() ? `?${url.searchParams.toString()}` : ''}${url.hash}`;
+      window.history.replaceState({}, '', cleaned);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      roomClientRef.current?.dispose();
+      roomClientRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -626,6 +688,12 @@ export function App() {
     const target = profiles.find((p) => p.id === profileId);
     if (!target) {
       return;
+    }
+    if (target.id !== activeProfileIdRef.current && roomClientRef.current) {
+      roomClientRef.current.leave();
+      roomClientRef.current.dispose();
+      roomClientRef.current = null;
+      setRoomClientState(null);
     }
     audioService.playSfx('tap');
     const nextSettings = await getProfileSettings(target.id);
@@ -867,6 +935,163 @@ export function App() {
     await refreshCachedCounts();
   }
 
+  const startRoomClient = useCallback(
+    (code: string, remoteProfileId: string, initialRoom?: RoomSnapshot) => {
+      roomClientRef.current?.dispose();
+      const client = new RoomClient({
+        code,
+        profileId: remoteProfileId,
+        ...(initialRoom ? { initialRoom } : {}),
+      });
+      roomClientRef.current = client;
+      client.subscribe((nextState) => {
+        if (roomClientRef.current === client) {
+          setRoomClientState(nextState);
+        }
+      });
+      client.connect();
+    },
+    [],
+  );
+
+  const handleLeaveRoom = useCallback(() => {
+    const client = roomClientRef.current;
+    roomClientRef.current = null;
+    if (client) {
+      client.leave();
+      client.dispose();
+    }
+    setRoomClientState(null);
+    setActiveTab('play');
+  }, []);
+
+  const handleCreateRoom = useCallback(
+    async (difficulty: RoomDifficulty, hintsAllowed: boolean): Promise<string | null> => {
+      const remoteProfileId = activeProfile.remoteProfileId;
+      if (!sessionRef.current || !remoteProfileId) {
+        return 'Sign in and link a household profile before hosting a race.';
+      }
+      if (!isNavigatorOnline()) {
+        return 'You appear offline. Reconnect to host a Head-to-Head race.';
+      }
+      const res = await createRoom({
+        profileId: remoteProfileId,
+        difficulty,
+        hintsAllowed,
+      });
+      if (res.status === 'unauthorized') {
+        return 'Session expired. Please sign in again.';
+      }
+      if (res.status === 'offline' || res.status === 'unavailable') {
+        return 'Unable to reach the Hearthside server right now.';
+      }
+      if (res.status === 'error') {
+        return res.message;
+      }
+      setActiveLaunch(null);
+      setPendingCloudUpdate(null);
+      setPendingRoomError(null);
+      startRoomClient(res.data.code, remoteProfileId, res.data);
+      return null;
+    },
+    [activeProfile.remoteProfileId, startRoomClient],
+  );
+
+  const handleJoinRoom = useCallback(
+    async (rawCode: string): Promise<string | null> => {
+      const code = normalizeRoomCode(rawCode);
+      if (!code) {
+        return 'Enter a valid 6-character room code (for example K7M-4P2).';
+      }
+      const remoteProfileId = activeProfile.remoteProfileId;
+      if (!sessionRef.current || !remoteProfileId) {
+        return 'Sign in and link a household profile before joining a race.';
+      }
+      if (!isNavigatorOnline()) {
+        return 'You appear offline. Reconnect to join a Head-to-Head race.';
+      }
+      const summaryRes = await getRoom(code, remoteProfileId);
+      if (summaryRes.status === 'unauthorized') {
+        return 'Session expired. Please sign in again.';
+      }
+      if (summaryRes.status === 'offline' || summaryRes.status === 'unavailable') {
+        return 'Unable to reach the Hearthside server right now.';
+      }
+      if (summaryRes.status === 'error') {
+        if (summaryRes.httpStatus === 404) {
+          return 'No active race room matches that code.';
+        }
+        return summaryRes.message;
+      }
+      if (!summaryRes.data.joinable) {
+        return summaryRes.data.state === 'lobby'
+          ? 'This room already has 4 players.'
+          : 'This race has already started.';
+      }
+      setActiveLaunch(null);
+      setPendingCloudUpdate(null);
+      setPendingRoomError(null);
+      startRoomClient(summaryRes.data.code, remoteProfileId);
+      return null;
+    },
+    [activeProfile.remoteProfileId, startRoomClient],
+  );
+
+  // Auto-handle pending /?room=<CODE> deep link once signed in, linked, and online.
+  useEffect(() => {
+    if (!pendingRoomCode || !storageReady || needsOnboarding || !isOnline) {
+      return;
+    }
+    if (!session) {
+      if (backendState === 'ready' && !hasSessionHint()) {
+        setActiveTab('settings');
+      }
+      return;
+    }
+    if (!activeProfile.remoteProfileId) {
+      setActiveTab('family');
+      return;
+    }
+    const targetCode = pendingRoomCode;
+    setPendingRoomCode(null);
+    void handleJoinRoom(targetCode).then((errMsg) => {
+      if (errMsg) {
+        setPendingRoomError(errMsg);
+        setActiveTab('play');
+      }
+    });
+  }, [
+    pendingRoomCode,
+    storageReady,
+    needsOnboarding,
+    isOnline,
+    session,
+    backendState,
+    activeProfile.remoteProfileId,
+    handleJoinRoom,
+  ]);
+
+  const activeHeadToHeadService = useMemo<HeadToHeadMatchService | undefined>(() => {
+    if (!roomClientState?.room || roomClientState.room.state === 'lobby') {
+      return undefined;
+    }
+    const client = roomClientRef.current;
+    if (!client) {
+      return undefined;
+    }
+    return {
+      roomCode: roomClientState.roomCode,
+      localRemoteProfileId: roomClientState.profileId,
+      room: roomClientState.room,
+      connectionStatus: roomClientState.connectionStatus,
+      lastError: roomClientState.lastError,
+      reportProgress: (filledCount) => client.sendProgress(filledCount),
+      submitSolution: (solutionGrid) => client.submitSolution(solutionGrid),
+      requestRematch: () => client.requestRematch(),
+      leaveMatch: handleLeaveRoom,
+    };
+  }, [roomClientState, handleLeaveRoom]);
+
   const activeGameSyncService = useMemo(
     () =>
       activeLaunch
@@ -990,8 +1215,11 @@ export function App() {
     [todayDateYYYYMMDD],
   );
 
+  const isInGameView = activeLaunch !== null || activeHeadToHeadService !== undefined;
+  const isInRoomView = roomClientState !== null;
+
   const shellContent = (
-    <div className="hs-shell" data-view={activeLaunch ? 'game' : 'shell'}>
+    <div className="hs-shell" data-view={isInGameView ? 'game' : 'shell'}>
       <ShellHeader
         activeProfile={activeProfile}
         activeGameName={activeGameName}
@@ -1009,8 +1237,12 @@ export function App() {
         }}
         onNavigateHome={() => {
           audioService.playSfx('tap');
-          if (activeLaunch !== null) {
+          if (activeHeadToHeadService) {
+            handleLeaveRoom();
+          } else if (activeLaunch !== null) {
             handleExitToLibrary();
+          } else if (isInRoomView) {
+            handleLeaveRoom();
           } else {
             setActiveTab('play');
           }
@@ -1019,9 +1251,63 @@ export function App() {
 
       <main
         className="hs-main"
-        aria-label={activeLaunch ? (activeGameName ?? APP_DISPLAY_NAME) : undefined}
+        aria-label={isInGameView ? (activeGameName ?? APP_DISPLAY_NAME) : undefined}
       >
-        {activeLaunch ? (
+        {pendingRoomCode && !isInRoomView ? (
+          <div className="hs-banner-notice" role="status">
+            <p className="hs-card-desc">
+              {session
+                ? `Link ${activeProfile.name} to a household profile to join room ${formatRoomCodeDisplay(pendingRoomCode)}.`
+                : `Sign in to join Head-to-Head room ${formatRoomCodeDisplay(pendingRoomCode)}.`}
+            </p>
+            <button
+              type="button"
+              className="hs-btn hs-btn-secondary"
+              onClick={() => setPendingRoomCode(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
+        {pendingRoomError && !isInRoomView ? (
+          <div className="hs-auth-error" role="alert">
+            <span>{pendingRoomError}</span>
+            <button
+              type="button"
+              className="hs-btn hs-btn-secondary"
+              onClick={() => setPendingRoomError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
+        {activeHeadToHeadService ? (
+          <GameHost
+            gameId="sudoku"
+            activeProfile={activeProfile}
+            settings={settings}
+            audio={audioService}
+            isSignedIn={session !== null}
+            reloadKey={gameReloadNonce}
+            headToHeadService={activeHeadToHeadService}
+            onExitToLibrary={handleLeaveRoom}
+          />
+        ) : roomClientState ? (
+          <H2HLobbyView
+            roomCode={roomClientState.roomCode}
+            room={roomClientState.room}
+            localRemoteProfileId={roomClientState.profileId}
+            connectionStatus={roomClientState.connectionStatus}
+            lastError={roomClientState.lastError}
+            terminalError={roomClientState.terminalError}
+            onSetReady={(ready) => roomClientRef.current?.setReady(ready)}
+            onUpdateSettings={(updates) => roomClientRef.current?.updateSettings(updates)}
+            onStartMatch={() => roomClientRef.current?.startMatch(false)}
+            onLeave={handleLeaveRoom}
+          />
+        ) : activeLaunch ? (
           <GameHost
             gameId={activeLaunch.gameId}
             initialMode={activeLaunch.modeId}
@@ -1042,6 +1328,15 @@ export function App() {
             recentSave={recentSave}
             playerSummaryByGame={playerSummaryByGame}
             todayDateYYYYMMDD={todayDateYYYYMMDD}
+            headToHead={{
+              signedIn: session !== null,
+              linked: Boolean(activeProfile.remoteProfileId),
+              online: isOnline,
+              onCreateRoom: handleCreateRoom,
+              onJoinRoom: handleJoinRoom,
+              onOpenAccountSettings: () => navigateToDestination('settings'),
+              onOpenFamily: () => navigateToDestination('family'),
+            }}
             onLaunchGame={handleLaunchGame}
           />
         ) : activeTab === 'leaderboards' ? (
@@ -1194,7 +1489,7 @@ export function App() {
     );
   }
 
-  if (activeLaunch) {
+  if (isInGameView || isInRoomView) {
     return shellContent;
   }
 

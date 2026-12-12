@@ -56,7 +56,7 @@ function isPuzzleRecord(value: unknown): value is PuzzleRecord {
     typeof value.clues === 'string' &&
     value.clues.length === BOARD_SIZE &&
     typeof value.solution === 'string' &&
-    value.solution.length === BOARD_SIZE
+    (value.solution.length === 0 || value.solution.length === BOARD_SIZE)
   );
 }
 

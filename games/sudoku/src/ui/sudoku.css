@@ -154,6 +154,10 @@
   flex-shrink: 0;
 }
 
+.hs-sudoku-root[data-h2h='true'] .hs-sudoku-frame {
+  --hs-board-size: min(100%, calc(100dvh - 332px), 440px);
+}
+
 .hs-sudoku-stage {
   position: relative;
   width: 100%;
@@ -819,6 +823,10 @@
     --hs-board-size: min(100%, 40rem, calc(100dvh - 300px));
   }
 
+  .hs-sudoku-root[data-h2h='true'] .hs-sudoku-frame {
+    --hs-board-size: min(100%, 40rem, calc(100dvh - 360px));
+  }
+
   .hs-sudoku-tool-btn {
     min-height: 54px;
     font-size: var(--hs-text-xs);
@@ -853,6 +861,10 @@
 
   .hs-sudoku-frame {
     --hs-board-size: min(100%, 40rem, calc(100dvh - 188px));
+  }
+
+  .hs-sudoku-root[data-h2h='true'] .hs-sudoku-frame {
+    --hs-board-size: min(100%, 40rem, calc(100dvh - 248px));
   }
 
   .hs-sudoku-panel-col {
@@ -1341,4 +1353,18 @@
     opacity: 1;
     transform: scale(1);
   }
+}
+
+.hs-h2h-countdown-overlay {
+  background-color: var(--hs-curtain-bg);
+  color: var(--hs-text);
+}
+
+.hs-h2h-countdown-number {
+  font-family: var(--hs-font-digits);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(3rem, 10vw, 4.75rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hs-accent);
 }

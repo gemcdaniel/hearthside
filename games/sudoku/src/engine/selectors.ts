@@ -78,6 +78,9 @@ export function getDuplicateConflicts(cells: readonly SudokuCell[]): number[] {
 }
 
 export function getWrongValueCells(cells: readonly SudokuCell[], solution: string): number[] {
+  if (solution.length !== BOARD_SIZE) {
+    return [];
+  }
   const solDigits = parseBoardDigits(solution, 'solution');
   const wrong: number[] = [];
   for (let i = 0; i < BOARD_SIZE; i += 1) {
@@ -150,13 +153,37 @@ export function getRemainingDigitCounts(cells: readonly SudokuCell[]): Record<nu
 }
 
 export function isPuzzleSolved(cells: readonly SudokuCell[], solution: string): boolean {
-  if (cells.length !== BOARD_SIZE) {
+  if (cells.length !== BOARD_SIZE || solution.length !== BOARD_SIZE) {
     return false;
   }
   const solDigits = parseBoardDigits(solution, 'solution');
   for (let i = 0; i < BOARD_SIZE; i += 1) {
     const val = cells[i]?.value ?? 0;
     if (val === 0 || val !== (solDigits[i] ?? 0)) {
+      return false;
+    }
+  }
+  return getDuplicateConflicts(cells).length === 0;
+}
+
+export function countFilledCells(cells: readonly SudokuCell[]): number {
+  let count = 0;
+  for (let i = 0; i < BOARD_SIZE; i += 1) {
+    const val = cells[i]?.value ?? 0;
+    if (val >= 1 && val <= GRID_SIZE) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function isBoardFilledWithoutConflicts(cells: readonly SudokuCell[]): boolean {
+  if (cells.length !== BOARD_SIZE) {
+    return false;
+  }
+  for (let i = 0; i < BOARD_SIZE; i += 1) {
+    const val = cells[i]?.value ?? 0;
+    if (val < 1 || val > GRID_SIZE) {
       return false;
     }
   }

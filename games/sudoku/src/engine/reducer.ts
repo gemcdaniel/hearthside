@@ -50,7 +50,9 @@ export function createSudokuState(
   options: CreateSudokuStateOptions = {},
 ): SudokuState {
   const clueDigits = parseBoardDigits(puzzle.clues, 'clues');
-  parseBoardDigits(puzzle.solution, 'solution');
+  if (puzzle.solution.length > 0) {
+    parseBoardDigits(puzzle.solution, 'solution');
+  }
 
   const cells: SudokuCell[] = clueDigits.map((value) => ({
     value,

@@ -1,10 +1,12 @@
-import type {
-  GameMetadata,
-  GamePlayerSummary,
-  Profile,
-  SaveSlotSummary,
+import {
+  normalizeRoomCode,
+  type GameMetadata,
+  type GamePlayerSummary,
+  type Profile,
+  type RoomDifficulty,
+  type SaveSlotSummary,
 } from '@hearthside/game-core';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -21,6 +23,19 @@ export interface RecentSaveCardInfo {
   readonly updatedAt: string;
 }
 
+export interface PlayHeadToHeadProps {
+  readonly signedIn: boolean;
+  readonly linked: boolean;
+  readonly online: boolean;
+  readonly onCreateRoom: (
+    difficulty: RoomDifficulty,
+    hintsAllowed: boolean,
+  ) => Promise<string | null>;
+  readonly onJoinRoom: (code: string) => Promise<string | null>;
+  readonly onOpenAccountSettings: () => void;
+  readonly onOpenFamily: () => void;
+}
+
 export interface PlayViewProps {
   readonly games: readonly GameMetadata[];
   readonly activeProfile: Profile;
@@ -28,6 +43,7 @@ export interface PlayViewProps {
   readonly recentSave: RecentSaveCardInfo | null;
   readonly playerSummaryByGame: Readonly<Record<string, GamePlayerSummary>>;
   readonly todayDateYYYYMMDD: string;
+  readonly headToHead?: PlayHeadToHeadProps;
   readonly onLaunchGame: (gameId: string, modeId?: string) => void;
 }
 
@@ -89,6 +105,7 @@ export function PlayView({
   recentSave,
   playerSummaryByGame,
   todayDateYYYYMMDD,
+  headToHead,
   onLaunchGame,
 }: PlayViewProps) {
   const featuredGame = games[0];
@@ -121,8 +138,47 @@ export function PlayView({
     'easy';
 
   const [selectedDailyTierId, setSelectedDailyTierId] = useState<string>(defaultSelectedTierId);
+  const [hostSetupOpen, setHostSetupOpen] = useState(false);
+  const [hostDifficulty, setHostDifficulty] = useState<RoomDifficulty>('medium');
+  const [hostHintsAllowed, setHostHintsAllowed] = useState(false);
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [h2hBusy, setH2hBusy] = useState(false);
+  const [h2hError, setH2hError] = useState<string | null>(null);
+  const joinCodeInputId = useId();
   const activeTier = dailyTiers.find((t) => t.id === selectedDailyTierId) ?? dailyTiers[0] ?? null;
   const dailyStreak = featuredSummary?.currentDailyStreak ?? 0;
+
+  async function handleHostSubmit() {
+    if (!headToHead || h2hBusy) {
+      return;
+    }
+    setH2hBusy(true);
+    setH2hError(null);
+    const errMsg = await headToHead.onCreateRoom(hostDifficulty, hostHintsAllowed);
+    setH2hBusy(false);
+    if (errMsg) {
+      setH2hError(errMsg);
+    }
+  }
+
+  async function handleJoinSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!headToHead || h2hBusy) {
+      return;
+    }
+    const normalized = normalizeRoomCode(joinCodeInput);
+    if (!normalized) {
+      setH2hError('Enter a valid 6-character room code (for example K7M-4P2).');
+      return;
+    }
+    setH2hBusy(true);
+    setH2hError(null);
+    const errMsg = await headToHead.onJoinRoom(normalized);
+    setH2hBusy(false);
+    if (errMsg) {
+      setH2hError(errMsg);
+    }
+  }
 
   return (
     <section className="hs-screen hs-play-screen" aria-label="Play">
@@ -321,6 +377,155 @@ export function PlayView({
           })}
         </div>
       </section>
+
+      {headToHead ? (
+        <section className="hs-card hs-h2h-entry-card" aria-label="Head-to-Head Race">
+          <div className="hs-h2h-rules-head">
+            <div>
+              <p className="hs-eyebrow">Multiplayer · 2–4 Players</p>
+              <h3 className="hs-card-title">Head-to-Head Race</h3>
+            </div>
+            <span className="hs-badge">Same Puzzle · Live Progress</span>
+          </div>
+          <p className="hs-card-desc">
+            Race family or invited friends on the exact same puzzle with spoiler-free progress bars.
+          </p>
+
+          {headToHead.signedIn && headToHead.linked && headToHead.online ? (
+            <div className="hs-h2h-entry-controls">
+              <div className="hs-h2h-host-wrap">
+                <button
+                  type="button"
+                  className={hostSetupOpen ? 'hs-btn hs-btn-secondary' : 'hs-btn hs-btn-primary'}
+                  aria-expanded={hostSetupOpen}
+                  disabled={h2hBusy}
+                  onClick={() => {
+                    setH2hError(null);
+                    setHostSetupOpen((open) => !open);
+                  }}
+                >
+                  {hostSetupOpen ? 'Cancel Host Setup' : 'Host Race'}
+                </button>
+
+                {hostSetupOpen ? (
+                  <div className="hs-h2h-host-setup" role="region" aria-label="Host Race Options">
+                    <div className="hs-h2h-rule-group">
+                      <span className="hs-field-label">Difficulty</span>
+                      <div className="hs-btn-group" role="group" aria-label="Host race difficulty">
+                        {(['easy', 'medium', 'hard'] as const).map((diff) => (
+                          <button
+                            key={diff}
+                            type="button"
+                            className={
+                              hostDifficulty === diff
+                                ? 'hs-btn hs-btn-primary'
+                                : 'hs-btn hs-btn-secondary'
+                            }
+                            aria-pressed={hostDifficulty === diff}
+                            disabled={h2hBusy}
+                            onClick={() => setHostDifficulty(diff)}
+                          >
+                            {diff.slice(0, 1).toUpperCase() + diff.slice(1)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="hs-h2h-host-footer">
+                      <button
+                        type="button"
+                        className={
+                          hostHintsAllowed ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
+                        }
+                        aria-pressed={hostHintsAllowed}
+                        disabled={h2hBusy}
+                        onClick={() => setHostHintsAllowed((v) => !v)}
+                      >
+                        {hostHintsAllowed ? 'Hints Allowed: ON' : 'Hints Allowed: OFF'}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="hs-btn hs-btn-primary"
+                        disabled={h2hBusy}
+                        onClick={() => void handleHostSubmit()}
+                      >
+                        {h2hBusy ? 'Creating…' : 'Create Room'}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              <form className="hs-h2h-join-form" onSubmit={(e) => void handleJoinSubmit(e)}>
+                <label htmlFor={joinCodeInputId} className="hs-field-label">
+                  Join with Code
+                </label>
+                <div className="hs-h2h-join-row">
+                  <input
+                    id={joinCodeInputId}
+                    type="text"
+                    className="hs-text-input hs-h2h-code-input hs-tabular"
+                    value={joinCodeInput}
+                    onChange={(e) => {
+                      setJoinCodeInput(e.target.value.toUpperCase());
+                      if (h2hError) {
+                        setH2hError(null);
+                      }
+                    }}
+                    placeholder="K7M-4P2"
+                    maxLength={9}
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    disabled={h2hBusy}
+                  />
+                  <button type="submit" className="hs-btn hs-btn-secondary" disabled={h2hBusy}>
+                    Join
+                  </button>
+                </div>
+              </form>
+
+              {h2hError ? (
+                <p className="hs-auth-error" role="alert">
+                  {h2hError}
+                </p>
+              ) : null}
+            </div>
+          ) : !headToHead.online ? (
+            <p className="hs-card-desc">
+              Offline right now. Solo puzzles still work offline; Head-to-Head requires a live
+              household connection.
+            </p>
+          ) : !headToHead.signedIn ? (
+            <div className="hs-h2h-entry-notice">
+              <p className="hs-card-desc">
+                Head-to-Head races require a signed-in household connection.
+              </p>
+              <button
+                type="button"
+                className="hs-btn hs-btn-secondary"
+                onClick={headToHead.onOpenAccountSettings}
+              >
+                Open Account &amp; Sync
+              </button>
+            </div>
+          ) : (
+            <div className="hs-h2h-entry-notice">
+              <p className="hs-card-desc">
+                Link {activeProfile.name} to a household profile to host or join races.
+              </p>
+              <button
+                type="button"
+                className="hs-btn hs-btn-secondary"
+                onClick={headToHead.onOpenFamily}
+              >
+                Open Family Profiles
+              </button>
+            </div>
+          )}
+        </section>
+      ) : null}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useId, useRef, useState } from 
 import { BOARD_SIZE, COL_OF, GRID_SIZE, PEERS, ROW_OF } from '../engine/boardMath';
 import {
   DEFAULT_EASY_MIN_CLUES,
+  SUDOKU_ENGINE_VERSION,
   computeDailySeed,
   computeOverflowSeed,
   dailyCacheKey,
@@ -23,9 +24,11 @@ import { createSudokuState, reduceSudoku, sudokuActions } from '../engine/reduce
 import {
   canRedo,
   canUndo,
+  countFilledCells,
   getDuplicateConflicts,
   getRemainingDigitCounts,
   getWrongValueCells,
+  isBoardFilledWithoutConflicts,
 } from '../engine/selectors';
 import { detectNewlyCompletedUnits } from '../engine/unitCompletion';
 import {
@@ -138,15 +141,37 @@ function isEditableElementFocused(target: EventTarget | null): boolean {
 }
 
 export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProps) {
+  const h2h = services.headToHead;
+  const isH2H = Boolean(h2h);
+  const h2hRoom = h2h?.room ?? null;
+  const h2hPuzzle = h2hRoom?.puzzle ?? null;
+  const h2hMatchNumber = h2hRoom?.matchNumber ?? 0;
+  const h2hLocalPlayer = h2hRoom
+    ? (h2hRoom.players.find((p) => p.profileId === h2h?.localRemoteProfileId) ?? null)
+    : null;
+  const isH2HCountdown = isH2H && h2hRoom?.state === 'countdown';
+  const isH2HFinished =
+    isH2H &&
+    (h2hLocalPlayer?.status === 'finished' ||
+      h2hLocalPlayer?.status === 'forfeited' ||
+      h2hRoom?.state === 'finished');
+  const hintsDisabledInH2H = isH2H && !(h2hPuzzle?.hintsAllowed ?? h2hRoom?.hintsAllowed ?? false);
+
   const launch = parseSudokuLaunchMode(initialMode);
-  const { mode, difficulty, dailyDate, slot } = launch;
+  const mode = isH2H ? 'standard' : launch.mode;
+  const difficulty: SudokuDifficulty =
+    h2hPuzzle?.difficulty ?? h2hRoom?.difficulty ?? launch.difficulty;
+  const dailyDate = isH2H ? undefined : launch.dailyDate;
+  const slot = h2h ? `h2h:${h2h.roomCode}` : launch.slot;
   const effectiveWasm = wasmClient ?? getDefaultSudokuWasmClient();
 
   const [state, setState] = useState<SudokuState>(() =>
     createSudokuState(getStarterPuzzle(difficulty, 0), { mode, dailyDate }),
   );
   const [loaded, setLoaded] = useState(false);
-  const [generatingPuzzle, setGeneratingPuzzle] = useState(mode === 'daily');
+  const [generatingPuzzle, setGeneratingPuzzle] = useState(!isH2H && mode === 'daily');
+  const [h2hNowMs, setH2hNowMs] = useState(() => Date.now());
+  const [h2hSubmitting, setH2hSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmNewPuzzle, setConfirmNewPuzzle] = useState(false);
   const [checkMessage, setCheckMessage] = useState<string | null>(null);
@@ -205,6 +230,9 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
   const overflowCountRef = useRef(0);
   const lastSelectedCellRef = useRef<number | null>(null);
   const puzzleStartedAtRef = useRef<string>(new Date().toISOString());
+  const h2hClockOffsetRef = useRef(0);
+  const lastSubmittedGridRef = useRef<string | null>(null);
+  const h2hWonPuzzleIdRef = useRef<string | null>(null);
 
   const clearMotionEffects = useCallback(() => {
     const timers = effectTimersRef.current;
@@ -294,8 +322,9 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       if (snapshot.completed) {
         return;
       }
-      const modeLabel =
-        mode === 'daily' && dailyDate
+      const modeLabel = isH2H
+        ? `Race · ${formatDifficultyLabel(difficulty)}`
+        : mode === 'daily' && dailyDate
           ? `Daily · ${formatDifficultyLabel(difficulty)}`
           : formatDifficultyLabel(difficulty);
       const summary = extractSudokuSaveSummary(snapshot);
@@ -314,9 +343,11 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
         },
         payload: serializeSudokuState(snapshot),
       });
-      void servicesRef.current.sync?.notifyGameSaved(slot, reason);
+      if (!isH2H) {
+        void servicesRef.current.sync?.notifyGameSaved(slot, reason);
+      }
     },
-    [difficulty, mode, dailyDate, slot],
+    [difficulty, isH2H, mode, dailyDate, slot],
   );
 
   const emitPuzzleAttemptStarted = useCallback(
@@ -401,6 +432,55 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     let active = true;
     async function init() {
       try {
+        if (isH2H) {
+          if (!h2hPuzzle) {
+            setGeneratingPuzzle(true);
+            return;
+          }
+          lastSubmittedGridRef.current = null;
+          setH2hSubmitting(false);
+          setVictoryRippleActive(false);
+          setCheckMessage(null);
+          const existingSave = await services.storage.loadSave<string>(slot);
+          if (!active) {
+            return;
+          }
+          if (existingSave) {
+            try {
+              const restored = deserializeSudokuState(existingSave.payload);
+              if (restored.puzzle.id === h2hPuzzle.puzzleId) {
+                const unpaused = restored.paused
+                  ? reduceSudoku(restored, sudokuActions.setPaused(false))
+                  : restored;
+                setState(unpaused);
+                setGeneratingPuzzle(false);
+                setLoaded(true);
+                servicesRef.current.headToHead?.reportProgress(countFilledCells(unpaused.cells));
+                return;
+              }
+            } catch {
+              // Fall through cleanly to fresh board for this H2H match puzzle.
+            }
+          }
+
+          const matchPuzzle: PuzzleRecord = {
+            id: h2hPuzzle.puzzleId,
+            seed: 0,
+            engineVersion: SUDOKU_ENGINE_VERSION,
+            difficulty: h2hPuzzle.difficulty,
+            techniquesRequired: [],
+            clues: h2hPuzzle.clues,
+            solution: '',
+          };
+          const fresh = createSudokuState(matchPuzzle, { mode: 'standard' });
+          setState(fresh);
+          setGeneratingPuzzle(false);
+          setLoaded(true);
+          void persistSave(fresh, 'pause');
+          servicesRef.current.headToHead?.reportProgress(countFilledCells(fresh.cells));
+          return;
+        }
+
         const [completedRecords, existingStats, existingSave] = await Promise.all([
           services.storage.listCompletedPuzzles(),
           services.storage.loadStats(),
@@ -513,41 +593,129 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     };
   }, [
     difficulty,
+    isH2H,
+    h2hPuzzle,
+    h2hMatchNumber,
     mode,
     dailyDate,
     slot,
     services.storage,
     emitPuzzleAttemptStarted,
     incrementStartedStats,
+    persistSave,
     resolveNextStandardPuzzle,
   ]);
 
-  // 1-second timer tick while actively playing.
+  // Keep server-synced clock fresh for H2H countdown and elapsed race timer.
   useEffect(() => {
-    if (!loaded || generatingPuzzle || state.paused || state.completed) {
+    if (!h2hRoom?.serverTime) {
+      return;
+    }
+    const parsed = Date.parse(h2hRoom.serverTime);
+    if (Number.isFinite(parsed)) {
+      h2hClockOffsetRef.current = parsed - Date.now();
+    }
+  }, [h2hRoom?.serverTime]);
+
+  useEffect(() => {
+    if (!isH2H || !h2hRoom) {
+      return;
+    }
+    const shouldTick =
+      h2hRoom.state === 'countdown' || (h2hRoom.state === 'playing' && !isH2HFinished);
+    if (!shouldTick) {
+      return;
+    }
+    setH2hNowMs(Date.now() + h2hClockOffsetRef.current);
+    const intervalMs = h2hRoom.state === 'countdown' ? 150 : 500;
+    const timer = window.setInterval(() => {
+      setH2hNowMs(Date.now() + h2hClockOffsetRef.current);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [isH2H, h2hRoom, isH2HFinished]);
+
+  // Win celebration when server confirms local H2H finish.
+  useEffect(() => {
+    if (!isH2H || !h2hPuzzle || h2hLocalPlayer?.status !== 'finished') {
+      return;
+    }
+    setH2hSubmitting(false);
+    if (h2hWonPuzzleIdRef.current !== h2hPuzzle.puzzleId) {
+      h2hWonPuzzleIdRef.current = h2hPuzzle.puzzleId;
+      setActiveHint({ kind: 'idle' });
+      setCheckMessage(null);
+      setVictoryRippleActive(true);
+      servicesRef.current.audio.playSfx('win');
+      setAnnouncement('Race finished! Checking standings.');
+    }
+  }, [isH2H, h2hPuzzle, h2hLocalPlayer?.status]);
+
+  // Surface server invalid_solution errors cleanly without getting stuck submitting.
+  useEffect(() => {
+    if (!isH2H || !h2h?.lastError) {
+      return;
+    }
+    setH2hSubmitting(false);
+    if (h2h.lastError.code === 'invalid_solution') {
+      servicesRef.current.audio.playSfx('conflict');
+      setCheckMessage('That solution is not right yet — check for mistakes.');
+      setAnnouncement('Submitted solution was incorrect. Check your entries.');
+    } else {
+      setCheckMessage(h2h.lastError.message);
+    }
+  }, [isH2H, h2h?.lastError]);
+
+  // Report spoiler-free progress and auto-submit completed conflict-free boards during H2H play.
+  useEffect(() => {
+    if (!isH2H || !loaded || !h2hRoom || h2hRoom.state !== 'playing' || isH2HFinished) {
+      return;
+    }
+    h2h?.reportProgress(countFilledCells(state.cells));
+    if (isBoardFilledWithoutConflicts(state.cells)) {
+      const solutionGrid = boardToDigitsString(state.cells);
+      if (solutionGrid !== lastSubmittedGridRef.current) {
+        lastSubmittedGridRef.current = solutionGrid;
+        setH2hSubmitting(true);
+        h2h?.submitSolution(solutionGrid);
+      }
+    } else {
+      lastSubmittedGridRef.current = null;
+    }
+  }, [isH2H, loaded, h2hRoom, isH2HFinished, state.cells, h2h]);
+
+  // 1-second timer tick while actively playing solo.
+  useEffect(() => {
+    if (isH2H || !loaded || generatingPuzzle || state.paused || state.completed) {
       return;
     }
     const timer = window.setInterval(() => {
       setState((prev) => reduceSudoku(prev, sudokuActions.tickTimer(1000)));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [loaded, generatingPuzzle, state.paused, state.completed]);
+  }, [isH2H, loaded, generatingPuzzle, state.paused, state.completed]);
 
   // Auto-save every 10 seconds while active.
   useEffect(() => {
-    if (!loaded || generatingPuzzle || state.paused || state.completed) {
+    if (!loaded || generatingPuzzle || state.paused || state.completed || isH2HFinished) {
       return;
     }
     const saver = window.setInterval(() => {
       void persistSave(stateRef.current);
     }, 10_000);
     return () => window.clearInterval(saver);
-  }, [loaded, generatingPuzzle, state.paused, state.completed, persistSave]);
+  }, [loaded, generatingPuzzle, state.paused, state.completed, isH2HFinished, persistSave]);
 
-  // Auto-pause and persist when the browser tab becomes hidden (never on window.blur).
+  // Auto-pause (solo only) and persist when the browser tab becomes hidden (never on window.blur).
   useEffect(() => {
     function handleVisibilityChange() {
-      if (document.hidden && !stateRef.current.completed && !stateRef.current.paused) {
+      if (!document.hidden || stateRef.current.completed) {
+        return;
+      }
+      if (isH2H) {
+        void persistSave(stateRef.current, 'visibility');
+        return;
+      }
+      if (!stateRef.current.paused) {
         const pausedState = reduceSudoku(stateRef.current, sudokuActions.setPaused(true));
         setState(pausedState);
         void persistSave(pausedState, 'visibility');
@@ -558,11 +726,11 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [persistSave]);
+  }, [isH2H, persistSave]);
 
-  // Handle puzzle completion transition (win SFX, completion record, stats update, Victory modal).
+  // Handle solo puzzle completion transition (win SFX, completion record, stats update, Victory modal).
   useEffect(() => {
-    if (!loaded || generatingPuzzle || !state.completed) {
+    if (isH2H || !loaded || generatingPuzzle || !state.completed) {
       return;
     }
     if (lastCompletedIdRef.current === state.puzzle.id) {
@@ -725,7 +893,14 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     (digit: number) => {
       const current = stateRef.current;
       const cell = current.selectedCell;
-      if (current.paused || current.completed || generatingPuzzle || cell === null) {
+      if (
+        current.paused ||
+        current.completed ||
+        generatingPuzzle ||
+        isH2HCountdown ||
+        isH2HFinished ||
+        cell === null
+      ) {
         return;
       }
       const targetCell = current.cells[cell];
@@ -803,6 +978,8 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       applyAndSave,
       clearTransientHint,
       generatingPuzzle,
+      isH2HCountdown,
+      isH2HFinished,
       triggerNudge,
       triggerPop,
       triggerUnitSweep,
@@ -811,7 +988,14 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
 
   const handleErase = useCallback(() => {
     const current = stateRef.current;
-    if (current.paused || current.completed || generatingPuzzle || current.selectedCell === null) {
+    if (
+      current.paused ||
+      current.completed ||
+      generatingPuzzle ||
+      isH2HCountdown ||
+      isH2HFinished ||
+      current.selectedCell === null
+    ) {
       return;
     }
     const next = reduceSudoku(current, sudokuActions.clearCell(current.selectedCell));
@@ -821,7 +1005,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       clearTransientHint();
       applyAndSave(next);
     }
-  }, [applyAndSave, clearTransientHint, generatingPuzzle]);
+  }, [applyAndSave, clearTransientHint, generatingPuzzle, isH2HCountdown, isH2HFinished]);
 
   const handleUndo = useCallback(() => {
     const current = stateRef.current;
@@ -861,6 +1045,9 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
   }, [applyAndSave]);
 
   const handleTogglePause = useCallback(() => {
+    if (isH2H) {
+      return;
+    }
     const current = stateRef.current;
     if (current.completed || generatingPuzzle) {
       return;
@@ -868,11 +1055,35 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     servicesRef.current.audio.playSfx('tap');
     const next = reduceSudoku(current, sudokuActions.setPaused(!current.paused));
     applyAndSave(next, 'pause');
-  }, [applyAndSave, generatingPuzzle]);
+  }, [applyAndSave, generatingPuzzle, isH2H]);
 
   const handleCheckBoard = useCallback(() => {
     const current = stateRef.current;
-    if (current.paused || current.completed || generatingPuzzle) {
+    if (
+      current.paused ||
+      current.completed ||
+      generatingPuzzle ||
+      isH2HCountdown ||
+      isH2HFinished
+    ) {
+      return;
+    }
+    if (current.puzzle.solution.length !== BOARD_SIZE) {
+      const conflicts = getDuplicateConflicts(current.cells);
+      if (conflicts.length === 0) {
+        servicesRef.current.audio.playSfx('tap');
+        const okMsg = 'No duplicate peer conflicts found so far.';
+        setCheckMessage(okMsg);
+        setAnnouncement(okMsg);
+      } else {
+        triggerNudge(conflicts);
+        servicesRef.current.audio.playSfx('conflict');
+        const conflictMsg = `${conflicts.length} conflicting ${
+          conflicts.length === 1 ? 'cell' : 'cells'
+        } highlighted.`;
+        setCheckMessage(conflictMsg);
+        setAnnouncement(conflictMsg);
+      }
       return;
     }
     const next = reduceSudoku(current, sudokuActions.checkBoard());
@@ -891,7 +1102,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       setCheckMessage(wrongMsg);
       setAnnouncement(wrongMsg);
     }
-  }, [generatingPuzzle, triggerNudge]);
+  }, [generatingPuzzle, isH2HCountdown, isH2HFinished, triggerNudge]);
 
   const applyHintStep = useCallback(
     (step: HintStep) => {
@@ -946,7 +1157,14 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
 
   const handleHint = useCallback(async () => {
     const current = stateRef.current;
-    if (current.paused || current.completed || generatingPuzzle) {
+    if (
+      hintsDisabledInH2H ||
+      current.paused ||
+      current.completed ||
+      generatingPuzzle ||
+      isH2HCountdown ||
+      isH2HFinished
+    ) {
       return;
     }
 
@@ -1022,7 +1240,15 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       });
       setAnnouncement(errMsg);
     }
-  }, [activeHint, applyAndSave, applyHintStep, generatingPuzzle]);
+  }, [
+    activeHint,
+    applyAndSave,
+    applyHintStep,
+    generatingPuzzle,
+    hintsDisabledInH2H,
+    isH2HCountdown,
+    isH2HFinished,
+  ]);
 
   const handleClearIssueCell = useCallback(
     (cells: readonly number[]) => {
@@ -1098,6 +1324,10 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
 
   function handleExit() {
     services.audio.playSfx('tap');
+    if (h2h) {
+      h2h.leaveMatch();
+      return;
+    }
     if (!stateRef.current.completed && !generatingPuzzle) {
       void persistSave(stateRef.current, 'pause');
     }
@@ -1136,12 +1366,21 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       }
 
       if (lowerKey === 'p' || event.key === 'Escape') {
+        if (isH2H) {
+          return;
+        }
         event.preventDefault();
         handleTogglePause();
         return;
       }
 
-      if (stateRef.current.paused || stateRef.current.completed || generatingPuzzle) {
+      if (
+        stateRef.current.paused ||
+        stateRef.current.completed ||
+        generatingPuzzle ||
+        isH2HCountdown ||
+        isH2HFinished
+      ) {
         return;
       }
 
@@ -1197,34 +1436,93 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     handleToggleNotesMode,
     handleTogglePause,
     handleUndo,
+    isH2H,
+    isH2HCountdown,
+    isH2HFinished,
   ]);
 
   const remainingCounts = getRemainingDigitCounts(state.cells);
   const selectedCellObj = state.selectedCell !== null ? state.cells[state.selectedCell] : undefined;
   const canEraseSelected = Boolean(selectedCellObj && !selectedCellObj.given);
 
+  const displayedElapsedMs = (() => {
+    if (!isH2H) {
+      return state.elapsedMs;
+    }
+    if (h2hLocalPlayer?.elapsedMs !== undefined) {
+      return h2hLocalPlayer.elapsedMs;
+    }
+    if (h2hRoom?.state === 'playing' && h2hRoom.startAt) {
+      const startMs = Date.parse(h2hRoom.startAt);
+      if (Number.isFinite(startMs)) {
+        return Math.max(0, h2hNowMs - startMs);
+      }
+    }
+    return 0;
+  })();
+
+  const countdownRemainingSecs = (() => {
+    if (!isH2HCountdown || !h2hRoom?.startAt) {
+      return 3;
+    }
+    const startMs = Date.parse(h2hRoom.startAt);
+    if (!Number.isFinite(startMs)) {
+      return 3;
+    }
+    return Math.max(0, Math.ceil((startMs - h2hNowMs) / 1000));
+  })();
+
   const hintTierMessage =
     activeHint.kind === 'step' ? formatHintTierMessage(activeHint.step, activeHint.tier) : null;
 
   const statusHeadline =
     hintTierMessage?.headline ??
-    (activeHint.kind === 'issue'
-      ? activeHint.status === 'conflict'
-        ? 'Conflict detected on board'
-        : 'Wrong entry detected'
-      : activeHint.kind === 'notice'
-        ? activeHint.message
-        : activeHint.kind === 'loading'
-          ? 'Checking next logical step...'
-          : (checkMessage ?? loadError));
+    (h2hSubmitting
+      ? 'Verifying completed board...'
+      : activeHint.kind === 'issue'
+        ? activeHint.status === 'conflict'
+          ? 'Conflict detected on board'
+          : 'Wrong entry detected'
+        : activeHint.kind === 'notice'
+          ? activeHint.message
+          : activeHint.kind === 'loading'
+            ? 'Checking next logical step...'
+            : (checkMessage ?? loadError));
 
-  const stageOverlay = generatingPuzzle ? (
-    <div className="hs-sudoku-overlay" role="status" aria-label="Generating puzzle">
+  const stageOverlay = isH2HCountdown ? (
+    <div
+      className="hs-sudoku-overlay hs-h2h-countdown-overlay"
+      role="status"
+      aria-live="polite"
+      aria-label="Race starting countdown"
+      data-testid="h2h-countdown-overlay"
+    >
+      <p className="hs-sudoku-curtain-subtitle">
+        Head-to-Head · {formatDifficultyLabel(difficulty)}
+      </p>
+      <div className="hs-h2h-countdown-number" aria-hidden="true">
+        {countdownRemainingSecs > 0 ? countdownRemainingSecs : 'GO!'}
+      </div>
       <p className="hs-sudoku-curtain-title">
-        {mode === 'daily' ? 'Preparing Daily Puzzle...' : 'Generating Fresh Puzzle...'}
+        {countdownRemainingSecs > 0 ? `Get ready… ${countdownRemainingSecs}` : 'Race started!'}
       </p>
       <p className="hs-sudoku-curtain-subtitle">
-        Building your deterministic offline board locally in WASM.
+        {hintsDisabledInH2H ? 'Hints disabled' : 'Hints allowed'}
+      </p>
+    </div>
+  ) : generatingPuzzle ? (
+    <div className="hs-sudoku-overlay" role="status" aria-label="Generating puzzle">
+      <p className="hs-sudoku-curtain-title">
+        {isH2H
+          ? 'Waiting for match puzzle...'
+          : mode === 'daily'
+            ? 'Preparing Daily Puzzle...'
+            : 'Generating Fresh Puzzle...'}
+      </p>
+      <p className="hs-sudoku-curtain-subtitle">
+        {isH2H
+          ? 'Syncing canonical puzzle from the room server.'
+          : 'Building your deterministic offline board locally in WASM.'}
       </p>
     </div>
   ) : confirmNewPuzzle ? (
@@ -1333,7 +1631,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     ) : null;
 
   return (
-    <div className="hs-sudoku-root">
+    <div className="hs-sudoku-root" data-h2h={isH2H ? 'true' : 'false'}>
       <div
         className="hs-sr-only"
         role="status"
@@ -1349,61 +1647,67 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
           <button
             type="button"
             className="hs-sudoku-hud-btn"
-            aria-label="Back to Library"
+            aria-label={isH2H ? 'Leave Room' : 'Back to Library'}
             onClick={handleExit}
           >
             <BackIcon />
-            <span className="hs-sudoku-hud-label">Library</span>
+            <span className="hs-sudoku-hud-label">{isH2H ? 'Leave' : 'Library'}</span>
           </button>
           <span className="hs-sudoku-diff-pill">
-            {mode === 'daily'
-              ? `Daily · ${formatDifficultyLabel(difficulty)}`
-              : formatDifficultyLabel(difficulty)}
+            {isH2H
+              ? `Race · ${formatDifficultyLabel(difficulty)}`
+              : mode === 'daily'
+                ? `Daily · ${formatDifficultyLabel(difficulty)}`
+                : formatDifficultyLabel(difficulty)}
           </span>
         </div>
 
         <div className="hs-sudoku-hud-group">
           <span
             className="hs-sudoku-timer"
-            aria-label={`Elapsed time ${formatElapsedTime(state.elapsedMs)}`}
+            aria-label={`Elapsed time ${formatElapsedTime(displayedElapsedMs)}`}
           >
-            {formatElapsedTime(state.elapsedMs)}
+            {formatElapsedTime(displayedElapsedMs)}
           </span>
-          <button
-            ref={statsButtonRef}
-            type="button"
-            className="hs-sudoku-hud-btn"
-            aria-label="Stats"
-            onClick={() => {
-              services.audio.playSfx('tap');
-              setStatsOpen(true);
-            }}
-          >
-            <StatsIcon />
-            <span className="hs-sudoku-hud-label">Stats</span>
-          </button>
-          <button
-            ref={pauseButtonRef}
-            type="button"
-            className="hs-sudoku-hud-btn"
-            aria-label={state.paused ? 'Resume' : 'Pause'}
-            disabled={state.completed || generatingPuzzle}
-            onClick={handleTogglePause}
-          >
-            {state.paused ? <PlayIcon /> : <PauseIcon />}
-            <span className="hs-sudoku-hud-label">{state.paused ? 'Resume' : 'Pause'}</span>
-          </button>
-          {mode === 'standard' ? (
-            <button
-              ref={newPuzzleBtnRef}
-              type="button"
-              className="hs-sudoku-hud-btn"
-              aria-label="New Puzzle"
-              onClick={handleRequestNewPuzzle}
-            >
-              <NewPuzzleIcon />
-              <span className="hs-sudoku-hud-label">New</span>
-            </button>
+          {!isH2H ? (
+            <>
+              <button
+                ref={statsButtonRef}
+                type="button"
+                className="hs-sudoku-hud-btn"
+                aria-label="Stats"
+                onClick={() => {
+                  services.audio.playSfx('tap');
+                  setStatsOpen(true);
+                }}
+              >
+                <StatsIcon />
+                <span className="hs-sudoku-hud-label">Stats</span>
+              </button>
+              <button
+                ref={pauseButtonRef}
+                type="button"
+                className="hs-sudoku-hud-btn"
+                aria-label={state.paused ? 'Resume' : 'Pause'}
+                disabled={state.completed || generatingPuzzle}
+                onClick={handleTogglePause}
+              >
+                {state.paused ? <PlayIcon /> : <PauseIcon />}
+                <span className="hs-sudoku-hud-label">{state.paused ? 'Resume' : 'Pause'}</span>
+              </button>
+              {mode === 'standard' ? (
+                <button
+                  ref={newPuzzleBtnRef}
+                  type="button"
+                  className="hs-sudoku-hud-btn"
+                  aria-label="New Puzzle"
+                  onClick={handleRequestNewPuzzle}
+                >
+                  <NewPuzzleIcon />
+                  <span className="hs-sudoku-hud-label">New</span>
+                </button>
+              ) : null}
+            </>
           ) : null}
         </div>
       </div>
@@ -1413,8 +1717,9 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
           <SudokuBoard
             state={state}
             flagDuplicateConflicts={services.settings.sudoku.flagDuplicateConflicts}
-            flagWrongValues={services.settings.sudoku.flagWrongValues}
+            flagWrongValues={isH2H ? false : services.settings.sudoku.flagWrongValues}
             highlightMatchingNotes={services.settings.sudoku.highlightMatchingNotes}
+            concealed={isH2HCountdown}
             activeHint={activeHint}
             popCells={popEffect?.cells}
             popSeq={popEffect?.seq}
@@ -1461,7 +1766,15 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
             notesMode={state.notesMode}
             autoShowEnabled={state.autoShowEnabled}
             canErase={canEraseSelected}
-            disabled={state.paused || state.completed || confirmNewPuzzle || generatingPuzzle}
+            disabled={
+              state.paused ||
+              state.completed ||
+              confirmNewPuzzle ||
+              generatingPuzzle ||
+              isH2HCountdown ||
+              isH2HFinished
+            }
+            hintsDisabled={hintsDisabledInH2H}
             hintActive={activeHint.kind !== 'idle'}
             hintLoading={activeHint.kind === 'loading'}
             hintTier={activeHint.kind === 'step' ? activeHint.tier : undefined}
@@ -1479,7 +1792,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
         </aside>
       </div>
 
-      {victorySummary !== null ? (
+      {!isH2H && victorySummary !== null ? (
         <Suspense fallback={null}>
           <LazySudokuVictoryModal
             open={victorySummary !== null}

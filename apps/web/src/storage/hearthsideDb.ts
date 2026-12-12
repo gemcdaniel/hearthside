@@ -489,6 +489,10 @@ function generateProfileId(): string {
   return `profile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export function isDeviceLocalSlot(slot: string): boolean {
+  return slot.startsWith('h2h:');
+}
+
 export async function listProfiles(): Promise<Profile[]> {
   return withDb(async (db) => {
     const tx = db.transaction(STORE_PROFILES, 'readonly');
@@ -730,7 +734,7 @@ export async function linkLocalProfileToHousehold(
       'Failed to load saves for first-link backfill.',
     )) as unknown[];
     for (const rawSave of existingSavesRaw) {
-      if (!isSaveEnvelope(rawSave) || rawSave.deleted) {
+      if (!isSaveEnvelope(rawSave) || rawSave.deleted || isDeviceLocalSlot(rawSave.slot)) {
         continue;
       }
       savesStore.put({
@@ -1202,13 +1206,18 @@ export async function putSave<TPayload = unknown>(envelope: SaveEnvelope<TPayloa
       ),
     ]);
 
-    const isLinked = isProfile(profileRaw) && Boolean(profileRaw.remoteProfileId);
+    const isLinked =
+      isProfile(profileRaw) &&
+      Boolean(profileRaw.remoteProfileId) &&
+      !isDeviceLocalSlot(envelope.slot);
     const existing = isSaveEnvelope(existingRaw) ? existingRaw : null;
 
     const enriched: SaveEnvelope<TPayload> = {
       ...envelope,
       baseRevision: envelope.baseRevision ?? existing?.baseRevision ?? 0,
-      dirty: envelope.dirty ?? (isLinked || existing?.dirty === true),
+      dirty:
+        envelope.dirty ??
+        (!isDeviceLocalSlot(envelope.slot) && (isLinked || existing?.dirty === true)),
       deleted: envelope.deleted ?? false,
       clientUpdatedAt: envelope.clientUpdatedAt ?? envelope.updatedAt,
     };
@@ -1393,7 +1402,8 @@ export async function deleteSave(profileId: string, gameId: string, slot: string
       requestToPromise(savesStore.get([profileId, gameId, slot]), 'Read save for deleteSave.'),
     ]);
 
-    const isLinked = isProfile(profileRaw) && Boolean(profileRaw.remoteProfileId);
+    const isLinked =
+      isProfile(profileRaw) && Boolean(profileRaw.remoteProfileId) && !isDeviceLocalSlot(slot);
     if (isLinked && isSaveEnvelope(existingRaw)) {
       const existing = existingRaw;
       const tombstone: SaveEnvelope = {

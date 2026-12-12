@@ -18,6 +18,7 @@ export interface SudokuControlsProps {
   readonly autoShowEnabled: boolean;
   readonly canErase: boolean;
   readonly disabled: boolean;
+  readonly hintsDisabled?: boolean;
   readonly hintActive?: boolean;
   readonly hintLoading?: boolean;
   readonly hintTier?: 1 | 2 | 3;
@@ -40,6 +41,7 @@ export function SudokuControls({
   autoShowEnabled,
   canErase,
   disabled,
+  hintsDisabled = false,
   hintActive = false,
   hintLoading = false,
   hintTier,
@@ -54,13 +56,15 @@ export function SudokuControls({
   onHint,
   onDigitInput,
 }: SudokuControlsProps) {
-  const hintLabel = hintLoading
-    ? 'Thinking'
-    : hintTier === 3
-      ? 'Apply'
-      : hintTier
-        ? `Hint ${hintTier}/4`
-        : 'Hint';
+  const hintLabel = hintsDisabled
+    ? 'Hints Off'
+    : hintLoading
+      ? 'Thinking'
+      : hintTier === 3
+        ? 'Apply'
+        : hintTier
+          ? `Hint ${hintTier}/4`
+          : 'Hint';
 
   return (
     <div className="hs-sudoku-controls">
@@ -153,12 +157,16 @@ export function SudokuControls({
           type="button"
           className="hs-sudoku-tool-btn hs-sudoku-hint-btn"
           aria-pressed={hintActive}
-          disabled={disabled || hintLoading}
+          aria-label={hintsDisabled ? 'Hints disabled for this race' : undefined}
+          title={hintsDisabled ? 'Hints disabled for this race' : undefined}
+          disabled={disabled || hintsDisabled || hintLoading}
           onClick={onHint}
         >
           <HintIcon />
           <span className="hs-sudoku-tool-label">{hintLabel}</span>
-          <span className="hs-sudoku-kbd" aria-hidden="true" data-kbd="H" />
+          {!hintsDisabled ? (
+            <span className="hs-sudoku-kbd" aria-hidden="true" data-kbd="H" />
+          ) : null}
         </button>
       </div>
 
@@ -191,7 +199,9 @@ export function SudokuControls({
         <div className="hs-sudoku-hint-dock" data-active={hintCard ? 'true' : 'false'}>
           {hintCard ?? (
             <p className="hs-sudoku-hint-idle" aria-hidden="true">
-              Need a nudge? Tap Hint for step-by-step logical clues.
+              {hintsDisabled
+                ? 'Hints are disabled for this Head-to-Head race.'
+                : 'Need a nudge? Tap Hint for step-by-step logical clues.'}
             </p>
           )}
         </div>

@@ -1,0 +1,130 @@
+export const ROOM_CODE_LENGTH = 6;
+
+/**
+ * Unambiguous uppercase room code alphabet matching services/api/internal/rooms/code.go
+ * (excludes 0, O, 1, I, and L per D49).
+ */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+export type RoomState = 'lobby' | 'countdown' | 'playing' | 'finished';
+export type RoomPlayerStatus = 'active' | 'finished' | 'forfeited';
+export type RoomDifficulty = 'easy' | 'medium' | 'hard';
+export type RoomConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+export interface RoomPuzzleSnapshot {
+  readonly puzzleId: string;
+  readonly difficulty: RoomDifficulty;
+  readonly clues: string;
+  readonly hintsAllowed: boolean;
+}
+
+export interface RoomPlayerSnapshot {
+  readonly profileId: string;
+  readonly nickname: string;
+  readonly avatarId: string;
+  readonly accentColor: string;
+  readonly isChild: boolean;
+  readonly isHost: boolean;
+  readonly connected: boolean;
+  readonly ready: boolean;
+  readonly progress: number;
+  readonly status: RoomPlayerStatus;
+  readonly rank?: number;
+  readonly elapsedMs?: number;
+  readonly finishedAt?: string;
+  readonly reconnectDeadline?: string;
+}
+
+export interface RoomSnapshot {
+  readonly code: string;
+  readonly state: RoomState;
+  readonly hostProfileId: string;
+  readonly difficulty: RoomDifficulty;
+  readonly hintsAllowed: boolean;
+  readonly maxPlayers: number;
+  readonly minPlayers: number;
+  readonly matchNumber: number;
+  readonly createdAt: string;
+  readonly startAt?: string;
+  readonly finishedAt?: string;
+  readonly serverTime: string;
+  readonly puzzle?: RoomPuzzleSnapshot;
+  readonly players: readonly RoomPlayerSnapshot[];
+}
+
+export interface RoomSummary {
+  readonly code: string;
+  readonly state: RoomState;
+  readonly difficulty: RoomDifficulty;
+  readonly hintsAllowed: boolean;
+  readonly playerCount: number;
+  readonly maxPlayers: number;
+  readonly joinable: boolean;
+  readonly hostNickname: string;
+}
+
+export interface RoomErrorPayload {
+  readonly code: string;
+  readonly message: string;
+}
+
+export type RoomClientMessage =
+  | { readonly type: 'ready'; readonly ready: boolean }
+  | {
+      readonly type: 'update_settings';
+      readonly difficulty?: RoomDifficulty;
+      readonly hintsAllowed?: boolean;
+    }
+  | { readonly type: 'start_match'; readonly force?: boolean }
+  | { readonly type: 'progress'; readonly filledCount: number }
+  | { readonly type: 'submit_solution'; readonly solutionGrid: string }
+  | { readonly type: 'rematch' }
+  | { readonly type: 'leave' };
+
+export type RoomServerMessage =
+  | { readonly type: 'room_state'; readonly room: RoomSnapshot }
+  | { readonly type: 'error'; readonly error: RoomErrorPayload };
+
+export interface HeadToHeadMatchService {
+  readonly roomCode: string;
+  readonly localRemoteProfileId: string;
+  readonly room: RoomSnapshot;
+  readonly connectionStatus: RoomConnectionStatus;
+  readonly lastError: RoomErrorPayload | null;
+  readonly reportProgress: (filledCount: number) => void;
+  readonly submitSolution: (solutionGrid: string) => void;
+  readonly requestRematch: () => void;
+  readonly leaveMatch: () => void;
+}
+
+/**
+ * Normalizes a typed or deep-linked room code by stripping whitespace and hyphens,
+ * uppercasing, and checking against the 6-character unambiguous alphabet.
+ */
+export function normalizeRoomCode(raw: string): string | null {
+  const cleaned = raw
+    .trim()
+    .replace(/[\s-]+/g, '')
+    .toUpperCase();
+  if (cleaned.length !== ROOM_CODE_LENGTH) {
+    return null;
+  }
+  for (let i = 0; i < cleaned.length; i += 1) {
+    const ch = cleaned[i];
+    if (!ch || !ROOM_CODE_ALPHABET.includes(ch)) {
+      return null;
+    }
+  }
+  return cleaned;
+}
+
+/**
+ * Formats a normalized 6-character code cleanly as `XXX-XXX` for display.
+ */
+export function formatRoomCodeDisplay(code: string): string {
+  const normalized = normalizeRoomCode(code) ?? code.trim().toUpperCase();
+  if (normalized.length !== ROOM_CODE_LENGTH) {
+    return normalized;
+  }
+  return `${normalized.slice(0, 3)}-${normalized.slice(3)}`;
+}

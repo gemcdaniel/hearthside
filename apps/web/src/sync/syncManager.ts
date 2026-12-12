@@ -28,6 +28,7 @@ import {
   getProfileSyncState,
   getRawSave,
   getStats,
+  isDeviceLocalSlot,
   listAllSavesForProfile,
   listDirtyPuzzleRecords,
   listPendingLeaderboardSubmissions,
@@ -616,7 +617,8 @@ export class SyncManager {
     ]);
     const conflictKeys = new Set(existingConflicts.map((c) => `${c.gameId}\u0000${c.slot}`));
     const dirtySaves = allSaves.filter(
-      (s) => s.dirty && !conflictKeys.has(`${s.gameId}\u0000${s.slot}`),
+      (s) =>
+        s.dirty && !isDeviceLocalSlot(s.slot) && !conflictKeys.has(`${s.gameId}\u0000${s.slot}`),
     );
 
     for (const save of dirtySaves) {

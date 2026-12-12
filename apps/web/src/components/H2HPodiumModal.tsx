@@ -1,0 +1,172 @@
+import {
+  formatRoomCodeDisplay,
+  isAvatarId,
+  isProfileAccentId,
+  type RoomConnectionStatus,
+  type RoomPlayerSnapshot,
+  type RoomSnapshot,
+} from '@hearthside/game-core';
+import { useFocusTrap } from '@hearthside/ui';
+import { useId, useRef } from 'react';
+import { ProfileAvatar } from './ProfileAvatar';
+
+export interface H2HPodiumModalProps {
+  readonly open: boolean;
+  readonly room: RoomSnapshot;
+  readonly localRemoteProfileId: string;
+  readonly connectionStatus: RoomConnectionStatus;
+  readonly onRematch: () => void;
+  readonly onLeaveToPlay: () => void;
+}
+
+function formatMMSS(elapsedMs?: number): string {
+  if (elapsedMs === undefined || !Number.isFinite(elapsedMs)) {
+    return '00:00';
+  }
+  const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function compareStandings(a: RoomPlayerSnapshot, b: RoomPlayerSnapshot): number {
+  const rankA = a.status === 'finished' && a.rank !== undefined ? a.rank : Number.MAX_SAFE_INTEGER;
+  const rankB = b.status === 'finished' && b.rank !== undefined ? b.rank : Number.MAX_SAFE_INTEGER;
+  if (rankA !== rankB) {
+    return rankA - rankB;
+  }
+  if (a.status !== b.status) {
+    if (a.status === 'active') return -1;
+    if (b.status === 'active') return 1;
+  }
+  if (b.progress !== a.progress) {
+    return b.progress - a.progress;
+  }
+  return a.nickname.localeCompare(b.nickname);
+}
+
+export function H2HPodiumModal({
+  open,
+  room,
+  localRemoteProfileId,
+  connectionStatus,
+  onRematch,
+  onLeaveToPlay,
+}: H2HPodiumModalProps) {
+  const modalRef = useRef<HTMLElement>(null);
+  const titleId = useId();
+
+  useFocusTrap(modalRef, {
+    active: open,
+    onEscape: onLeaveToPlay,
+  });
+
+  if (!open) {
+    return null;
+  }
+
+  const ordered = [...room.players].sort(compareStandings);
+  const isHost = room.hostProfileId === localRemoteProfileId;
+  const localPlayer = room.players.find((p) => p.profileId === localRemoteProfileId);
+  const matchFinished = room.state === 'finished';
+
+  return (
+    <div className="hs-modal-backdrop" role="presentation">
+      <section
+        ref={modalRef}
+        className="hs-modal hs-h2h-podium-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="hs-h2h-podium-body">
+          <p className="hs-eyebrow hs-tabular">Room {formatRoomCodeDisplay(room.code)}</p>
+          <h2 id={titleId} className="hs-section-title">
+            {matchFinished ? 'Race Results' : 'Puzzle Solved!'}
+          </h2>
+          <p className="hs-card-desc">
+            {room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} ·{' '}
+            {room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}
+          </p>
+
+          <ol className="hs-h2h-podium-list" aria-label="Standings">
+            {ordered.map((player) => {
+              const avatarId = isAvatarId(player.avatarId) ? player.avatarId : 'fox';
+              const accentColor = isProfileAccentId(player.accentColor)
+                ? player.accentColor
+                : 'terracotta';
+              const isSelf = player.profileId === localRemoteProfileId;
+              return (
+                <li
+                  key={player.profileId}
+                  className="hs-h2h-podium-row"
+                  data-self={isSelf ? 'true' : 'false'}
+                >
+                  <div className="hs-h2h-podium-left">
+                    <span
+                      className="hs-badge hs-tabular"
+                      data-tone={player.rank === 1 ? 'success' : 'neutral'}
+                    >
+                      {player.status === 'finished' && player.rank !== undefined
+                        ? `#${player.rank}`
+                        : player.status === 'forfeited'
+                          ? '—'
+                          : '•••'}
+                    </span>
+                    <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="sm" />
+                    <span className="hs-h2h-podium-name">
+                      {player.nickname}
+                      {isSelf ? ' (You)' : ''}
+                    </span>
+                  </div>
+                  <span className="hs-h2h-podium-time hs-tabular">
+                    {player.status === 'finished'
+                      ? formatMMSS(player.elapsedMs)
+                      : player.status === 'forfeited'
+                        ? 'Left race'
+                        : `Racing… (${player.progress}%)`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+
+          {connectionStatus === 'reconnecting' ? (
+            <p className="hs-card-desc" role="status">
+              Reconnecting for live standings…
+            </p>
+          ) : connectionStatus === 'disconnected' ? (
+            <p className="hs-card-desc" role="status">
+              Disconnected from live room.
+            </p>
+          ) : !matchFinished && localPlayer?.status === 'finished' ? (
+            <p className="hs-card-desc" role="status">
+              Waiting for other racers to finish…
+            </p>
+          ) : matchFinished && !isHost ? (
+            <p className="hs-card-desc" role="status">
+              Waiting for host to start a rematch…
+            </p>
+          ) : null}
+
+          <div className="hs-btn-group">
+            {isHost && matchFinished ? (
+              <button
+                type="button"
+                className="hs-btn hs-btn-primary"
+                disabled={connectionStatus !== 'connected'}
+                onClick={onRematch}
+              >
+                Rematch
+              </button>
+            ) : null}
+            <button type="button" className="hs-btn hs-btn-secondary" onClick={onLeaveToPlay}>
+              Back to Play
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

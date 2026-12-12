@@ -82,6 +82,7 @@ export {
 export {
   canRedo,
   canUndo,
+  countFilledCells,
   getComputedCandidates,
   getDuplicateConflicts,
   getHighlightMap,
@@ -89,6 +90,7 @@ export {
   getRemainingDigitCounts,
   getVisibleNotes,
   getWrongValueCells,
+  isBoardFilledWithoutConflicts,
   isHistoryEntryActive,
   isPuzzleSolved,
 } from './engine/selectors';

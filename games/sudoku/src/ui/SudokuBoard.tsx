@@ -20,6 +20,7 @@ export interface SudokuBoardProps {
   readonly flagDuplicateConflicts: boolean;
   readonly flagWrongValues: boolean;
   readonly highlightMatchingNotes?: boolean;
+  readonly concealed?: boolean;
   readonly activeHint?: ActiveHintState;
   readonly popCells?: ReadonlySet<number>;
   readonly popSeq?: number;
@@ -39,6 +40,7 @@ export function SudokuBoard({
   flagDuplicateConflicts,
   flagWrongValues,
   highlightMatchingNotes = true,
+  concealed = false,
   activeHint,
   popCells,
   popSeq = 0,
@@ -57,8 +59,10 @@ export function SudokuBoard({
     Array.from({ length: BOARD_SIZE }, () => null),
   );
 
+  const isConcealed = state.paused || concealed;
+
   useEffect(() => {
-    if (state.paused || state.selectedCell === null) {
+    if (isConcealed || state.selectedCell === null) {
       return;
     }
     const gridEl = gridRef.current;
@@ -70,7 +74,7 @@ export function SudokuBoard({
     if (targetCell && targetCell !== activeEl) {
       targetCell.focus({ preventScroll: true });
     }
-  }, [state.selectedCell, state.paused]);
+  }, [state.selectedCell, isConcealed]);
 
   const highlights = getHighlightMap(state);
   const peerSet = new Set(highlights.peers);
@@ -93,7 +97,7 @@ export function SudokuBoard({
   const placementByCell = new Map<number, number>();
   const elimMaskByCell = new Map<number, number>();
 
-  if (!state.paused && activeHint) {
+  if (!isConcealed && activeHint) {
     if (activeHint.kind === 'issue') {
       for (const idx of activeHint.cells) {
         issueCellSet.add(idx);
@@ -134,7 +138,7 @@ export function SudokuBoard({
           aria-rowcount={GRID_SIZE}
           aria-colcount={GRID_SIZE}
           data-autoshow={state.autoShowEnabled ? 'true' : 'false'}
-          data-victory-ripple={victoryRipple && !state.paused ? 'true' : 'false'}
+          data-victory-ripple={victoryRipple && !isConcealed ? 'true' : 'false'}
         >
           {ROW_INDICES.map((row) => (
             <div key={row} className="hs-sudoku-row" role="row" aria-rowindex={row + 1}>
@@ -155,9 +159,9 @@ export function SudokuBoard({
                       ? 'peer'
                       : 'none';
 
-                const isConflict = !state.paused && conflictSet.has(idx);
-                const isWrong = !state.paused && wrongSet.has(idx);
-                const visibleNotesMask = state.paused ? 0 : getVisibleNotes(state, idx);
+                const isConflict = !isConcealed && conflictSet.has(idx);
+                const isWrong = !isConcealed && wrongSet.has(idx);
+                const visibleNotesMask = isConcealed ? 0 : getVisibleNotes(state, idx);
                 const visibleNotesDigits =
                   visibleNotesMask !== 0 ? maskToDigits(visibleNotesMask) : [];
                 const elimMask = elimMaskByCell.get(idx) ?? 0;
@@ -178,7 +182,7 @@ export function SudokuBoard({
                         : 'none';
 
                 const ariaParts = [`Row ${row + 1}, Column ${col + 1}`];
-                if (!state.paused) {
+                if (!isConcealed) {
                   if (cell.value !== 0) {
                     ariaParts.push(`${cell.given ? 'given ' : ''}${cell.value}`);
                   } else {
@@ -195,10 +199,10 @@ export function SudokuBoard({
                 }
                 if (isSelected) ariaParts.push('selected');
 
-                const sweepDelay = !state.paused ? sweepDelayByCell?.[idx] : undefined;
+                const sweepDelay = !isConcealed ? sweepDelayByCell?.[idx] : undefined;
                 const isUnitCompleted = sweepDelay !== undefined;
-                const isPopped = !state.paused && Boolean(popCells?.has(idx));
-                const isNudged = !state.paused && Boolean(nudgeCells?.has(idx));
+                const isPopped = !isConcealed && Boolean(popCells?.has(idx));
+                const isNudged = !isConcealed && Boolean(nudgeCells?.has(idx));
 
                 return (
                   <button
@@ -225,7 +229,7 @@ export function SudokuBoard({
                     tabIndex={idx === activeTabIndex ? 0 : -1}
                     onPointerDown={() => onSelectCell(idx)}
                     onFocus={() => {
-                      if (!state.paused && state.selectedCell !== idx) {
+                      if (!isConcealed && state.selectedCell !== idx) {
                         onSelectCell(idx);
                       }
                     }}
@@ -240,7 +244,7 @@ export function SudokuBoard({
                       />
                     ) : null}
 
-                    {victoryRipple && !state.paused ? (
+                    {victoryRipple && !isConcealed ? (
                       <span
                         className="hs-cell-victory-wave"
                         aria-hidden="true"
@@ -248,7 +252,7 @@ export function SudokuBoard({
                       />
                     ) : null}
 
-                    {!state.paused && cell.value !== 0 ? (
+                    {!isConcealed && cell.value !== 0 ? (
                       <span
                         key={isNudged ? `nudge-${nudgeSeq}` : isPopped ? `pop-${popSeq}` : 'digit'}
                         className="hs-sudoku-digit"
@@ -257,13 +261,13 @@ export function SudokuBoard({
                       >
                         {cell.value}
                       </span>
-                    ) : !state.paused && previewDigit !== undefined ? (
+                    ) : !isConcealed && previewDigit !== undefined ? (
                       <span className="hs-sudoku-hint-preview" aria-hidden="true">
                         {previewDigit}
                       </span>
                     ) : null}
 
-                    {!state.paused &&
+                    {!isConcealed &&
                     cell.value === 0 &&
                     previewDigit === undefined &&
                     (visibleNotesMask !== 0 || elimMask !== 0) ? (

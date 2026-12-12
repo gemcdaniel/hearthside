@@ -3,6 +3,9 @@ import type {
   LeaderboardSubmissionPayload,
   LeaderboardSubmissionResult,
   PuzzleRecordLogEntry,
+  RoomDifficulty,
+  RoomSnapshot,
+  RoomSummary,
   SyncedProfilePreferences,
 } from '@hearthside/game-core';
 
@@ -197,6 +200,20 @@ export type SubmitLeaderboardResultOutcome =
       readonly kind: 'unauthorized' | 'offline' | 'error';
       readonly message?: string;
     };
+
+export interface CreateRoomRequest {
+  readonly profileId: string;
+  readonly difficulty: RoomDifficulty;
+  readonly hintsAllowed: boolean;
+}
+
+export interface RoomEnvelopeResponse {
+  readonly room: RoomSnapshot;
+}
+
+export interface RoomSummaryResponse {
+  readonly room: RoomSummary;
+}
 
 export interface SyncApiClient {
   pullProfileSync(
