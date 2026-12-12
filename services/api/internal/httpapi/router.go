@@ -18,6 +18,9 @@ import (
 
 const healthCheckTimeout = 2 * time.Second
 
+// AppVersion reports the Hearthside API release version.
+var AppVersion = "2.0.0"
+
 // Dependencies holds shared runtime collaborators injected into HTTP handlers.
 type Dependencies struct {
 	DB             *sql.DB
@@ -34,6 +37,7 @@ type Dependencies struct {
 type HealthResponse struct {
 	Status        string `json:"status"`
 	Service       string `json:"service"`
+	Version       string `json:"version"`
 	EngineVersion string `json:"engineVersion"`
 	DB            string `json:"db"`
 }
@@ -140,6 +144,7 @@ func healthHandler(database *sql.DB) http.HandlerFunc {
 		resp := HealthResponse{
 			Status:        "ok",
 			Service:       "hearthside-api",
+			Version:       AppVersion,
 			EngineVersion: sudoku.Version(),
 			DB:            "ok",
 		}

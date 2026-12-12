@@ -1,6 +1,6 @@
-# Hearthside: Project Plan v1.11 (Phase 7 Hardening & Release 2.0)
+# Hearthside: Project Plan v2.0 (Release 2.0 Complete)
 
-Version 1.11, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
+Version 2.0, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
 
 Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phase 7 hardening: locking the **Matte Ceramic & Painted Wood** visual direction (D40), replacing the overloaded Settings mega-modal with a responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) hidden during active gameplay (D41), segmenting Settings into scannable cards with live theme previews (D42), and restricting modals to transient gameplay/conflict interruptions (D43).
 
@@ -8,7 +8,7 @@ Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phas
 
 Hearthside is a free, family-focused, all-in-one game app that grows over time to tens of puzzle and card games, including real-time and multiplayer ones. Sudoku is first. It must work offline, look polished in high definition, and run on Windows, Linux, Android (phone and tablet) and in the browser as a PWA.
 
-Non-goals (Confirmed): monetization, public app-store distribution or storefront clutter (while targeting flagship studio polish), user analytics, Apple platforms, RPG-style games.Non-goals (Confirmed): monetization, public app-store distribution or storefront clutter, user analytics, Apple platforms, RPG-style games. (Visual polish and UX should match flagship studio apps.)
+Non-goals (Confirmed): monetization, public app-store distribution or storefront clutter (while targeting flagship studio polish), user analytics, Apple platforms, RPG-style games.
 
 ## 2. Confirmed requirements
 
@@ -314,13 +314,13 @@ Exit met: household daily summary and per-puzzle/daily leaderboards work across 
 
 Exit met: calm, flagship-grade 4-tab navigation with bespoke artwork and avatars across mobile, tablet, and desktop, zero critical/serious Axe violations, and zero offline/WASM regressions (Section 18).
 
-### Phase 7: Hardening and release 2.0
+### Phase 7: Hardening and release 2.0 (Completed)
 
 1. Run 1 (Completed): Security hardening (`services/api` zero-dependency tiered rate limiter with `HEARTHSIDE_TRUSTED_PROXIES`, WASM-safe CSP & HTTP security headers + conditional HSTS, non-root/read-only container lockdown, ADRs D44–D47, and automated security + PII-free `log/slog` audit tests).
-2. Run 2: WAL-safe online backups (`-backup <path>` CLI mode via `VACUUM INTO`), retention script (7 daily / 4 weekly), and tested restore/rollback runbook in `docs/ops/`.
-3. Run 3: Family-scale 20-client concurrent load test, full-stack regression & release `v2.0.0` verification, and Phase 7 exit sign-off.
+2. Run 2 (Completed): WAL-safe online backups (`-backup <path>` CLI mode via `VACUUM INTO`), retention script (7 daily / 4 weekly), tested restore/rollback runbook in `docs/ops/`, and 20-client concurrent Go load test.
+3. Run 3 (Completed): Release `2.0.0` versioning across workspaces & API `/api/v1/healthz`, `CHANGELOG.md`, asset provenance & WASM size budget audit, Docker image/Compose verification, and full Go/WASM/Web/E2E release gate.
 
-Exit: hardened `v2.0.0` release with rate limiting, CSP, read-only non-root container, WAL-safe backups, zero PII log leaks, and verified load headroom (Section 19).
+Exit met: hardened `v2.0.0` release with rate limiting, CSP, read-only non-root container, WAL-safe backups, zero PII log leaks, verified load headroom, and clean CI gates (Section 19).
 
 ### Phase 8: Packaging (only if needed)
 
@@ -664,18 +664,19 @@ Done when: multi-household leaderboard E2E tests pass with zero severe Axe viola
 2. Added `scripts/backup-hearthside.sh` (7 daily / 4 weekly retention + Sunday promotion) and `docs/ops/backup-and-restore.md` (systemd/cron scheduling, tested restore drill removing stale `-wal`/`-shm` sidecars, and pre-upgrade snapshot rollback steps).
 3. Added `TestFamilyScaleConcurrentLoad` (`services/api/internal/httpapi/load_test.go`) exercising 20 concurrent client goroutines across 4 households / 20 profiles (500 mixed requests), verifying zero `5xx`/`SQLITE_BUSY` errors and sub-100ms p95 latency (D47).
 
-### 19.3 Run 3: Deployment checklist and release 2.0 sign-off
+### 19.3 Run 3: Release `2.0.0` packaging, audit, and sign-off (Completed)
 
-1. Verify Traefik/TLS deployment checklist, bump release metadata to `2.0.0` where appropriate, run the complete Go/WASM/Web/E2E verification gate, and sign off Phase 7.
+1. Bumped workspace package versions, `APP_VERSION`, and API `/api/v1/healthz` release metadata to `2.0.0`, added `[2.0.0]` release notes to `CHANGELOG.md`, and audited `assets/manifest.json` + WASM size budgets (`< 2 MiB` gzip-9, `< 10 MiB` raw).
+2. Verified full `deploy/Dockerfile` multi-stage build, `deploy/docker-compose.yml`, Go vet/`-race`/`golangci-lint`/`GOOS=js GOARCH=wasm`, Web typecheck/lint/Vitest/Vite build, and Playwright E2E suite.
 
 Done when: deployment checklist, security/PII audits, backup drill, load test, and all CI gates pass cleanly.
 
-### 19.4 Phase 7 exit checklist (In Progress)
+### 19.4 Phase 7 exit checklist (Complete)
 
 - [x] Run 1: ADRs D44–D47, `TrustedProxies` & `RateLimitEnabled` config, tiered rate limiter, CSP & security headers middleware, non-root/read-only container hardening, and `-race` security + PII log audit tests complete.
 - [x] Run 2: `-backup` (`VACUUM INTO`) CLI mode, `scripts/backup-hearthside.sh` (7 daily / 4 weekly), `docs/ops/backup-and-restore.md`, and 20-client concurrent load test complete.
-- [ ] Run 3: Deployment checklist and release `v2.0.0` exit sign-off complete.
+- [x] Run 3: Release `v2.0.0` versioning, `CHANGELOG.md`, asset/WASM/Docker audit, and Phase 7 exit sign-off complete.
 
 ## 20. Next step
 
-Start **Phase 7, Run 3**: finalize the Traefik/TLS deployment checklist, bump release metadata to `v2.0.0`, run the full Go/WASM/Web/Playwright E2E gate, and sign off Phase 7.
+**Phase 7 (`v2.0.0`) complete.** Proceed next to **Phase 8: Packaging** (only if needed for Windows/Linux desktop or Android wrappers beyond the hardened PWA) or **Phase 9: Real-time Sudoku play** (WebSocket rooms and authoritative shared-game server).

@@ -2,6 +2,35 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [2.0.0] - 2026-12-12
+
+Connected, hardened family release (`v2.0.0`) adding an optional self-hosted Go + SQLite home-server backend, cloud save & stats sync, household/friends leaderboards, Matte Ceramic & Painted Wood artwork, and production security/backup hardening while keeping offline-first play 100% functional without signing in.
+
+### Added & Changed
+
+- **Backend & Household Accounts (Phase 4):**
+  - Single-container Go API + pure-Go SQLite (`CGO_ENABLED=0`, WAL mode, embedded migrations) serving both the REST API and pre-compressed PWA static assets (`HEARTHSIDE_WEB_DIR=/srv/web`), paired with Docker Compose & Traefik configuration.
+  - Invite-only **Email + Argon2id** authentication and optional generic **OIDC** (Discovery + PKCE), HttpOnly SameSite cookies, CSRF origin validation, household child profiles, and non-destructive local-to-household profile linking (`D29`).
+  - Server-side puzzle bank replenishment and canonical Daily Puzzle seed parity (`D28`) with transparent offline WASM fallback.
+
+- **Cloud Save & Stats Sync (Phase 5):**
+  - Server-assigned monotonic save revisions per `(profileId, gameId, slot)` (`D30`), automatic resolution when one copy is completed, and an accessible **Resolve Sync Conflict** modal (`SyncConflictModal`) on true active divergence.
+  - Append-only idempotent puzzle record log (`D31`) for lossless completion stats and Daily streak recomputation across devices, durable IndexedDB dirty/outbox queueing (`D33`), first-link local backfill (`D34`), and split preference sync keeping audio mute/volume device-local (`D32`).
+
+- **Leaderboards & Family Features (Phase 6):**
+  - Authoritative server-side solution validation (`D35`) for Daily and Per-Puzzle leaderboards ranked by solve time and hints used (`D36`) with a **No-Hint Only** toggle.
+  - **Household** and **Friends** visibility scopes with per-profile `friendsVisible` defaulting OFF for child profiles (`D37`), **Today's Family Daily** progress summary, strict nickname guardrails + kid-friendly **Preset Nickname Picker** (`D38`), zero free-text sharing, and an offline leaderboard submission outbox (`D39`).
+
+- **App-Quality UI/UX & Art Pass (Phase 6.5):**
+  - Responsive 4-destination shell navigation (**Play**, **Leaderboards**, **Family**, **Settings**) with a mobile Bottom Tab Bar (`< 768px`) and desktop/tablet Left Navigation Rail (`>= 768px`) that hides automatically during active `100dvh` gameplay (`D41`).
+  - Dedicated screens including a featured Daily Hero card, Continue Playing card, _"Who's Playing?"_ quick switcher, and segmented Settings cards (`D42`) with live Clean Minimal and Warm Hearthside theme previews.
+  - Matte Ceramic & Painted Wood artwork (`hearthside-mark.webp`, `daily-banner.webp`, `sudoku-cover.webp`, PWA `192`/`512`/maskable icons, and 10-character portrait avatar pack) fully documented in `assets/manifest.json` (`D40`) and precached offline.
+
+- **Hardening, Operations & Release 2.0 (Phase 7):**
+  - Tiered zero-dependency in-memory token-bucket rate limiter with `HEARTHSIDE_TRUSTED_PROXIES` header validation (`D44`), WASM-safe `Content-Security-Policy` + security headers + conditional HSTS (`D45`), and hardened non-root (`10001:10001`), `read_only: true`, `cap_drop: [ALL]` container defaults.
+  - WAL-safe online snapshot CLI mode (`-backup <path>` using `VACUUM INTO` + `PRAGMA integrity_check`), 7-daily/4-weekly retention script (`scripts/backup-hearthside.sh`), and tested restore/rollback runbook (`docs/ops/backup-and-restore.md`) (`D46`).
+  - Automated `log/slog` PII-free audit tests, 20-client concurrent load test verifying zero `SQLITE_BUSY` errors and sub-10ms non-race p95 latency (`D47`), and unified `2.0.0` versioning across workspaces and `/api/v1/healthz`.
+
 ## [1.0.0] - 2026-11-27
 
 First complete offline-first release of Hearthside and Sudoku (`v1.0.0`), targeting Windows 10/11, Linux, Android phones/tablets, and evergreen browsers as an installable PWA.

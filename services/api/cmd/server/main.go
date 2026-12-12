@@ -97,7 +97,7 @@ func run(ctx context.Context) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("hearthside-api listening", slog.String("addr", cfg.Addr))
+		logger.Info("hearthside-api listening", slog.String("addr", cfg.Addr), slog.String("version", httpapi.AppVersion))
 		if serveErr := srv.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			errCh <- serveErr
 		}

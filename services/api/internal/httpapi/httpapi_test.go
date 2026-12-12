@@ -48,7 +48,7 @@ func TestHealthzOK(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
 		t.Fatalf("decode response failed: %v", err)
 	}
-	if payload.Status != "ok" || payload.DB != "ok" || payload.Service != "hearthside-api" {
+	if payload.Status != "ok" || payload.DB != "ok" || payload.Service != "hearthside-api" || payload.Version != AppVersion {
 		t.Fatalf("unexpected health payload: %+v", payload)
 	}
 	if payload.EngineVersion != sudoku.Version() {
