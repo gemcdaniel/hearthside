@@ -656,4 +656,5 @@ export const defaultSyncApiClient: SyncApiClient = {
   pushRecordsBatch,
   pushPreferences,
   submitLeaderboardResult,
+  listHouseholdProfiles,
 };

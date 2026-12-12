@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  completeOfflineOnboarding,
   expectNoSevereAxeViolations,
   goToTab,
   launchStandardSudoku,
@@ -13,7 +14,11 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
       page,
     }) => {
       await page.goto('/');
-      await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+      if (variant.themeId === 'clean-minimal' && variant.modeId === 'light') {
+        await expect(page.getByRole('heading', { name: 'Welcome to Hearthside' })).toBeVisible();
+        await expectNoSevereAxeViolations(page, 'Welcome Onboarding View (Light)');
+      }
+      await completeOfflineOnboarding(page);
 
       // 1. Switch to target theme & mode on Settings, expand Data & Diagnostics, and audit Settings
       await goToTab(page, 'Settings');
@@ -159,7 +164,7 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await completeOfflineOnboarding(page);
 
     // Keyboard activation across all 4 Primary navigation destinations
     const nav = page.getByRole('navigation', { name: 'Primary' });

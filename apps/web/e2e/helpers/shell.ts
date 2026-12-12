@@ -34,6 +34,20 @@ export const THEME_MODES = [
   },
 ] as const;
 
+export async function completeOfflineOnboarding(
+  page: Page,
+  expectedName = 'Player 1',
+): Promise<void> {
+  const quickStart = page.getByRole('button', { name: 'Quick Start Offline' });
+  const welcomePlayer = page.getByText(`Welcome, ${expectedName}`);
+
+  await expect(quickStart.or(welcomePlayer)).toBeVisible({ timeout: 15_000 });
+  if (await quickStart.isVisible()) {
+    await quickStart.click();
+  }
+  await expect(welcomePlayer).toBeVisible({ timeout: 15_000 });
+}
+
 export async function goToTab(page: Page, tab: ShellTab): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Primary' });
   const btn = nav.getByRole('button', { name: tab, exact: true });

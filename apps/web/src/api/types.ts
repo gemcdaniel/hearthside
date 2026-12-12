@@ -224,4 +224,5 @@ export interface SyncApiClient {
     payload: LeaderboardSubmissionPayload,
     options?: { readonly keepalive?: boolean },
   ): Promise<SubmitLeaderboardResultOutcome>;
+  listHouseholdProfiles?: () => Promise<ApiResult<readonly RemoteHouseholdProfile[]>>;
 }

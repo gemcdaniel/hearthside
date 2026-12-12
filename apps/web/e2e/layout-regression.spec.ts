@@ -1,6 +1,7 @@
 import { CHARACTER_AVATAR_IDS } from '@hearthside/game-core';
 import { expect, test } from '@playwright/test';
 import {
+  completeOfflineOnboarding,
   expectAllVisibleImagesLoaded,
   goToTab,
   launchStandardSudoku,
@@ -16,6 +17,7 @@ for (const vp of [
   }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto('/');
+    await completeOfflineOnboarding(page);
     await launchStandardSudoku(page, 'Easy');
 
     const frame = page.locator('.hs-sudoku-frame');
@@ -82,7 +84,13 @@ test.describe('Responsive 4-Tab Shell, Artwork Integrity & Zero-Scroll Gameplay'
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome to Hearthside' })).toBeVisible();
+    const welcomeOverflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(welcomeOverflow.scrollWidth).toBeLessThanOrEqual(welcomeOverflow.innerWidth);
+    await completeOfflineOnboarding(page);
 
     const nav = page.getByRole('navigation', { name: 'Primary' });
     await expect(nav).toBeVisible();
@@ -160,7 +168,7 @@ test.describe('Responsive 4-Tab Shell, Artwork Integrity & Zero-Scroll Gameplay'
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await completeOfflineOnboarding(page);
 
     const nav = page.getByRole('navigation', { name: 'Primary' });
     await expect(nav).toBeVisible();

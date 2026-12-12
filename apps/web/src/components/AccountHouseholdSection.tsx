@@ -36,7 +36,7 @@ import { NicknamePicker } from './NicknamePicker';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export type AccountBackendState = 'loading' | 'ready' | 'offline' | 'unavailable';
-export type AccountHouseholdVariant = 'all' | 'account-sync' | 'household-family';
+export type AccountHouseholdVariant = 'all' | 'account-sync' | 'household-family' | 'onboarding';
 
 interface AccountHouseholdSectionProps {
   readonly variant?: AccountHouseholdVariant;
@@ -56,6 +56,7 @@ interface AccountHouseholdSectionProps {
   ) => Promise<void>;
   readonly onUnlinkLocalProfile: (localProfileId: string) => Promise<void>;
   readonly onAddRemoteProfileToDevice: (remote: RemoteHouseholdProfile) => Promise<void>;
+  readonly onRemoteProfileUpdated?: (updated: RemoteHouseholdProfile) => Promise<void> | void;
   readonly onSyncNow: () => Promise<void>;
   readonly onOpenConflicts?: () => void;
   readonly onClearPendingInvite: () => void;
@@ -123,11 +124,13 @@ export function AccountHouseholdSection({
   onLinkLocalProfile,
   onUnlinkLocalProfile,
   onAddRemoteProfileToDevice,
+  onRemoteProfileUpdated,
   onSyncNow,
   onOpenConflicts,
   onClearPendingInvite,
 }: AccountHouseholdSectionProps) {
-  const showAccountSync = variant === 'all' || variant === 'account-sync';
+  const showAccountSync =
+    variant === 'all' || variant === 'account-sync' || variant === 'onboarding';
   const showHouseholdFamily = variant === 'all' || variant === 'household-family';
   const inviteInputRef = useRef<HTMLInputElement>(null);
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
@@ -142,6 +145,8 @@ export function AccountHouseholdSection({
   const [bootEmail, setBootEmail] = useState('');
   const [bootPassword, setBootPassword] = useState('');
   const [bootToken, setBootToken] = useState('');
+  const [bootAvatar, setBootAvatar] = useState<AvatarId>('fox');
+  const [bootAccent, setBootAccent] = useState<ProfileAccentId>('terracotta');
 
   // Login form
   const [loginEmail, setLoginEmail] = useState('');
@@ -153,8 +158,10 @@ export function AccountHouseholdSection({
   const [regDisplay, setRegDisplay] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [regAvatar, setRegAvatar] = useState<AvatarId>('fox');
+  const [regAccent, setRegAccent] = useState<ProfileAccentId>('terracotta');
 
-  // Signed-in invites & child profiles state
+  // Signed-in invites & household profiles state
   const [invites, setInvites] = useState<readonly RemoteInvite[]>([]);
   const [inviteMode, setInviteMode] = useState<InviteMode>('join_household');
   const [inviteEmailHint, setInviteEmailHint] = useState('');
@@ -165,8 +172,10 @@ export function AccountHouseholdSection({
   const [childAvatar, setChildAvatar] = useState<AvatarId>('fox');
   const [childAccent, setChildAccent] = useState<ProfileAccentId>('amber');
   const [childFriendsVisible, setChildFriendsVisible] = useState(false);
-  const [editingChildId, setEditingChildId] = useState<string | null>(null);
-  const [editingChildName, setEditingChildName] = useState('');
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
+  const [editingProfileName, setEditingProfileName] = useState('');
+  const [editingProfileAvatar, setEditingProfileAvatar] = useState<AvatarId>('fox');
+  const [editingProfileAccent, setEditingProfileAccent] = useState<ProfileAccentId>('terracotta');
   const [confirmDeleteChildId, setConfirmDeleteChildId] = useState<string | null>(null);
 
   const [linkSelections, setLinkSelections] = useState<Record<string, string>>({});
@@ -185,8 +194,11 @@ export function AccountHouseholdSection({
     }
   }, [initialInviteToken, showAccountSync]);
 
+  const sessionUserId = session?.user.id ?? null;
+  const sessionHouseholdId = session?.household.id ?? null;
+
   useEffect(() => {
-    if (!session || !showHouseholdFamily) {
+    if (!sessionUserId || !sessionHouseholdId || !showHouseholdFamily) {
       setInvites([]);
       setCreatedInviteUrl(null);
       return;
@@ -200,7 +212,7 @@ export function AccountHouseholdSection({
     return () => {
       active = false;
     };
-  }, [session, showHouseholdFamily]);
+  }, [sessionUserId, sessionHouseholdId, showHouseholdFamily]);
 
   const unlinkedLocalProfiles = localProfiles.filter((p) => !p.remoteProfileId);
   const isActiveProfileLinked = Boolean(activeProfile?.remoteProfileId);
@@ -234,6 +246,8 @@ export function AccountHouseholdSection({
         displayName: displayCheck.normalized,
         email: bootEmail.trim(),
         password: bootPassword,
+        avatarId: bootAvatar,
+        accentColor: bootAccent,
         ...(bootToken.trim() ? { bootstrapToken: bootToken.trim() } : {}),
       });
       if (res.status === 'ok') {
@@ -287,6 +301,8 @@ export function AccountHouseholdSection({
         displayName: displayCheck.normalized,
         email: regEmail.trim(),
         password: regPassword,
+        avatarId: regAvatar,
+        accentColor: regAccent,
       });
       if (res.status === 'ok') {
         onClearPendingInvite();
@@ -362,16 +378,21 @@ export function AccountHouseholdSection({
     }
   }
 
-  async function handleSaveChildRename(profileId: string) {
-    const nameCheck = validateNickname(editingChildName);
+  async function handleSaveRemoteProfileEdit(profileId: string) {
+    const nameCheck = validateNickname(editingProfileName);
     if (!nameCheck.ok) {
       setHouseholdStatus(nameCheck.reason);
       return;
     }
-    const res = await updateHouseholdProfile(profileId, { name: nameCheck.normalized });
+    const res = await updateHouseholdProfile(profileId, {
+      name: nameCheck.normalized,
+      avatarId: editingProfileAvatar,
+      accentColor: editingProfileAccent,
+    });
     if (res.status === 'ok') {
-      setEditingChildId(null);
-      setEditingChildName('');
+      setEditingProfileId(null);
+      setEditingProfileName('');
+      await onRemoteProfileUpdated?.(res.data);
       await refreshSessionAndInvites();
       setHouseholdStatus(`Updated profile "${res.data.name}".`);
     } else if (res.status === 'error') {
@@ -442,22 +463,21 @@ export function AccountHouseholdSection({
       ? 'Account and Sync Details'
       : variant === 'household-family'
         ? 'Household Profiles and Invites'
-        : 'Account and Household';
+        : variant === 'onboarding'
+          ? 'Sign In or Create Account'
+          : 'Account and Household';
 
   const sectionHeading =
     variant === 'account-sync'
       ? 'Account & Sync'
       : variant === 'household-family'
         ? 'Household & Family Invites'
-        : 'Account & Household';
+        : variant === 'onboarding'
+          ? 'Sign In or Create Account'
+          : 'Account & Household';
 
-  return (
-    <section
-      className={variant === 'all' ? 'hs-settings-section' : 'hs-account-section'}
-      aria-label={sectionAriaLabel}
-    >
-      <h3 className="hs-settings-heading">{sectionHeading}</h3>
-
+  const sectionContent = (
+    <>
       {session ? (
         <div className="hs-account-panel">
           {showAccountSync ? (
@@ -569,44 +589,248 @@ export function AccountHouseholdSection({
                       linkSelections[remote.id] ?? unlinkedLocalProfiles[0]?.id ?? '';
                     const safeAvatar: AvatarId = isAvatarId(remote.avatarId)
                       ? remote.avatarId
-                      : 'hearth';
+                      : 'fox';
                     const safeAccent: ProfileAccentId = isProfileAccentId(remote.accentColor)
                       ? remote.accentColor
-                      : 'cobalt';
-                    const isEditing = editingChildId === remote.id;
+                      : 'terracotta';
+                    const isEditing = editingProfileId === remote.id;
                     const isConfirmingDelete = confirmDeleteChildId === remote.id;
-                    const canToggleFriends = remote.isChild || remote.userId === session.user.id;
+                    const canEditProfile = remote.isChild || remote.userId === session.user.id;
                     const isFriendsVisible = remote.friendsVisible ?? !remote.isChild;
 
                     return (
-                      <div key={remote.id} className="hs-profile-row">
-                        <div className="hs-profile-row-info">
-                          <ProfileAvatar avatarId={safeAvatar} accentColor={safeAccent} size="sm" />
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              className="hs-input"
-                              aria-label={`Edit child name for ${remote.name}`}
-                              value={editingChildName}
-                              maxLength={MAX_NICKNAME_LENGTH}
-                              onChange={(e) => setEditingChildName(e.target.value)}
+                      <article
+                        key={remote.id}
+                        className="hs-household-member-card"
+                        aria-label={`Household member ${remote.name}`}
+                      >
+                        <div className="hs-household-member-top">
+                          <div className="hs-household-member-identity">
+                            <ProfileAvatar
+                              avatarId={safeAvatar}
+                              accentColor={safeAccent}
+                              size="md"
                             />
-                          ) : (
-                            <span className="hs-profile-row-name">{remote.name}</span>
-                          )}
-                          <span
-                            className="hs-badge"
-                            data-tone={remote.isChild ? 'warning' : 'success'}
-                          >
-                            {remote.isChild ? 'Child' : 'Adult'}
-                          </span>
-                          <span
-                            className="hs-badge"
-                            data-tone={linkedLocal ? 'success' : 'warning'}
-                          >
-                            {linkedLocal ? `On device (${linkedLocal.name})` : 'Not on device'}
-                          </span>
-                          {canToggleFriends ? (
+                            <div className="hs-household-member-meta">
+                              <span className="hs-profile-row-name">{remote.name}</span>
+                              <div className="hs-household-member-badges">
+                                <span
+                                  className="hs-badge"
+                                  data-tone={remote.isChild ? 'warning' : 'success'}
+                                >
+                                  {remote.isChild ? 'Child' : 'Adult'}
+                                </span>
+                                <span
+                                  className="hs-badge"
+                                  data-tone={linkedLocal ? 'success' : 'warning'}
+                                >
+                                  {linkedLocal
+                                    ? `On device (${linkedLocal.name})`
+                                    : 'Not on device'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="hs-household-member-actions">
+                            {linkedLocal ? (
+                              <button
+                                type="button"
+                                className="hs-btn hs-btn-secondary"
+                                onClick={() => void onUnlinkLocalProfile(linkedLocal.id)}
+                              >
+                                Unlink
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="hs-btn hs-btn-primary"
+                                onClick={() => void onAddRemoteProfileToDevice(remote)}
+                              >
+                                Add to Device
+                              </button>
+                            )}
+
+                            {canEditProfile && !isEditing ? (
+                              <button
+                                type="button"
+                                className="hs-btn hs-btn-secondary"
+                                aria-label={`Edit ${remote.name}`}
+                                onClick={() => {
+                                  setEditingProfileId(remote.id);
+                                  setEditingProfileName(remote.name);
+                                  setEditingProfileAvatar(safeAvatar);
+                                  setEditingProfileAccent(safeAccent);
+                                  setHouseholdStatus(null);
+                                }}
+                              >
+                                Edit
+                              </button>
+                            ) : null}
+
+                            {remote.isChild && !isEditing ? (
+                              isConfirmingDelete ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="hs-btn hs-btn-primary"
+                                    onClick={() => void handleConfirmDeleteChild(remote.id)}
+                                  >
+                                    Confirm Remove
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="hs-btn hs-btn-secondary"
+                                    onClick={() => setConfirmDeleteChildId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="hs-btn hs-btn-secondary"
+                                  aria-label={`Remove child ${remote.name}`}
+                                  onClick={() => setConfirmDeleteChildId(remote.id)}
+                                >
+                                  Remove
+                                </button>
+                              )
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {!linkedLocal && unlinkedLocalProfiles.length > 0 ? (
+                          <div className="hs-household-link-row">
+                            <select
+                              className="hs-input hs-input-grow"
+                              aria-label={`Choose local profile to link to ${remote.name}`}
+                              value={selectedLocalId}
+                              onChange={(e) =>
+                                setLinkSelections((prev) => ({
+                                  ...prev,
+                                  [remote.id]: e.target.value,
+                                }))
+                              }
+                            >
+                              {unlinkedLocalProfiles.map((lp) => (
+                                <option key={lp.id} value={lp.id}>
+                                  {lp.name}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              className="hs-btn hs-btn-secondary"
+                              onClick={() =>
+                                selectedLocalId && void onLinkLocalProfile(selectedLocalId, remote)
+                              }
+                            >
+                              Link Local
+                            </button>
+                          </div>
+                        ) : null}
+
+                        {isEditing ? (
+                          <div className="hs-profile-form">
+                            <div className="hs-form-row">
+                              <label
+                                className="hs-field-label"
+                                htmlFor={`hs-edit-remote-name-${remote.id}`}
+                              >
+                                Profile name
+                              </label>
+                              <input
+                                id={`hs-edit-remote-name-${remote.id}`}
+                                type="text"
+                                className="hs-input"
+                                aria-label={`Edit profile name for ${remote.name}`}
+                                value={editingProfileName}
+                                maxLength={MAX_NICKNAME_LENGTH}
+                                onChange={(e) => setEditingProfileName(e.target.value)}
+                              />
+                              <NicknamePicker
+                                label="Fun Nicknames"
+                                currentValue={editingProfileName}
+                                onSelectNickname={(name) => {
+                                  setEditingProfileName(name);
+                                  setHouseholdStatus(null);
+                                }}
+                              />
+                            </div>
+
+                            <div className="hs-picker-row">
+                              <span className="hs-field-label">Profile picture</span>
+                              <div
+                                className="hs-btn-group"
+                                role="group"
+                                aria-label={`Choose picture for ${remote.name}`}
+                              >
+                                {CHARACTER_AVATAR_IDS.map((avatarId) => (
+                                  <button
+                                    key={avatarId}
+                                    type="button"
+                                    className="hs-picker-btn"
+                                    aria-label={`${remote.name} avatar ${avatarId}`}
+                                    aria-pressed={editingProfileAvatar === avatarId}
+                                    onClick={() => setEditingProfileAvatar(avatarId)}
+                                  >
+                                    <ProfileAvatar
+                                      avatarId={avatarId}
+                                      accentColor={editingProfileAccent}
+                                      size="sm"
+                                    />
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="hs-picker-row">
+                              <span className="hs-field-label">Accent color</span>
+                              <div
+                                className="hs-btn-group"
+                                role="group"
+                                aria-label={`Choose accent for ${remote.name}`}
+                              >
+                                {PROFILE_ACCENT_IDS.map((accentId) => (
+                                  <button
+                                    key={accentId}
+                                    type="button"
+                                    className="hs-btn hs-btn-secondary"
+                                    aria-label={`${remote.name} accent ${accentId}`}
+                                    aria-pressed={editingProfileAccent === accentId}
+                                    onClick={() => setEditingProfileAccent(accentId)}
+                                  >
+                                    {accentId}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="hs-btn-group">
+                              <button
+                                type="button"
+                                className="hs-btn hs-btn-primary"
+                                onClick={() => void handleSaveRemoteProfileEdit(remote.id)}
+                              >
+                                Save Profile
+                              </button>
+                              <button
+                                type="button"
+                                className="hs-btn hs-btn-secondary"
+                                onClick={() => {
+                                  setEditingProfileId(null);
+                                  setEditingProfileName('');
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {canEditProfile ? (
+                          <div className="hs-household-member-toggle">
                             <label className="hs-checkbox-label hs-friends-toggle">
                               <input
                                 type="checkbox"
@@ -618,126 +842,9 @@ export function AccountHouseholdSection({
                               />
                               <span>Show on Friends leaderboards</span>
                             </label>
-                          ) : null}
-                        </div>
-
-                        <div className="hs-btn-group">
-                          {linkedLocal ? (
-                            <button
-                              type="button"
-                              className="hs-btn hs-btn-secondary"
-                              onClick={() => void onUnlinkLocalProfile(linkedLocal.id)}
-                            >
-                              Unlink
-                            </button>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                className="hs-btn hs-btn-primary"
-                                onClick={() => void onAddRemoteProfileToDevice(remote)}
-                              >
-                                Add to Device
-                              </button>
-                              {unlinkedLocalProfiles.length > 0 ? (
-                                <>
-                                  <select
-                                    className="hs-input"
-                                    aria-label={`Choose local profile to link to ${remote.name}`}
-                                    value={selectedLocalId}
-                                    onChange={(e) =>
-                                      setLinkSelections((prev) => ({
-                                        ...prev,
-                                        [remote.id]: e.target.value,
-                                      }))
-                                    }
-                                  >
-                                    {unlinkedLocalProfiles.map((lp) => (
-                                      <option key={lp.id} value={lp.id}>
-                                        {lp.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <button
-                                    type="button"
-                                    className="hs-btn hs-btn-secondary"
-                                    onClick={() =>
-                                      selectedLocalId &&
-                                      void onLinkLocalProfile(selectedLocalId, remote)
-                                    }
-                                  >
-                                    Link Local
-                                  </button>
-                                </>
-                              ) : null}
-                            </>
-                          )}
-
-                          {remote.isChild ? (
-                            isEditing ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="hs-btn hs-btn-primary"
-                                  onClick={() => void handleSaveChildRename(remote.id)}
-                                >
-                                  Save Child
-                                </button>
-                                <button
-                                  type="button"
-                                  className="hs-btn hs-btn-secondary"
-                                  onClick={() => {
-                                    setEditingChildId(null);
-                                    setEditingChildName('');
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  className="hs-btn hs-btn-secondary"
-                                  onClick={() => {
-                                    setEditingChildId(remote.id);
-                                    setEditingChildName(remote.name);
-                                  }}
-                                >
-                                  Edit Child
-                                </button>
-                                {isConfirmingDelete ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className="hs-btn hs-btn-primary"
-                                      onClick={() => void handleConfirmDeleteChild(remote.id)}
-                                    >
-                                      Confirm Remove
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="hs-btn hs-btn-secondary"
-                                      onClick={() => setConfirmDeleteChildId(null)}
-                                    >
-                                      Cancel
-                                    </button>
-                                  </>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="hs-btn hs-btn-secondary"
-                                    aria-label={`Remove child ${remote.name}`}
-                                    onClick={() => setConfirmDeleteChildId(remote.id)}
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </>
-                            )
-                          ) : null}
-                        </div>
-                      </div>
+                          </div>
+                        ) : null}
+                      </article>
                     );
                   })}
                 </div>
@@ -1031,6 +1138,42 @@ export function AccountHouseholdSection({
               />
             </div>
           </div>
+          <div className="hs-picker-row">
+            <span className="hs-field-label">Your profile picture</span>
+            <div className="hs-btn-group" role="group" aria-label="Choose setup avatar">
+              {CHARACTER_AVATAR_IDS.map((avatarId) => (
+                <button
+                  key={avatarId}
+                  type="button"
+                  className="hs-picker-btn"
+                  aria-label={`Setup avatar ${avatarId}`}
+                  aria-pressed={bootAvatar === avatarId}
+                  onClick={() => setBootAvatar(avatarId)}
+                >
+                  <ProfileAvatar avatarId={avatarId} accentColor={bootAccent} size="sm" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="hs-picker-row">
+            <span className="hs-field-label">Your accent color</span>
+            <div className="hs-btn-group" role="group" aria-label="Choose setup accent">
+              {PROFILE_ACCENT_IDS.map((accentId) => (
+                <button
+                  key={accentId}
+                  type="button"
+                  className="hs-btn hs-btn-secondary"
+                  aria-label={`Setup accent ${accentId}`}
+                  aria-pressed={bootAccent === accentId}
+                  onClick={() => setBootAccent(accentId)}
+                >
+                  {accentId}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="hs-btn-group">
             <button type="submit" className="hs-btn hs-btn-primary" disabled={authBusy}>
               {authBusy ? 'Creating...' : 'Set Up Household'}
@@ -1107,6 +1250,42 @@ export function AccountHouseholdSection({
                   />
                 </div>
               </div>
+              <div className="hs-picker-row">
+                <span className="hs-field-label">Your profile picture</span>
+                <div className="hs-btn-group" role="group" aria-label="Choose invite avatar">
+                  {CHARACTER_AVATAR_IDS.map((avatarId) => (
+                    <button
+                      key={avatarId}
+                      type="button"
+                      className="hs-picker-btn"
+                      aria-label={`Invite avatar ${avatarId}`}
+                      aria-pressed={regAvatar === avatarId}
+                      onClick={() => setRegAvatar(avatarId)}
+                    >
+                      <ProfileAvatar avatarId={avatarId} accentColor={regAccent} size="sm" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="hs-picker-row">
+                <span className="hs-field-label">Your accent color</span>
+                <div className="hs-btn-group" role="group" aria-label="Choose invite accent">
+                  {PROFILE_ACCENT_IDS.map((accentId) => (
+                    <button
+                      key={accentId}
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      aria-label={`Invite accent ${accentId}`}
+                      aria-pressed={regAccent === accentId}
+                      onClick={() => setRegAccent(accentId)}
+                    >
+                      {accentId}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="hs-btn-group">
                 <button type="submit" className="hs-btn hs-btn-primary" disabled={authBusy}>
                   {authBusy ? 'Signing In...' : 'Sign In'}
@@ -1196,6 +1375,42 @@ export function AccountHouseholdSection({
                   />
                 </div>
               </div>
+              <div className="hs-picker-row">
+                <span className="hs-field-label">Your profile picture</span>
+                <div className="hs-btn-group" role="group" aria-label="Choose invite avatar">
+                  {CHARACTER_AVATAR_IDS.map((avatarId) => (
+                    <button
+                      key={avatarId}
+                      type="button"
+                      className="hs-picker-btn"
+                      aria-label={`Invite avatar ${avatarId}`}
+                      aria-pressed={regAvatar === avatarId}
+                      onClick={() => setRegAvatar(avatarId)}
+                    >
+                      <ProfileAvatar avatarId={avatarId} accentColor={regAccent} size="sm" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="hs-picker-row">
+                <span className="hs-field-label">Your accent color</span>
+                <div className="hs-btn-group" role="group" aria-label="Choose invite accent">
+                  {PROFILE_ACCENT_IDS.map((accentId) => (
+                    <button
+                      key={accentId}
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      aria-label={`Invite accent ${accentId}`}
+                      aria-pressed={regAccent === accentId}
+                      onClick={() => setRegAccent(accentId)}
+                    >
+                      {accentId}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="hs-btn-group">
                 <button type="submit" className="hs-btn hs-btn-primary" disabled={authBusy}>
                   {authBusy ? 'Redeeming...' : 'Create Account from Invite'}
@@ -1220,6 +1435,20 @@ export function AccountHouseholdSection({
           {authStatus}
         </p>
       ) : null}
+    </>
+  );
+
+  if (variant === 'onboarding') {
+    return <div className="hs-account-panel">{sectionContent}</div>;
+  }
+
+  return (
+    <section
+      className={variant === 'all' ? 'hs-settings-section' : 'hs-account-section'}
+      aria-label={sectionAriaLabel}
+    >
+      <h3 className="hs-settings-heading">{sectionHeading}</h3>
+      {sectionContent}
     </section>
   );
 }

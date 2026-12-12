@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { CHARACTER_AVATAR_IDS } from '@hearthside/game-core';
 import { expect, test } from '@playwright/test';
 import {
+  completeOfflineOnboarding,
   ensureServiceWorkerReady,
   expectAllVisibleImagesLoaded,
   goToTab,
@@ -29,7 +30,7 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     });
 
     await page.goto('/');
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await completeOfflineOnboarding(page);
 
     const metaThemeColor = page.locator('meta[name="theme-color"]');
     await expect(metaThemeColor).toHaveAttribute('content', '#f8fafc');
@@ -72,8 +73,10 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     }
 
     await page.goto('/');
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await completeOfflineOnboarding(page);
     await ensureServiceWorkerReady(page);
+    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await expectAllVisibleImagesLoaded(page, 'Pre-offline Play artwork');
 
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
@@ -139,6 +142,7 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
         await page.emulateMedia({ reducedMotion: motion });
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto('/');
+        await completeOfflineOnboarding(page);
         await launchStandardSudoku(page, 'Easy');
 
         const frame = page.locator('.hs-sudoku-frame');

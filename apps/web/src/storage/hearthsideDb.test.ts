@@ -32,6 +32,7 @@ import {
   putSyncConflict,
   resetHearthsideDbForTests,
   saveProfileSettings,
+  syncRemoteProfilesToLocal,
   unlinkLocalProfile,
   updateProfile,
 } from './hearthsideDb';
@@ -586,5 +587,112 @@ describe('hearthsideDb storage layer', () => {
     });
     await deletePendingLeaderboardSubmission(p1.id, 'sudoku', 'manual-delete');
     expect(await listPendingLeaderboardSubmissions(p1.id)).toHaveLength(0);
+  });
+
+  it('reconciles authoritative remote profile metadata into linked local profiles without touching unlinked ones', async () => {
+    const localToLink = await createProfile({
+      name: 'Local Player',
+      avatarId: 'fox',
+      accentColor: 'terracotta',
+      settings: createDefaultProfileSettings('light'),
+    });
+    const unlinkedLocal = await createProfile({
+      name: 'Guest Local',
+      avatarId: 'bunny',
+      accentColor: 'plum',
+      settings: createDefaultProfileSettings('light'),
+    });
+
+    const linked = await linkLocalProfileToHousehold(localToLink.id, {
+      id: 'remote-alex',
+      householdId: 'hh-1',
+      name: 'Alex',
+      avatarId: 'owl',
+      accentColor: 'forest',
+      isChild: false,
+      friendsVisible: true,
+    });
+    expect(linked.name).toBe('Alex');
+    expect(linked.avatarId).toBe('owl');
+    expect(linked.accentColor).toBe('forest');
+
+    const changed = await syncRemoteProfilesToLocal([
+      {
+        id: 'remote-alex',
+        householdId: 'hh-1',
+        name: 'Alex Prime',
+        avatarId: 'panda',
+        accentColor: 'cobalt',
+        isChild: false,
+        friendsVisible: false,
+      },
+      {
+        id: 'remote-other',
+        householdId: 'hh-1',
+        name: 'Other',
+        avatarId: 'bear',
+        accentColor: 'amber',
+        isChild: true,
+        friendsVisible: false,
+      },
+    ]);
+
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatchObject({
+      id: localToLink.id,
+      remoteProfileId: 'remote-alex',
+      name: 'Alex Prime',
+      avatarId: 'panda',
+      accentColor: 'cobalt',
+      friendsVisible: false,
+    });
+
+    const reloadedLinked = await getProfile(localToLink.id);
+    expect(reloadedLinked?.avatarId).toBe('panda');
+    expect(reloadedLinked?.name).toBe('Alex Prime');
+
+    // Unlinked local profile must remain untouched.
+    const reloadedGuest = await getProfile(unlinkedLocal.id);
+    expect(reloadedGuest).toMatchObject({
+      name: 'Guest Local',
+      avatarId: 'bunny',
+      accentColor: 'plum',
+    });
+
+    // Idempotent second call returns no changes.
+    const idempotent = await syncRemoteProfilesToLocal([
+      {
+        id: 'remote-alex',
+        householdId: 'hh-1',
+        name: 'Alex Prime',
+        avatarId: 'panda',
+        accentColor: 'cobalt',
+        isChild: false,
+        friendsVisible: false,
+      },
+    ]);
+    expect(idempotent).toHaveLength(0);
+
+    // addRemoteProfileToDevice reconciles drifted metadata for an already-linked profile.
+    const reAdded = await addRemoteProfileToDevice(
+      {
+        id: 'remote-alex',
+        householdId: 'hh-1',
+        name: 'Alex Updated',
+        avatarId: 'otter',
+        accentColor: 'amber',
+        isChild: false,
+        friendsVisible: true,
+      },
+      'light',
+    );
+    expect(reAdded.created).toBe(false);
+    expect(reAdded.profile).toMatchObject({
+      id: localToLink.id,
+      name: 'Alex Updated',
+      avatarId: 'otter',
+      accentColor: 'amber',
+      friendsVisible: true,
+    });
   });
 });

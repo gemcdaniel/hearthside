@@ -12,9 +12,16 @@ import {
   type SaveSyncConflict,
   type SyncStatusState,
 } from '@hearthside/game-core';
-import { applyThemeToDocument } from '@hearthside/ui';
+import { applyThemeToDocument, type ThemeMode } from '@hearthside/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getAuthProviders, getMe, hasSessionHint, isNavigatorOnline } from './api/client';
+import {
+  getAuthProviders,
+  getMe,
+  hasSessionHint,
+  isNavigatorOnline,
+  listHouseholdProfiles,
+  updateHouseholdProfile,
+} from './api/client';
 import type { AuthProvidersInfo, AuthSessionPayload, RemoteHouseholdProfile } from './api/types';
 import { attachAudioUnlockListeners, audioService } from './audio/audioService';
 import type { AccountBackendState } from './components/AccountHouseholdSection';
@@ -27,6 +34,7 @@ import { SettingsView } from './components/SettingsView';
 import { ShellHeader } from './components/ShellHeader';
 import { ShellNav, type ShellDestination } from './components/ShellNav';
 import { SyncConflictModal } from './components/SyncConflictModal';
+import { WelcomeView } from './components/WelcomeView';
 import { shellGameRegistry } from './games/shellRegistry';
 import {
   DEFAULT_PROFILE_ID,
@@ -41,9 +49,11 @@ import {
   linkLocalProfileToHousehold,
   listSavesForProfileGame,
   listSyncConflicts,
+  loadInitialStorageState,
   requestStoragePersistence,
   saveProfileSettings,
   setStoredActiveProfileId,
+  syncRemoteProfilesToLocal,
   unlinkLocalProfile,
   updateProfile,
 } from './storage/hearthsideDb';
@@ -59,8 +69,8 @@ interface ActiveGameLaunch {
 const FALLBACK_PROFILE: Profile = {
   id: DEFAULT_PROFILE_ID,
   name: DEFAULT_PROFILE_NAME,
-  avatarId: 'hearth',
-  accentColor: 'cobalt',
+  avatarId: 'fox',
+  accentColor: 'terracotta',
   createdAt: '2026-11-27T00:00:00.000Z',
 };
 
@@ -80,7 +90,38 @@ function syncAudioFromSettings(settings: ProfileSettings) {
   audioService.setMusicEnabled(settings.musicEnabled);
 }
 
+function areRemoteProfilesEqual(
+  a: readonly RemoteHouseholdProfile[],
+  b: readonly RemoteHouseholdProfile[],
+): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (
+      !left ||
+      !right ||
+      left.id !== right.id ||
+      left.householdId !== right.householdId ||
+      left.userId !== right.userId ||
+      left.name !== right.name ||
+      left.avatarId !== right.avatarId ||
+      left.accentColor !== right.accentColor ||
+      left.isChild !== right.isChild ||
+      left.friendsVisible !== right.friendsVisible ||
+      left.createdAt !== right.createdAt
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function App() {
+  const [storageReady, setStorageReady] = useState(false);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [profiles, setProfiles] = useState<readonly Profile[]>([FALLBACK_PROFILE]);
   const [activeProfile, setActiveProfile] = useState<Profile>(FALLBACK_PROFILE);
   const [settings, setSettings] = useState<ProfileSettings>(createInitialFallbackSettings);
@@ -127,6 +168,8 @@ export function App() {
   const conflictButtonRef = useRef<HTMLButtonElement>(null);
   const activeProfileIdRef = useRef<string>(activeProfile.id);
   activeProfileIdRef.current = activeProfile.id;
+  const needsOnboardingRef = useRef(false);
+  needsOnboardingRef.current = needsOnboarding;
   const activeLaunchRef = useRef<ActiveGameLaunch | null>(null);
   activeLaunchRef.current = activeLaunch;
   const sessionRef = useRef<AuthSessionPayload | null>(null);
@@ -234,6 +277,29 @@ export function App() {
     [todayDateYYYYMMDD],
   );
 
+  const applyUpdatedLocalProfiles = useCallback((updatedLocal: readonly Profile[]) => {
+    if (updatedLocal.length === 0) {
+      return;
+    }
+    const updatedById = new Map(updatedLocal.map((p) => [p.id, p]));
+    setProfiles((prev) => prev.map((p) => updatedById.get(p.id) ?? p));
+    const activeUpdated = updatedById.get(activeProfileIdRef.current);
+    if (activeUpdated) {
+      setActiveProfile(activeUpdated);
+    }
+  }, []);
+
+  const reconcileRemoteProfiles = useCallback(
+    async (remoteProfiles: readonly RemoteHouseholdProfile[]) => {
+      if (remoteProfiles.length === 0) {
+        return;
+      }
+      const updatedLocal = await syncRemoteProfilesToLocal(remoteProfiles);
+      applyUpdatedLocalProfiles(updatedLocal);
+    },
+    [applyUpdatedLocalProfiles],
+  );
+
   const syncManagerRef = useRef<SyncManager | null>(null);
   if (syncManagerRef.current === null) {
     syncManagerRef.current = new SyncManager({
@@ -266,6 +332,16 @@ export function App() {
           void refreshProfileProgress(profileId);
         }
       },
+      onRemoteProfilesSynced: (remoteProfiles, updatedLocalProfiles) => {
+        if (
+          sessionRef.current &&
+          !areRemoteProfilesEqual(sessionRef.current.profiles, remoteProfiles)
+        ) {
+          sessionRef.current = { ...sessionRef.current, profiles: remoteProfiles };
+          setSession((prev) => (prev ? { ...prev, profiles: remoteProfiles } : prev));
+        }
+        applyUpdatedLocalProfiles(updatedLocalProfiles);
+      },
       onLeaderboardSubmitted: () => {
         setLeaderboardRefreshVersion((v) => v + 1);
       },
@@ -292,6 +368,7 @@ export function App() {
 
   const applyActiveProfileState = useCallback(
     (nextProfile: Profile, nextSettings: ProfileSettings) => {
+      activeProfileIdRef.current = nextProfile.id;
       setActiveProfile(nextProfile);
       setSettings(nextSettings);
       setStoredActiveProfileId(nextProfile.id);
@@ -302,6 +379,45 @@ export function App() {
       void refreshProfileProgress(nextProfile.id);
     },
     [refreshProfileProgress],
+  );
+
+  const completeOnboardingWithRemoteSession = useCallback(
+    async (nextSession: AuthSessionPayload, preferredMode: ThemeMode): Promise<string | null> => {
+      const ownRemote =
+        nextSession.profiles.find((p) => p.userId === nextSession.user.id) ??
+        nextSession.profiles[0];
+      if (!ownRemote) {
+        return null;
+      }
+      const added = await addRemoteProfileToDevice(
+        {
+          id: ownRemote.id,
+          householdId: ownRemote.householdId,
+          name: ownRemote.name,
+          avatarId: ownRemote.avatarId,
+          accentColor: ownRemote.accentColor,
+          isChild: ownRemote.isChild,
+          friendsVisible: ownRemote.friendsVisible,
+        },
+        preferredMode,
+      );
+      setProfiles((prev) => {
+        const hadOnlyFallback =
+          needsOnboardingRef.current || (prev.length === 1 && prev[0]?.id === FALLBACK_PROFILE.id);
+        if (hadOnlyFallback) {
+          return [added.profile];
+        }
+        return added.created ? [...prev, added.profile] : prev;
+      });
+      needsOnboardingRef.current = false;
+      setNeedsOnboarding(false);
+      setStorageReady(true);
+      applyActiveProfileState(added.profile, added.settings);
+      syncManager.setActiveProfileId(added.profile.id);
+      setActiveTab('play');
+      return added.profile.id;
+    },
+    [applyActiveProfileState, syncManager],
   );
 
   const refreshCachedCounts = useCallback(async () => {
@@ -359,7 +475,18 @@ export function App() {
       if (meRes.status === 'ok') {
         sessionRef.current = meRes.data;
         setSession(meRes.data);
-        const targetId = options?.profileIdOverride ?? activeProfileIdRef.current;
+        let targetId = options?.profileIdOverride ?? activeProfileIdRef.current;
+        if (needsOnboardingRef.current) {
+          const onboardedId = await completeOnboardingWithRemoteSession(
+            meRes.data,
+            loadInitialThemePreference().mode,
+          );
+          if (onboardedId) {
+            targetId = onboardedId;
+          }
+        } else {
+          await reconcileRemoteProfiles(meRes.data.profiles);
+        }
         syncManager.setSessionActive(true);
         void syncManager.syncNow(targetId);
         if (options?.includePrefetch) {
@@ -371,7 +498,12 @@ export function App() {
         setSession(null);
       }
     },
-    [refreshCachedCounts, syncManager],
+    [
+      completeOnboardingWithRemoteSession,
+      reconcileRemoteProfiles,
+      refreshCachedCounts,
+      syncManager,
+    ],
   );
 
   useEffect(() => {
@@ -399,13 +531,29 @@ export function App() {
     void requestStoragePersistence().catch(() => {});
 
     let active = true;
-    const initPromise = ensureInitialized()
+    const initPromise = loadInitialStorageState()
       .then((init) => {
         if (!active) {
           return;
         }
+        if (init === null) {
+          needsOnboardingRef.current = true;
+          setNeedsOnboarding(true);
+          setStorageReady(true);
+          if (isNavigatorOnline()) {
+            void refreshAccountStatus({ includePrefetch: hasSessionHint() });
+          } else {
+            setBackendState('offline');
+            void refreshCachedCounts();
+          }
+          return;
+        }
+
+        needsOnboardingRef.current = false;
+        setNeedsOnboarding(false);
         setProfiles(init.profiles);
         applyActiveProfileState(init.activeProfile, init.settings);
+        setStorageReady(true);
         if (hasSessionHint() && isNavigatorOnline()) {
           void refreshAccountStatus({
             profileIdOverride: init.activeProfile.id,
@@ -416,7 +564,10 @@ export function App() {
         }
       })
       .catch(() => {
-        // Keep synchronous fallback profile/theme if IndexedDB is blocked in a restricted environment.
+        if (!active) {
+          return;
+        }
+        setStorageReady(true);
       });
     initPromiseRef.current = initPromise;
 
@@ -434,9 +585,33 @@ export function App() {
         (hasSessionHint() && sessionRef.current === null);
       if (needsRefresh) {
         void refreshAccountStatus();
+      } else if (activeTab === 'family' && sessionRef.current !== null && isNavigatorOnline()) {
+        let active = true;
+        void listHouseholdProfiles().then(async (res) => {
+          if (!active) {
+            return;
+          }
+          if (res.status === 'ok') {
+            if (
+              sessionRef.current &&
+              !areRemoteProfilesEqual(sessionRef.current.profiles, res.data)
+            ) {
+              sessionRef.current = { ...sessionRef.current, profiles: res.data };
+              setSession((prev) => (prev ? { ...prev, profiles: res.data } : prev));
+            }
+            await reconcileRemoteProfiles(res.data);
+          } else if (res.status === 'unauthorized') {
+            sessionRef.current = null;
+            setSession(null);
+          }
+        });
+        return () => {
+          active = false;
+        };
       }
     }
-  }, [activeTab, refreshAccountStatus]);
+    return undefined;
+  }, [activeTab, refreshAccountStatus, reconcileRemoteProfiles]);
 
   async function waitForInit(): Promise<void> {
     if (initPromiseRef.current) {
@@ -454,6 +629,32 @@ export function App() {
     const nextSettings = await getProfileSettings(target.id);
     applyActiveProfileState(target, nextSettings);
     void syncManager.syncNow(target.id);
+  }
+
+  async function handleOnboardingCreateLocal(input: {
+    readonly name: string;
+    readonly avatarId: AvatarId;
+    readonly accentColor: ProfileAccentId;
+  }) {
+    await waitForInit();
+    const initialSettings: ProfileSettings = {
+      ...createDefaultProfileSettings(settings.mode),
+      theme: settings.theme,
+    };
+    const created = await createProfile({
+      id: DEFAULT_PROFILE_ID,
+      name: input.name,
+      avatarId: input.avatarId,
+      accentColor: input.accentColor,
+      settings: initialSettings,
+    });
+    needsOnboardingRef.current = false;
+    setNeedsOnboarding(false);
+    setStorageReady(true);
+    setProfiles([created]);
+    applyActiveProfileState(created, initialSettings);
+    setActiveTab('play');
+    audioService.playSfx('place');
   }
 
   async function handleCreateProfile(input: {
@@ -474,13 +675,61 @@ export function App() {
     audioService.playSfx('place');
   }
 
-  async function handleRenameProfile(profileId: string, name: string) {
+  async function handleUpdateProfile(
+    profileId: string,
+    updates: {
+      readonly name: string;
+      readonly avatarId: AvatarId;
+      readonly accentColor: ProfileAccentId;
+    },
+  ) {
     await waitForInit();
-    const updated = await updateProfile(profileId, { name });
+    const updated = await updateProfile(profileId, updates);
     setProfiles((prev) => prev.map((p) => (p.id === profileId ? updated : p)));
-    if (activeProfile.id === profileId) {
+    if (activeProfileIdRef.current === profileId) {
       setActiveProfile(updated);
     }
+
+    if (sessionRef.current && updated.remoteProfileId && isNavigatorOnline()) {
+      const res = await updateHouseholdProfile(updated.remoteProfileId, updates);
+      if (res.status === 'ok') {
+        if (sessionRef.current) {
+          sessionRef.current = {
+            ...sessionRef.current,
+            profiles: sessionRef.current.profiles.map((rp) =>
+              rp.id === res.data.id ? res.data : rp,
+            ),
+          };
+        }
+        setSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                profiles: prev.profiles.map((rp) => (rp.id === res.data.id ? res.data : rp)),
+              }
+            : prev,
+        );
+      }
+    }
+  }
+
+  async function handleRemoteProfileUpdated(remote: RemoteHouseholdProfile) {
+    await waitForInit();
+    if (sessionRef.current) {
+      sessionRef.current = {
+        ...sessionRef.current,
+        profiles: sessionRef.current.profiles.map((rp) => (rp.id === remote.id ? remote : rp)),
+      };
+    }
+    setSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            profiles: prev.profiles.map((rp) => (rp.id === remote.id ? remote : rp)),
+          }
+        : prev,
+    );
+    await reconcileRemoteProfiles([remote]);
   }
 
   async function handleDeleteProfile(profileId: string) {
@@ -518,6 +767,9 @@ export function App() {
 
   async function handleDataImported() {
     const init = await ensureInitialized();
+    needsOnboardingRef.current = false;
+    setNeedsOnboarding(false);
+    setStorageReady(true);
     setProfiles(init.profiles);
     applyActiveProfileState(init.activeProfile, init.settings);
     setActiveLaunch(null);
@@ -528,9 +780,18 @@ export function App() {
     sessionRef.current = next;
     setSession(next);
     if (next) {
+      let targetProfileId = activeProfileIdRef.current;
+      if (needsOnboardingRef.current) {
+        const onboardedId = await completeOnboardingWithRemoteSession(next, settings.mode);
+        if (onboardedId) {
+          targetProfileId = onboardedId;
+        }
+      } else {
+        await reconcileRemoteProfiles(next.profiles);
+      }
       syncManager.setSessionActive(true);
-      await syncManager.syncNow(activeProfile.id);
-      await prefetchDailyAndBank(activeProfile.id);
+      await syncManager.syncNow(targetProfileId);
+      await prefetchDailyAndBank(targetProfileId);
       await refreshCachedCounts();
       if (providersRef.current === null) {
         const provRes = await getAuthProviders();
@@ -550,11 +811,14 @@ export function App() {
     const updated = await linkLocalProfileToHousehold(localProfileId, {
       id: remote.id,
       householdId: remote.householdId,
+      name: remote.name,
+      avatarId: remote.avatarId,
+      accentColor: remote.accentColor,
       isChild: remote.isChild,
       friendsVisible: remote.friendsVisible,
     });
     setProfiles((prev) => prev.map((p) => (p.id === localProfileId ? updated : p)));
-    if (activeProfile.id === localProfileId) {
+    if (activeProfileIdRef.current === localProfileId) {
       setActiveProfile(updated);
       syncManager.setActiveProfileId(updated.id);
     }
@@ -565,7 +829,7 @@ export function App() {
     await waitForInit();
     const updated = await unlinkLocalProfile(localProfileId);
     setProfiles((prev) => prev.map((p) => (p.id === localProfileId ? updated : p)));
-    if (activeProfile.id === localProfileId) {
+    if (activeProfileIdRef.current === localProfileId) {
       setActiveProfile(updated);
     }
   }
@@ -586,6 +850,8 @@ export function App() {
     );
     if (added.created) {
       setProfiles((prev) => [...prev, added.profile]);
+    } else {
+      setProfiles((prev) => prev.map((p) => (p.id === added.profile.id ? added.profile : p)));
     }
     applyActiveProfileState(added.profile, added.settings);
     syncManager.setActiveProfileId(added.profile.id);
@@ -791,7 +1057,7 @@ export function App() {
             activePlayerSummary={primaryGameSummary}
             onSelectProfile={(id) => void handleSelectProfile(id)}
             onCreateProfile={handleCreateProfile}
-            onRenameProfile={handleRenameProfile}
+            onUpdateProfile={handleUpdateProfile}
             onDeleteProfile={handleDeleteProfile}
             session={session}
             providers={providers}
@@ -804,6 +1070,7 @@ export function App() {
             onLinkLocalProfile={handleLinkLocalProfile}
             onUnlinkLocalProfile={handleUnlinkLocalProfile}
             onAddRemoteProfileToDevice={handleAddRemoteProfileToDevice}
+            onRemoteProfileUpdated={handleRemoteProfileUpdated}
             onSyncNow={handleSyncNow}
             onOpenConflicts={() => {
               setConflictTargetSlot(null);
@@ -887,6 +1154,30 @@ export function App() {
       <PwaUpdateBanner />
     </div>
   );
+
+  if (!storageReady) {
+    return <div className="hs-welcome-shell" data-view="loading" aria-busy="true" />;
+  }
+
+  if (needsOnboarding) {
+    return (
+      <>
+        <WelcomeView
+          themeMode={settings.mode}
+          onToggleMode={(mode) => handleUpdateSettings({ ...settings, mode })}
+          onCreateLocalProfile={handleOnboardingCreateLocal}
+          session={session}
+          providers={providers}
+          backendState={backendState}
+          pendingInviteToken={pendingInviteToken}
+          onRefreshAccountStatus={() => refreshAccountStatus({ forceProviders: true })}
+          onSessionChanged={handleSessionChanged}
+          onClearPendingInvite={() => setPendingInviteToken(null)}
+        />
+        <PwaUpdateBanner />
+      </>
+    );
+  }
 
   if (activeLaunch) {
     return shellContent;

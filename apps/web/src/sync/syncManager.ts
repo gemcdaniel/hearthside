@@ -16,7 +16,7 @@ import {
   type SyncStatusState,
 } from '@hearthside/game-core';
 import { defaultSyncApiClient, isNavigatorOnline } from '../api/client';
-import type { PushRecordsBatchItem, SyncApiClient } from '../api/types';
+import type { PushRecordsBatchItem, RemoteHouseholdProfile, SyncApiClient } from '../api/types';
 import { shellGameRegistry } from '../games/shellRegistry';
 import {
   deletePendingLeaderboardSubmission,
@@ -38,6 +38,7 @@ import {
   putSyncConflict,
   putSyncedSave,
   saveProfileSettings,
+  syncRemoteProfilesToLocal,
   upsertPuzzleRecord,
 } from '../storage/hearthsideDb';
 
@@ -63,6 +64,10 @@ export interface SyncManagerOptions {
     slots?: readonly string[],
   ) => void;
   readonly onRemoteRecordsApplied?: (profileId: string, gameId: string) => void;
+  readonly onRemoteProfilesSynced?: (
+    remoteProfiles: readonly RemoteHouseholdProfile[],
+    updatedLocalProfiles: readonly Profile[],
+  ) => void;
   readonly onLeaderboardSubmitted?: (profileId: string) => void;
   readonly onUnauthorized?: () => void;
   readonly now?: () => Date;
@@ -136,6 +141,10 @@ export class SyncManager {
     slots?: readonly string[],
   ) => void;
   private readonly onRemoteRecordsApplied?: (profileId: string, gameId: string) => void;
+  private readonly onRemoteProfilesSynced?: (
+    remoteProfiles: readonly RemoteHouseholdProfile[],
+    updatedLocalProfiles: readonly Profile[],
+  ) => void;
   private readonly onLeaderboardSubmitted?: (profileId: string) => void;
   private readonly onUnauthorized?: () => void;
   private readonly now: () => Date;
@@ -194,6 +203,7 @@ export class SyncManager {
     this.onRemoteSettingsApplied = options.onRemoteSettingsApplied;
     this.onRemoteSavesApplied = options.onRemoteSavesApplied;
     this.onRemoteRecordsApplied = options.onRemoteRecordsApplied;
+    this.onRemoteProfilesSynced = options.onRemoteProfilesSynced;
     this.onLeaderboardSubmitted = options.onLeaderboardSubmitted;
     this.onUnauthorized = options.onUnauthorized;
     this.now = options.now ?? (() => new Date());
@@ -456,6 +466,18 @@ export class SyncManager {
     if (pullOutcome !== 'ok') {
       await this.handlePassFailure(profile.id, pullOutcome);
       return;
+    }
+
+    if (!opts.keepalive && this.api.listHouseholdProfiles) {
+      const profilesRes = await this.api.listHouseholdProfiles();
+      if (profilesRes.status === 'unauthorized') {
+        await this.handlePassFailure(profile.id, 'unauthorized');
+        return;
+      }
+      if (profilesRes.status === 'ok') {
+        const updatedLocal = await syncRemoteProfilesToLocal(profilesRes.data);
+        this.onRemoteProfilesSynced?.(profilesRes.data, updatedLocal);
+      }
     }
 
     const leaderboardOutcome = await this.flushLeaderboardOutboxPass(

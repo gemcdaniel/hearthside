@@ -2,6 +2,8 @@ import {
   CHARACTER_AVATAR_IDS,
   MAX_NICKNAME_LENGTH,
   PROFILE_ACCENT_IDS,
+  isAvatarId,
+  isProfileAccentId,
   validateNickname,
   type AvatarId,
   type GamePlayerSummary,
@@ -25,7 +27,14 @@ export interface FamilyViewProps {
     readonly avatarId: AvatarId;
     readonly accentColor: ProfileAccentId;
   }) => Promise<void>;
-  readonly onRenameProfile: (profileId: string, name: string) => Promise<void>;
+  readonly onUpdateProfile: (
+    profileId: string,
+    updates: {
+      readonly name: string;
+      readonly avatarId: AvatarId;
+      readonly accentColor: ProfileAccentId;
+    },
+  ) => Promise<void>;
   readonly onDeleteProfile: (profileId: string) => Promise<void>;
   readonly session: AuthSessionPayload | null;
   readonly providers: AuthProvidersInfo | null;
@@ -41,6 +50,7 @@ export interface FamilyViewProps {
   ) => Promise<void>;
   readonly onUnlinkLocalProfile: (localProfileId: string) => Promise<void>;
   readonly onAddRemoteProfileToDevice: (remote: RemoteHouseholdProfile) => Promise<void>;
+  readonly onRemoteProfileUpdated?: (updated: RemoteHouseholdProfile) => Promise<void> | void;
   readonly onSyncNow: () => Promise<void>;
   readonly onOpenConflicts?: () => void;
   readonly onClearPendingInvite: () => void;
@@ -63,7 +73,7 @@ export function FamilyView({
   activePlayerSummary,
   onSelectProfile,
   onCreateProfile,
-  onRenameProfile,
+  onUpdateProfile,
   onDeleteProfile,
   session,
   providers,
@@ -76,6 +86,7 @@ export function FamilyView({
   onLinkLocalProfile,
   onUnlinkLocalProfile,
   onAddRemoteProfileToDevice,
+  onRemoteProfileUpdated,
   onSyncNow,
   onOpenConflicts,
   onClearPendingInvite,
@@ -87,6 +98,8 @@ export function FamilyView({
   const [newAccent, setNewAccent] = useState<ProfileAccentId>('terracotta');
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [editingAvatar, setEditingAvatar] = useState<AvatarId>('fox');
+  const [editingAccent, setEditingAccent] = useState<ProfileAccentId>('terracotta');
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
 
   async function handleCreateSubmit(event: FormEvent<HTMLFormElement>) {
@@ -110,19 +123,23 @@ export function FamilyView({
     }
   }
 
-  async function handleRenameSave(profileId: string) {
+  async function handleEditSave(profileId: string) {
     const check = validateNickname(editingName);
     if (!check.ok) {
       setProfileStatus(check.reason);
       return;
     }
     try {
-      await onRenameProfile(profileId, check.normalized);
+      await onUpdateProfile(profileId, {
+        name: check.normalized,
+        avatarId: editingAvatar,
+        accentColor: editingAccent,
+      });
       setEditingProfileId(null);
       setEditingName('');
-      setProfileStatus(`Renamed profile to "${check.normalized}".`);
+      setProfileStatus(`Updated profile "${check.normalized}".`);
     } catch (err) {
-      setProfileStatus(err instanceof Error ? err.message : 'Unable to rename profile.');
+      setProfileStatus(err instanceof Error ? err.message : 'Unable to update profile.');
     }
   }
 
@@ -198,45 +215,119 @@ export function FamilyView({
 
                 <div className="hs-family-player-actions">
                   {isEditing ? (
-                    <div className="hs-btn-group">
-                      <input
-                        type="text"
-                        className="hs-input"
-                        aria-label={`Edit name for ${profile.name}`}
-                        value={editingName}
-                        maxLength={MAX_NICKNAME_LENGTH}
-                        onChange={(event) => setEditingName(event.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="hs-btn hs-btn-primary"
-                        onClick={() => void handleRenameSave(profile.id)}
-                      >
-                        Save Name
-                      </button>
-                      <button
-                        type="button"
-                        className="hs-btn hs-btn-secondary"
-                        onClick={() => {
-                          setEditingProfileId(null);
-                          setEditingName('');
-                        }}
-                      >
-                        Cancel
-                      </button>
+                    <div className="hs-profile-form">
+                      <div className="hs-form-row">
+                        <label
+                          className="hs-field-label"
+                          htmlFor={`hs-edit-local-name-${profile.id}`}
+                        >
+                          Profile name
+                        </label>
+                        <input
+                          id={`hs-edit-local-name-${profile.id}`}
+                          type="text"
+                          className="hs-input"
+                          aria-label={`Edit name for ${profile.name}`}
+                          value={editingName}
+                          maxLength={MAX_NICKNAME_LENGTH}
+                          onChange={(event) => setEditingName(event.target.value)}
+                        />
+                        <NicknamePicker
+                          label="Fun Nicknames"
+                          currentValue={editingName}
+                          onSelectNickname={(name) => {
+                            setEditingName(name);
+                            setProfileStatus(null);
+                          }}
+                        />
+                      </div>
+
+                      <div className="hs-picker-row">
+                        <span className="hs-field-label">Profile picture</span>
+                        <div
+                          className="hs-btn-group"
+                          role="group"
+                          aria-label={`Choose picture for ${profile.name}`}
+                        >
+                          {CHARACTER_AVATAR_IDS.map((avatarId) => (
+                            <button
+                              key={avatarId}
+                              type="button"
+                              className="hs-picker-btn"
+                              aria-label={`${profile.name} avatar ${avatarId}`}
+                              aria-pressed={editingAvatar === avatarId}
+                              onClick={() => setEditingAvatar(avatarId)}
+                            >
+                              <ProfileAvatar
+                                avatarId={avatarId}
+                                accentColor={editingAccent}
+                                size="sm"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="hs-picker-row">
+                        <span className="hs-field-label">Accent color</span>
+                        <div
+                          className="hs-btn-group"
+                          role="group"
+                          aria-label={`Choose accent for ${profile.name}`}
+                        >
+                          {PROFILE_ACCENT_IDS.map((accentId) => (
+                            <button
+                              key={accentId}
+                              type="button"
+                              className="hs-btn hs-btn-secondary"
+                              aria-label={`${profile.name} accent ${accentId}`}
+                              aria-pressed={editingAccent === accentId}
+                              onClick={() => setEditingAccent(accentId)}
+                            >
+                              {accentId}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="hs-btn-group">
+                        <button
+                          type="button"
+                          className="hs-btn hs-btn-primary"
+                          onClick={() => void handleEditSave(profile.id)}
+                        >
+                          Save Profile
+                        </button>
+                        <button
+                          type="button"
+                          className="hs-btn hs-btn-secondary"
+                          onClick={() => {
+                            setEditingProfileId(null);
+                            setEditingName('');
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="hs-btn-group">
                       <button
                         type="button"
                         className="hs-btn hs-btn-secondary"
-                        aria-label={`Rename ${profile.name}`}
+                        aria-label={`Edit ${profile.name}`}
                         onClick={() => {
                           setEditingProfileId(profile.id);
                           setEditingName(profile.name);
+                          setEditingAvatar(isAvatarId(profile.avatarId) ? profile.avatarId : 'fox');
+                          setEditingAccent(
+                            isProfileAccentId(profile.accentColor)
+                              ? profile.accentColor
+                              : 'terracotta',
+                          );
                         }}
                       >
-                        Rename
+                        Edit
                       </button>
                       <button
                         type="button"
@@ -385,6 +476,7 @@ export function FamilyView({
             onLinkLocalProfile={onLinkLocalProfile}
             onUnlinkLocalProfile={onUnlinkLocalProfile}
             onAddRemoteProfileToDevice={onAddRemoteProfileToDevice}
+            onRemoteProfileUpdated={onRemoteProfileUpdated}
             onSyncNow={onSyncNow}
             onOpenConflicts={onOpenConflicts}
             onClearPendingInvite={onClearPendingInvite}

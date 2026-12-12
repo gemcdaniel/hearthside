@@ -12,6 +12,7 @@ import {
   createProfile,
   deleteSave,
   ensureInitialized,
+  getProfile,
   getProfileSettings,
   getProfileSyncState,
   getRawSave,
@@ -684,5 +685,69 @@ describe('SyncManager background orchestration and conflict flows', () => {
     await manager.syncNow(localId);
     expect(await listPendingLeaderboardSubmissions(localId)).toHaveLength(0);
     expect(manager.getState().status).toBe('idle');
+  });
+
+  it('reconciles updated remote household profile avatar, name, and accent during normal sync (but skips keepalive)', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const init = await ensureInitialized();
+    const localId = init.activeProfile.id;
+    await linkLocalProfileToHousehold(localId, {
+      id: 'remote-alex',
+      householdId: 'hh-1',
+      name: 'Alex',
+      avatarId: 'fox',
+      accentColor: 'terracotta',
+      isChild: false,
+      friendsVisible: true,
+    });
+
+    const listHouseholdProfilesMock = vi.fn().mockResolvedValue({
+      status: 'ok' as const,
+      data: [
+        {
+          id: 'remote-alex',
+          householdId: 'hh-1',
+          userId: 'u-1',
+          name: 'Alex Owl',
+          avatarId: 'owl',
+          accentColor: 'cobalt',
+          isChild: false,
+          friendsVisible: true,
+          createdAt: '2026-11-27T12:00:00.000Z',
+        },
+      ],
+    });
+    const onRemoteProfilesSynced = vi.fn();
+
+    const api = createMockApi({
+      listHouseholdProfiles: listHouseholdProfilesMock,
+    });
+    const manager = new SyncManager({ api, onRemoteProfilesSynced });
+    manager.setSessionActive(true);
+    manager.setActiveProfileId(localId);
+
+    // Keepalive flushes skip the extra household profile list request.
+    await manager.syncNow(localId, { keepalive: true });
+    expect(listHouseholdProfilesMock).not.toHaveBeenCalled();
+
+    // Standard sync pulls remote profile edits and updates IndexedDB.
+    await manager.syncNow(localId);
+    expect(listHouseholdProfilesMock).toHaveBeenCalledTimes(1);
+    expect(onRemoteProfilesSynced).toHaveBeenCalledTimes(1);
+    const updatedLocal = onRemoteProfilesSynced.mock.calls[0]?.[1];
+    expect(updatedLocal).toHaveLength(1);
+    expect(updatedLocal?.[0]).toMatchObject({
+      id: localId,
+      name: 'Alex Owl',
+      avatarId: 'owl',
+      accentColor: 'cobalt',
+    });
+
+    const stored = await getProfile(localId);
+    expect(stored).toMatchObject({
+      name: 'Alex Owl',
+      avatarId: 'owl',
+      accentColor: 'cobalt',
+    });
   });
 });

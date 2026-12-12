@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import {
+  completeOfflineOnboarding,
   ensureServiceWorkerReady,
   expectNoSevereAxeViolations,
   goToTab,
@@ -121,7 +122,7 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
   }) => {
     // 1. Local offline-first play works before signing in and saves progress locally.
     await page.goto(serverOrigin);
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await completeOfflineOnboarding(page);
 
     await launchStandardSudoku(page, 'Easy');
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
@@ -178,7 +179,7 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
     await goToTab(page, 'Family');
     const familyScreen = page.getByRole('region', { name: 'Family' });
     await familyScreen.getByRole('button', { name: 'Link Local' }).click();
-    await expect(familyScreen.getByText('On device (Player 1)')).toBeVisible();
+    await expect(familyScreen.getByText('On device (Alex)')).toBeVisible();
 
     const addChildForm = familyScreen.getByRole('form', { name: 'Add Child Profile' });
     await addChildForm.getByLabel('Add child profile (no email or password needed)').fill('Sammy');
@@ -190,6 +191,45 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
     await familyScreen.getByRole('button', { name: 'Add to Device' }).first().click();
 
     await expect(page.getByRole('button', { name: /Active profile: Sammy/ })).toBeVisible();
+
+    // Verify mobile (390x844) Household Profiles layout, centered badge, inline Friends checkbox, and adult avatar edit
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileOverflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
+
+    const onDeviceBadge = familyScreen.getByText('On device (Alex)', { exact: true });
+    const badgeBox = await onDeviceBadge.boundingBox();
+    expect(badgeBox).not.toBeNull();
+    expect(badgeBox!.height).toBeLessThanOrEqual(30);
+
+    for (const memberName of ['Alex', 'Sammy']) {
+      const label = familyScreen.locator('label.hs-friends-toggle', {
+        has: page.getByLabel(`Show ${memberName} on Friends leaderboards`),
+      });
+      const inputBox = await label.locator('input[type="checkbox"]').boundingBox();
+      const spanBox = await label.locator('span').boundingBox();
+      expect(inputBox).not.toBeNull();
+      expect(spanBox).not.toBeNull();
+      expect(inputBox!.x).toBeLessThan(spanBox!.x);
+      const inputCenterY = inputBox!.y + inputBox!.height / 2;
+      const spanCenterY = spanBox!.y + spanBox!.height / 2;
+      expect(Math.abs(inputCenterY - spanCenterY)).toBeLessThan(12);
+    }
+
+    const alexMemberCard = familyScreen.getByRole('article', { name: 'Household member Alex' });
+    await alexMemberCard.getByRole('button', { name: 'Edit Alex' }).click();
+    await alexMemberCard.getByRole('button', { name: 'Alex avatar owl' }).click();
+    await alexMemberCard.getByRole('button', { name: 'Save Profile' }).click();
+    await expect(familyScreen.getByText('Updated profile "Alex".')).toBeVisible();
+    const whosPlaying = familyScreen.getByRole('region', { name: "Who's Playing" });
+    await expect(
+      whosPlaying.getByRole('button', { name: /^Alex/ }).locator('img.hs-avatar-img'),
+    ).toHaveAttribute('src', /owl/);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     // Verify kid-friendly default in Settings and audit signed-in Settings & Family in Light/Dark modes.
     await goToTab(page, 'Settings');

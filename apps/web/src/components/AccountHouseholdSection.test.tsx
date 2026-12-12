@@ -450,6 +450,30 @@ describe('AccountHouseholdSection', () => {
           { status: 201, headers: { 'Content-Type': 'application/json' } },
         );
       }
+      if (url === '/api/v1/household/profiles/remote-p1' && init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body ?? '{}')) as {
+          name?: string;
+          avatarId?: string;
+          accentColor?: string;
+        };
+        return new Response(
+          JSON.stringify({
+            profile: {
+              id: 'remote-p1',
+              householdId: 'hh-1',
+              userId: 'u-1',
+              name: body.name ?? 'Alex',
+              avatarId: body.avatarId ?? 'fox',
+              accentColor: body.accentColor ?? 'cobalt',
+              isChild: false,
+              friendsVisible: true,
+              createdAt: '2026-11-27T00:00:00.000Z',
+              updatedAt: '2026-11-28T00:02:00.000Z',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       if (url === '/api/v1/household/profiles/remote-child-1' && init?.method === 'PATCH') {
         const body = JSON.parse(String(init.body ?? '{}')) as { friendsVisible?: boolean };
         return new Response(
@@ -522,6 +546,7 @@ describe('AccountHouseholdSection', () => {
       oidcProviderName: '',
     };
     const onRefresh = vi.fn().mockResolvedValue(undefined);
+    const onRemoteProfileUpdated = vi.fn();
 
     render(
       <AccountHouseholdSection
@@ -535,9 +560,31 @@ describe('AccountHouseholdSection', () => {
         onLinkLocalProfile={vi.fn()}
         onUnlinkLocalProfile={vi.fn()}
         onAddRemoteProfileToDevice={vi.fn()}
+        onRemoteProfileUpdated={onRemoteProfileUpdated}
         onSyncNow={vi.fn()}
         onClearPendingInvite={vi.fn()}
       />,
+    );
+
+    // Adult owner can edit their own nickname & avatar picture inline
+    const adultCard = screen.getByRole('article', { name: 'Household member Alex' });
+    fireEvent.click(within(adultCard).getByRole('button', { name: 'Edit Alex' }));
+    fireEvent.change(within(adultCard).getByLabelText('Edit profile name for Alex'), {
+      target: { value: 'Alexandr' },
+    });
+    fireEvent.click(within(adultCard).getByRole('button', { name: 'Alex avatar otter' }));
+    fireEvent.click(within(adultCard).getByRole('button', { name: 'Save Profile' }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/household/profiles/remote-p1',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ name: 'Alexandr', avatarId: 'otter', accentColor: 'cobalt' }),
+        }),
+      );
+    });
+    expect(onRemoteProfileUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'remote-p1', name: 'Alexandr', avatarId: 'otter' }),
     );
 
     // Child profile defaults friendsVisible OFF and calls PATCH when toggled ON

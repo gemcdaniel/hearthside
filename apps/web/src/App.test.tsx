@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { audioService } from './audio/audioService';
-import { resetHearthsideDbForTests } from './storage/hearthsideDb';
+import { ensureInitialized, resetHearthsideDbForTests } from './storage/hearthsideDb';
 import { clearThemePreference } from './storage/themeStorage';
 
 describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
@@ -27,9 +27,46 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     window.history.replaceState({}, '', '/');
   });
 
+  it('offers Welcome onboarding to new users with custom avatar/name or sign in, and allows editing the initial profile later', async () => {
+    const { container } = render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome to Hearthside' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Create Local Profile' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Sign In or Create Account' })).toBeInTheDocument();
+
+    const welcomeForm = screen.getByRole('form', { name: 'Create Initial Profile' });
+    fireEvent.change(within(welcomeForm).getByLabelText('Nickname (optional)'), {
+      target: { value: 'Robin' },
+    });
+    fireEvent.click(within(welcomeForm).getByRole('button', { name: 'Welcome avatar owl' }));
+    fireEvent.click(within(welcomeForm).getByRole('button', { name: 'Create Profile & Play' }));
+
+    expect(await screen.findByText('Welcome, Robin')).toBeInTheDocument();
+
+    // Edit the initial profile's avatar and name later on Family
+    fireEvent.click(screen.getByRole('button', { name: /Active profile: Robin/ }));
+    const familyScreen = await screen.findByRole('region', { name: 'Family' });
+    fireEvent.click(within(familyScreen).getByRole('button', { name: 'Edit Robin' }));
+    fireEvent.change(within(familyScreen).getByLabelText('Edit name for Robin'), {
+      target: { value: 'Captain Robin' },
+    });
+    fireEvent.click(within(familyScreen).getByRole('button', { name: 'Robin avatar bear' }));
+    fireEvent.click(within(familyScreen).getByRole('button', { name: 'Save Profile' }));
+
+    expect(
+      await screen.findByRole('button', { name: /Active profile: Captain Robin/ }),
+    ).toBeInTheDocument();
+    expect(container.querySelector('.hs-header .hs-avatar-img')?.getAttribute('src')).toContain(
+      'bear',
+    );
+  });
+
   it('renders Play with Daily hero & art slots, hides primary nav during active Sudoku play, and shows Continue Playing on return', async () => {
     const { container } = render(<App />);
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick Start Offline' }));
     expect(await screen.findByText('Welcome, Player 1')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
     expect(
@@ -64,6 +101,7 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
   });
 
   it('switches themes and light/dark modes in Settings Look & Sound and persists across remount', async () => {
+    await ensureInitialized();
     const firstRender = render(<App />);
     await screen.findByText('Welcome, Player 1');
     expect(document.documentElement.dataset.theme).toBe('clean-minimal');
@@ -100,8 +138,9 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
       expect(document.documentElement.dataset.mode).toBe('dark');
     });
 
+    const remountNav = await screen.findByRole('navigation', { name: 'Primary' });
     fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', {
+      within(remountNav).getByRole('button', {
         name: 'Settings',
       }),
     );
@@ -117,6 +156,7 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
   });
 
   it('switches and isolates theme, mode, and D21 toggles across players on the Family tab', async () => {
+    await ensureInitialized();
     render(<App />);
     await screen.findByText('Welcome, Player 1');
 
@@ -174,11 +214,13 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
   });
 
   it('enables Background music & SFX sliders and keeps Data & Diagnostics accordion collapsed until opened', async () => {
+    await ensureInitialized();
     render(<App />);
     await screen.findByText('Welcome, Player 1');
 
+    const remountNav = await screen.findByRole('navigation', { name: 'Primary' });
     fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', {
+      within(remountNav).getByRole('button', {
         name: 'Settings',
       }),
     );
@@ -214,7 +256,7 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(within(dataCard).getByText('Go Engine v0.1.0-dev')).toBeInTheDocument();
   });
 
-  it('strips ?invite token from URL, routes to Settings Account & Sync, and prefills invite code', async () => {
+  it('strips ?invite token from URL, prefills Redeem Invite on Welcome when new, and routes returning users to Settings', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -235,17 +277,30 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     );
 
     window.history.replaceState({}, '', '/?invite=tok-family-123');
+    const first = render(<App />);
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('');
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome to Hearthside' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByLabelText('Invite code')).toHaveValue('tok-family-123');
+    first.unmount();
+
+    await ensureInitialized();
+    window.history.replaceState({}, '', '/?invite=tok-family-456');
     render(<App />);
 
     await waitFor(() => {
       expect(window.location.search).toBe('');
     });
 
-    const nav = screen.getByRole('navigation', { name: 'Primary' });
+    const nav = await screen.findByRole('navigation', { name: 'Primary' });
     expect(within(nav).getByRole('button', { name: 'Settings' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(await screen.findByLabelText('Invite code')).toHaveValue('tok-family-123');
+    expect(await screen.findByLabelText('Invite code')).toHaveValue('tok-family-456');
   });
 });

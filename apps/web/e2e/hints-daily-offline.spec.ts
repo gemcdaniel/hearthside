@@ -1,11 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { ensureServiceWorkerReady, launchDailyEasy, launchStandardSudoku } from './helpers/shell';
+import {
+  completeOfflineOnboarding,
+  ensureServiceWorkerReady,
+  launchDailyEasy,
+  launchStandardSudoku,
+} from './helpers/shell';
 
 test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
   test('steps through wrong-entry guard then Tier 1 -> 2 -> 3 -> 4 undoable WASM hint', async ({
     page,
   }) => {
     await page.goto('/');
+    await completeOfflineOnboarding(page);
     await launchStandardSudoku(page, 'Easy');
 
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
@@ -49,7 +55,7 @@ test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await completeOfflineOnboarding(page);
 
     await ensureServiceWorkerReady(page);
 

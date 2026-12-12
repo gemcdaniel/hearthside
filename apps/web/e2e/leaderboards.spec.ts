@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
+  completeOfflineOnboarding,
   ensureServiceWorkerReady,
   expectNoSevereAxeViolations,
   goToTab,
@@ -306,6 +307,7 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
     try {
       // 1. Bootstrap Household A on Settings, then link & add child profile on Family
       await pageA.goto(serverOrigin);
+      await completeOfflineOnboarding(pageA);
       await ensureServiceWorkerReady(pageA);
       await goToTab(pageA, 'Settings');
       const accountA = pageA.getByRole('region', { name: 'Account and Sync' });
@@ -320,7 +322,7 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
       await goToTab(pageA, 'Family');
       const familyA = pageA.getByRole('region', { name: 'Family' });
       await familyA.getByRole('button', { name: 'Link Local' }).click();
-      await expect(familyA.getByText('On device (Player 1)')).toBeVisible();
+      await expect(familyA.getByText('On device (Alex)')).toBeVisible();
 
       const childForm = familyA.getByRole('form', { name: 'Add Child Profile' });
       const childNameInput = childForm.getByLabel(
@@ -352,24 +354,20 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
       const inviteUrl = await familyA.getByLabel('One-time invite link').inputValue();
       expect(inviteUrl).toContain('/?invite=');
 
-      // Add Cozy Fox to device, then switch active profile back to Player 1 in Who's Playing
+      // Add Cozy Fox to device, then switch active profile back to Alex in Who's Playing
       await familyA.getByRole('button', { name: 'Add to Device' }).first().click();
       await expect(pageA.getByRole('button', { name: /Active profile: Cozy Fox/ })).toBeVisible();
 
       const whosPlayingA = familyA.getByRole('region', { name: "Who's Playing" });
-      await whosPlayingA.getByRole('button', { name: /^Player 1/ }).click();
-      await expect(pageA.getByRole('button', { name: /Active profile: Player 1/ })).toBeVisible();
+      await whosPlayingA.getByRole('button', { name: /^Alex/ }).click();
+      await expect(pageA.getByRole('button', { name: /Active profile: Alex/ })).toBeVisible();
       await goToTab(pageA, 'Play');
 
-      // Household B redeems new_household invite on Settings -> links local profile on Family
+      // Household B opens invite URL on Welcome screen -> Redeem Invite prefilled -> lands directly on Play as linked Blair
       await pageB.goto(inviteUrl);
       await expect(pageB).toHaveURL(`${serverOrigin}/`);
-      await expect(
-        pageB
-          .getByRole('navigation', { name: 'Primary' })
-          .getByRole('button', { name: 'Settings' }),
-      ).toHaveAttribute('aria-current', 'page');
-      const accountB = pageB.getByRole('region', { name: 'Account and Sync' });
+      await expect(pageB.getByRole('heading', { name: 'Welcome to Hearthside' })).toBeVisible();
+      const accountB = pageB.getByRole('region', { name: 'Sign In or Create Account' });
       const redeemForm = accountB.getByRole('form', { name: 'Redeem Invite' });
       await redeemForm.getByLabel('Your display name').fill('Blair');
       await redeemForm.getByLabel('Email address').fill('blair@example.com');
@@ -378,12 +376,7 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
         .getByLabel('New household name (only for new-household invites)')
         .fill('Birchwood Family');
       await redeemForm.getByRole('button', { name: 'Create Account from Invite' }).click();
-      await expect(accountB.getByText('Birchwood Family')).toBeVisible();
-
-      await goToTab(pageB, 'Family');
-      await pageB.getByRole('button', { name: 'Link Local' }).click();
-      await expect(pageB.getByText('On device (Player 1)')).toBeVisible();
-      await goToTab(pageB, 'Play');
+      await expect(pageB.getByText('Welcome, Blair')).toBeVisible({ timeout: 15_000 });
 
       // 2. D35 Server-side tamper rejection: altered 81-char grid returns 422 and creates 0 entries
       const meRes = await householdAContext.request.get(`${serverOrigin}/api/v1/auth/me`);

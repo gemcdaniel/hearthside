@@ -667,7 +667,8 @@ export interface RemoteProfileLinkTarget {
  */
 export async function linkLocalProfileToHousehold(
   localProfileId: string,
-  remote: Pick<RemoteProfileLinkTarget, 'id' | 'householdId' | 'isChild' | 'friendsVisible'>,
+  remote: Pick<RemoteProfileLinkTarget, 'id' | 'householdId' | 'isChild' | 'friendsVisible'> &
+    Partial<Pick<RemoteProfileLinkTarget, 'name' | 'avatarId' | 'accentColor'>>,
 ): Promise<Profile> {
   const nowIso = new Date().toISOString();
   return withDb(async (db) => {
@@ -690,8 +691,14 @@ export async function linkLocalProfileToHousehold(
       throw new Error(`Profile "${localProfileId}" does not exist.`);
     }
 
+    const remoteName = remote.name?.trim();
     const updated: Profile = {
       ...existing,
+      ...(remoteName ? { name: remoteName } : {}),
+      ...(remote.avatarId && isAvatarId(remote.avatarId) ? { avatarId: remote.avatarId } : {}),
+      ...(remote.accentColor && isProfileAccentId(remote.accentColor)
+        ? { accentColor: remote.accentColor }
+        : {}),
       remoteProfileId: remote.id,
       householdId: remote.householdId,
       isChild: remote.isChild,
@@ -830,6 +837,78 @@ export async function unlinkLocalProfile(localProfileId: string): Promise<Profil
 }
 
 /**
+ * Reconciles authoritative remote household profile metadata (name, avatar, accent,
+ * child & friends-visibility flags) into any linked local profiles on this device.
+ */
+export async function syncRemoteProfilesToLocal(
+  remotes: readonly RemoteProfileLinkTarget[],
+): Promise<readonly Profile[]> {
+  if (remotes.length === 0) {
+    return [];
+  }
+
+  const remoteById = new Map<string, RemoteProfileLinkTarget>();
+  for (const remote of remotes) {
+    remoteById.set(remote.id, remote);
+  }
+
+  return withDb(async (db) => {
+    const tx = db.transaction(STORE_PROFILES, 'readwrite');
+    const store = tx.objectStore(STORE_PROFILES);
+    const allRaw = (await requestToPromise(
+      store.getAll(),
+      'Failed to load profiles for remote reconciliation.',
+    )) as unknown[];
+
+    const updatedProfiles: Profile[] = [];
+    for (const raw of allRaw) {
+      if (!isProfile(raw) || !raw.remoteProfileId) {
+        continue;
+      }
+      const remote = remoteById.get(raw.remoteProfileId);
+      if (!remote) {
+        continue;
+      }
+
+      const nextName = remote.name.trim() || raw.name;
+      const nextAvatarId: AvatarId = isAvatarId(remote.avatarId) ? remote.avatarId : raw.avatarId;
+      const nextAccent: ProfileAccentId = isProfileAccentId(remote.accentColor)
+        ? remote.accentColor
+        : raw.accentColor;
+      const nextIsChild = remote.isChild;
+      const nextFriendsVisible =
+        remote.friendsVisible !== undefined
+          ? remote.friendsVisible
+          : (raw.friendsVisible ?? !remote.isChild);
+
+      if (
+        nextName === raw.name &&
+        nextAvatarId === raw.avatarId &&
+        nextAccent === raw.accentColor &&
+        nextIsChild === raw.isChild &&
+        nextFriendsVisible === raw.friendsVisible
+      ) {
+        continue;
+      }
+
+      const nextProfile: Profile = {
+        ...raw,
+        name: nextName,
+        avatarId: nextAvatarId,
+        accentColor: nextAccent,
+        isChild: nextIsChild,
+        friendsVisible: nextFriendsVisible,
+      };
+      store.put(nextProfile);
+      updatedProfiles.push(nextProfile);
+    }
+
+    await transactionDone(tx, 'Reconcile remote household profiles');
+    return updatedProfiles;
+  });
+}
+
+/**
  * Adds a household profile to this device as a new pre-linked local profile.
  * Child profiles default `flagWrongValues` to ON for kid-friendly play (D9/D21).
  */
@@ -844,11 +923,13 @@ export async function addRemoteProfileToDevice(
   const existingProfiles = await listProfiles();
   const alreadyLinked = existingProfiles.find((p) => p.remoteProfileId === remote.id);
   if (alreadyLinked) {
-    const existingSettings = await getProfileSettings(alreadyLinked.id);
-    return { profile: alreadyLinked, settings: existingSettings, created: false };
+    const reconciled = await syncRemoteProfilesToLocal([remote]);
+    const current = reconciled[0] ?? alreadyLinked;
+    const existingSettings = await getProfileSettings(current.id);
+    return { profile: current, settings: existingSettings, created: false };
   }
 
-  const avatarId: AvatarId = isAvatarId(remote.avatarId) ? remote.avatarId : 'hearth';
+  const avatarId: AvatarId = isAvatarId(remote.avatarId) ? remote.avatarId : 'fox';
   const accentColor: ProfileAccentId = isProfileAccentId(remote.accentColor)
     ? remote.accentColor
     : 'cobalt';
@@ -973,8 +1054,8 @@ export async function ensureInitialized(): Promise<InitializedStorageState> {
       const seedProfile: Profile = {
         id: DEFAULT_PROFILE_ID,
         name: DEFAULT_PROFILE_NAME,
-        avatarId: 'hearth',
-        accentColor: 'cobalt',
+        avatarId: 'fox',
+        accentColor: 'terracotta',
         createdAt: new Date().toISOString(),
       };
       const seedSettings = createDefaultProfileSettings(defaultMode);
@@ -1021,6 +1102,36 @@ export async function ensureInitialized(): Promise<InitializedStorageState> {
     activeInitPromise = null;
   });
   return activeInitPromise;
+}
+
+/**
+ * Reads existing local profiles & active settings without seeding a default profile
+ * on an empty database so first-run onboarding can offer Sign In vs. Create Profile.
+ */
+export async function loadInitialStorageState(): Promise<InitializedStorageState | null> {
+  await pendingSettingsWrite.catch(() => {});
+  const existing = await listProfiles();
+  if (existing.length === 0) {
+    return null;
+  }
+
+  const storedId = getStoredActiveProfileId();
+  const firstProfile = existing[0];
+  if (!firstProfile) {
+    return null;
+  }
+  const activeProfile = existing.find((p) => p.id === storedId) ?? firstProfile;
+  if (activeProfile.id !== storedId) {
+    setStoredActiveProfileId(activeProfile.id);
+  }
+  const settings = await readProfileSettingsFromDb(activeProfile.id);
+  const pendingOverride = latestPendingSettings.get(activeProfile.id);
+
+  return {
+    profiles: existing,
+    activeProfile,
+    settings: pendingOverride ? pendingOverride.settings : settings,
+  };
 }
 
 function normalizeLoadedSave<TPayload = unknown>(

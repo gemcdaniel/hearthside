@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
+  completeOfflineOnboarding,
   ensureServiceWorkerReady,
   expectNoSevereAxeViolations,
   goToTab,
@@ -259,8 +260,9 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
     }
 
     try {
-      // 1. Setup Laptop & Tablet + link profiles on Family
+      // 1. Setup Laptop & Tablet + link profiles
       await laptopPage.goto(serverOrigin);
+      await completeOfflineOnboarding(laptopPage);
       await ensureServiceWorkerReady(laptopPage);
       await goToTab(laptopPage, 'Settings');
       const laptopAccount = laptopPage.getByRole('region', { name: 'Account and Sync' });
@@ -309,22 +311,18 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await laptopPage.getByRole('button', { name: 'Back to Library' }).click();
       await syncViaSettings(laptopPage, 'Synced');
 
-      // Tablet signs in on Settings and adds Alex on Family -> sees Easy Resume on Play -> finishes puzzle
+      // Tablet signs in directly on Welcome screen -> lands straight on Play as linked Alex -> sees Easy Resume
       await tabletPage.goto(serverOrigin);
+      await expect(
+        tabletPage.getByRole('heading', { name: 'Welcome to Hearthside' }),
+      ).toBeVisible();
       await ensureServiceWorkerReady(tabletPage);
-      await goToTab(tabletPage, 'Settings');
-      const tabletAccount = tabletPage.getByRole('region', { name: 'Account and Sync' });
+      const tabletAccount = tabletPage.getByRole('region', { name: 'Sign In or Create Account' });
       const loginForm = tabletAccount.getByRole('form', { name: 'Sign In' });
       await loginForm.getByLabel('Email address').fill('alex@example.com');
       await loginForm.getByLabel('Password').fill('oakwood-pass-123');
       await loginForm.getByRole('button', { name: 'Sign In' }).click();
-      await expect(tabletAccount.getByText('Oakwood Sync Home')).toBeVisible();
-
-      await goToTab(tabletPage, 'Family');
-      await tabletPage.getByRole('button', { name: 'Add to Device' }).first().click();
-      await goToTab(tabletPage, 'Settings');
-      await expect(tabletPage.getByRole('region', { name: 'Cloud Sync Status' })).toBeVisible();
-      await goToTab(tabletPage, 'Play');
+      await expect(tabletPage.getByText('Welcome, Alex')).toBeVisible({ timeout: 15_000 });
 
       const tabletGames = tabletPage.getByRole('region', { name: 'Games' });
       await expect(tabletGames.getByRole('button', { name: /Easy Resume/ })).toBeVisible({
@@ -361,6 +359,14 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       const laptopStats = laptopPage.getByRole('region', { name: 'Player Stats' });
       await expect(laptopStats.locator('.hs-stat-tile-value').first()).toHaveText('1');
       await expect(laptopStats.getByText(/1 started/)).toBeVisible();
+
+      // Update Alex's avatar on Laptop, then verify Tablet's linked local profile & header sync to the same avatar
+      const laptopFamily = laptopPage.getByRole('region', { name: 'Family' });
+      const laptopAlexMember = laptopFamily.getByRole('article', { name: 'Household member Alex' });
+      await laptopAlexMember.getByRole('button', { name: 'Edit Alex' }).click();
+      await laptopAlexMember.getByRole('button', { name: 'Alex avatar owl' }).click();
+      await laptopAlexMember.getByRole('button', { name: 'Save Profile' }).click();
+      await expect(laptopFamily.getByText('Updated profile "Alex".')).toBeVisible();
       await goToTab(laptopPage, 'Play');
 
       // 2. Offline Divergence & Conflict Resolution (D30)
@@ -382,6 +388,21 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await syncViaSettings(laptopPage, 'Synced');
 
       await syncViaSettings(tabletPage, 'Synced');
+      await expect(tabletPage.locator('.hs-header .hs-avatar-img')).toHaveAttribute('src', /owl/);
+      await goToTab(tabletPage, 'Family');
+      const tabletFamily = tabletPage.getByRole('region', { name: 'Family' });
+      await expect(
+        tabletFamily
+          .getByRole('region', { name: "Who's Playing" })
+          .getByRole('button', { name: /^Alex/ })
+          .locator('img.hs-avatar-img'),
+      ).toHaveAttribute('src', /owl/);
+      await expect(
+        tabletFamily
+          .getByRole('article', { name: 'Household member Alex' })
+          .locator('img.hs-avatar-img'),
+      ).toHaveAttribute('src', /owl/);
+      await goToTab(tabletPage, 'Play');
       await expect(tabletGames.getByRole('button', { name: /Medium Resume/ })).toBeVisible();
 
       // Take both offline and make conflicting edits
