@@ -1,6 +1,6 @@
-# Hearthside: Project Plan v2.0 (Release 2.0 Complete)
+# Hearthside: Project Plan v2.1 (Phase 9: Real-time Head-to-Head Sudoku)
 
-Version 2.0, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
+Version 2.1, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
 
 Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phase 7 hardening: locking the **Matte Ceramic & Painted Wood** visual direction (D40), replacing the overloaded Settings mega-modal with a responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) hidden during active gameplay (D41), segmenting Settings into scannable cards with live theme previews (D42), and restricting modals to transient gameplay/conflict interruptions (D43).
 
@@ -61,7 +61,7 @@ Non-goals (Confirmed): monetization, public app-store distribution or storefront
 
 ## 3. Decisions
 
-D1 to D43 are confirmed unless noted as Proposed.
+D1 to D52 are confirmed unless noted as Proposed.
 
 **D1. Backend audience (confirmed).** Private and invite-only, for the family, on the home server, eventually reachable from the internet. Adult accounts authenticate via Email + Password (Argon2id) or generic OpenID Connect (Google or any self-hosted OIDC provider via Discovery + PKCE). The account model is settled in D9 and D27.
 
@@ -162,6 +162,16 @@ D1 to D43 are confirmed unless noted as Proposed.
 **D46. WAL-safe online backups and tested restore drill (confirmed).** Add `-backup <path>` CLI mode using SQLite `VACUUM INTO` for zero-downtime consistent snapshots, paired with a retention script (7 daily, 4 weekly) and tested restore/rollback runbook in `docs/ops/`.
 
 **D47. Family-scale load test and PII-free log audit (confirmed).** Concurrent Go load test simulating 20 family/friend clients with zero `SQLITE_BUSY` errors and sub-100ms p95 latency, plus automated `log/slog` PII-leakage audit tests.
+
+**D48. Head-to-head race format (confirmed).** 2–4 players race independently on the exact same freshly generated Sudoku puzzle (`SymmetryMixed` with `DefaultEasyMinClues` on Easy); no shared-board co-op.
+
+**D49. Private room codes and match rules (confirmed).** Any signed-in profile can host a room with `difficulty` (`easy`/`medium`/`hard`) and `hintsAllowed` (default `false`). Rooms use short 6-character unambiguous codes (excluding `0/O/1/I/L`) and are restricted to authenticated households on the private server.
+
+**D50. Spoiler-free live progress (confirmed).** Active matches broadcast only player identity (`profileId`, `nickname`, `avatarId`, `accentColor`, `isChild`), connection state, ready/finish status, and completion percentage (`0–100`)—never cell coordinates, digits, notes, or the canonical solution.
+
+**D51. Authoritative server finish and podium (confirmed).** The Go server owns the canonical puzzle, countdown start timestamp (`startAt`), and `solution`, validates submitted 81-character `solutionGrid` values cell-for-cell, and locks official finish `rank`, `elapsedMs`, and `finishedAt`.
+
+**D52. Reconnect resiliency (confirmed).** Active rooms live in memory in `services/api` with a **60-second disconnect grace window** so dropped mobile/tablet connections rejoin seamlessly without losing their seat.
 
 ## 4. Architecture
 
@@ -326,13 +336,13 @@ Exit met: hardened `v2.0.0` release with rate limiting, CSP, read-only non-root 
 
 Desktop installers (Tauri) and an Android package (Capacitor) as thin wrappers over the same code, only if the PWA falls short on a supported family device.
 
-### Phase 9: Real-time Sudoku play
+### Phase 9: Real-time Sudoku play (Head-to-Head Races)
 
-1. WebSocket rooms and an authoritative Go game server for shared games.
-2. Live co-op and head-to-head play on one puzzle across devices; rules specified before starting.
-3. Reconnection handling so a dropped connection loses nothing.
+1. Run 1 (Completed): Go WebSocket room manager (`services/api/internal/rooms`), authoritative head-to-head match lifecycle (`lobby -> countdown -> playing -> finished`), 6-character private room codes, spoiler-free progress broadcasts, cell-for-cell solution validation, 60-second reconnect grace window, HTTP/WS endpoints, ADRs D48–D52, and `-race` integration tests.
+2. Run 2 (Next): Frontend race client & Live Race UI (`Lobby`, 3-second synchronized countdown, live spoiler-free opponent progress strip, podium standings & rematch flow, and seamless reconnect UI).
+3. Run 3: Multi-device Playwright E2E race tests (2–4 players, reconnect within grace window, tampered solution rejection), WCAG 2.1 AA audit across all 4 theme×mode variants, and Phase 9 sign-off.
 
-Exit: two family members on different devices can finish a puzzle together, and a dropped connection loses nothing.
+Exit: 2–4 family members on different devices can race head-to-head on the same puzzle, view spoiler-free live progress and official podium rankings, rematch cleanly, and survive dropped connections within the 60s grace window.
 
 ### Phase 10: Second game
 
@@ -677,6 +687,34 @@ Done when: deployment checklist, security/PII audits, backup drill, load test, a
 - [x] Run 2: `-backup` (`VACUUM INTO`) CLI mode, `scripts/backup-hearthside.sh` (7 daily / 4 weekly), `docs/ops/backup-and-restore.md`, and 20-client concurrent load test complete.
 - [x] Run 3: Release `v2.0.0` versioning, `CHANGELOG.md`, asset/WASM/Docker audit, and Phase 7 exit sign-off complete.
 
-## 20. Next step
+## 20. Phase 9 in detail (Real-time Head-to-Head Sudoku)
 
-**Phase 7 (`v2.0.0`) complete.** Proceed next to **Phase 8: Packaging** (only if needed for Windows/Linux desktop or Android wrappers beyond the hardened PWA) or **Phase 9: Real-time Sudoku play** (WebSocket rooms and authoritative shared-game server).
+### 20.1 Run 1: Go WebSocket room manager, match lifecycle, and HTTP/WS endpoints (Completed)
+
+1. Add pure-Go `github.com/coder/websocket` (`CGO_ENABLED=0`) and household profile verification helper `auth.Store.GetHouseholdProfile` (`services/api/internal/auth`).
+2. Implement `services/api/internal/rooms` with unambiguous 6-character codes (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`), capacity bounds (2–4 players), `lobby -> countdown (3s) -> playing -> finished` transitions, fresh `SymmetryMixed` puzzle generation (`engine/sudoku` kept strictly pure), spoiler-free progress percentages (`0..100`), authoritative cell-for-cell `solutionGrid` validation & rank locking, host rematch reset, 60-second reconnect grace timer, and idle/empty room eviction.
+3. Wire authenticated endpoints (`POST /api/v1/rooms`, `GET /api/v1/rooms/{code}`, `GET /api/v1/ws/rooms/{code}?profileId=<id>`) with strict same-origin `Origin` verification, CSP WebSocket support (`connect-src 'self'`), `statusRecorder.Hijack`/`Unwrap` middleware compatibility, PII-free `log/slog` lifecycle logging, and `-race` unit + live WebSocket integration tests (D48–D52).
+
+Done when: all Go `vet`, `-race` room/WebSocket unit & integration tests, `golangci-lint`, and `GOOS=js GOARCH=wasm` build checks pass cleanly.
+
+### 20.2 Run 2: Frontend WebSocket race client and Live Race UI
+
+1. Build typed `packages/game-core` / `apps/web` WebSocket race client handling room creation, code entry, automatic reconnect backoff inside the 60s grace window, and throttled spoiler-free progress updates.
+2. Build **Play Together / Head-to-Head Race** views (Room Create/Join card, Lobby with ready status & host rules, synchronized 3s countdown, active board with spoiler-free opponent progress strip & `hintsAllowed` enforcement, Podium & Rematch controls) styled strictly with `packages/ui` tokens while preserving `100dvh` zero-scroll play.
+
+Done when: two browser tabs/devices can host, join by code, race, see live spoiler-free opponent progress, finish with official podium rankings, and rematch cleanly.
+
+### 20.3 Run 3: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 9 sign-off
+
+1. Add multi-context Playwright E2E specs against the real Go server verifying 2–4 player races, spoiler-free WS frames (no solution leaked), disconnect/reconnect seat recovery, invalid solution rejection, and rematch.
+2. Verify WCAG 2.1 AA compliance (`@axe-core/playwright`) across Clean Minimal & Warm Hearthside Light/Dark variants and run the full Go + WASM + Web + E2E verification gate.
+
+### 20.4 Phase 9 exit checklist (In progress)
+
+- [x] Run 1: ADRs D48–D52, pure-Go WebSocket room manager (`services/api/internal/rooms`), authoritative finish validation, 60s reconnect grace window, HTTP/WS endpoints, and `-race` tests complete.
+- [ ] Run 2: Frontend WebSocket race client, Lobby/Countdown/Progress/Podium UI, and Vitest component tests complete.
+- [ ] Run 3: Multi-device Playwright E2E race suite, WCAG 2.1 AA audit, and Phase 9 exit sign-off complete.
+
+## 21. Next step
+
+**Phase 9, Run 1 complete.** Proceed next to **Phase 9, Run 2** (Frontend WebSocket race client and Head-to-Head Live Race UI across `packages/game-core`, `games/sudoku`, `packages/ui`, and `apps/web`).

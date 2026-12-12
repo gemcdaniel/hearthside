@@ -20,6 +20,7 @@ import (
 	"github.com/gemcdaniel/hearthside/services/api/internal/httpapi"
 	"github.com/gemcdaniel/hearthside/services/api/internal/leaderboards"
 	"github.com/gemcdaniel/hearthside/services/api/internal/puzzles"
+	"github.com/gemcdaniel/hearthside/services/api/internal/rooms"
 	cloudsync "github.com/gemcdaniel/hearthside/services/api/internal/sync"
 )
 
@@ -85,10 +86,14 @@ func run(ctx context.Context) error {
 
 	syncSvc := cloudsync.NewService(database, nil)
 	leaderboardSvc := leaderboards.NewService(database, puzzleSvc, nil)
+	roomMgr := rooms.NewManager(rooms.ManagerOptions{
+		Logger: logger,
+	})
+	defer roomMgr.Close()
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewHandler(httpapi.Dependencies{DB: database, Logger: logger, Config: cfg, Puzzles: puzzleSvc, Sync: syncSvc, Leaderboards: leaderboardSvc}),
+		Handler:           httpapi.NewHandler(httpapi.Dependencies{DB: database, Logger: logger, Config: cfg, Puzzles: puzzleSvc, Sync: syncSvc, Leaderboards: leaderboardSvc, Rooms: roomMgr}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -109,6 +114,7 @@ func run(ctx context.Context) error {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		logger.Info("hearthside-api shutting down")
+		roomMgr.Close()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			return fmt.Errorf("graceful shutdown: %w", err)
 		}

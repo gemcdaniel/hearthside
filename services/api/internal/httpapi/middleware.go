@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -85,6 +87,18 @@ func (sr *statusRecorder) Write(b []byte) (int, error) {
 		sr.wroteHeader = true
 	}
 	return sr.ResponseWriter.Write(b)
+}
+
+// Unwrap returns the underlying http.ResponseWriter for http.ResponseController support.
+func (sr *statusRecorder) Unwrap() http.ResponseWriter {
+	return sr.ResponseWriter
+}
+
+// Hijack delegates TCP connection hijacking for WebSocket upgrades.
+func (sr *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	sr.status = http.StatusSwitchingProtocols
+	sr.wroteHeader = true
+	return http.NewResponseController(sr.ResponseWriter).Hijack()
 }
 
 func sanitizeRequestID(raw string) string {

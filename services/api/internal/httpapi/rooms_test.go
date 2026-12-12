@@ -1,0 +1,495 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
+	"github.com/gemcdaniel/hearthside/services/api/internal/config"
+	"github.com/gemcdaniel/hearthside/services/api/internal/db"
+	"github.com/gemcdaniel/hearthside/services/api/internal/rooms"
+)
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.String()
+}
+
+func deterministicRoomGenerator() func(sudoku.Difficulty) (sudoku.PuzzleRecord, error) {
+	var mu sync.Mutex
+	var seed uint64 = 500
+	return func(diff sudoku.Difficulty) (sudoku.PuzzleRecord, error) {
+		mu.Lock()
+		seed++
+		current := seed
+		mu.Unlock()
+		return sudoku.GenerateWithOptions(current, diff, sudoku.GenerateOptions{
+			Symmetry:     sudoku.SymmetryMixed,
+			EasyMinClues: sudoku.DefaultEasyMinClues,
+		})
+	}
+}
+
+func readWSRoomStateUntil(
+	ctx context.Context,
+	t *testing.T,
+	conn *websocket.Conn,
+	pred func(rooms.RoomSnapshot, []byte) bool,
+) (rooms.RoomSnapshot, []byte) {
+	t.Helper()
+	readCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	for {
+		_, payload, err := conn.Read(readCtx)
+		if err != nil {
+			t.Fatalf("ws Read failed while waiting for room_state: %v", err)
+		}
+		var msg rooms.ServerMessage
+		if err := json.Unmarshal(payload, &msg); err != nil {
+			t.Fatalf("unmarshal ServerMessage: %v", err)
+		}
+		if msg.Type == rooms.MsgTypeRoomState && msg.Room != nil && pred(*msg.Room, payload) {
+			return *msg.Room, payload
+		}
+	}
+}
+
+func readWSError(ctx context.Context, t *testing.T, conn *websocket.Conn) rooms.ErrorPayload {
+	t.Helper()
+	readCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	for {
+		_, payload, err := conn.Read(readCtx)
+		if err != nil {
+			t.Fatalf("ws Read failed while waiting for error: %v", err)
+		}
+		var msg rooms.ServerMessage
+		if err := json.Unmarshal(payload, &msg); err != nil {
+			t.Fatalf("unmarshal ServerMessage: %v", err)
+		}
+		if msg.Type == rooms.MsgTypeError && msg.Error != nil {
+			return *msg.Error
+		}
+	}
+}
+
+func sendWSCommand(ctx context.Context, t *testing.T, conn *websocket.Conn, cmd rooms.ClientMessage) {
+	t.Helper()
+	raw, err := json.Marshal(cmd)
+	if err != nil {
+		t.Fatalf("marshal ClientMessage: %v", err)
+	}
+	writeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if err := conn.Write(writeCtx, websocket.MessageText, raw); err != nil {
+		t.Fatalf("ws Write(%s): %v", cmd.Type, err)
+	}
+}
+
+func dialRoomWS(ctx context.Context, t *testing.T, baseURL, origin, cookieHeader, code, profileID string) (*websocket.Conn, *http.Response, error) {
+	t.Helper()
+	wsURL := "ws" + strings.TrimPrefix(baseURL, "http") + "/api/v1/ws/rooms/" + code + "?profileId=" + profileID
+	headers := http.Header{}
+	if origin != "" {
+		headers.Set("Origin", origin)
+	}
+	if cookieHeader != "" {
+		headers.Set("Cookie", cookieHeader)
+	}
+	return websocket.Dial(ctx, wsURL, &websocket.DialOptions{HTTPHeader: headers})
+}
+
+func TestRoomsHTTPAndWebSocketE2E(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "rooms-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate: %v", err)
+	}
+
+	var logBuf syncBuffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	roomMgr := rooms.NewManager(rooms.ManagerOptions{
+		Logger:            logger,
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    120 * time.Millisecond,
+		PuzzleGenerator:   deterministicRoomGenerator(),
+	})
+	defer roomMgr.Close()
+
+	ts := httptest.NewUnstartedServer(nil)
+	baseURL := "http://" + ts.Listener.Addr().String()
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Logger: logger,
+		Config: config.Config{
+			Addr:             config.DefaultAddr,
+			PublicBaseURL:    baseURL,
+			CookieSecure:     false,
+			TrustedProxies:   config.DefaultTrustedProxyPrefixes(),
+			RateLimitEnabled: false,
+		},
+		Rooms: roomMgr,
+	})
+	ts.Config.Handler = handler
+	ts.Start()
+	defer ts.Close()
+
+	env := &testAPIEnv{handler: handler}
+
+	// Bootstrap Household A + create child profile + invite Household B.
+	const (
+		emailA  = "canary-host@example.com"
+		nickA   = "CanaryHostFox"
+		emailB  = "canary-friend@example.com"
+		nickB   = "CanaryFriendBear"
+		childNm = "CanaryKidOtter"
+	)
+	bootA := env.doJSONWithOrigin(t, baseURL, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
+		"householdName": "Household Alpha",
+		"displayName":   nickA,
+		"email":         emailA,
+		"password":      "alpha-pass-1234",
+	}, nil)
+	if bootA.Code != http.StatusCreated {
+		t.Fatalf("bootstrap A = %d (%s)", bootA.Code, bootA.Body.String())
+	}
+	var resA auth.Result
+	if err := json.NewDecoder(bootA.Body).Decode(&resA); err != nil {
+		t.Fatalf("decode bootstrap A: %v", err)
+	}
+	cookieA := extractSessionCookie(t, bootA)
+	profileA := resA.Profiles[0]
+
+	childRec := env.doJSONWithOrigin(t, baseURL, http.MethodPost, "/api/v1/household/profiles", map[string]string{
+		"name":        childNm,
+		"avatarId":    "otter",
+		"accentColor": "sage",
+	}, cookieA)
+	if childRec.Code != http.StatusCreated {
+		t.Fatalf("create child = %d (%s)", childRec.Code, childRec.Body.String())
+	}
+	var childEnvelope struct {
+		Profile auth.Profile `json:"profile"`
+	}
+	if err := json.NewDecoder(childRec.Body).Decode(&childEnvelope); err != nil {
+		t.Fatalf("decode child: %v", err)
+	}
+	childProfile := childEnvelope.Profile
+
+	invRec := env.doJSONWithOrigin(t, baseURL, http.MethodPost, "/api/v1/invites", map[string]string{
+		"mode":      auth.InviteModeNewHousehold,
+		"emailHint": emailB,
+	}, cookieA)
+	if invRec.Code != http.StatusCreated {
+		t.Fatalf("create invite = %d (%s)", invRec.Code, invRec.Body.String())
+	}
+	var invPayload struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(invRec.Body).Decode(&invPayload); err != nil {
+		t.Fatalf("decode invite: %v", err)
+	}
+
+	regB := env.doJSONWithOrigin(t, baseURL, http.MethodPost, "/api/v1/auth/register", map[string]string{
+		"inviteToken":   invPayload.Token,
+		"householdName": "Household Beta",
+		"displayName":   nickB,
+		"email":         emailB,
+		"password":      "beta-pass-1234",
+	}, nil)
+	if regB.Code != http.StatusCreated {
+		t.Fatalf("register B = %d (%s)", regB.Code, regB.Body.String())
+	}
+	var resB auth.Result
+	if err := json.NewDecoder(regB.Body).Decode(&resB); err != nil {
+		t.Fatalf("decode register B: %v", err)
+	}
+	cookieB := extractSessionCookie(t, regB)
+	profileB := resB.Profiles[0]
+
+	// 1. Security gates: unauthenticated rejected, cross-household rejected, bad Origin rejected.
+	unauthCreate := env.doJSONWithOrigin(t, baseURL, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"profileId":  profileA.ID,
+		"difficulty": "easy",
+	}, nil)
+	if unauthCreate.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated create room = %d, want 401", unauthCreate.Code)
+	}
+
+	crossHouseCreate := env.doJSONWithOrigin(t, baseURL, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"profileId":  profileA.ID,
+		"difficulty": "easy",
+	}, cookieB)
+	if crossHouseCreate.Code != http.StatusNotFound {
+		t.Fatalf("cross-household create room = %d, want 404", crossHouseCreate.Code)
+	}
+
+	// Host creates room legitimately.
+	createRec := env.doJSONWithOrigin(t, baseURL, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"profileId":    profileA.ID,
+		"difficulty":   "easy",
+		"hintsAllowed": false,
+	}, cookieA)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create room = %d (%s)", createRec.Code, createRec.Body.String())
+	}
+	var createdEnv struct {
+		Room rooms.RoomSnapshot `json:"room"`
+	}
+	if err := json.NewDecoder(createRec.Body).Decode(&createdEnv); err != nil {
+		t.Fatalf("decode created room: %v", err)
+	}
+	code := createdEnv.Room.Code
+
+	// Summary inspection works for Household B with lowercase code.
+	sumRec := env.doJSON(t, http.MethodGet, "/api/v1/rooms/"+strings.ToLower(code)+"?profileId="+profileB.ID, nil, cookieB, nil)
+	if sumRec.Code != http.StatusOK {
+		t.Fatalf("get summary = %d (%s)", sumRec.Code, sumRec.Body.String())
+	}
+
+	// Unauthenticated WS upgrade fails 401.
+	if c, resp, dialErr := dialRoomWS(ctx, t, baseURL, baseURL, "", code, profileA.ID); dialErr == nil {
+		_ = c.CloseNow()
+		t.Fatalf("expected unauthenticated WS dial failure")
+	} else if resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauth WS status = %v, want 401", resp)
+	}
+
+	// Bad Origin WS upgrade fails 403.
+	if c, resp, dialErr := dialRoomWS(ctx, t, baseURL, "https://evil.example.com", cookieA.String(), code, profileA.ID); dialErr == nil {
+		_ = c.CloseNow()
+		t.Fatalf("expected bad Origin WS dial failure")
+	} else if resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("bad Origin WS status = %v, want 403", resp)
+	}
+
+	// Cross-household profileId WS upgrade fails 404.
+	if c, resp, dialErr := dialRoomWS(ctx, t, baseURL, baseURL, cookieB.String(), code, profileA.ID); dialErr == nil {
+		_ = c.CloseNow()
+		t.Fatalf("expected cross-household WS dial failure")
+	} else if resp == nil || resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("cross-household WS status = %v, want 404", resp)
+	}
+
+	// 2. Host, Household B adult, and Household A child connect via live WebSocket.
+	wsA, _, err := dialRoomWS(ctx, t, baseURL, baseURL, cookieA.String(), code, profileA.ID)
+	if err != nil {
+		t.Fatalf("dial wsA: %v", err)
+	}
+	defer func() { _ = wsA.CloseNow() }()
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return len(s.Players) == 1 && s.Players[0].Connected
+	})
+
+	wsB, _, err := dialRoomWS(ctx, t, baseURL, baseURL, cookieB.String(), code, profileB.ID)
+	if err != nil {
+		t.Fatalf("dial wsB: %v", err)
+	}
+	defer func() { _ = wsB.CloseNow() }()
+
+	wsChild, _, err := dialRoomWS(ctx, t, baseURL, baseURL, cookieA.String(), code, childProfile.ID)
+	if err != nil {
+		t.Fatalf("dial wsChild: %v", err)
+	}
+	defer func() { _ = wsChild.CloseNow() }()
+
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return len(s.Players) == 3
+	})
+
+	// Players mark ready and host starts match.
+	readyTrue := true
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeReady, Ready: &readyTrue})
+	sendWSCommand(ctx, t, wsChild, rooms.ClientMessage{Type: rooms.MsgTypeReady, Ready: &readyTrue})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		readyCount := 0
+		for _, p := range s.Players {
+			if p.Ready {
+				readyCount++
+			}
+		}
+		return readyCount == 2
+	})
+
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeStartMatch})
+	playingSnap, rawPlaying := readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.State == rooms.StatePlaying
+	})
+	if playingSnap.Puzzle == nil || len(playingSnap.Puzzle.Clues) != 81 {
+		t.Fatalf("expected 81-char clues in playing snapshot")
+	}
+
+	// Solve authoritatively on test side using pure-Go solver just to get exact canonical solution
+	// and prove it never appeared in any WS frame.
+	board, err := sudoku.ParseBoardString(playingSnap.Puzzle.Clues)
+	if err != nil {
+		t.Fatalf("sudoku.ParseBoardString: %v", err)
+	}
+	solvedBoard, ok, err := sudoku.SolveBacktrack(board)
+	if err != nil || !ok {
+		t.Fatalf("expected solvable match puzzle: ok=%v err=%v", ok, err)
+	}
+	canonicalSolution := solvedBoard.String()
+	if strings.Contains(string(rawPlaying), canonicalSolution) {
+		t.Fatalf("WS frame leaked canonical solution!")
+	}
+
+	// Live progress broadcast (40 / 81 = 49%).
+	count40 := 40
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeProgress, FilledCount: &count40})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		for _, p := range s.Players {
+			if p.ProfileID == profileB.ID && p.Progress == 49 {
+				return true
+			}
+		}
+		return false
+	})
+
+	// Drop child WS and reconnect inside 120ms grace window -> receives full puzzle state cleanly.
+	_ = wsChild.CloseNow()
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		for _, p := range s.Players {
+			if p.ProfileID == childProfile.ID && !p.Connected {
+				return true
+			}
+		}
+		return false
+	})
+	wsChildReconn, _, err := dialRoomWS(ctx, t, baseURL, baseURL, cookieA.String(), code, childProfile.ID)
+	if err != nil {
+		t.Fatalf("child reconnect: %v", err)
+	}
+	defer func() { _ = wsChildReconn.CloseNow() }()
+	reconnSnap, _ := readWSRoomStateUntil(ctx, t, wsChildReconn, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.State == rooms.StatePlaying && s.Puzzle != nil
+	})
+	if reconnSnap.Puzzle.PuzzleID != playingSnap.Puzzle.PuzzleID {
+		t.Fatalf("reconnected child got wrong puzzleId")
+	}
+
+	// Wrong solution receives non-fatal error event over WS.
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{
+		Type:         rooms.MsgTypeSubmitSolution,
+		SolutionGrid: strings.Repeat("2", 81),
+	})
+	wsErr := readWSError(ctx, t, wsB)
+	if wsErr.Code != "invalid_solution" {
+		t.Fatalf("ws error code = %q, want invalid_solution", wsErr.Code)
+	}
+
+	// Valid finishes lock podium #1 (wsB), #2 (wsA), #3 (child), transitioning room to finished.
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeSubmitSolution, SolutionGrid: canonicalSolution})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		for _, p := range s.Players {
+			if p.ProfileID == profileB.ID && p.Rank != nil && *p.Rank == 1 {
+				return true
+			}
+		}
+		return false
+	})
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeSubmitSolution, SolutionGrid: canonicalSolution})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		for _, p := range s.Players {
+			if p.ProfileID == profileA.ID && p.Rank != nil && *p.Rank == 2 {
+				return true
+			}
+		}
+		return false
+	})
+	sendWSCommand(ctx, t, wsChildReconn, rooms.ClientMessage{Type: rooms.MsgTypeSubmitSolution, SolutionGrid: canonicalSolution})
+
+	finSnap, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.State == rooms.StateFinished
+	})
+	ranks := make(map[string]int)
+	for _, p := range finSnap.Players {
+		if p.Rank == nil {
+			t.Fatalf("expected non-nil rank for finished player %s", p.ProfileID)
+		}
+		ranks[p.ProfileID] = *p.Rank
+	}
+	if ranks[profileB.ID] != 1 || ranks[profileA.ID] != 2 || ranks[childProfile.ID] != 3 {
+		t.Fatalf("unexpected podium ranks: %+v", ranks)
+	}
+
+	// Host triggers rematch -> lobby reset with fresh puzzle on start.
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeRematch})
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.State == rooms.StateLobby
+	})
+
+	// Drop child permanently (> 120ms grace) -> removed cleanly in lobby.
+	_ = wsChildReconn.CloseNow()
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return len(s.Players) == 2
+	})
+
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeStartMatch, Force: true})
+	match2, _ := readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.MatchNumber == 2 && s.Puzzle != nil
+	})
+	if match2.Puzzle.PuzzleID == playingSnap.Puzzle.PuzzleID {
+		t.Fatalf("rematch reused previous puzzleId %q", playingSnap.Puzzle.PuzzleID)
+	}
+
+	// Shut down sockets and server cleanly before auditing captured logs.
+	_ = wsA.CloseNow()
+	_ = wsB.CloseNow()
+	roomMgr.Close()
+	ts.Close()
+
+	// Assert zero PII / solutions leaked into structured slog output.
+	loggedRaw := logBuf.String()
+	loggedLower := strings.ToLower(loggedRaw)
+	for _, canary := range []string{
+		emailA, emailB, nickA, nickB, childNm,
+		cookieA.Value, cookieB.Value, canonicalSolution,
+	} {
+		if strings.Contains(loggedLower, strings.ToLower(canary)) {
+			t.Fatalf("PII/secret %q leaked into slog output:\n%s", canary, loggedRaw)
+		}
+	}
+}
+
+func (e *testAPIEnv) doJSONWithOrigin(
+	t *testing.T,
+	origin string,
+	method string,
+	path string,
+	body any,
+	cookie *http.Cookie,
+) *httptest.ResponseRecorder {
+	t.Helper()
+	return e.doJSON(t, method, path, body, cookie, map[string]string{"Origin": origin})
+}

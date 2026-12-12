@@ -1,0 +1,231 @@
+package rooms
+
+import (
+	"errors"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/gemcdaniel/hearthside/engine/sudoku"
+)
+
+// Room configuration defaults and capacity limits.
+const (
+	MaxPlayers               = 4
+	MinPlayersToStart        = 2
+	DefaultCountdownDuration = 3 * time.Second
+	DefaultReconnectGrace    = 60 * time.Second
+	DefaultIdleRoomTTL       = 30 * time.Minute
+	DefaultEmptyRoomTTL      = 2 * time.Minute
+	DefaultSweepInterval     = 30 * time.Second
+	MaxRooms                 = 500
+
+	canonicalTimestampLayout = "2006-01-02T15:04:05.000000Z"
+	sendBufferSize           = 32
+)
+
+// Domain sentinel errors returned by Manager operations.
+var (
+	ErrRoomNotFound     = errors.New("room not found")
+	ErrInvalidRoomCode  = errors.New("invalid room code")
+	ErrRoomFull         = errors.New("room is full")
+	ErrMatchInProgress  = errors.New("match already in progress")
+	ErrNotHost          = errors.New("only the room host can perform this action")
+	ErrNotEnoughPlayers = errors.New("at least 2 connected players are required to start")
+	ErrNotAllReady      = errors.New("all connected players must be ready")
+	ErrInvalidState     = errors.New("action not allowed in current room state")
+	ErrInvalidInput     = errors.New("invalid room input")
+	ErrInvalidSolution  = errors.New("solution does not match puzzle")
+	ErrPlayerNotInRoom  = errors.New("player is not seated in room")
+	ErrPlayerForfeited  = errors.New("player seat was forfeited")
+	ErrTooManyRooms     = errors.New("server room capacity reached")
+)
+
+// RoomState represents the lifecycle phase of a head-to-head race room.
+type RoomState string
+
+const (
+	// StateLobby collects 2-4 players and host rules before a match starts.
+	StateLobby RoomState = "lobby"
+	// StateCountdown is the synchronized 3-second pre-start window carrying clues and startAt.
+	StateCountdown RoomState = "countdown"
+	// StatePlaying marks active independent solving until completion or forfeit.
+	StatePlaying RoomState = "playing"
+	// StateFinished marks completed podium standings ready for rematch or exit.
+	StateFinished RoomState = "finished"
+)
+
+// PlayerStatus tracks an individual racer's lifecycle within the current match.
+type PlayerStatus string
+
+const (
+	// PlayerActive means the player is seated in lobby or currently solving.
+	PlayerActive PlayerStatus = "active"
+	// PlayerFinished means the player's 81-char solution passed server verification.
+	PlayerFinished PlayerStatus = "finished"
+	// PlayerForfeited means the player left or exceeded the disconnect grace window mid-match.
+	PlayerForfeited PlayerStatus = "forfeited"
+)
+
+// WebSocket wire message types exchanged between client and server.
+const (
+	MsgTypeRoomState      = "room_state"
+	MsgTypeError          = "error"
+	MsgTypeReady          = "ready"
+	MsgTypeUpdateSettings = "update_settings"
+	MsgTypeStartMatch     = "start_match"
+	MsgTypeProgress       = "progress"
+	MsgTypeSubmitSolution = "submit_solution"
+	MsgTypeRematch        = "rematch"
+	MsgTypeLeave          = "leave"
+)
+
+// PlayerIdentity describes a verified household profile joining or hosting a room (zero PII).
+type PlayerIdentity struct {
+	ProfileID   string
+	Nickname    string
+	AvatarID    string
+	AccentColor string
+	IsChild     bool
+}
+
+// PuzzleSnapshot contains ONLY the public puzzle metadata and clues sent to clients (never solution).
+type PuzzleSnapshot struct {
+	PuzzleID     string            `json:"puzzleId"`
+	Difficulty   sudoku.Difficulty `json:"difficulty"`
+	Clues        string            `json:"clues"`
+	HintsAllowed bool              `json:"hintsAllowed"`
+}
+
+// PlayerSnapshot carries spoiler-free racer state broadcast to all players in the room.
+type PlayerSnapshot struct {
+	ProfileID         string       `json:"profileId"`
+	Nickname          string       `json:"nickname"`
+	AvatarID          string       `json:"avatarId"`
+	AccentColor       string       `json:"accentColor"`
+	IsChild           bool         `json:"isChild"`
+	IsHost            bool         `json:"isHost"`
+	Connected         bool         `json:"connected"`
+	Ready             bool         `json:"ready"`
+	Progress          int          `json:"progress"`
+	Status            PlayerStatus `json:"status"`
+	Rank              *int         `json:"rank,omitempty"`
+	ElapsedMs         *int64       `json:"elapsedMs,omitempty"`
+	FinishedAt        *string      `json:"finishedAt,omitempty"`
+	ReconnectDeadline *string      `json:"reconnectDeadline,omitempty"`
+}
+
+// RoomSnapshot represents the authoritative, spoiler-free state of a room.
+type RoomSnapshot struct {
+	Code          string            `json:"code"`
+	State         RoomState         `json:"state"`
+	HostProfileID string            `json:"hostProfileId"`
+	Difficulty    sudoku.Difficulty `json:"difficulty"`
+	HintsAllowed  bool              `json:"hintsAllowed"`
+	MaxPlayers    int               `json:"maxPlayers"`
+	MinPlayers    int               `json:"minPlayers"`
+	MatchNumber   int               `json:"matchNumber"`
+	CreatedAt     string            `json:"createdAt"`
+	StartAt       *string           `json:"startAt,omitempty"`
+	FinishedAt    *string           `json:"finishedAt,omitempty"`
+	ServerTime    string            `json:"serverTime"`
+	Puzzle        *PuzzleSnapshot   `json:"puzzle,omitempty"`
+	Players       []PlayerSnapshot  `json:"players"`
+}
+
+// RoomSummary provides authenticated lookup metadata before upgrading to WebSocket.
+type RoomSummary struct {
+	Code         string            `json:"code"`
+	State        RoomState         `json:"state"`
+	Difficulty   sudoku.Difficulty `json:"difficulty"`
+	HintsAllowed bool              `json:"hintsAllowed"`
+	PlayerCount  int               `json:"playerCount"`
+	MaxPlayers   int               `json:"maxPlayers"`
+	Joinable     bool              `json:"joinable"`
+	HostNickname string            `json:"hostNickname"`
+}
+
+// ClientMessage represents inbound WebSocket JSON events from a connected player.
+type ClientMessage struct {
+	Type         string `json:"type"`
+	Ready        *bool  `json:"ready,omitempty"`
+	Difficulty   string `json:"difficulty,omitempty"`
+	HintsAllowed *bool  `json:"hintsAllowed,omitempty"`
+	Force        bool   `json:"force,omitempty"`
+	FilledCount  *int   `json:"filledCount,omitempty"`
+	SolutionGrid string `json:"solutionGrid,omitempty"`
+}
+
+// ErrorPayload represents a non-fatal room protocol error sent over WebSocket.
+type ErrorPayload struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ServerMessage is the envelope broadcast to subscribed WebSocket clients.
+type ServerMessage struct {
+	Type  string        `json:"type"`
+	Room  *RoomSnapshot `json:"room,omitempty"`
+	Error *ErrorPayload `json:"error,omitempty"`
+}
+
+// Subscription represents an active WebSocket client attached to a room seat.
+type Subscription struct {
+	RoomCode  string
+	ProfileID string
+	ConnID    uint64
+	SendCh    <-chan []byte
+	Done      <-chan struct{}
+
+	sendCh    chan []byte
+	done      chan struct{}
+	closeOnce sync.Once
+	closed    atomic.Bool
+}
+
+func newSubscription(roomCode, profileID string, connID uint64) *Subscription {
+	sendCh := make(chan []byte, sendBufferSize)
+	done := make(chan struct{})
+	return &Subscription{
+		RoomCode:  roomCode,
+		ProfileID: profileID,
+		ConnID:    connID,
+		SendCh:    sendCh,
+		Done:      done,
+		sendCh:    sendCh,
+		done:      done,
+	}
+}
+
+func (s *Subscription) close() {
+	if s == nil {
+		return
+	}
+	s.closeOnce.Do(func() {
+		s.closed.Store(true)
+		close(s.done)
+	})
+}
+
+func (s *Subscription) enqueue(payload []byte) {
+	if s == nil || s.closed.Load() {
+		return
+	}
+	select {
+	case s.sendCh <- payload:
+		return
+	default:
+	}
+	// Buffer is full: drop the oldest queued snapshot to favor the freshest state.
+	select {
+	case <-s.sendCh:
+	default:
+	}
+	if s.closed.Load() {
+		return
+	}
+	select {
+	case s.sendCh <- payload:
+	default:
+	}
+}

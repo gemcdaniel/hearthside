@@ -13,6 +13,7 @@ import (
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/leaderboards"
 	"github.com/gemcdaniel/hearthside/services/api/internal/puzzles"
+	"github.com/gemcdaniel/hearthside/services/api/internal/rooms"
 	cloudsync "github.com/gemcdaniel/hearthside/services/api/internal/sync"
 )
 
@@ -29,6 +30,7 @@ type Dependencies struct {
 	Puzzles        *puzzles.Service
 	Sync           *cloudsync.Service
 	Leaderboards   *leaderboards.Service
+	Rooms          *rooms.Manager
 	OIDCHTTPClient *http.Client
 	Now            func() time.Time
 }
@@ -57,6 +59,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	puzzleSvc := deps.Puzzles
 	syncSvc := deps.Sync
 	lbSvc := deps.Leaderboards
+	roomMgr := deps.Rooms
 	if deps.DB != nil {
 		store = auth.NewStore(deps.DB, deps.Now)
 		if puzzleSvc == nil {
@@ -68,6 +71,12 @@ func NewHandler(deps Dependencies) http.Handler {
 		if lbSvc == nil {
 			lbSvc = leaderboards.NewService(deps.DB, puzzleSvc, deps.Now)
 		}
+	}
+	if roomMgr == nil {
+		roomMgr = rooms.NewManager(rooms.ManagerOptions{
+			Logger: logger,
+			Now:    deps.Now,
+		})
 	}
 	oidcClient := auth.NewOIDCClient(cfg.OIDC, cfg.PublicBaseURL, deps.OIDCHTTPClient)
 
@@ -109,6 +118,11 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("GET /api/v1/leaderboards/daily", requireAuth(store, dailyLeaderboardHandler(lbSvc, logger)))
 	mux.Handle("GET /api/v1/leaderboards/puzzles/{puzzleId}", requireAuth(store, puzzleLeaderboardHandler(lbSvc, logger)))
 	mux.Handle("GET /api/v1/leaderboards/household/daily-summary", requireAuth(store, householdDailySummaryHandler(lbSvc, logger)))
+
+	// Authenticated real-time head-to-head room routes (Phase 9).
+	mux.Handle("POST /api/v1/rooms", requireAuth(store, createRoomHandler(store, roomMgr, logger)))
+	mux.Handle("GET /api/v1/rooms/{code}", requireAuth(store, getRoomSummaryHandler(store, roomMgr, logger)))
+	mux.Handle("GET /api/v1/ws/rooms/{code}", requireAuth(store, wsRoomHandler(store, roomMgr, cfg.PublicBaseURL, logger)))
 
 	// Strict /api boundary so unmatched API paths never fall through to SPA index.html.
 	mux.HandleFunc("/api", apiNotFoundHandler)

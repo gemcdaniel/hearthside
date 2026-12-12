@@ -1,4 +1,4 @@
-# Architecture Decision Records (D1–D47)
+# Architecture Decision Records (D1–D52)
 
 Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 
@@ -51,6 +51,11 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D45 | Security headers & container lockdown  | Confirmed                          | 2026-12-12 | [0045-security-headers-and-hardened-container.md](./0045-security-headers-and-hardened-container.md)   |
 | D46 | WAL online backups & restore drill     | Confirmed                          | 2026-12-12 | [0046-wal-online-backups-and-restore-drill.md](./0046-wal-online-backups-and-restore-drill.md)         |
 | D47 | Family-scale load test & PII log audit | Confirmed                          | 2026-12-12 | [0047-family-scale-load-test-and-pii-log-audit.md](./0047-family-scale-load-test-and-pii-log-audit.md) |
+| D48 | Head-to-head race format               | Confirmed                          | 2026-12-12 | [0048-head-to-head-race-format.md](./0048-head-to-head-race-format.md)                               |
+| D49 | Private room codes & match rules       | Confirmed                          | 2026-12-12 | [0049-private-room-codes-and-match-rules.md](./0049-private-room-codes-and-match-rules.md)             |
+| D50 | Spoiler-free live progress             | Confirmed                          | 2026-12-12 | [0050-spoiler-free-live-progress.md](./0050-spoiler-free-live-progress.md)                             |
+| D51 | Authoritative server finish & podium   | Confirmed                          | 2026-12-12 | [0051-authoritative-server-finish-and-podium.md](./0051-authoritative-server-finish-and-podium.md)     |
+| D52 | Reconnect resiliency grace window      | Confirmed                          | 2026-12-12 | [0052-reconnect-resiliency-grace-window.md](./0052-reconnect-resiliency-grace-window.md)               |
 
 ## Phase 0 Spike Reports
 

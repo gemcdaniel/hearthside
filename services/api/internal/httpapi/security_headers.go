@@ -4,6 +4,7 @@ import "net/http"
 
 // ContentSecurityPolicy defines the strict browser CSP enforced across API and PWA responses.
 // 'wasm-unsafe-eval' is required so Standard Go WebAssembly compiles and instantiates inside the Web Worker.
+// Under CSP Level 3, connect-src 'self' permits both same-origin HTTP fetch and same-origin WebSocket upgrades.
 const ContentSecurityPolicy = "default-src 'self'; " +
 	"script-src 'self' 'wasm-unsafe-eval'; " +
 	"style-src 'self' 'unsafe-inline'; " +

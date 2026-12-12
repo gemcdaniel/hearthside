@@ -604,6 +604,20 @@ func (s *Store) ListProfiles(ctx context.Context, householdID string) ([]Profile
 	return listProfilesQuery(ctx, s.db, householdID)
 }
 
+// GetHouseholdProfile returns a single profile if it exists and belongs to householdID, else ErrNotFound.
+func (s *Store) GetHouseholdProfile(ctx context.Context, householdID, profileID string) (*Profile, error) {
+	hid := strings.TrimSpace(householdID)
+	pid := strings.TrimSpace(profileID)
+	if hid == "" || pid == "" {
+		return nil, ErrNotFound
+	}
+	return scanSingleProfile(ctx, s.db, `
+		SELECT id, household_id, user_id, name, avatar_id, accent_color, is_child, friends_visible, created_at, updated_at
+		FROM profiles
+		WHERE id = ? AND household_id = ?
+	`, pid, hid)
+}
+
 // CreateChildProfile creates a login-free child profile inside householdID.
 func (s *Store) CreateChildProfile(ctx context.Context, householdID string, input CreateProfileInput) (*Profile, error) {
 	name, err := ValidateNickname(input.Name)
