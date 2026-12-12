@@ -67,30 +67,39 @@ export async function expectNoSevereAxeViolations(page: Page, label: string): Pr
 }
 
 export async function expectAllVisibleImagesLoaded(page: Page, label = 'page'): Promise<void> {
-  const images = await page.evaluate(() => {
-    return Array.from(document.querySelectorAll('img')).map((img) => {
-      const style = window.getComputedStyle(img);
-      const rect = img.getBoundingClientRect();
-      const visible =
-        style.display !== 'none' &&
-        style.visibility !== 'hidden' &&
-        rect.width > 0 &&
-        rect.height > 0;
-      return {
-        src: img.currentSrc || img.getAttribute('src') || '',
-        visible,
-        complete: img.complete,
-        naturalWidth: img.naturalWidth,
-      };
-    });
-  });
+  await expect
+    .poll(
+      async () => {
+        const images = await page.evaluate(() => {
+          return Array.from(document.querySelectorAll('img')).map((img) => {
+            const style = window.getComputedStyle(img);
+            const rect = img.getBoundingClientRect();
+            const visible =
+              style.display !== 'none' &&
+              style.visibility !== 'hidden' &&
+              rect.width > 0 &&
+              rect.height > 0;
+            return {
+              src: img.currentSrc || img.getAttribute('src') || '',
+              visible,
+              complete: img.complete,
+              naturalWidth: img.naturalWidth,
+            };
+          });
+        });
 
-  const visibleImages = images.filter((img) => img.visible);
-  expect(visibleImages.length, `Expected at least one visible <img> on ${label}`).toBeGreaterThan(
-    0,
-  );
-  const broken = visibleImages.filter((img) => !img.complete || img.naturalWidth <= 0);
-  expect(broken, `Broken images on ${label}: ${JSON.stringify(broken)}`).toEqual([]);
+        const visibleImages = images.filter((img) => img.visible);
+        return {
+          hasVisibleImages: visibleImages.length > 0,
+          broken: visibleImages.filter((img) => !img.complete || img.naturalWidth <= 0),
+        };
+      },
+      {
+        message: `Visible images on ${label} should load completely`,
+        timeout: 5_000,
+      },
+    )
+    .toEqual({ hasVisibleImages: true, broken: [] });
 }
 
 export async function launchStandardSudoku(

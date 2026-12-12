@@ -4,6 +4,13 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
     ports:
       - 8082:8080
     volumes:
@@ -16,6 +23,8 @@ services:
       HEARTHSIDE_COOKIE_SECURE: '${HEARTHSIDE_COOKIE_SECURE:-false}'
       HEARTHSIDE_LOG_LEVEL: '${HEARTHSIDE_LOG_LEVEL:-info}'
       HEARTHSIDE_BOOTSTRAP_TOKEN: '${HEARTHSIDE_BOOTSTRAP_TOKEN:-}'
+      HEARTHSIDE_RATE_LIMIT_ENABLED: '${HEARTHSIDE_RATE_LIMIT_ENABLED:-true}'
+      HEARTHSIDE_TRUSTED_PROXIES: '${HEARTHSIDE_TRUSTED_PROXIES:-}'
       HEARTHSIDE_OIDC_ISSUER_URL: '${HEARTHSIDE_OIDC_ISSUER_URL:-}'
       HEARTHSIDE_OIDC_CLIENT_ID: '${HEARTHSIDE_OIDC_CLIENT_ID:-}'
       HEARTHSIDE_OIDC_CLIENT_SECRET: '${HEARTHSIDE_OIDC_CLIENT_SECRET:-}'

@@ -277,9 +277,11 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
 
     const householdAContext: BrowserContext = await browser.newContext({
       viewport: { width: 1280, height: 800 },
+      extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.21' },
     });
     const householdBContext: BrowserContext = await browser.newContext({
       viewport: { width: 1280, height: 800 },
+      extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.22' },
     });
 
     const pageA = await householdAContext.newPage();

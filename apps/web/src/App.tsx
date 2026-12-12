@@ -129,6 +129,12 @@ export function App() {
   activeProfileIdRef.current = activeProfile.id;
   const activeLaunchRef = useRef<ActiveGameLaunch | null>(null);
   activeLaunchRef.current = activeLaunch;
+  const sessionRef = useRef<AuthSessionPayload | null>(null);
+  sessionRef.current = session;
+  const providersRef = useRef<AuthProvidersInfo | null>(null);
+  providersRef.current = providers;
+  const backendStateRef = useRef<AccountBackendState>('loading');
+  backendStateRef.current = backendState;
 
   const games = shellGameRegistry.listMetadata();
   const activeGameName =
@@ -308,47 +314,64 @@ export function App() {
   }, []);
 
   const refreshAccountStatus = useCallback(
-    async (profileIdOverride?: string) => {
+    async (options?: {
+      readonly profileIdOverride?: string;
+      readonly includePrefetch?: boolean;
+      readonly forceProviders?: boolean;
+    }) => {
       void refreshCachedCounts();
       if (!isNavigatorOnline()) {
         setBackendState('offline');
         return;
       }
 
-      setBackendState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
-      const provRes = await getAuthProviders();
-      if (provRes.status === 'offline') {
-        setBackendState('offline');
-        return;
+      if (providersRef.current === null || options?.forceProviders) {
+        setBackendState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
+        const provRes = await getAuthProviders();
+        if (provRes.status === 'offline') {
+          setBackendState('offline');
+          return;
+        }
+        if (provRes.status === 'unavailable') {
+          providersRef.current = null;
+          sessionRef.current = null;
+          setProviders(null);
+          setSession(null);
+          setBackendState('unavailable');
+          return;
+        }
+        if (provRes.status !== 'ok') {
+          // Preserve existing providers/session across transient errors (e.g. HTTP 429/5xx).
+          return;
+        }
+        providersRef.current = provRes.data;
+        setProviders(provRes.data);
       }
-      if (provRes.status !== 'ok') {
-        setProviders(null);
-        setSession(null);
-        setBackendState('unavailable');
-        return;
-      }
-
-      setProviders(provRes.data);
       setBackendState('ready');
 
       if (!hasSessionHint()) {
+        sessionRef.current = null;
         setSession(null);
         return;
       }
 
       const meRes = await getMe();
       if (meRes.status === 'ok') {
+        sessionRef.current = meRes.data;
         setSession(meRes.data);
-        const targetId = profileIdOverride ?? activeProfile.id;
+        const targetId = options?.profileIdOverride ?? activeProfileIdRef.current;
         syncManager.setSessionActive(true);
         void syncManager.syncNow(targetId);
-        await prefetchDailyAndBank(targetId);
-        await refreshCachedCounts();
-      } else {
+        if (options?.includePrefetch) {
+          await prefetchDailyAndBank(targetId);
+          await refreshCachedCounts();
+        }
+      } else if (meRes.status === 'unauthorized' || meRes.status === 'unavailable') {
+        sessionRef.current = null;
         setSession(null);
       }
     },
-    [activeProfile.id, refreshCachedCounts, syncManager],
+    [refreshCachedCounts, syncManager],
   );
 
   useEffect(() => {
@@ -384,7 +407,10 @@ export function App() {
         setProfiles(init.profiles);
         applyActiveProfileState(init.activeProfile, init.settings);
         if (hasSessionHint() && isNavigatorOnline()) {
-          void refreshAccountStatus(init.activeProfile.id);
+          void refreshAccountStatus({
+            profileIdOverride: init.activeProfile.id,
+            includePrefetch: true,
+          });
         } else {
           void refreshCachedCounts();
         }
@@ -402,7 +428,13 @@ export function App() {
 
   useEffect(() => {
     if (activeTab === 'settings' || activeTab === 'family') {
-      void refreshAccountStatus();
+      const needsRefresh =
+        backendStateRef.current !== 'ready' ||
+        providersRef.current === null ||
+        (hasSessionHint() && sessionRef.current === null);
+      if (needsRefresh) {
+        void refreshAccountStatus();
+      }
     }
   }, [activeTab, refreshAccountStatus]);
 
@@ -493,19 +525,23 @@ export function App() {
   }
 
   async function handleSessionChanged(next: AuthSessionPayload | null) {
+    sessionRef.current = next;
     setSession(next);
     if (next) {
       syncManager.setSessionActive(true);
       await syncManager.syncNow(activeProfile.id);
       await prefetchDailyAndBank(activeProfile.id);
       await refreshCachedCounts();
-      const provRes = await getAuthProviders();
-      if (provRes.status === 'ok') {
-        setProviders(provRes.data);
+      if (providersRef.current === null) {
+        const provRes = await getAuthProviders();
+        if (provRes.status === 'ok') {
+          providersRef.current = provRes.data;
+          setProviders(provRes.data);
+        }
       }
       setBackendState('ready');
     } else {
-      await refreshAccountStatus();
+      await refreshAccountStatus({ forceProviders: true });
     }
   }
 

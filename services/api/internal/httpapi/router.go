@@ -115,11 +115,18 @@ func NewHandler(deps Dependencies) http.Handler {
 	}
 
 	return RequestIDMiddleware(
-		LoggingMiddleware(
-			logger,
-			RecoveryMiddleware(
+		SecurityHeadersMiddleware(
+			cfg.CookieSecure,
+			LoggingMiddleware(
 				logger,
-				CSRFMiddleware(cfg.PublicBaseURL, pathTraversalGuard(mux)),
+				RecoveryMiddleware(
+					logger,
+					RateLimitMiddleware(
+						cfg,
+						deps.Now,
+						CSRFMiddleware(cfg.PublicBaseURL, pathTraversalGuard(mux)),
+					),
+				),
 			),
 		),
 	)

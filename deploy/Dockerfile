@@ -39,14 +39,19 @@ COPY go.work ./
 COPY engine/sudoku/ ./engine/sudoku/
 COPY services/api/ ./services/api/
 
-RUN mkdir -p /data && chown 65532:65532 /data
+RUN mkdir -p /out /data && \
+    chown 10001:10001 /data && chmod 0750 /data && \
+    printf 'root:x:0:0:root:/root:/sbin/nologin\nhearthside:x:10001:10001:hearthside:/:/sbin/nologin\n' > /out/passwd && \
+    printf 'root:x:0:\nhearthside:x:10001:\n' > /out/group
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./services/api/cmd/server
 
 FROM gcr.io/distroless/static-debian12:nonroot
 
-COPY --from=api-builder --chown=65532:65532 /data /data
-COPY --from=api-builder /out/server /server
-COPY --from=web-builder /app/apps/web/dist /srv/web
+COPY --from=api-builder /out/passwd /etc/passwd
+COPY --from=api-builder /out/group /etc/group
+COPY --from=api-builder --chown=10001:10001 /data /data
+COPY --from=api-builder --chown=0:0 --chmod=0555 /out/server /server
+COPY --from=web-builder --chown=0:0 /app/apps/web/dist /srv/web
 
 ENV HEARTHSIDE_ADDR=:8080 \
     HEARTHSIDE_DB_PATH=/data/hearthside.db \
@@ -54,7 +59,7 @@ ENV HEARTHSIDE_ADDR=:8080 \
     HEARTHSIDE_COOKIE_SECURE=true \
     HEARTHSIDE_LOG_LEVEL=info
 
-USER nonroot:nonroot
+USER hearthside:hearthside
 VOLUME ["/data"]
 EXPOSE 8080
 

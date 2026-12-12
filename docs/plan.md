@@ -1,6 +1,6 @@
-# Hearthside: Project Plan v1.9 (Phase 6.5 Complete — Next: Phase 7 Hardening & Release 2.0)
+# Hearthside: Project Plan v1.10 (Phase 7 Hardening & Release 2.0)
 
-Version 1.9, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
+Version 1.10, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
 
 Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phase 7 hardening: locking the **Matte Ceramic & Painted Wood** visual direction (D40), replacing the overloaded Settings mega-modal with a responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) hidden during active gameplay (D41), segmenting Settings into scannable cards with live theme previews (D42), and restricting modals to transient gameplay/conflict interruptions (D43).
 
@@ -147,21 +147,21 @@ D1 to D43 are confirmed unless noted as Proposed.
 
 **D39. Offline-resilient automatic submission (confirmed).** Signed-in/linked profiles queue verified puzzle completions—including `solutionGrid`—in an IndexedDB submission outbox and flush automatically alongside cloud sync triggers (D33) when online.
 
-**D40. Matte Ceramic & Painted Wood art direction and provenance (confirmed).** Hearthside follows a cohesive "Matte Ceramic & Painted Wood" visual direction across game covers, Daily Puzzle banners, brand emblems, and celebratory tokens while keeping vector UI chrome and boards in crisp SVG/CSS. All illustrations live in `assets/` and are recorded in `assets/manifest.json` with exact source, license, generating tool, and terms URL (D6).
+**D40. Matte Ceramic & Painted Wood art direction and provenance (confirmed).** Hearthside follows a cohesive "Matte Ceramic & Painted Wood" visual direction across the Hearthside emblem, PWA launcher icons, game covers, Daily Puzzle banners, and 10 sculpted character avatars (*Bear*, *Bunny*, *Cat*, *Fox*, *Hedgehog*, *Otter*, *Owl*, *Panda*, *Pup*, *Squirrel*) while keeping vector UI chrome and boards in crisp SVG/CSS. All illustrations live in `assets/` (and `apps/web/public/icons/`) and are recorded in `assets/manifest.json` with exact source, license, generating tool, and terms URL (D6).
 
 **D41. Responsive four-destination navigation shell (confirmed).** Primary shell navigation centers on four calm destinations—**Play**, **Leaderboards**, **Family**, and **Settings**—rendered as a fixed Bottom Tab Bar (`< 768px` with `env(safe-area-inset-bottom)` padding and `>= 48px` targets) and a Slim Left Navigation Rail (`>= 768px`). Primary navigation is hidden completely whenever a game is active so the `100dvh` zero-scroll board preserves 100% of its viewport geometry.
 
 **D42. Segmented Settings cards with live theme previews (confirmed).** Settings is organized into four scannable cards with generous breathing room—**Look & Sound** (side-by-side live token theme preview cards + Light/Dark + SFX/Music controls), **Gameplay** (Sudoku assist toggles), **Account & Sync** (household sign-in, sync status, Sync Now, conflicts), and a collapsed-by-default **Data & Diagnostics** accordion.
 
-**D43. Modal dialogs reserved for transient interruptions (confirmed).** Modal overlays are reserved strictly for transient gameplay or conflict interruptions (`SyncConflictModal`, Victory modal, Pause curtain, New Puzzle confirmation, in-game Statistics). Primary screens live as dedicated top-level destinations without stacked full-page modals.
+**D43. Modal dialogs reserved for transient interruptions (confirmed).** Modal overlays are reserved strictly for transient gameplay or conflict interruptions (`SyncConflictModal`, Victory modal, Pause curtain, Hint drawer, New Puzzle confirmation, in-game Statistics). Primary screens live as dedicated top-level destinations without stacked full-page modals.
 
-**D40. Art direction and asset pipeline (confirmed).** Adopt **Matte Ceramic & Painted Wood** (simplified linework, smooth beveled planes, warm terracotta/ivory/amber/slate-teal palette) across the Hearthside emblem, PWA launcher icons, game/daily artwork, and 9-character sculpted animal avatar pack (*Cozy Fox*, *Sunny Otter*, *Pixel Panda*, *Clever Owl*, *Breezy Bear*, *Maple Squirrel*, *Cozy Cat*, *Happy Pup*, *Starry Bunny*). Store optimized `.webp`/`.png`/`.svg` assets in `assets/` with strict `assets/manifest.json` provenance entries (D6).
+**D44. In-memory rate limiting and trusted proxy headers (confirmed).** Zero-dependency token-bucket rate limiter in `services/api`, trusting `X-Forwarded-For` / `X-Real-IP` only when the immediate peer IP falls within `HEARTHSIDE_TRUSTED_PROXIES` (default private CIDRs: `127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`). Enforces strict limits on auth/invite routes (`10 req/min`, burst `20`), generous limits on sync/puzzle/leaderboard routes (`120 req/min`, burst `40`), exempts `/api/v1/healthz` and static PWA assets, and returns `429 Too Many Requests` with `Retry-After` and JSON error body.
 
-**D41. Four-destination shell navigation (confirmed).** Replace the overloaded Settings mega-modal with a responsive 4-destination navigation shell: **Play**, **Leaderboards**, **Family**, and **Settings**—rendered as a bottom tab bar on phones/portrait (`< 768px`, with safe-area padding) and a slim left navigation rail on tablets/desktop (`>= 768px`). Automatically hide shell navigation chrome when a game is active so the `100dvh` zero-scroll board remains untouched.
+**D45. Security headers and hardened container defaults (confirmed).** Serve strict security headers from `services/api` (`Content-Security-Policy` permitting `'self'` and `'wasm-unsafe-eval'` for Go WASM, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security` when `HEARTHSIDE_COOKIE_SECURE=true`). Run the unified container as a dedicated non-root user (`hearthside`, UID/GID `10001`) with `read_only: true` (writable `/data` volume and bounded `/tmp` tmpfs), `no-new-privileges:true`, and `cap_drop: [ALL]`.
 
-**D42. Segmented Settings and live theme previews (confirmed).** Organize **Settings** into four focused cards—**Look & Sound** (visual theme swatch cards for *Clean Minimal* and *Warm Hearthside*, Light/Dark mode switch, independent SFX and Music controls), **Gameplay** (Sudoku assist toggles), **Account & Sync** (household status, Sync Now, sign-in/out), and a collapsed **Data & Diagnostics** drawer by default.
+**D46. WAL-safe online backups and tested restore drill (confirmed).** Add `-backup <path>` CLI mode using SQLite `VACUUM INTO` for zero-downtime consistent snapshots, paired with a retention script (7 daily, 4 weekly) and tested restore/rollback runbook in `docs/ops/`.
 
-**D43. Modal dialog discipline (confirmed).** Reserve modal dialogs strictly for transient gameplay or sync interruptions (Pause curtain, Hint drawer, Victory summary, Resolve Sync Conflict, and destructive confirmations), preserving Phase 3 focus trapping and keyboard restoration.
+**D47. Family-scale load test and PII-free log audit (confirmed).** Concurrent Go load test simulating 20 family/friend clients with zero `SQLITE_BUSY` errors and sub-100ms p95 latency, plus automated `log/slog` PII-leakage audit tests.
 
 ## 4. Architecture
 
@@ -316,11 +316,11 @@ Exit met: calm, flagship-grade 4-tab navigation with bespoke artwork and avatars
 
 ### Phase 7: Hardening and release 2.0
 
-1. Security review of the internet-facing server: HTTPS, rate limiting, secrets handling, patching.
-2. Backups with a tested restore drill; update and rollback procedure.
-3. Family-scale load test; logs avoiding personal data; still no analytics.
+1. Run 1 (Completed): Security hardening (`services/api` zero-dependency tiered rate limiter with `HEARTHSIDE_TRUSTED_PROXIES`, WASM-safe CSP & HTTP security headers + conditional HSTS, non-root/read-only container lockdown, ADRs D44–D47, and automated security + PII-free `log/slog` audit tests).
+2. Run 2: WAL-safe online backups (`-backup <path>` CLI mode via `VACUUM INTO`), retention script (7 daily / 4 weekly), and tested restore/rollback runbook in `docs/ops/`.
+3. Run 3: Family-scale 20-client concurrent load test, full-stack regression & release `v2.0.0` verification, and Phase 7 exit sign-off.
 
-Exit: 2.0 release with accounts, sync, daily puzzles and leaderboards.
+Exit: hardened `v2.0.0` release with rate limiting, CSP, read-only non-root container, WAL-safe backups, zero PII log leaks, and verified load headroom (Section 19).
 
 ### Phase 8: Packaging (only if needed)
 
@@ -650,6 +650,34 @@ Done when: multi-household leaderboard E2E tests pass with zero severe Axe viola
 - [x] Run 2: Hearthside emblem, PWA icons, Sudoku & Daily artwork, 10-character avatar pack, refined surface polish, and `assets/manifest.json` entries complete.
 - [x] Run 3: Updated Playwright E2E suite, WCAG 2.1 AA audit across all 4 theme×mode variants, and offline PWA precache check passing cleanly.
 
-## 19. Next step
+## 19. Phase 7 in detail (Hardening and release 2.0)
 
-Start **Phase 7: Hardening and release 2.0**: security review of the internet-facing home server (TLS/Traefik, rate limiting, secrets handling), backup/restore drill, update and rollback procedures, final full-stack regression & real-device checks, and tagging Hearthside v2.0.
+### 19.1 Run 1: Security hardening, rate limiting, CSP, container lockdown, and PII log audit (Completed)
+
+1. Extend `services/api/internal/config` with `TrustedProxies` (`HEARTHSIDE_TRUSTED_PROXIES`, defaulting to private/loopback CIDRs) and `RateLimitEnabled` (`HEARTHSIDE_RATE_LIMIT_ENABLED`, default `true`), documented in `deploy/.env.example`.
+2. Add a zero-dependency, memory-bounded token-bucket `RateLimiter` and trusted-proxy `extractClientIP` middleware in `services/api/internal/httpapi/ratelimit.go` enforcing Auth/Invite (`10 req/min`, burst `20`) and Standard API (`120 req/min`, burst `40`) tiers while exempting `/api/v1/healthz` and static assets.
+3. Add `SecurityHeadersMiddleware` (`Content-Security-Policy` with `'wasm-unsafe-eval'`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and conditional HSTS when `CookieSecure == true`), lock `deploy/Dockerfile` & `deploy/docker-compose.yml` to dedicated non-root `hearthside` (`10001:10001`) + `read_only: true` + `cap_drop: [ALL]` + `no-new-privileges:true`, and verify with `-race` rate-limit, header, and canary PII log audit tests (D44–D47).
+
+### 19.2 Run 2: WAL-safe online backups and tested restore/rollback drill
+
+1. Add `-backup <path>` CLI mode to `/server` using SQLite `VACUUM INTO` for zero-downtime consistent snapshots without stopping the server (D46).
+2. Add a backup retention script (7 daily, 4 weekly) and tested restore/rollback runbook under `docs/ops/`.
+
+Done when: `-backup` passes automated `-race` tests against live WAL transactions and restores cleanly to a fresh SQLite DB.
+
+### 19.3 Run 3: Family-scale load test and release 2.0 sign-off
+
+1. Add a 20-client concurrent Go load test verifying zero `SQLITE_BUSY` errors and sub-100ms p95 latency across mixed auth, sync, puzzle, and leaderboard traffic (D47).
+2. Verify Traefik/TLS deployment checklist, bump release metadata to `2.0.0` where appropriate, run the complete Go/WASM/Web/E2E verification gate, and sign off Phase 7.
+
+Done when: load test, security/PII audits, backup drill, and all CI gates pass cleanly.
+
+### 19.4 Phase 7 exit checklist (In Progress)
+
+- [x] Run 1: ADRs D44–D47, `TrustedProxies` & `RateLimitEnabled` config, tiered rate limiter, CSP & security headers middleware, non-root/read-only container hardening, and `-race` security + PII log audit tests complete.
+- [ ] Run 2: `-backup` (`VACUUM INTO`) CLI mode, retention script, and tested restore/rollback runbook in `docs/ops/` complete.
+- [ ] Run 3: 20-client concurrent load test, deployment checklist, and release `v2.0.0` exit sign-off complete.
+
+## 20. Next step
+
+Start **Phase 7, Run 2**: implement `-backup <path>` (`VACUUM INTO`) in `services/api/cmd/server`, add the 7-daily/4-weekly retention script and tested restore/rollback runbook under `docs/ops/`, and verify live WAL snapshot recovery.

@@ -19,8 +19,17 @@ type Difficulty = 'easy' | 'medium' | 'hard';
 const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 const LOW_WATER_BANK_COUNT = 15;
 const TOP_UP_BATCH_LIMIT = 25;
+const EMPTY_BANK_COOLDOWN_MS = 60_000;
 
 const inFlightTopUps = new Map<Difficulty, Promise<void>>();
+let lastPrefetchedDailyDate: string | null = null;
+const emptyBankCooldownUntil = new Map<Difficulty, number>();
+
+export function resetPuzzleSyncCacheForTests(): void {
+  lastPrefetchedDailyDate = null;
+  emptyBankCooldownUntil.clear();
+  inFlightTopUps.clear();
+}
 
 function isDifficulty(value: string): value is Difficulty {
   return value === 'easy' || value === 'medium' || value === 'hard';
@@ -49,12 +58,22 @@ async function runBankTopUp(
     return;
   }
 
+  const cooldownUntil = emptyBankCooldownUntil.get(difficulty);
+  if (cooldownUntil !== undefined && Date.now() < cooldownUntil) {
+    return;
+  }
+
   const meta = await getServerSyncMeta(difficulty);
   const afterSeq = meta?.lastSeq ?? 0;
 
   const res = await getPuzzleBank(difficulty, afterSeq, TOP_UP_BATCH_LIMIT);
   if (res.status !== 'ok') {
     return;
+  }
+  if (res.data.puzzles.length === 0 || !res.data.hasMore) {
+    emptyBankCooldownUntil.set(difficulty, Date.now() + EMPTY_BANK_COOLDOWN_MS);
+  } else {
+    emptyBankCooldownUntil.delete(difficulty);
   }
   const items = res.data.puzzles.map((p, idx) => ({
     ...p,
@@ -89,20 +108,25 @@ export async function prefetchDailyAndBank(activeProfileId: string): Promise<voi
 
   try {
     const today = getLocalYYYYMMDD();
-    const dailyAll = await getDailyPuzzlesAll(today);
-    if (dailyAll.status === 'ok') {
-      const entries: readonly (readonly [Difficulty, RemotePuzzleRecord])[] = [
-        ['easy', dailyAll.data.puzzles.easy],
-        ['medium', dailyAll.data.puzzles.medium],
-        ['hard', dailyAll.data.puzzles.hard],
-      ];
-      await Promise.all(
-        entries.map(([diff, puzzle]) =>
-          putCachedPuzzle('sudoku', `daily:${today}:${diff}:${puzzle.engineVersion}`, puzzle).catch(
-            () => {},
+    if (lastPrefetchedDailyDate !== today) {
+      const dailyAll = await getDailyPuzzlesAll(today);
+      if (dailyAll.status === 'ok') {
+        const entries: readonly (readonly [Difficulty, RemotePuzzleRecord])[] = [
+          ['easy', dailyAll.data.puzzles.easy],
+          ['medium', dailyAll.data.puzzles.medium],
+          ['hard', dailyAll.data.puzzles.hard],
+        ];
+        await Promise.all(
+          entries.map(([diff, puzzle]) =>
+            putCachedPuzzle(
+              'sudoku',
+              `daily:${today}:${diff}:${puzzle.engineVersion}`,
+              puzzle,
+            ).catch(() => {}),
           ),
-        ),
-      );
+        );
+        lastPrefetchedDailyDate = today;
+      }
     }
 
     const completed = await listCompletedPuzzles(activeProfileId, 'sudoku').catch(() => []);

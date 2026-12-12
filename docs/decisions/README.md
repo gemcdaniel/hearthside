@@ -1,4 +1,4 @@
-# Architecture Decision Records (D1–D43)
+# Architecture Decision Records (D1–D47)
 
 Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 
@@ -47,6 +47,10 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D41 | Responsive four-destination shell      | Confirmed                          | 2026-12-08 | [0041-responsive-four-destination-shell.md](./0041-responsive-four-destination-shell.md)               |
 | D42 | Segmented Settings cards               | Confirmed                          | 2026-12-08 | [0042-segmented-settings-cards.md](./0042-segmented-settings-cards.md)                                 |
 | D43 | Modals for transient interruptions     | Confirmed                          | 2026-12-08 | [0043-modals-for-transient-interruptions.md](./0043-modals-for-transient-interruptions.md)             |
+| D44 | Rate limiting & trusted proxies        | Confirmed                          | 2026-12-12 | [0044-rate-limiting-and-trusted-proxies.md](./0044-rate-limiting-and-trusted-proxies.md)               |
+| D45 | Security headers & container lockdown  | Confirmed                          | 2026-12-12 | [0045-security-headers-and-hardened-container.md](./0045-security-headers-and-hardened-container.md)   |
+| D46 | WAL online backups & restore drill     | Confirmed                          | 2026-12-12 | [0046-wal-online-backups-and-restore-drill.md](./0046-wal-online-backups-and-restore-drill.md)         |
+| D47 | Family-scale load test & PII log audit | Confirmed                          | 2026-12-12 | [0047-family-scale-load-test-and-pii-log-audit.md](./0047-family-scale-load-test-and-pii-log-audit.md) |
 
 ## Phase 0 Spike Reports
 

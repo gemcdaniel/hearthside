@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -24,6 +25,8 @@ const (
 	DefaultPuzzlePoolLowWater     = 20
 	DefaultPuzzlePoolMaxTotal     = 2000
 	DefaultDailyLookaheadDays     = 7
+	DefaultRateLimitEnabled       = true
+	DefaultTrustedProxies         = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 )
 
 // PuzzleConfig controls server-side puzzle bank generation and daily pre-generation.
@@ -51,15 +54,17 @@ func (o OIDCConfig) Enabled() bool {
 
 // Config contains validated runtime settings for the Hearthside API server.
 type Config struct {
-	Addr           string
-	DBPath         string
-	WebDir         string
-	PublicBaseURL  string
-	CookieSecure   bool
-	LogLevel       slog.Level
-	BootstrapToken string
-	OIDC           OIDCConfig
-	Puzzles        PuzzleConfig
+	Addr             string
+	DBPath           string
+	WebDir           string
+	PublicBaseURL    string
+	CookieSecure     bool
+	LogLevel         slog.Level
+	BootstrapToken   string
+	TrustedProxies   []netip.Prefix
+	RateLimitEnabled bool
+	OIDC             OIDCConfig
+	Puzzles          PuzzleConfig
 }
 
 // LookupFunc resolves environment variable names to values.
@@ -73,11 +78,13 @@ func Load() (Config, error) {
 // LoadFromLookup reads and validates configuration using the supplied lookup function.
 func LoadFromLookup(lookup LookupFunc) (Config, error) {
 	cfg := Config{
-		Addr:          DefaultAddr,
-		DBPath:        DefaultDBPath,
-		PublicBaseURL: DefaultPublicBaseURL,
-		CookieSecure:  DefaultCookieSecure,
-		LogLevel:      DefaultLogLevel,
+		Addr:             DefaultAddr,
+		DBPath:           DefaultDBPath,
+		PublicBaseURL:    DefaultPublicBaseURL,
+		CookieSecure:     DefaultCookieSecure,
+		LogLevel:         DefaultLogLevel,
+		TrustedProxies:   DefaultTrustedProxyPrefixes(),
+		RateLimitEnabled: DefaultRateLimitEnabled,
 	}
 
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_ADDR"); ok {
@@ -118,6 +125,22 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_BOOTSTRAP_TOKEN"); ok {
 		cfg.BootstrapToken = v
+	}
+
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_TRUSTED_PROXIES"); ok {
+		prefixes, err := ParseTrustedProxies(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid HEARTHSIDE_TRUSTED_PROXIES: %w", err)
+		}
+		cfg.TrustedProxies = prefixes
+	}
+
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_RATE_LIMIT_ENABLED"); ok {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid HEARTHSIDE_RATE_LIMIT_ENABLED %q: %w", v, err)
+		}
+		cfg.RateLimitEnabled = b
 	}
 
 	oidcCfg, err := loadOIDC(lookup)
@@ -276,4 +299,63 @@ func parseBoundedInt(lookup LookupFunc, key string, minVal, maxVal int, dst *int
 	}
 	*dst = n
 	return nil
+}
+
+// DefaultTrustedProxyPrefixes returns the default loopback and private network CIDR prefixes trusted for forwarding headers.
+func DefaultTrustedProxyPrefixes() []netip.Prefix {
+	prefixes, err := ParseTrustedProxies(DefaultTrustedProxies)
+	if err != nil {
+		return nil
+	}
+	return prefixes
+}
+
+// ParseTrustedProxies parses a comma-separated list of CIDR prefixes or IP addresses.
+// Passing an empty string returns DefaultTrustedProxyPrefixes; passing "none" disables proxy header trust.
+func ParseTrustedProxies(raw string) ([]netip.Prefix, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ParseTrustedProxies(DefaultTrustedProxies)
+	}
+	if strings.EqualFold(trimmed, "none") {
+		return nil, nil
+	}
+
+	parts := strings.Split(trimmed, ",")
+	prefixes := make([]netip.Prefix, 0, len(parts))
+	for _, part := range parts {
+		token := strings.TrimSpace(part)
+		if token == "" {
+			return nil, fmt.Errorf("empty entry in trusted proxy list")
+		}
+		prefix, err := parseNormalizedPrefix(token)
+		if err != nil {
+			return nil, err
+		}
+		prefixes = append(prefixes, prefix)
+	}
+	return prefixes, nil
+}
+
+func parseNormalizedPrefix(token string) (netip.Prefix, error) {
+	if strings.Contains(token, "/") {
+		prefix, err := netip.ParsePrefix(token)
+		if err != nil {
+			return netip.Prefix{}, fmt.Errorf("invalid CIDR %q: %w", token, err)
+		}
+		addr := prefix.Addr()
+		if addr.Is4In6() {
+			unmapped := addr.Unmap()
+			bits := max(prefix.Bits()-96, 0)
+			return netip.PrefixFrom(unmapped, bits).Masked(), nil
+		}
+		return prefix.Masked(), nil
+	}
+
+	addr, err := netip.ParseAddr(token)
+	if err != nil {
+		return netip.Prefix{}, fmt.Errorf("invalid IP address %q: %w", token, err)
+	}
+	unmapped := addr.Unmap()
+	return netip.PrefixFrom(unmapped, unmapped.BitLen()), nil
 }

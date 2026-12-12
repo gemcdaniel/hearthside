@@ -235,9 +235,11 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
 
     const laptopContext: BrowserContext = await browser.newContext({
       viewport: { width: 1280, height: 800 },
+      extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.11' },
     });
     const tabletContext: BrowserContext = await browser.newContext({
       viewport: { width: 820, height: 1180 },
+      extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.12' },
     });
 
     const laptopPage = await laptopContext.newPage();

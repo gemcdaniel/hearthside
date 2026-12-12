@@ -7,13 +7,18 @@ import {
   putServerBankPuzzles,
   resetHearthsideDbForTests,
 } from '../storage/hearthsideDb';
-import { createShellPuzzleSync, prefetchDailyAndBank } from './puzzleSync';
+import {
+  createShellPuzzleSync,
+  prefetchDailyAndBank,
+  resetPuzzleSyncCacheForTests,
+} from './puzzleSync';
 
 describe('puzzleSync online top-up & offline fallback', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     clearSessionHint();
+    resetPuzzleSyncCacheForTests();
     await resetHearthsideDbForTests();
   });
 
@@ -99,5 +104,60 @@ describe('puzzleSync online top-up & offline fallback', () => {
     expect(await syncOffline.fetchDailyPuzzle('2026-11-27', 'medium')).toBeNull();
     await prefetchDailyAndBank('profile-1');
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates same-day daily prefetch and applies cooldown after empty bank responses', async () => {
+    setSessionHint();
+    vi.stubGlobal('navigator', { onLine: true });
+
+    const dummyPuzzle = (diff: 'easy' | 'medium' | 'hard') => ({
+      id: `daily-${diff}`,
+      seed: 1,
+      engineVersion: '0.1.0-dev',
+      difficulty: diff,
+      techniquesRequired: ['naked_single'],
+      clues: '0'.repeat(81),
+      solution: '1'.repeat(81),
+    });
+
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/puzzles/daily')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              date: '2026-11-27',
+              puzzles: {
+                easy: dummyPuzzle('easy'),
+                medium: dummyPuzzle('medium'),
+                hard: dummyPuzzle('hard'),
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+      const match = url.match(/difficulty=(easy|medium|hard)/);
+      const difficulty = (match?.[1] ?? 'easy') as 'easy' | 'medium' | 'hard';
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            engineVersion: '0.1.0-dev',
+            difficulty,
+            puzzles: [],
+            nextSeq: 0,
+            hasMore: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await prefetchDailyAndBank('profile-1');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    await prefetchDailyAndBank('profile-1');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

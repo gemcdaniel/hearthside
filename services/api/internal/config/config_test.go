@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,6 +44,15 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.WebDir != "" {
 		t.Fatalf("WebDir = %q, want empty", cfg.WebDir)
+	}
+	if !cfg.RateLimitEnabled {
+		t.Fatalf("RateLimitEnabled = false, want true")
+	}
+	if len(cfg.TrustedProxies) != 5 {
+		t.Fatalf("len(TrustedProxies) = %d, want 5", len(cfg.TrustedProxies))
+	}
+	if !cfg.TrustedProxies[0].Contains(netip.MustParseAddr("127.0.0.1")) {
+		t.Fatalf("expected default TrustedProxies to match 127.0.0.1")
 	}
 	if !cfg.Puzzles.SchedulerEnabled || cfg.Puzzles.PoolTarget != DefaultPuzzlePoolTarget ||
 		cfg.Puzzles.PoolLowWater != DefaultPuzzlePoolLowWater ||
@@ -212,6 +222,18 @@ func TestLoadValidationErrors(t *testing.T) {
 			name: "invalid puzzle scheduler bool",
 			env:  map[string]string{"HEARTHSIDE_PUZZLE_SCHEDULER_ENABLED": "nope"},
 		},
+		{
+			name: "invalid rate limit bool",
+			env:  map[string]string{"HEARTHSIDE_RATE_LIMIT_ENABLED": "sometimes"},
+		},
+		{
+			name: "invalid trusted proxy cidr",
+			env:  map[string]string{"HEARTHSIDE_TRUSTED_PROXIES": "127.0.0.1,not-an-ip"},
+		},
+		{
+			name: "empty segment in trusted proxy list",
+			env:  map[string]string{"HEARTHSIDE_TRUSTED_PROXIES": "10.0.0.0/8,,192.168.0.0/16"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -220,5 +242,37 @@ func TestLoadValidationErrors(t *testing.T) {
 				t.Fatalf("expected validation error for %s, got nil", tc.name)
 			}
 		})
+	}
+}
+
+func TestTrustedProxiesAndRateLimitToggle(t *testing.T) {
+	cfg, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_RATE_LIMIT_ENABLED": "false",
+		"HEARTHSIDE_TRUSTED_PROXIES":    "172.18.0.2, 100.64.0.0/10, ::ffff:192.0.2.10/128",
+	}))
+	if err != nil {
+		t.Fatalf("LoadFromLookup failed: %v", err)
+	}
+	if cfg.RateLimitEnabled {
+		t.Fatalf("RateLimitEnabled = true, want false")
+	}
+	if len(cfg.TrustedProxies) != 3 {
+		t.Fatalf("len(TrustedProxies) = %d, want 3", len(cfg.TrustedProxies))
+	}
+	if !cfg.TrustedProxies[0].Contains(netip.MustParseAddr("172.18.0.2")) {
+		t.Fatalf("expected bare IP to parse as /32 prefix")
+	}
+	if !cfg.TrustedProxies[2].Contains(netip.MustParseAddr("192.0.2.10")) {
+		t.Fatalf("expected v4-mapped v6 prefix to normalize to IPv4 /32")
+	}
+
+	noneCfg, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_TRUSTED_PROXIES": "none",
+	}))
+	if err != nil {
+		t.Fatalf("LoadFromLookup(none) failed: %v", err)
+	}
+	if len(noneCfg.TrustedProxies) != 0 {
+		t.Fatalf("expected empty TrustedProxies for none, got %v", noneCfg.TrustedProxies)
 	}
 }
