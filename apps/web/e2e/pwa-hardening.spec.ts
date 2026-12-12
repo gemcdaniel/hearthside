@@ -116,7 +116,7 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     const dataCard = page.getByRole('region', { name: 'Data and Diagnostics' });
     await dataCard.getByText('Data & Diagnostics').click();
     await dataCard.getByText('Developer Diagnostics').click();
-    await expect(dataCard.getByText('Hearthside v2.0.0')).toBeVisible();
+    await expect(dataCard.getByText('Hearthside v2.1.0')).toBeVisible();
 
     await goToTab(page, 'Play');
     await launchStandardSudoku(page, 'Easy');
