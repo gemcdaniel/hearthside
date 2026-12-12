@@ -1,6 +1,6 @@
-# Hearthside: Project Plan v1.10 (Phase 7 Hardening & Release 2.0)
+# Hearthside: Project Plan v1.11 (Phase 7 Hardening & Release 2.0)
 
-Version 1.10, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
+Version 1.11, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
 
 Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phase 7 hardening: locking the **Matte Ceramic & Painted Wood** visual direction (D40), replacing the overloaded Settings mega-modal with a responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) hidden during active gameplay (D41), segmenting Settings into scannable cards with live theme previews (D42), and restricting modals to transient gameplay/conflict interruptions (D43).
 
@@ -658,26 +658,24 @@ Done when: multi-household leaderboard E2E tests pass with zero severe Axe viola
 2. Add a zero-dependency, memory-bounded token-bucket `RateLimiter` and trusted-proxy `extractClientIP` middleware in `services/api/internal/httpapi/ratelimit.go` enforcing Auth/Invite (`10 req/min`, burst `20`) and Standard API (`120 req/min`, burst `40`) tiers while exempting `/api/v1/healthz` and static assets.
 3. Add `SecurityHeadersMiddleware` (`Content-Security-Policy` with `'wasm-unsafe-eval'`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and conditional HSTS when `CookieSecure == true`), lock `deploy/Dockerfile` & `deploy/docker-compose.yml` to dedicated non-root `hearthside` (`10001:10001`) + `read_only: true` + `cap_drop: [ALL]` + `no-new-privileges:true`, and verify with `-race` rate-limit, header, and canary PII log audit tests (D44–D47).
 
-### 19.2 Run 2: WAL-safe online backups and tested restore/rollback drill
+### 19.2 Run 2: WAL-safe online backups, restore/rollback runbook, and 20-client load test (Completed)
 
-1. Add `-backup <path>` CLI mode to `/server` using SQLite `VACUUM INTO` for zero-downtime consistent snapshots without stopping the server (D46).
-2. Add a backup retention script (7 daily, 4 weekly) and tested restore/rollback runbook under `docs/ops/`.
+1. Added `db.Backup` (`VACUUM INTO ?`), `db.VerifyIntegrity` (`PRAGMA integrity_check` via read-only connection), and `-backup <path>` CLI mode on `services/api/cmd/server` verified with `-race` live-WAL and overwrite-guard tests (D46).
+2. Added `scripts/backup-hearthside.sh` (7 daily / 4 weekly retention + Sunday promotion) and `docs/ops/backup-and-restore.md` (systemd/cron scheduling, tested restore drill removing stale `-wal`/`-shm` sidecars, and pre-upgrade snapshot rollback steps).
+3. Added `TestFamilyScaleConcurrentLoad` (`services/api/internal/httpapi/load_test.go`) exercising 20 concurrent client goroutines across 4 households / 20 profiles (500 mixed requests), verifying zero `5xx`/`SQLITE_BUSY` errors and sub-100ms p95 latency (D47).
 
-Done when: `-backup` passes automated `-race` tests against live WAL transactions and restores cleanly to a fresh SQLite DB.
+### 19.3 Run 3: Deployment checklist and release 2.0 sign-off
 
-### 19.3 Run 3: Family-scale load test and release 2.0 sign-off
+1. Verify Traefik/TLS deployment checklist, bump release metadata to `2.0.0` where appropriate, run the complete Go/WASM/Web/E2E verification gate, and sign off Phase 7.
 
-1. Add a 20-client concurrent Go load test verifying zero `SQLITE_BUSY` errors and sub-100ms p95 latency across mixed auth, sync, puzzle, and leaderboard traffic (D47).
-2. Verify Traefik/TLS deployment checklist, bump release metadata to `2.0.0` where appropriate, run the complete Go/WASM/Web/E2E verification gate, and sign off Phase 7.
-
-Done when: load test, security/PII audits, backup drill, and all CI gates pass cleanly.
+Done when: deployment checklist, security/PII audits, backup drill, load test, and all CI gates pass cleanly.
 
 ### 19.4 Phase 7 exit checklist (In Progress)
 
 - [x] Run 1: ADRs D44–D47, `TrustedProxies` & `RateLimitEnabled` config, tiered rate limiter, CSP & security headers middleware, non-root/read-only container hardening, and `-race` security + PII log audit tests complete.
-- [ ] Run 2: `-backup` (`VACUUM INTO`) CLI mode, retention script, and tested restore/rollback runbook in `docs/ops/` complete.
-- [ ] Run 3: 20-client concurrent load test, deployment checklist, and release `v2.0.0` exit sign-off complete.
+- [x] Run 2: `-backup` (`VACUUM INTO`) CLI mode, `scripts/backup-hearthside.sh` (7 daily / 4 weekly), `docs/ops/backup-and-restore.md`, and 20-client concurrent load test complete.
+- [ ] Run 3: Deployment checklist and release `v2.0.0` exit sign-off complete.
 
 ## 20. Next step
 
-Start **Phase 7, Run 2**: implement `-backup <path>` (`VACUUM INTO`) in `services/api/cmd/server`, add the 7-daily/4-weekly retention script and tested restore/rollback runbook under `docs/ops/`, and verify live WAL snapshot recovery.
+Start **Phase 7, Run 3**: finalize the Traefik/TLS deployment checklist, bump release metadata to `v2.0.0`, run the full Go/WASM/Web/Playwright E2E gate, and sign off Phase 7.

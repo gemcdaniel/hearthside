@@ -1,4 +1,5 @@
-// Command server runs the Hearthside HTTP API server and SQLite database migrations.
+// Command server runs the Hearthside HTTP API server, SQLite database migrations,
+// and operational healthcheck / WAL-safe online backup modes.
 package main
 
 import (
@@ -26,6 +27,7 @@ const shutdownTimeout = 10 * time.Second
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe local /api/v1/healthz endpoint and exit")
+	backupPath := flag.String("backup", "", "write a consistent online SQLite snapshot to path, verify integrity, and exit")
 	flag.Parse()
 
 	if *healthcheck {
@@ -38,6 +40,14 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	if *backupPath != "" {
+		if err := runBackupCLI(ctx, *backupPath); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if err := run(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -106,6 +116,71 @@ func run(ctx context.Context) error {
 	case serveErr := <-errCh:
 		return serveErr
 	}
+}
+
+func runBackupCLI(ctx context.Context, destPath string) error {
+	dbPath := config.DefaultDBPath
+	if envPath, ok := os.LookupEnv("HEARTHSIDE_DB_PATH"); ok && envPath != "" {
+		dbPath = envPath
+	}
+
+	level := config.DefaultLogLevel
+	if rawLevel, ok := os.LookupEnv("HEARTHSIDE_LOG_LEVEL"); ok && rawLevel != "" {
+		parsed, err := config.ParseLogLevel(rawLevel)
+		if err != nil {
+			return fmt.Errorf("parse HEARTHSIDE_LOG_LEVEL: %w", err)
+		}
+		level = parsed
+	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: level,
+	}))
+	return runBackup(ctx, dbPath, destPath, logger)
+}
+
+func runBackup(ctx context.Context, dbPath, destPath string, logger *slog.Logger) error {
+	start := time.Now()
+
+	srcInfo, err := os.Stat(dbPath)
+	if err != nil {
+		return fmt.Errorf("source database %q unavailable: %w", dbPath, err)
+	}
+	if srcInfo.IsDir() {
+		return fmt.Errorf("source database path %q is a directory", dbPath)
+	}
+
+	database, err := db.Open(ctx, dbPath)
+	if err != nil {
+		return fmt.Errorf("open database %q: %w", dbPath, err)
+	}
+	defer func() {
+		_ = database.Close()
+	}()
+
+	if err := db.Backup(ctx, database, destPath); err != nil {
+		return fmt.Errorf("backup database: %w", err)
+	}
+
+	if err := db.VerifyIntegrity(ctx, destPath); err != nil {
+		return fmt.Errorf("verify backup integrity: %w", err)
+	}
+
+	destInfo, err := os.Stat(destPath)
+	if err != nil {
+		return fmt.Errorf("stat backup %q: %w", destPath, err)
+	}
+
+	if logger != nil {
+		logger.Info(
+			"database backup completed",
+			slog.String("destination", destPath),
+			slog.Int64("sizeBytes", destInfo.Size()),
+			slog.Duration("duration", time.Since(start)),
+		)
+	}
+
+	return nil
 }
 
 func runHealthcheck() error {
