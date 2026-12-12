@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { RoomSnapshot } from '@hearthside/game-core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -133,5 +134,53 @@ describe('H2HPodiumModal', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Reconnecting for live standings…');
     expect(screen.getByRole('button', { name: 'Rematch' })).toBeDisabled();
+  });
+
+  it('traps focus inside the dialog and restores focus to trigger when closed or Escape pressed', () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open Podium
+          </button>
+          <H2HPodiumModal
+            open={open}
+            room={finishedRoom}
+            localRemoteProfileId="rp-1"
+            connectionStatus="connected"
+            onRematch={vi.fn()}
+            onLeaveToPlay={() => setOpen(false)}
+          />
+        </div>
+      );
+    }
+
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: 'Open Podium' });
+    trigger.focus();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Race Results' });
+    const rematchBtn = screen.getByRole('button', { name: 'Rematch' });
+    const backBtn = screen.getByRole('button', { name: 'Back to Play' });
+
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(rematchBtn).toHaveFocus();
+
+    // Tab forward from last focusable button wraps to first focusable button inside dialog.
+    backBtn.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(rematchBtn).toHaveFocus();
+
+    // Shift+Tab from first focusable button wraps to last focusable button inside dialog.
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(backBtn).toHaveFocus();
+
+    // Pressing Escape dismisses and restores focus to triggering button.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Race Results' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

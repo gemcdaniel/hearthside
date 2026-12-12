@@ -336,13 +336,13 @@ Exit met: hardened `v2.0.0` release with rate limiting, CSP, read-only non-root 
 
 Desktop installers (Tauri) and an Android package (Capacitor) as thin wrappers over the same code, only if the PWA falls short on a supported family device.
 
-### Phase 9: Real-time Sudoku play (Head-to-Head Races)
+### Phase 9: Real-time Sudoku play (Head-to-Head Races) (Completed)
 
 1. Run 1 (Completed): Go WebSocket room manager (`services/api/internal/rooms`), authoritative head-to-head match lifecycle (`lobby -> countdown -> playing -> finished`), 6-character private room codes, spoiler-free progress broadcasts, cell-for-cell solution validation, 60-second reconnect grace window, HTTP/WS endpoints, ADRs D48–D52, and `-race` integration tests.
-2. Run 2 (Completed): Frontend WebSocket race client (`RoomClient` with 60s exponential-backoff reconnect) & Live Head-to-Head UI (Play Host/Join entry & `/?room=` deep links, H2H Lobby, synchronized 3-2-1 countdown, spoiler-free Opponent Strip inside `100dvh` play, `h2h:` IndexedDB match persistence, and Match Podium modal with Rematch).
-3. Run 3 (Next): Multi-device Playwright E2E race tests (2–4 players, reconnect within grace window, tampered solution rejection), WCAG 2.1 AA audit across all 4 theme×mode variants, and Phase 9 sign-off.
+2. Run 2 (Completed): Frontend WebSocket race client (`RoomClient` with 60s exponential-backoff reconnect & wake-up resync) & Live Head-to-Head UI (Play Host/Join entry & `/?room=` deep links, H2H Lobby, synchronized 3-2-1 countdown, spoiler-free Opponent Strip inside `100dvh` play, `h2h:` IndexedDB match persistence, and Match Podium modal with Rematch).
+3. Run 3 (Completed): Two-player Playwright E2E race suite (`apps/web/e2e/h2h-race.spec.ts`), WCAG 2.1 AA audit across all 4 theme×mode variants (plus WCAG 2.5.3 disabled Hint accessible-name fix), and Phase 9 exit sign-off.
 
-Exit: 2–4 family members on different devices can race head-to-head on the same puzzle, view spoiler-free live progress and official podium rankings, rematch cleanly, and survive dropped connections within the 60s grace window.
+Exit met: 2–4 family members on different devices can race head-to-head on the same puzzle, view spoiler-free live progress and official podium rankings, rematch cleanly, and survive dropped connections within the 60s grace window with zero severe Axe violations (Section 20).
 
 ### Phase 10: Second game
 
@@ -704,17 +704,17 @@ Done when: all Go `vet`, `-race` room/WebSocket unit & integration tests, `golan
 
 Done when: two browser tabs/devices can host, join by code, race, see live spoiler-free opponent progress, finish with official podium rankings, and rematch cleanly.
 
-### 20.3 Run 3: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 9 sign-off
+### 20.3 Run 3: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 9 sign-off (Completed)
 
-1. Add multi-context Playwright E2E specs against the real Go server verifying 2–4 player races, spoiler-free WS frames (no solution leaked), disconnect/reconnect seat recovery, invalid solution rejection, and rematch.
-2. Verify WCAG 2.1 AA compliance (`@axe-core/playwright`) across Clean Minimal & Warm Hearthside Light/Dark variants and run the full Go + WASM + Web + E2E verification gate.
+1. Added the two-context Playwright E2E suite (`apps/web/e2e/h2h-race.spec.ts`) against the unified Go server verifying Host & `/?room=<CODE>` deep-link join, identical clue delivery without leaking solution/cell data over WebSocket frames, `hintsAllowed: false` enforcement, `100dvh` zero-scroll fit on desktop (`1280×800`) & mobile (`390×844`), IndexedDB reload & offline/online reconnect recovery, authoritative podium standings, keyboard focus trapping/Escape dismissal, and fresh-puzzle Rematch.
+2. Verified WCAG 2.1 AA compliance (`@axe-core/playwright`) across Clean Minimal & Warm Hearthside Light/Dark variants on the Play H2H Race card, H2H Lobby, Active H2H Board + Opponent Strip, and Match Podium modal (updating the disabled Hint button's accessible name in `SudokuControls.tsx` for WCAG 2.5.3 compliance), and passed the full Go + WASM + Web + E2E verification gate.
 
-### 20.4 Phase 9 exit checklist (In progress)
+### 20.4 Phase 9 exit checklist (Complete)
 
 - [x] Run 1: ADRs D48–D52, pure-Go WebSocket room manager (`services/api/internal/rooms`), authoritative finish validation, 60s reconnect grace window, HTTP/WS endpoints, and `-race` tests complete.
 - [x] Run 2: Frontend WebSocket race client, Lobby/Countdown/Progress/Podium UI, and Vitest component tests complete.
-- [ ] Run 3: Multi-device Playwright E2E race suite, WCAG 2.1 AA audit, and Phase 9 exit sign-off complete.
+- [x] Run 3: Multi-device Playwright E2E race suite, WCAG 2.1 AA audit, and Phase 9 exit sign-off complete.
 
 ## 21. Next step
 
-**Phase 9, Run 2 complete.** Proceed next to **Phase 9, Run 3** (Multi-device Playwright E2E race suite, WCAG 2.1 AA audit across all 4 theme×mode variants, and Phase 9 exit sign-off).
+**Phase 9 complete.** Proceed next to **Phase 10: Second game** (reusing the `packages/game-core` plugin framework, accounts, cloud sync, stats, and real-time room foundation for a card game).

@@ -157,7 +157,7 @@ export function SudokuControls({
           type="button"
           className="hs-sudoku-tool-btn hs-sudoku-hint-btn"
           aria-pressed={hintActive}
-          aria-label={hintsDisabled ? 'Hints disabled for this race' : undefined}
+          aria-label={hintsDisabled ? 'Hints Off — disabled for this race' : undefined}
           title={hintsDisabled ? 'Hints disabled for this race' : undefined}
           disabled={disabled || hintsDisabled || hintLoading}
           onClick={onHint}

@@ -772,7 +772,9 @@ describe('SudokuGame UI', () => {
     expect(await screen.findByTestId('h2h-countdown-overlay')).toBeInTheDocument();
     const grid = screen.getByRole('grid', { name: '9 by 9 Sudoku board' });
     expect(within(grid).getAllByRole('gridcell')[2]).toHaveTextContent('');
-    const disabledHintBtn = screen.getByRole('button', { name: 'Hints disabled for this race' });
+    const disabledHintBtn = screen.getByRole('button', {
+      name: 'Hints Off — disabled for this race',
+    });
     expect(disabledHintBtn).toBeDisabled();
 
     // Transition to playing -> countdown lifts, puzzle clues appear, and H2H local slot saves without touching solo stats.
