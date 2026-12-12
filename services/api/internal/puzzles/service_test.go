@@ -98,6 +98,46 @@ func TestDailyGenerationCachingConcurrencyAndWindow(t *testing.T) {
 	}
 }
 
+func TestDailyMixedSymmetryCutoverParity(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "daily-cutover.db"))
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	defer func() {
+		_ = database.Close()
+	}()
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate failed: %v", err)
+	}
+
+	cfg := config.PuzzleConfig{
+		SchedulerEnabled:   false,
+		PoolTarget:         1,
+		PoolLowWater:       1,
+		PoolMaxTotal:       2,
+		DailyLookaheadDays: 0,
+	}
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	svc := NewService(database, cfg, nil, func() time.Time { return now })
+
+	for _, dateStr := range []string{"2026-12-12", "2026-12-13", "2026-12-14"} {
+		for _, diff := range []sudoku.Difficulty{sudoku.DifficultyEasy, sudoku.DifficultyMedium, sudoku.DifficultyHard} {
+			got, dailyErr := svc.GetDaily(ctx, dateStr, diff)
+			if dailyErr != nil {
+				t.Fatalf("GetDaily(%s, %s) failed: %v", dateStr, diff, dailyErr)
+			}
+			want, engineErr := sudoku.GenerateDaily(dateStr, diff)
+			if engineErr != nil {
+				t.Fatalf("GenerateDaily(%s, %s) failed: %v", dateStr, diff, engineErr)
+			}
+			if got.ID != want.ID || got.Clues != want.Clues || got.Solution != want.Solution {
+				t.Fatalf("daily parity mismatch (%s, %s): got id=%q vs want id=%q", dateStr, diff, got.ID, want.ID)
+			}
+		}
+	}
+}
+
 func TestBankSchedulerPaginationLowWaterAndCap(t *testing.T) {
 	ctx := context.Background()
 	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "scheduler.db"))

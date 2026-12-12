@@ -19,6 +19,8 @@ import { defaultSyncApiClient, isNavigatorOnline } from '../api/client';
 import type { PushRecordsBatchItem, RemoteHouseholdProfile, SyncApiClient } from '../api/types';
 import { shellGameRegistry } from '../games/shellRegistry';
 import {
+  acknowledgePushedSave,
+  applyRemoteSaveIfNewer,
   deletePendingLeaderboardSubmission,
   deleteSyncConflict,
   getProfile,
@@ -62,6 +64,7 @@ export interface SyncManagerOptions {
     profileId: string,
     gameId: string,
     slots?: readonly string[],
+    meta?: { readonly deletedSlots?: readonly string[] },
   ) => void;
   readonly onRemoteRecordsApplied?: (profileId: string, gameId: string) => void;
   readonly onRemoteProfilesSynced?: (
@@ -139,6 +142,7 @@ export class SyncManager {
     profileId: string,
     gameId: string,
     slots?: readonly string[],
+    meta?: { readonly deletedSlots?: readonly string[] },
   ) => void;
   private readonly onRemoteRecordsApplied?: (profileId: string, gameId: string) => void;
   private readonly onRemoteProfilesSynced?: (
@@ -669,15 +673,23 @@ export class SyncManager {
       if (pushRes.resolution === 'auto_completed_remote') {
         await this.applyServerSaveLocally(profileId, pushRes.save, save.summary?.label);
       } else {
-        await putSyncedSave({
-          ...save,
-          baseRevision: pushRes.save.revision,
-          dirty: false,
-          deleted: pushRes.save.deleted,
-          payload: pushRes.save.deleted ? null : save.payload,
-          clientUpdatedAt: pushRes.save.clientUpdatedAt,
-        });
-        await deleteSyncConflict(profileId, save.gameId, save.slot);
+        const ack = await acknowledgePushedSave(
+          profileId,
+          save.gameId,
+          save.slot,
+          {
+            schemaVersion: save.schemaVersion,
+            updatedAt: save.updatedAt,
+            clientUpdatedAt: save.clientUpdatedAt ?? save.updatedAt,
+            deleted: isDeleted,
+            payload: save.payload,
+            summary: save.summary,
+          },
+          pushRes.save,
+        );
+        if (ack.preservedNewerLocalEdit && !opts.keepalive) {
+          this.scheduleDebouncedSaveSync(profileId, save.gameId, save.slot);
+        }
       }
     }
 
@@ -733,34 +745,14 @@ export class SyncManager {
     }
 
     for (const remoteSave of snapshot.saves) {
-      const localSave = await getRawSave(profileId, remoteSave.gameId, remoteSave.slot);
-      if (!localSave || !localSave.dirty) {
-        if (remoteSave.deleted) {
-          await putSyncedSave({
-            schemaVersion: remoteSave.schemaVersion,
-            profileId,
-            gameId: remoteSave.gameId,
-            slot: remoteSave.slot,
-            updatedAt: remoteSave.updatedAt,
-            clientUpdatedAt: remoteSave.clientUpdatedAt,
-            baseRevision: remoteSave.revision,
-            dirty: false,
-            deleted: true,
-            summary: {
-              elapsedMs: 0,
-              label: formatSlotLabel(remoteSave.slot, localSave?.summary?.label),
-              puzzleId: remoteSave.puzzleId,
-              completed: false,
-              filledCells: 0,
-            },
-            payload: null,
+      const outcome = await applyRemoteSaveIfNewer(profileId, remoteSave, formatSlotLabel);
+      if (outcome.applied) {
+        if (outcome.deleted) {
+          this.onRemoteSavesApplied?.(profileId, remoteSave.gameId, [remoteSave.slot], {
+            deletedSlots: [remoteSave.slot],
           });
-          await deleteSyncConflict(profileId, remoteSave.gameId, remoteSave.slot);
-          if (localSave && !localSave.deleted) {
-            this.onRemoteSavesApplied?.(profileId, remoteSave.gameId, [remoteSave.slot]);
-          }
         } else {
-          await this.applyServerSaveLocally(profileId, remoteSave, localSave?.summary?.label);
+          this.onRemoteSavesApplied?.(profileId, remoteSave.gameId, [remoteSave.slot]);
         }
       }
     }
@@ -915,23 +907,26 @@ export class SyncManager {
       return;
     }
 
+    if (reason === 'move') {
+      this.scheduleDebouncedSaveSync(profileId, gameId, slot);
+      return;
+    }
+
+    await this.syncNow(profileId, { keepalive: reason === 'visibility' });
+  }
+
+  private scheduleDebouncedSaveSync(profileId: string, gameId: string, slot: string): void {
     const timerKey = `${profileId}:${gameId}:${slot}`;
     const existingTimer = this.debounceTimers.get(timerKey);
     if (existingTimer !== undefined) {
       globalThis.clearTimeout(existingTimer);
       this.debounceTimers.delete(timerKey);
     }
-
-    if (reason === 'move') {
-      const timer = globalThis.setTimeout(() => {
-        this.debounceTimers.delete(timerKey);
-        void this.syncNow(profileId);
-      }, this.debounceMs);
-      this.debounceTimers.set(timerKey, timer);
-      return;
-    }
-
-    await this.syncNow(profileId, { keepalive: reason === 'visibility' });
+    const timer = globalThis.setTimeout(() => {
+      this.debounceTimers.delete(timerKey);
+      void this.syncNow(profileId);
+    }, this.debounceMs);
+    this.debounceTimers.set(timerKey, timer);
   }
 
   notifyPreferencesChanged(profileId: string): void {

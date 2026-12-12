@@ -301,12 +301,24 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
           name: new RegExp(`Row ${noteStep.row}, Column ${noteStep.col}`),
         })
         .click();
+      const autoSyncPullPromise = laptopPage.waitForResponse(
+        (res) =>
+          res.request().method() === 'GET' &&
+          res.url().includes('/api/v1/sync/profiles/') &&
+          res.status() === 200,
+      );
       await laptopPage.getByRole('button', { name: new RegExp(`Note ${noteStep.digit},`) }).click();
       await expect(
         laptopGrid.getByRole('gridcell', {
           name: new RegExp(`Row ${noteStep.row}, Column ${noteStep.col}`),
         }),
       ).toHaveAttribute('aria-label', new RegExp(`notes ${noteStep.digit}`));
+
+      // Debounced background sync pushes and pulls while actively playing; self-echo must never show the cloud-update banner.
+      await autoSyncPullPromise;
+      await expect(
+        laptopPage.getByText('A newer save for this puzzle arrived from another device.'),
+      ).toBeHidden();
 
       await laptopPage.getByRole('button', { name: 'Back to Library' }).click();
       await syncViaSettings(laptopPage, 'Synced');

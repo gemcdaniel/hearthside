@@ -1,5 +1,5 @@
 import type { SudokuHintResponse } from '../engine/hints';
-import type { PuzzleRecord, SudokuDifficulty } from '../engine/types';
+import type { PuzzleRecord, SudokuDifficulty, SudokuSymmetryMode } from '../engine/types';
 
 interface GoWasmRuntime {
   readonly importObject: WebAssembly.Imports;
@@ -23,6 +23,7 @@ export type SudokuWorkerRequest =
       readonly kind: 'generatePuzzle';
       readonly seed: number;
       readonly difficulty: SudokuDifficulty;
+      readonly symmetry?: SudokuSymmetryMode;
     };
 
 export type SudokuWorkerResponse =
@@ -165,6 +166,7 @@ async function handleRequest(request: SudokuWorkerRequest): Promise<SudokuWorker
     JSON.stringify({
       seed: request.seed,
       difficulty: request.difficulty,
+      ...(request.symmetry ? { symmetry: request.symmetry } : {}),
     }),
   );
   const parsed = JSON.parse(raw) as GeneratePuzzleWasmResponse;

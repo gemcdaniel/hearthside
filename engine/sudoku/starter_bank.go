@@ -20,9 +20,30 @@ func FormatPuzzleID(version string, diff Difficulty, seed uint64) string {
 	return fmt.Sprintf("hs-%s-%s-%016x", version, diff, seed)
 }
 
-// ParseStarterBankID parses a bundled starter-bank puzzle ID for the active EngineVersion.
-func ParseStarterBankID(id string) (Difficulty, uint64, bool) {
-	prefix := "hs-" + EngineVersion + "-"
+// FormatPuzzleIDWithSymmetry builds the canonical deterministic puzzle identifier for
+// (version, diff, seed, resolved), distinguishing asymmetric generations with "-a-".
+func FormatPuzzleIDWithSymmetry(version string, diff Difficulty, seed uint64, resolved SymmetryMode) string {
+	if resolved == SymmetryAsymmetric {
+		return fmt.Sprintf("hs-%s-%s-a-%016x", version, diff, seed)
+	}
+	return FormatPuzzleID(version, diff, seed)
+}
+
+// StarterBankV2Symmetry assigns a balanced 50/50 split of rotational (odd seeds) and
+// asymmetric (even seeds) puzzles across starter-bank v2 seeds 1..50.
+func StarterBankV2Symmetry(seed uint64) SymmetryMode {
+	if seed%2 == 0 {
+		return SymmetryAsymmetric
+	}
+	return SymmetryRotational
+}
+
+// FormatStarterBankV2ID builds the versioned starter-bank v2 puzzle ID for (version, diff, seed).
+func FormatStarterBankV2ID(version string, diff Difficulty, seed uint64) string {
+	return fmt.Sprintf("starter-v2-%s-%s-%016x", version, diff, seed)
+}
+
+func parseVersionedBankID(id, prefix string) (Difficulty, uint64, bool) {
 	if !strings.HasPrefix(id, prefix) {
 		return "", 0, false
 	}
@@ -59,25 +80,63 @@ func ParseStarterBankID(id string) (Difficulty, uint64, bool) {
 	if seed < StarterBankSeedStart || seed >= StarterBankSeedStart+StarterBankPerDifficulty {
 		return "", 0, false
 	}
-	if FormatPuzzleID(EngineVersion, diff, seed) != id {
+	return diff, seed, true
+}
+
+// ParseStarterBankID parses a legacy v1 bundled starter-bank puzzle ID for the active EngineVersion.
+func ParseStarterBankID(id string) (Difficulty, uint64, bool) {
+	diff, seed, ok := parseVersionedBankID(id, "hs-"+EngineVersion+"-")
+	if !ok || FormatPuzzleID(EngineVersion, diff, seed) != id {
 		return "", 0, false
 	}
 	return diff, seed, true
 }
 
-// GenerateStarterBankPuzzle deterministically regenerates a bundled starter-bank puzzle by ID.
-// It returns found=false cleanly without error when id is outside the starter-bank schedule.
-func GenerateStarterBankPuzzle(id string) (PuzzleRecord, bool, error) {
-	diff, seed, ok := ParseStarterBankID(id)
-	if !ok {
-		return PuzzleRecord{}, false, nil
+// ParseStarterBankV2ID parses a mixed-symmetry v2 starter-bank puzzle ID for the active EngineVersion.
+func ParseStarterBankV2ID(id string) (Difficulty, uint64, bool) {
+	diff, seed, ok := parseVersionedBankID(id, "starter-v2-"+EngineVersion+"-")
+	if !ok || FormatStarterBankV2ID(EngineVersion, diff, seed) != id {
+		return "", 0, false
 	}
-	rec, err := Generate(seed, diff)
+	return diff, seed, true
+}
+
+// GenerateStarterBankV2Puzzle deterministically generates a starter-bank v2 puzzle for (diff, seed)
+// using a balanced 50/50 rotational/asymmetric schedule.
+func GenerateStarterBankV2Puzzle(diff Difficulty, seed uint64) (PuzzleRecord, error) {
+	rec, err := GenerateWithOptions(seed, diff, GenerateOptions{Symmetry: StarterBankV2Symmetry(seed)})
 	if err != nil {
-		return PuzzleRecord{}, false, fmt.Errorf("generate starter-bank puzzle %s: %w", id, err)
+		return PuzzleRecord{}, err
 	}
-	if rec.ID != id {
-		return PuzzleRecord{}, false, nil
+	rec.ID = FormatStarterBankV2ID(EngineVersion, diff, seed)
+	return rec, nil
+}
+
+// GenerateStarterBankPuzzle deterministically regenerates a bundled starter-bank puzzle by ID,
+// supporting both legacy v1 ("hs-...") and mixed-symmetry v2 ("starter-v2-...") IDs.
+// It returns found=false cleanly without error when id is outside either schedule.
+func GenerateStarterBankPuzzle(id string) (PuzzleRecord, bool, error) {
+	if diff, seed, ok := ParseStarterBankID(id); ok {
+		rec, err := Generate(seed, diff)
+		if err != nil {
+			return PuzzleRecord{}, false, fmt.Errorf("generate starter-bank puzzle %s: %w", id, err)
+		}
+		if rec.ID != id {
+			return PuzzleRecord{}, false, nil
+		}
+		return rec, true, nil
 	}
-	return rec, true, nil
+
+	if diff, seed, ok := ParseStarterBankV2ID(id); ok {
+		rec, err := GenerateStarterBankV2Puzzle(diff, seed)
+		if err != nil {
+			return PuzzleRecord{}, false, fmt.Errorf("generate starter-bank v2 puzzle %s: %w", id, err)
+		}
+		if rec.ID != id {
+			return PuzzleRecord{}, false, nil
+		}
+		return rec, true, nil
+	}
+
+	return PuzzleRecord{}, false, nil
 }

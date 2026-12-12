@@ -2,6 +2,7 @@ import type { BaseGameStats, GameEvent } from '@hearthside/game-core';
 
 export type SudokuDifficulty = 'easy' | 'medium' | 'hard';
 export type SudokuMode = 'standard' | 'daily';
+export type SudokuSymmetryMode = 'rotational' | 'asymmetric' | 'mixed';
 
 export interface PuzzleRecord {
   readonly id: string;

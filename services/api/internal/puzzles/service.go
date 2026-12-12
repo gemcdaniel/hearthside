@@ -264,7 +264,11 @@ func (s *Service) generateNextBankPuzzle(ctx context.Context, diff sudoku.Diffic
 			return ctx.Err()
 		}
 		candidateSeed := startSeed + int64(attempt)
-		rec, genErr = sudoku.Generate(uint64(candidateSeed), diff)
+		rec, genErr = sudoku.GenerateWithOptions(
+			uint64(candidateSeed),
+			diff,
+			sudoku.GenerateOptions{Symmetry: sudoku.SymmetryMixed},
+		)
 		if genErr == nil {
 			usedSeed = candidateSeed
 			break
@@ -350,13 +354,11 @@ func (s *Service) ensureDaily(ctx context.Context, dateYYYYMMDD string, diff sud
 		return p, nil
 	}
 
-	seed, err := sudoku.DailySeed(dateYYYYMMDD, diff, sudoku.EngineVersion)
+	rec, err := sudoku.GenerateDaily(dateYYYYMMDD, diff)
 	if err != nil {
-		return Puzzle{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
-	}
-
-	rec, err := sudoku.Generate(seed, diff)
-	if err != nil {
+		if errors.Is(err, sudoku.ErrInvalidInput) {
+			return Puzzle{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+		}
 		return Puzzle{}, fmt.Errorf("generate daily puzzle (%s, %s): %w", dateYYYYMMDD, diff, err)
 	}
 

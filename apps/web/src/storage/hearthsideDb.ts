@@ -8,6 +8,7 @@ import {
   mergePuzzleRecord,
   type AvatarId,
   type CachedPuzzleEntry,
+  type CloudSaveRecord,
   type CompletedPuzzleRecord,
   type GameStatsRecord,
   type GameStorageService,
@@ -1216,6 +1217,140 @@ export async function putSyncedSave<TPayload = unknown>(
       clientUpdatedAt: envelope.clientUpdatedAt ?? envelope.updatedAt,
     });
     await transactionDone(tx, 'Store synced save');
+  });
+}
+
+export interface PushedSaveSnapshot {
+  readonly schemaVersion: number;
+  readonly updatedAt: string;
+  readonly clientUpdatedAt: string;
+  readonly deleted: boolean;
+  readonly payload: unknown;
+  readonly summary?: SaveEnvelope['summary'];
+}
+
+/**
+ * Atomically records a server-acknowledged save push while preserving any newer
+ * local edit made while the HTTP request was in flight.
+ */
+export async function acknowledgePushedSave(
+  profileId: string,
+  gameId: string,
+  slot: string,
+  pushedSnapshot: PushedSaveSnapshot,
+  serverSave: CloudSaveRecord,
+): Promise<{ readonly preservedNewerLocalEdit: boolean }> {
+  return withDb(async (db) => {
+    const tx = db.transaction([STORE_SAVES, STORE_SYNC_CONFLICTS], 'readwrite');
+    const savesStore = tx.objectStore(STORE_SAVES);
+    const conflictsStore = tx.objectStore(STORE_SYNC_CONFLICTS);
+
+    const existingRaw: unknown = await requestToPromise(
+      savesStore.get([profileId, gameId, slot]),
+      'Read current save for push acknowledgement.',
+    );
+    const existing = isSaveEnvelope(existingRaw) ? normalizeLoadedSave(existingRaw) : null;
+
+    const existingClientUpdatedAt = existing
+      ? (existing.clientUpdatedAt ?? existing.updatedAt)
+      : null;
+    const hasNewerLocalEdit =
+      existing !== null &&
+      (existingClientUpdatedAt !== pushedSnapshot.clientUpdatedAt ||
+        Boolean(existing.deleted) !== Boolean(pushedSnapshot.deleted) ||
+        (!existing.deleted && existing.payload !== pushedSnapshot.payload));
+
+    if (hasNewerLocalEdit && existing) {
+      savesStore.put({
+        ...existing,
+        baseRevision: Math.max(existing.baseRevision ?? 0, serverSave.revision),
+        dirty: true,
+      });
+      conflictsStore.delete([profileId, gameId, slot]);
+      await transactionDone(tx, 'Preserve newer local edit after push');
+      return { preservedNewerLocalEdit: true };
+    }
+
+    const baseEnvelope = existing ?? {
+      schemaVersion: pushedSnapshot.schemaVersion,
+      profileId,
+      gameId,
+      slot,
+      updatedAt: pushedSnapshot.updatedAt,
+      summary: pushedSnapshot.summary,
+      payload: pushedSnapshot.payload,
+    };
+
+    savesStore.put({
+      ...baseEnvelope,
+      baseRevision: serverSave.revision,
+      dirty: false,
+      deleted: serverSave.deleted,
+      payload: serverSave.deleted ? null : baseEnvelope.payload,
+      clientUpdatedAt: serverSave.clientUpdatedAt,
+    });
+    conflictsStore.delete([profileId, gameId, slot]);
+    await transactionDone(tx, 'Acknowledge pushed save');
+    return { preservedNewerLocalEdit: false };
+  });
+}
+
+/**
+ * Atomically applies a remote save snapshot only if no local unsynced edits exist
+ * and the remote revision is strictly newer than the locally stored baseRevision.
+ */
+export async function applyRemoteSaveIfNewer(
+  profileId: string,
+  serverSave: CloudSaveRecord,
+  labelFormatter: (slot: string, existingLabel?: string) => string | undefined,
+): Promise<{ readonly applied: boolean; readonly deleted: boolean }> {
+  return withDb(async (db) => {
+    const tx = db.transaction([STORE_SAVES, STORE_SYNC_CONFLICTS], 'readwrite');
+    const savesStore = tx.objectStore(STORE_SAVES);
+    const conflictsStore = tx.objectStore(STORE_SYNC_CONFLICTS);
+
+    const existingRaw: unknown = await requestToPromise(
+      savesStore.get([profileId, serverSave.gameId, serverSave.slot]),
+      'Read local save before applying remote snapshot.',
+    );
+    const localSave = isSaveEnvelope(existingRaw) ? normalizeLoadedSave(existingRaw) : null;
+
+    if (localSave && localSave.dirty) {
+      await transactionDone(tx, 'Skip remote save over dirty local save');
+      return { applied: false, deleted: false };
+    }
+    if (localSave && (localSave.baseRevision ?? 0) >= serverSave.revision) {
+      await transactionDone(tx, 'Skip already-applied remote save revision');
+      return { applied: false, deleted: false };
+    }
+
+    const label = labelFormatter(serverSave.slot, localSave?.summary?.label);
+    savesStore.put({
+      schemaVersion: serverSave.schemaVersion,
+      profileId,
+      gameId: serverSave.gameId,
+      slot: serverSave.slot,
+      updatedAt: serverSave.updatedAt,
+      clientUpdatedAt: serverSave.clientUpdatedAt,
+      baseRevision: serverSave.revision,
+      dirty: false,
+      deleted: serverSave.deleted,
+      summary: {
+        elapsedMs: serverSave.deleted ? 0 : serverSave.elapsedMs,
+        ...(label !== undefined ? { label } : {}),
+        puzzleId: serverSave.puzzleId,
+        completed: serverSave.deleted ? false : serverSave.completed,
+        filledCells: serverSave.deleted ? 0 : serverSave.filledCells,
+      },
+      payload: serverSave.deleted ? null : serverSave.payload,
+    });
+    conflictsStore.delete([profileId, serverSave.gameId, serverSave.slot]);
+    await transactionDone(tx, 'Apply newer remote save');
+
+    if (serverSave.deleted) {
+      return { applied: Boolean(localSave && !localSave.deleted), deleted: true };
+    }
+    return { applied: true, deleted: false };
   });
 }
 

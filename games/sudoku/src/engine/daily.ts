@@ -1,8 +1,13 @@
 import { getStarterBank } from './starterBank';
-import type { SudokuDifficulty, SudokuMode } from './types';
+import type { SudokuDifficulty, SudokuMode, SudokuSymmetryMode } from './types';
 
 export const SUDOKU_ENGINE_VERSION = getStarterBank().engineVersion;
 export const STARTER_OVERFLOW_SEED_BASE = 1_000_000;
+export const DAILY_MIXED_SYMMETRY_START_DATE = '2026-12-13';
+
+export function getDailySymmetryMode(dateStr: string): SudokuSymmetryMode {
+  return dateStr >= DAILY_MIXED_SYMMETRY_START_DATE ? 'mixed' : 'rotational';
+}
 
 const FNV1A_64_OFFSET = 0xcbf29ce484222325n;
 const FNV1A_64_PRIME = 0x100000001b3n;

@@ -162,6 +162,7 @@ export function App() {
   const [pendingCloudUpdate, setPendingCloudUpdate] = useState<{
     readonly gameId: string;
     readonly slot: string;
+    readonly deleted?: boolean;
   } | null>(null);
   const [gameReloadNonce, setGameReloadNonce] = useState(0);
   const initPromiseRef = useRef<Promise<void> | null>(null);
@@ -312,7 +313,7 @@ export function App() {
           syncAudioFromSettings(nextSettings);
         }
       },
-      onRemoteSavesApplied: (profileId, gameId, slots) => {
+      onRemoteSavesApplied: (profileId, gameId, slots, meta) => {
         if (activeProfileIdRef.current === profileId) {
           void refreshProfileProgress(profileId);
           const currentLaunch = activeLaunchRef.current;
@@ -322,7 +323,8 @@ export function App() {
               currentLaunch.modeId ??
               'easy';
             if (!slots || slots.includes(activeSlot)) {
-              setPendingCloudUpdate({ gameId, slot: activeSlot });
+              const isDeleted = Boolean(meta?.deletedSlots?.includes(activeSlot));
+              setPendingCloudUpdate({ gameId, slot: activeSlot, deleted: isDeleted });
             }
           }
         }
@@ -1127,19 +1129,31 @@ export function App() {
       {pendingCloudUpdate && activeLaunch ? (
         <aside className="hs-cloud-update-banner" role="status" aria-live="polite">
           <p className="hs-pwa-banner-text">
-            A newer save for this puzzle arrived from another device.
+            {pendingCloudUpdate.deleted
+              ? 'This puzzle was finished or cleared on another device.'
+              : 'A newer save for this puzzle arrived from another device.'}
           </p>
           <div className="hs-btn-group">
-            <button
-              type="button"
-              className="hs-btn hs-btn-primary"
-              onClick={() => {
-                setPendingCloudUpdate(null);
-                setGameReloadNonce((n) => n + 1);
-              }}
-            >
-              Load Cloud Update
-            </button>
+            {pendingCloudUpdate.deleted ? (
+              <button
+                type="button"
+                className="hs-btn hs-btn-primary"
+                onClick={() => handleExitToLibrary()}
+              >
+                Return to Library
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="hs-btn hs-btn-primary"
+                onClick={() => {
+                  setPendingCloudUpdate(null);
+                  setGameReloadNonce((n) => n + 1);
+                }}
+              >
+                Load Cloud Update
+              </button>
+            )}
             <button
               type="button"
               className="hs-btn hs-btn-secondary"

@@ -386,11 +386,11 @@ func (s *Service) resolveAuthoritativePuzzle(ctx context.Context, puzzleID, mode
 
 		if mode == ModeDaily {
 			for _, diff := range allDifficulties {
-				seed, seedErr := sudoku.DailySeed(dailyDate, diff, sudoku.EngineVersion)
-				if seedErr != nil {
-					return puzzles.Puzzle{}, fmt.Errorf("%w: %w", ErrInvalidInput, seedErr)
+				expectedID, idErr := sudoku.DailyPuzzleID(dailyDate, diff, sudoku.EngineVersion)
+				if idErr != nil {
+					return puzzles.Puzzle{}, fmt.Errorf("%w: %w", ErrInvalidInput, idErr)
 				}
-				if sudoku.FormatPuzzleID(sudoku.EngineVersion, diff, seed) != puzzleID {
+				if expectedID != puzzleID {
 					continue
 				}
 				daily, dailyErr := s.puzzles.GetDaily(ctx, dailyDate, diff)

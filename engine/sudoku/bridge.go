@@ -66,8 +66,9 @@ type countSolutionsResponse struct {
 }
 
 type generatePuzzleRequest struct {
-	Seed       uint64     `json:"seed"`
-	Difficulty Difficulty `json:"difficulty"`
+	Seed       uint64       `json:"seed"`
+	Difficulty Difficulty   `json:"difficulty"`
+	Symmetry   SymmetryMode `json:"symmetry,omitempty"`
 }
 
 type generatePuzzleResponse struct {
@@ -357,7 +358,7 @@ func GeneratePuzzleJSON(requestJSON string) string {
 		})
 	}
 
-	rec, err := Generate(req.Seed, req.Difficulty)
+	rec, err := GenerateWithOptions(req.Seed, req.Difficulty, GenerateOptions{Symmetry: req.Symmetry})
 	if err != nil {
 		return marshalString(generatePuzzleResponse{
 			OK:            false,

@@ -207,4 +207,44 @@ func TestSubmitValidationSourcesClampingAndRanking(t *testing.T) {
 	if len(dailyBoard.Entries) != 1 || dailyBoard.Entries[0].ProfileID != child.ID {
 		t.Fatalf("expected only hint-free child entry, got %+v", dailyBoard.Entries)
 	}
+
+	// 4. V2 mixed-symmetry starter bank and post-cutover Daily (>= 2026-12-13) validation.
+	v2StarterID := sudoku.FormatStarterBankV2ID(sudoku.EngineVersion, sudoku.DifficultyEasy, 2)
+	v2Rec, found, err := sudoku.GenerateStarterBankPuzzle(v2StarterID)
+	if err != nil || !found {
+		t.Fatalf("GenerateStarterBankPuzzle(%q) failed: found=%v err=%v", v2StarterID, found, err)
+	}
+	subV2, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:    adultID,
+		GameID:       GameSudoku,
+		PuzzleID:     v2Rec.ID,
+		Mode:         ModeStandard,
+		SolutionGrid: v2Rec.Solution,
+		ElapsedMs:    52_000,
+		HintsUsed:    0,
+	})
+	if err != nil || !subV2.Created {
+		t.Fatalf("SubmitResult(v2 starter) failed: %v", err)
+	}
+
+	postNow := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	postPuzzleSvc := puzzles.NewService(database, config.PuzzleConfig{}, nil, func() time.Time { return postNow })
+	postLbSvc := NewService(database, postPuzzleSvc, func() time.Time { return postNow })
+	postDailyRec, err := sudoku.GenerateDaily("2026-12-14", sudoku.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("GenerateDaily(2026-12-14) failed: %v", err)
+	}
+	subPostDaily, err := postLbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:    adultID,
+		GameID:       GameSudoku,
+		PuzzleID:     postDailyRec.ID,
+		Mode:         ModeDaily,
+		DailyDate:    "2026-12-14",
+		SolutionGrid: postDailyRec.Solution,
+		ElapsedMs:    47_000,
+		HintsUsed:    0,
+	})
+	if err != nil || !subPostDaily.Created || subPostDaily.Entry.ProfileName != "Sam" {
+		t.Fatalf("SubmitResult(post-cutover daily) failed: sub=%+v err=%v", subPostDaily, err)
+	}
 }

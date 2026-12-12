@@ -47,11 +47,13 @@ type genJob struct {
 }
 
 type tierStats struct {
-	count      int
-	minClues   int
-	maxClues   int
-	totalClues int
-	techCounts map[sudoku.Technique]int
+	count           int
+	symmetricCount  int
+	asymmetricCount int
+	minClues        int
+	maxClues        int
+	totalClues      int
+	techCounts      map[sudoku.Technique]int
 }
 
 func main() {
@@ -174,7 +176,7 @@ func executeJobs(jobs []genJob) ([]sudoku.PuzzleRecord, error) {
 		go func() {
 			defer wg.Done()
 			for job := range jobCh {
-				rec, err := sudoku.Generate(job.seed, job.difficulty)
+				rec, err := sudoku.GenerateStarterBankV2Puzzle(job.difficulty, job.seed)
 				if err != nil {
 					errOnce.Do(func() {
 						firstErr = fmt.Errorf("generate %s puzzle (seed=%d): %w", job.difficulty, job.seed, err)
@@ -327,6 +329,11 @@ func printSummary(w io.Writer, action, path string, bank PuzzleBank, elapsed tim
 		}
 		clues := countClues(rec.Clues)
 		st.count++
+		if sudoku.IsSymmetric(rec.Clues) {
+			st.symmetricCount++
+		} else {
+			st.asymmetricCount++
+		}
 		st.totalClues += clues
 		if clues < st.minClues {
 			st.minClues = clues
@@ -344,15 +351,16 @@ func printSummary(w io.Writer, action, path string, bank PuzzleBank, elapsed tim
 		bank.SchemaVersion, bank.EngineVersion, bank.SeedStart, len(bank.Puzzles), elapsed.Round(time.Millisecond))
 
 	_, _ = fmt.Fprintf(w, "Clue Counts by Difficulty:\n")
-	_, _ = fmt.Fprintf(w, "%-8s  %5s  %5s  %6s  %5s\n", "Tier", "Count", "Min", "Avg", "Max")
+	_, _ = fmt.Fprintf(w, "%-8s  %5s  %4s  %4s  %5s  %6s  %5s\n", "Tier", "Count", "Sym", "Asym", "Min", "Avg", "Max")
 	for _, tier := range tiers {
 		st := statsByTier[tier]
 		if st.count == 0 {
-			_, _ = fmt.Fprintf(w, "%-8s  %5d  %5s  %6s  %5s\n", tier, 0, "-", "-", "-")
+			_, _ = fmt.Fprintf(w, "%-8s  %5d  %4d  %4d  %5s  %6s  %5s\n", tier, 0, 0, 0, "-", "-", "-")
 			continue
 		}
 		avg := float64(st.totalClues) / float64(st.count)
-		_, _ = fmt.Fprintf(w, "%-8s  %5d  %5d  %6.2f  %5d\n", tier, st.count, st.minClues, avg, st.maxClues)
+		_, _ = fmt.Fprintf(w, "%-8s  %5d  %4d  %4d  %5d  %6.2f  %5d\n",
+			tier, st.count, st.symmetricCount, st.asymmetricCount, st.minClues, avg, st.maxClues)
 	}
 
 	techniques := sudoku.AllTechniques()

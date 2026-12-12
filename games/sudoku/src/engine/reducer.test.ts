@@ -198,9 +198,21 @@ describe('Sudoku reducer, D21 mistake model, hints, serialization, and starter b
   it('round-trips serializeSudokuState / deserializeSudokuState and integrates with starterBank & GamePlugin', () => {
     const bank = getStarterBank();
     expect(bank.schemaVersion).toBe(1);
-    expect(getStarterPuzzlesByDifficulty('easy')).toHaveLength(50);
+    const easyBank = getStarterPuzzlesByDifficulty('easy');
+    expect(easyBank).toHaveLength(50);
     expect(getStarterPuzzlesByDifficulty('medium')).toHaveLength(50);
     expect(getStarterPuzzlesByDifficulty('hard')).toHaveLength(50);
+    expect(bank.puzzles.every((p) => p.id.startsWith('starter-v2-'))).toBe(true);
+    const isRotational = (clues: string) => {
+      for (let i = 0; i < 40; i += 1) {
+        if ((clues[i] !== '0') !== (clues[80 - i] !== '0')) {
+          return false;
+        }
+      }
+      return true;
+    };
+    const easyRotationalCount = easyBank.filter((p) => isRotational(p.clues)).length;
+    expect(easyRotationalCount).toBe(25);
 
     const firstEasy = getStarterPuzzle('easy', 0);
     const nextEasy = pickNextStarterPuzzle('easy', new Set([firstEasy.id]));

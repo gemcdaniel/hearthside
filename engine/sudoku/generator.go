@@ -14,6 +14,23 @@ const (
 	hardPolishSteps      = 24
 )
 
+// SymmetryMode controls the clue-mask symmetry strategy used by the generator.
+type SymmetryMode string
+
+const (
+	// SymmetryRotational removes clue pairs with 180-degree rotational symmetry (legacy default).
+	SymmetryRotational SymmetryMode = "rotational"
+	// SymmetryAsymmetric removes clues individually without rotational pairing constraints.
+	SymmetryAsymmetric SymmetryMode = "asymmetric"
+	// SymmetryMixed deterministically selects ~50% rotational and ~50% asymmetric masks from the seed.
+	SymmetryMixed SymmetryMode = "mixed"
+)
+
+// GenerateOptions configures optional generation parameters for GenerateWithOptions.
+type GenerateOptions struct {
+	Symmetry SymmetryMode
+}
+
 // PuzzleRecord represents a deterministic, uniquely solvable, graded Sudoku puzzle.
 type PuzzleRecord struct {
 	ID                 string      `json:"id"`
@@ -25,7 +42,7 @@ type PuzzleRecord struct {
 	Solution           string      `json:"solution"`
 }
 
-func newLocalRNG(seed uint64, target Difficulty) *rand.Rand {
+func newLocalRNGForSymmetry(seed uint64, target Difficulty, resolved SymmetryMode) *rand.Rand {
 	h := fnv.New128a()
 	var buf [8]byte
 	binary.BigEndian.PutUint64(buf[:], seed)
@@ -34,11 +51,85 @@ func newLocalRNG(seed uint64, target Difficulty) *rand.Rand {
 	_, _ = h.Write([]byte(EngineVersion))
 	_, _ = h.Write([]byte{0})
 	_, _ = h.Write([]byte(target))
+	if resolved == SymmetryAsymmetric {
+		_, _ = h.Write([]byte{0})
+		_, _ = h.Write([]byte(SymmetryAsymmetric))
+	}
 
 	sum := h.Sum(nil)
 	s1 := binary.BigEndian.Uint64(sum[:8])
 	s2 := binary.BigEndian.Uint64(sum[8:16])
 	return rand.New(rand.NewPCG(s1, s2))
+}
+
+func validateSymmetryMode(mode SymmetryMode) (SymmetryMode, error) {
+	switch mode {
+	case "", SymmetryRotational:
+		return SymmetryRotational, nil
+	case SymmetryAsymmetric, SymmetryMixed:
+		return mode, nil
+	default:
+		return "", fmt.Errorf("%w: unsupported symmetry mode %q", ErrInvalidInput, mode)
+	}
+}
+
+// ResolveSymmetryMode resolves SymmetryMixed deterministically (~50/50 split) into either
+// SymmetryRotational or SymmetryAsymmetric based on (seed, target).
+func ResolveSymmetryMode(seed uint64, target Difficulty, mode SymmetryMode) SymmetryMode {
+	switch mode {
+	case "", SymmetryRotational:
+		return SymmetryRotational
+	case SymmetryAsymmetric:
+		return SymmetryAsymmetric
+	case SymmetryMixed:
+		h := fnv.New64a()
+		var buf [8]byte
+		binary.BigEndian.PutUint64(buf[:], seed)
+		_, _ = h.Write(buf[:])
+		_, _ = h.Write([]byte{0})
+		_, _ = h.Write([]byte(target))
+		_, _ = h.Write([]byte{0})
+		_, _ = h.Write([]byte("symmetry"))
+		if h.Sum64()&1 == 0 {
+			return SymmetryRotational
+		}
+		return SymmetryAsymmetric
+	default:
+		return SymmetryRotational
+	}
+}
+
+// IsSymmetric reports whether a valid 81-character clue string has a 180-degree rotationally
+// symmetric clue mask. Invalid lengths or characters return false.
+func IsSymmetric(clues string) bool {
+	if len(clues) != BoardSize {
+		return false
+	}
+	for i := range BoardSize {
+		ch := clues[i]
+		isZero := ch == '0' || ch == '.'
+		isDigit := ch >= '1' && ch <= '9'
+		if !isZero && !isDigit {
+			return false
+		}
+	}
+	for i := range 40 {
+		a := clues[i] >= '1' && clues[i] <= '9'
+		b := clues[BoardSize-1-i] >= '1' && clues[BoardSize-1-i] <= '9'
+		if a != b {
+			return false
+		}
+	}
+	return true
+}
+
+func isDigitsSymmetric(digits [BoardSize]uint8) bool {
+	for i := range 40 {
+		if (digits[i] != 0) != (digits[BoardSize-1-i] != 0) {
+			return false
+		}
+	}
+	return true
 }
 
 func generateSolvedGrid(rng *rand.Rand) [BoardSize]uint8 {
@@ -196,6 +287,38 @@ func digSymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty) 
 	return puzzle, clues
 }
 
+func digAsymmetric(solution [BoardSize]uint8, rng *rand.Rand, target Difficulty) ([BoardSize]uint8, int) {
+	puzzle := solution
+	clues := BoardSize
+	indices := shuffledIndices(rng)
+
+	for _, idx := range indices {
+		va := puzzle[idx]
+		if va == 0 {
+			continue
+		}
+
+		puzzle[idx] = 0
+		candidate := boardFromDigits(puzzle)
+		if !candidate.HasUniqueSolution() {
+			puzzle[idx] = va
+			continue
+		}
+
+		if target == DifficultyEasy && clues-1 <= 42 {
+			res, err := Grade(&candidate)
+			if err != nil || res.Difficulty != DifficultyEasy {
+				puzzle[idx] = va
+				continue
+			}
+		}
+
+		clues--
+	}
+
+	return puzzle, clues
+}
+
 func digAsymmetricUnique(puzzle *[BoardSize]uint8, rng *rand.Rand) {
 	indices := shuffledIndices(rng)
 	for _, idx := range indices {
@@ -263,22 +386,38 @@ func polishToTarget(
 }
 
 // Generate deterministically builds a uniquely solvable PuzzleRecord matching target Difficulty
-// using a local PCG PRNG seeded solely from (seed, EngineVersion, target).
+// using 180-degree rotational clue symmetry seeded solely from (seed, EngineVersion, target).
 func Generate(seed uint64, target Difficulty) (PuzzleRecord, error) {
+	return GenerateWithOptions(seed, target, GenerateOptions{Symmetry: SymmetryRotational})
+}
+
+// GenerateWithOptions deterministically builds a uniquely solvable PuzzleRecord matching target
+// Difficulty and opts.Symmetry using a local PCG PRNG.
+func GenerateWithOptions(seed uint64, target Difficulty, opts GenerateOptions) (PuzzleRecord, error) {
 	if target != DifficultyEasy && target != DifficultyMedium && target != DifficultyHard {
 		return PuzzleRecord{}, fmt.Errorf("%w: unsupported target difficulty %q", ErrInvalidInput, target)
 	}
+	validatedMode, err := validateSymmetryMode(opts.Symmetry)
+	if err != nil {
+		return PuzzleRecord{}, err
+	}
 
-	rng := newLocalRNG(seed, target)
-	puzzleID := fmt.Sprintf("hs-%s-%s-%016x", EngineVersion, target, seed)
+	resolved := ResolveSymmetryMode(seed, target, validatedMode)
+	rng := newLocalRNGForSymmetry(seed, target, resolved)
+	puzzleID := FormatPuzzleIDWithSymmetry(EngineVersion, target, seed, resolved)
 
 	for range maxGeneratorAttempts {
 		solution := generateSolvedGrid(rng)
-		clues, _ := digSymmetric(solution, rng, target)
+		var clues [BoardSize]uint8
+		if resolved == SymmetryAsymmetric {
+			clues, _ = digAsymmetric(solution, rng, target)
+		} else {
+			clues, _ = digSymmetric(solution, rng, target)
+		}
 		board := boardFromDigits(clues)
 
 		res, err := Grade(&board)
-		if err == nil && res.Difficulty == target {
+		if err == nil && res.Difficulty == target && (resolved != SymmetryAsymmetric || !isDigitsSymmetric(clues)) {
 			return PuzzleRecord{
 				ID:                 puzzleID,
 				Seed:               seed,
@@ -294,7 +433,7 @@ func Generate(seed uint64, target Difficulty) (PuzzleRecord, error) {
 			continue
 		}
 
-		if polished, polishedRes, ok := polishToTarget(clues, solution, rng, target); ok {
+		if polished, polishedRes, ok := polishToTarget(clues, solution, rng, target); ok && (resolved != SymmetryAsymmetric || !isDigitsSymmetric(polished)) {
 			polishedBoard := boardFromDigits(polished)
 			return PuzzleRecord{
 				ID:                 puzzleID,

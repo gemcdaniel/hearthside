@@ -5,6 +5,7 @@ import {
   computeOverflowSeed,
   dailyCacheKey,
   dailySlotKey,
+  getDailySymmetryMode,
   getLocalDateString,
   parseSudokuLaunchMode,
 } from './daily';
@@ -90,5 +91,9 @@ describe('Sudoku deterministic daily & overflow seeds (D22)', () => {
       dailyDate: '2026-11-25',
       slot: 'daily:2026-11-25:medium',
     });
+
+    expect(getDailySymmetryMode('2026-12-12')).toBe('rotational');
+    expect(getDailySymmetryMode('2026-12-13')).toBe('mixed');
+    expect(getDailySymmetryMode('2027-01-01')).toBe('mixed');
   });
 });

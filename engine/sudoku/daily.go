@@ -10,7 +10,41 @@ import (
 const (
 	safe53BitMask   uint64 = 0x1fffffffffffff
 	dailyDateLayout        = "2006-01-02"
+
+	// DailyMixedSymmetryStartDate is the UTC/local YYYY-MM-DD cutover date from which
+	// canonical Daily puzzles switch from pure rotational symmetry to mixed symmetry.
+	DailyMixedSymmetryStartDate = "2026-12-13"
 )
+
+// DailySymmetryMode returns SymmetryRotational for pre-cutover dates (< 2026-12-13)
+// and SymmetryMixed for cutover and later dates (>= 2026-12-13).
+func DailySymmetryMode(dateYYYYMMDD string) SymmetryMode {
+	if dateYYYYMMDD >= DailyMixedSymmetryStartDate {
+		return SymmetryMixed
+	}
+	return SymmetryRotational
+}
+
+// DailyPuzzleID computes the canonical deterministic puzzle ID for (dateYYYYMMDD, diff, engineVersion)
+// honoring the mixed-symmetry cutover rule.
+func DailyPuzzleID(dateYYYYMMDD string, diff Difficulty, engineVersion string) (string, error) {
+	seed, err := DailySeed(dateYYYYMMDD, diff, engineVersion)
+	if err != nil {
+		return "", err
+	}
+	resolved := ResolveSymmetryMode(seed, diff, DailySymmetryMode(dateYYYYMMDD))
+	return FormatPuzzleIDWithSymmetry(engineVersion, diff, seed, resolved), nil
+}
+
+// GenerateDaily deterministically generates the canonical Daily Puzzle for (dateYYYYMMDD, diff)
+// using EngineVersion and DailySymmetryMode(dateYYYYMMDD).
+func GenerateDaily(dateYYYYMMDD string, diff Difficulty) (PuzzleRecord, error) {
+	seed, err := DailySeed(dateYYYYMMDD, diff, EngineVersion)
+	if err != nil {
+		return PuzzleRecord{}, err
+	}
+	return GenerateWithOptions(seed, diff, GenerateOptions{Symmetry: DailySymmetryMode(dateYYYYMMDD)})
+}
 
 // DailySeed computes the canonical deterministic 53-bit-safe seed from
 // (dateYYYYMMDD, difficulty, engineVersion), matching the TypeScript client's

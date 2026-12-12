@@ -212,6 +212,27 @@ func TestGenerateAndGradePuzzleJSON(t *testing.T) {
 		t.Fatalf("expected error for unsupported difficulty, got %s", badGen)
 	}
 
+	badSym := GeneratePuzzleJSON(`{"seed":1,"difficulty":"easy","symmetry":"diagonal"}`)
+	if !strings.Contains(badSym, `"ok":false`) {
+		t.Fatalf("expected error for unsupported symmetry, got %s", badSym)
+	}
+
+	// Asymmetric and mixed requests via bridge produce valid, grade-verified puzzles.
+	asymRaw := GeneratePuzzleJSON(`{"seed":2,"difficulty":"easy","symmetry":"asymmetric"}`)
+	var asymResp generatePuzzleResponse
+	if err := json.Unmarshal([]byte(asymRaw), &asymResp); err != nil || !asymResp.OK || asymResp.Puzzle == nil {
+		t.Fatalf("asymmetric GeneratePuzzleJSON failed: err=%v raw=%s", err, asymRaw)
+	}
+	if IsSymmetric(asymResp.Puzzle.Clues) {
+		t.Fatalf("expected asymmetric clue mask from bridge, got %s", asymResp.Puzzle.Clues)
+	}
+
+	mixedRaw := GeneratePuzzleJSON(`{"seed":2,"difficulty":"medium","symmetry":"mixed"}`)
+	var mixedResp generatePuzzleResponse
+	if err := json.Unmarshal([]byte(mixedRaw), &mixedResp); err != nil || !mixedResp.OK || mixedResp.Puzzle == nil {
+		t.Fatalf("mixed GeneratePuzzleJSON failed: err=%v raw=%s", err, mixedRaw)
+	}
+
 	extreme := "800000000003600000070090200050007000000045700000100030001000068008500010090000400"
 	badGrade := GradePuzzleJSON(`{"clues":"` + extreme + `"}`)
 	if !strings.Contains(badGrade, `"ok":false`) {

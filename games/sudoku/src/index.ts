@@ -1,11 +1,13 @@
 export { sudokuMetadata } from './metadata';
 export {
+  DAILY_MIXED_SYMMETRY_START_DATE,
   STARTER_OVERFLOW_SEED_BASE,
   SUDOKU_ENGINE_VERSION,
   computeDailySeed,
   computeOverflowSeed,
   dailyCacheKey,
   dailySlotKey,
+  getDailySymmetryMode,
   getLocalDateString,
   isSudokuDifficulty,
   isValidDateKey,
@@ -131,6 +133,7 @@ export type {
   SudokuPlacement,
   SudokuState,
   SudokuStatsSnapshot,
+  SudokuSymmetryMode,
   TickTimerEvent,
   ToggleAutoShowEvent,
   ToggleNoteEvent,

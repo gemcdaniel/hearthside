@@ -63,9 +63,18 @@ func TestGenbankDeterministicGenerateAndVerify(t *testing.T) {
 	if len(bank.Puzzles) != 6 {
 		t.Fatalf("len(puzzles) = %d, want 6", len(bank.Puzzles))
 	}
+	for _, rec := range bank.Puzzles {
+		if !strings.HasPrefix(rec.ID, "starter-v2-") {
+			t.Fatalf("expected starter-v2- ID prefix, got %q", rec.ID)
+		}
+		resolved, found, resolveErr := sudoku.GenerateStarterBankPuzzle(rec.ID)
+		if resolveErr != nil || !found || resolved.Solution != rec.Solution {
+			t.Fatalf("GenerateStarterBankPuzzle(%q) mismatch: found=%v err=%v", rec.ID, found, resolveErr)
+		}
+	}
 
 	summary := stdoutA.String()
-	for _, needle := range []string{"Clue Counts by Difficulty:", "Technique Frequency Distribution", "Min", "Avg", "Max"} {
+	for _, needle := range []string{"Clue Counts by Difficulty:", "Technique Frequency Distribution", "Sym", "Asym", "Min", "Avg", "Max"} {
 		if !strings.Contains(summary, needle) {
 			t.Fatalf("expected summary stdout to contain %q, got:\n%s", needle, summary)
 		}

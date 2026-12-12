@@ -67,3 +67,57 @@ func TestDailySeedValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestDailyMixedSymmetryCutover(t *testing.T) {
+	if got := DailySymmetryMode("2026-12-12"); got != SymmetryRotational {
+		t.Fatalf("pre-cutover DailySymmetryMode = %s, want rotational", got)
+	}
+	if got := DailySymmetryMode("2026-12-13"); got != SymmetryMixed {
+		t.Fatalf("cutover DailySymmetryMode = %s, want mixed", got)
+	}
+
+	// Pre-cutover daily puzzle must match legacy Generate byte-for-byte.
+	preSeed, err := DailySeed("2026-12-12", DifficultyEasy, EngineVersion)
+	if err != nil {
+		t.Fatalf("DailySeed pre-cutover failed: %v", err)
+	}
+	legacyPre, err := Generate(preSeed, DifficultyEasy)
+	if err != nil {
+		t.Fatalf("Generate pre-cutover failed: %v", err)
+	}
+	dailyPre, err := GenerateDaily("2026-12-12", DifficultyEasy)
+	if err != nil {
+		t.Fatalf("GenerateDaily pre-cutover failed: %v", err)
+	}
+	if dailyPre.ID != legacyPre.ID || dailyPre.Clues != legacyPre.Clues || dailyPre.Solution != legacyPre.Solution {
+		t.Fatalf("pre-cutover daily mismatch:\n got: %+v\nwant: %+v", dailyPre, legacyPre)
+	}
+
+	// Post-cutover daily puzzles (>= 2026-12-13) match DailyPuzzleID and span both rotational & asymmetric.
+	var symCount, asymCount int
+	postDates := []string{
+		"2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16",
+		"2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20",
+	}
+	for _, dateStr := range postDates {
+		rec, genErr := GenerateDaily(dateStr, DifficultyEasy)
+		if genErr != nil {
+			t.Fatalf("GenerateDaily(%s) failed: %v", dateStr, genErr)
+		}
+		wantID, idErr := DailyPuzzleID(dateStr, DifficultyEasy, EngineVersion)
+		if idErr != nil {
+			t.Fatalf("DailyPuzzleID(%s) failed: %v", dateStr, idErr)
+		}
+		if rec.ID != wantID {
+			t.Fatalf("DailyPuzzleID(%s) = %q, rec.ID = %q", dateStr, wantID, rec.ID)
+		}
+		if IsSymmetric(rec.Clues) {
+			symCount++
+		} else {
+			asymCount++
+		}
+	}
+	if symCount == 0 || asymCount == 0 {
+		t.Fatalf("expected post-cutover daily puzzles to mix rotational and asymmetric, got sym=%d asym=%d", symCount, asymCount)
+	}
+}

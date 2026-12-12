@@ -245,6 +245,8 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
         HEARTHSIDE_COOKIE_SECURE: 'false',
         HEARTHSIDE_LOG_LEVEL: 'warn',
         HEARTHSIDE_PUZZLE_SCHEDULER_ENABLED: 'false',
+        // Two households plus 4-theme Axe tab switching share 127.0.0.1 in E2E; rate limiting is tested in security_test.go.
+        HEARTHSIDE_RATE_LIMIT_ENABLED: 'false',
       },
       stdio: 'pipe',
     });

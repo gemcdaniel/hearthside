@@ -3,6 +3,8 @@ package sudoku
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 )
 
@@ -62,6 +64,116 @@ func TestGenerateProperties(t *testing.T) {
 				t.Fatalf("Grade difficulty = %s, want %s", gradeRes.Difficulty, tier)
 			}
 		}
+	}
+}
+
+func TestSymmetryGenerationModes(t *testing.T) {
+	tiers := []Difficulty{DifficultyEasy, DifficultyMedium, DifficultyHard}
+	seeds := []uint64{1, 2, 7}
+
+	// SymmetryRotational must match legacy Generate byte-for-byte.
+	for _, tier := range tiers {
+		for _, seed := range seeds {
+			legacy, err := Generate(seed, tier)
+			if err != nil {
+				t.Fatalf("Generate(seed=%d, tier=%s) failed: %v", seed, tier, err)
+			}
+			explicit, err := GenerateWithOptions(seed, tier, GenerateOptions{Symmetry: SymmetryRotational})
+			if err != nil {
+				t.Fatalf("GenerateWithOptions(rotational, seed=%d, tier=%s) failed: %v", seed, tier, err)
+			}
+			if legacy.ID != explicit.ID || legacy.Clues != explicit.Clues || legacy.Solution != explicit.Solution {
+				t.Fatalf("rotational symmetry mismatch for seed=%d tier=%s", seed, tier)
+			}
+		}
+	}
+
+	// SymmetryAsymmetric produces valid, uniquely solvable, graded, non-symmetric puzzles.
+	for _, tier := range tiers {
+		for _, seed := range seeds {
+			rec, err := GenerateWithOptions(seed, tier, GenerateOptions{Symmetry: SymmetryAsymmetric})
+			if err != nil {
+				t.Fatalf("GenerateWithOptions(asymmetric, seed=%d, tier=%s) failed: %v", seed, tier, err)
+			}
+			repeat, err := GenerateWithOptions(seed, tier, GenerateOptions{Symmetry: SymmetryAsymmetric})
+			if err != nil {
+				t.Fatalf("repeat GenerateWithOptions(asymmetric, seed=%d, tier=%s) failed: %v", seed, tier, err)
+			}
+			if rec.ID != repeat.ID || rec.Clues != repeat.Clues || rec.Solution != repeat.Solution {
+				t.Fatalf("asymmetric generation not deterministic for seed=%d tier=%s", seed, tier)
+			}
+			if IsSymmetric(rec.Clues) {
+				t.Fatalf("expected asymmetric clue mask for seed=%d tier=%s, got symmetric %s", seed, tier, rec.Clues)
+			}
+			if !strings.Contains(rec.ID, "-a-") {
+				t.Fatalf("expected asymmetric ID marker '-a-' in %q", rec.ID)
+			}
+
+			board, err := ParseBoardString(rec.Clues)
+			if err != nil {
+				t.Fatalf("ParseBoardString failed: %v", err)
+			}
+			cnt, err := board.CountSolutions(2)
+			if err != nil || cnt != 1 {
+				t.Fatalf("asymmetric uniqueness count = %d, err = %v", cnt, err)
+			}
+			solved, ok, err := board.SolveBacktrack()
+			if err != nil || !ok || solved.String() != rec.Solution {
+				t.Fatalf("SolveBacktrack mismatch: ok=%v err=%v", ok, err)
+			}
+			gradeRes, err := Grade(&board)
+			if err != nil || gradeRes.Difficulty != tier {
+				t.Fatalf("Grade = (%v, %v), want %s", gradeRes.Difficulty, err, tier)
+			}
+		}
+	}
+
+	// SymmetryMixed yields both rotational and asymmetric puzzles across a seed range.
+	var symCount, asymCount int
+	for seed := uint64(1); seed <= 20; seed++ {
+		rec, err := GenerateWithOptions(seed, DifficultyEasy, GenerateOptions{Symmetry: SymmetryMixed})
+		if err != nil {
+			t.Fatalf("GenerateWithOptions(mixed, seed=%d) failed: %v", seed, err)
+		}
+		if IsSymmetric(rec.Clues) {
+			symCount++
+		} else {
+			asymCount++
+		}
+	}
+	if symCount == 0 || asymCount == 0 {
+		t.Fatalf("expected SymmetryMixed to produce both symmetric and asymmetric Easy puzzles, got sym=%d asym=%d", symCount, asymCount)
+	}
+
+	// Invalid symmetry mode returns ErrInvalidInput.
+	if _, err := GenerateWithOptions(1, DifficultyEasy, GenerateOptions{Symmetry: SymmetryMode("diagonal")}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for invalid symmetry mode, got %v", err)
+	}
+}
+
+func TestIsSymmetric(t *testing.T) {
+	if !IsSymmetric(easyPuzzleFixture) {
+		// Construct guaranteed symmetric mask if easy fixture isn't 180-symmetric.
+		var buf [BoardSize]byte
+		for i := range BoardSize {
+			buf[i] = '0'
+		}
+		buf[0] = '5'
+		buf[80] = '9'
+		if !IsSymmetric(string(buf[:])) {
+			t.Fatal("expected pair (0,80) clue mask to report IsSymmetric=true")
+		}
+	}
+	var asym [BoardSize]byte
+	for i := range BoardSize {
+		asym[i] = '0'
+	}
+	asym[0] = '5'
+	if IsSymmetric(string(asym[:])) {
+		t.Fatal("expected unpaired cell 0 clue mask to report IsSymmetric=false")
+	}
+	if IsSymmetric("short") || IsSymmetric(strings.Repeat("x", BoardSize)) {
+		t.Fatal("expected invalid clue strings to report IsSymmetric=false")
 	}
 }
 

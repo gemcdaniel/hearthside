@@ -750,4 +750,211 @@ describe('SyncManager background orchestration and conflict flows', () => {
       accentColor: 'cobalt',
     });
   });
+
+  it('ignores self-push echoes returned by pullProfileSync and only notifies on genuinely newer remote revisions or remote deletes', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const init = await ensureInitialized();
+    const localId = init.activeProfile.id;
+    await linkLocalProfileToHousehold(localId, {
+      id: 'remote-p1',
+      householdId: 'hh-1',
+      isChild: false,
+    });
+
+    const storage = createGameStorageService(localId, 'sudoku');
+    await storage.saveGame({
+      schemaVersion: 1,
+      profileId: localId,
+      gameId: 'sudoku',
+      slot: 'easy',
+      updatedAt: '2026-11-27T16:00:00.000Z',
+      summary: { puzzleId: 'puz-echo', completed: false, elapsedMs: 1000, filledCells: 10 },
+      payload: '{"move":1}',
+    });
+
+    const onRemoteSavesApplied = vi.fn();
+    let echoedSave = makeCloudSave({
+      slot: 'easy',
+      revision: 1,
+      puzzleId: 'puz-echo',
+      payload: '{"move":1}',
+    });
+    const pullMock = vi.fn().mockImplementation(async () => ({
+      status: 'ok' as const,
+      data: {
+        profileId: 'remote-p1',
+        saves: [echoedSave],
+        records: [],
+        preferences: null,
+        serverTime: '2026-11-27T16:00:05.000Z',
+      },
+    }));
+
+    const api = createMockApi({
+      pullProfileSync: pullMock,
+      pushSaveSlot: vi.fn().mockImplementation(async (_rid, gameId, slot, body) => {
+        echoedSave = makeCloudSave({
+          gameId,
+          slot,
+          revision: body.baseRevision + 1,
+          puzzleId: body.puzzleId,
+          completed: body.completed,
+          deleted: body.deleted,
+          elapsedMs: body.elapsedMs,
+          filledCells: body.filledCells,
+          payload: body.payload,
+          clientUpdatedAt: body.clientUpdatedAt,
+        });
+        return { ok: true, resolution: 'applied', save: echoedSave };
+      }),
+    });
+
+    const manager = new SyncManager({ api, onRemoteSavesApplied });
+    manager.setSessionActive(true);
+    manager.setActiveProfileId(localId);
+
+    // Push creates revision 1, pull immediately echoes revision 1 -> must NOT fire onRemoteSavesApplied.
+    await manager.syncNow(localId);
+    expect(pullMock).toHaveBeenCalledTimes(1);
+    expect(onRemoteSavesApplied).not.toHaveBeenCalled();
+
+    // Another device advances the slot to revision 2 -> MUST apply and fire onRemoteSavesApplied.
+    echoedSave = makeCloudSave({
+      slot: 'easy',
+      revision: 2,
+      puzzleId: 'puz-echo',
+      payload: '{"move":2,"fromTablet":true}',
+      filledCells: 12,
+    });
+    await manager.syncNow(localId);
+    expect(onRemoteSavesApplied).toHaveBeenCalledTimes(1);
+    expect(onRemoteSavesApplied).toHaveBeenCalledWith(localId, 'sudoku', ['easy']);
+    expect(await storage.loadSave('easy')).toMatchObject({
+      baseRevision: 2,
+      dirty: false,
+      payload: '{"move":2,"fromTablet":true}',
+    });
+
+    // Another device deletes/finishes the slot at revision 3 -> notifies with deletedSlots metadata.
+    echoedSave = makeCloudSave({
+      slot: 'easy',
+      revision: 3,
+      puzzleId: 'puz-echo',
+      deleted: true,
+      payload: null,
+      filledCells: 0,
+    });
+    await manager.syncNow(localId);
+    expect(onRemoteSavesApplied).toHaveBeenCalledTimes(2);
+    expect(onRemoteSavesApplied).toHaveBeenLastCalledWith(localId, 'sudoku', ['easy'], {
+      deletedSlots: ['easy'],
+    });
+  });
+
+  it('preserves a newer local edit made while pushSaveSlot is in flight instead of clobbering it', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const init = await ensureInitialized();
+    const localId = init.activeProfile.id;
+    await linkLocalProfileToHousehold(localId, {
+      id: 'remote-p1',
+      householdId: 'hh-1',
+      isChild: false,
+    });
+
+    const storage = createGameStorageService(localId, 'sudoku');
+    await storage.saveGame({
+      schemaVersion: 1,
+      profileId: localId,
+      gameId: 'sudoku',
+      slot: 'easy',
+      updatedAt: '2026-11-27T16:00:00.000Z',
+      summary: { puzzleId: 'puz-race', completed: false, elapsedMs: 1000, filledCells: 10 },
+      payload: '{"move":1}',
+    });
+
+    let resolveFirstPush!: () => void;
+    const firstPushStarted = new Promise<void>((resolve) => {
+      resolveFirstPush = resolve;
+    });
+    let releaseFirstPush!: () => void;
+    const gateFirstPush = new Promise<void>((resolve) => {
+      releaseFirstPush = resolve;
+    });
+
+    let pushCount = 0;
+    const pushMock = vi.fn().mockImplementation(async (_rid, gameId, slot, body) => {
+      pushCount += 1;
+      if (pushCount === 1) {
+        resolveFirstPush();
+        await gateFirstPush;
+      }
+      return {
+        ok: true as const,
+        resolution: 'applied' as const,
+        save: makeCloudSave({
+          gameId,
+          slot,
+          revision: body.baseRevision + 1,
+          puzzleId: body.puzzleId,
+          completed: body.completed,
+          deleted: body.deleted,
+          elapsedMs: body.elapsedMs,
+          filledCells: body.filledCells,
+          payload: body.payload,
+          clientUpdatedAt: body.clientUpdatedAt,
+        }),
+      };
+    });
+
+    const onRemoteSavesApplied = vi.fn();
+    const manager = new SyncManager({
+      api: createMockApi({ pushSaveSlot: pushMock }),
+      debounceMs: 60_000,
+      onRemoteSavesApplied,
+    });
+    manager.setSessionActive(true);
+    manager.setActiveProfileId(localId);
+
+    const syncPromise = manager.syncNow(localId);
+    await firstPushStarted;
+
+    // Player makes move 2 while move 1 PUT is still in flight.
+    await storage.saveGame({
+      schemaVersion: 1,
+      profileId: localId,
+      gameId: 'sudoku',
+      slot: 'easy',
+      updatedAt: '2026-11-27T16:00:02.000Z',
+      summary: { puzzleId: 'puz-race', completed: false, elapsedMs: 2500, filledCells: 11 },
+      payload: '{"move":2}',
+    });
+
+    releaseFirstPush();
+    await syncPromise;
+
+    // Move 2 must remain intact, still dirty, with baseRevision bumped to 1.
+    expect(await getRawSave(localId, 'sudoku', 'easy')).toMatchObject({
+      baseRevision: 1,
+      dirty: true,
+      payload: '{"move":2}',
+    });
+
+    // Follow-up sync pushes move 2 with baseRevision: 1 -> revision 2 cleanly.
+    await manager.syncNow(localId);
+    expect(pushCount).toBe(2);
+    expect(pushMock).toHaveBeenNthCalledWith(
+      2,
+      'remote-p1',
+      'sudoku',
+      'easy',
+      expect.objectContaining({ baseRevision: 1, payload: '{"move":2}' }),
+      expect.anything(),
+    );
+    expect(await getRawSave(localId, 'sudoku', 'easy')).toMatchObject({
+      baseRevision: 2,
+      dirty: false,
+      payload: '{"move":2}',
+    });
+    expect(onRemoteSavesApplied).not.toHaveBeenCalled();
+  });
 });

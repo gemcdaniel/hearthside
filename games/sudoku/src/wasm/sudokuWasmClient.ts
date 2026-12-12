@@ -1,10 +1,14 @@
 import type { SudokuHintResponse } from '../engine/hints';
-import type { PuzzleRecord, SudokuDifficulty } from '../engine/types';
+import type { PuzzleRecord, SudokuDifficulty, SudokuSymmetryMode } from '../engine/types';
 import type { SudokuWorkerRequest, SudokuWorkerResponse } from './sudokuWasmWorker';
 
 export interface SudokuWasmClient {
   nextHint(board: string, solution: string): Promise<SudokuHintResponse>;
-  generatePuzzle(seed: number, difficulty: SudokuDifficulty): Promise<PuzzleRecord>;
+  generatePuzzle(
+    seed: number,
+    difficulty: SudokuDifficulty,
+    symmetry?: SudokuSymmetryMode,
+  ): Promise<PuzzleRecord>;
 }
 
 interface PendingCall {
@@ -93,12 +97,17 @@ function createWorkerClient(): SudokuWasmClient {
       return response.result;
     },
 
-    async generatePuzzle(seed: number, difficulty: SudokuDifficulty): Promise<PuzzleRecord> {
+    async generatePuzzle(
+      seed: number,
+      difficulty: SudokuDifficulty,
+      symmetry?: SudokuSymmetryMode,
+    ): Promise<PuzzleRecord> {
       const response = await sendRequest((id) => ({
         id,
         kind: 'generatePuzzle',
         seed,
         difficulty,
+        ...(symmetry ? { symmetry } : {}),
       }));
       if (!response.ok) {
         throw new Error(response.error);

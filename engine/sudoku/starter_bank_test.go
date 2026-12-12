@@ -68,4 +68,27 @@ func TestGenerateStarterBankPuzzle(t *testing.T) {
 	if _, found, err := GenerateStarterBankPuzzle("hs-0.1.0-dev-easy-0000000000000099"); err != nil || found {
 		t.Fatalf("out-of-range seed should return found=false, nil; got found=%v err=%v", found, err)
 	}
+
+	// New v2 starter-bank IDs resolve authoritatively with balanced odd=rotational / even=asymmetric.
+	v2OddID := FormatStarterBankV2ID(EngineVersion, DifficultyEasy, 1)
+	v2Odd, found, err := GenerateStarterBankPuzzle(v2OddID)
+	if err != nil || !found {
+		t.Fatalf("GenerateStarterBankPuzzle(%q) failed: found=%v err=%v", v2OddID, found, err)
+	}
+	if v2Odd.ID != v2OddID || !IsSymmetric(v2Odd.Clues) {
+		t.Fatalf("expected symmetric v2 odd puzzle with ID %q, got id=%q sym=%v", v2OddID, v2Odd.ID, IsSymmetric(v2Odd.Clues))
+	}
+
+	v2EvenID := FormatStarterBankV2ID(EngineVersion, DifficultyEasy, 2)
+	v2Even, found, err := GenerateStarterBankPuzzle(v2EvenID)
+	if err != nil || !found {
+		t.Fatalf("GenerateStarterBankPuzzle(%q) failed: found=%v err=%v", v2EvenID, found, err)
+	}
+	if v2Even.ID != v2EvenID || IsSymmetric(v2Even.Clues) {
+		t.Fatalf("expected asymmetric v2 even puzzle with ID %q, got id=%q sym=%v", v2EvenID, v2Even.ID, IsSymmetric(v2Even.Clues))
+	}
+
+	if _, found, err := GenerateStarterBankPuzzle(FormatStarterBankV2ID(EngineVersion, DifficultyEasy, 99)); err != nil || found {
+		t.Fatalf("out-of-range v2 seed should return found=false, nil; got found=%v err=%v", found, err)
+	}
 }

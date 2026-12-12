@@ -6,6 +6,7 @@ import {
   computeDailySeed,
   computeOverflowSeed,
   dailyCacheKey,
+  getDailySymmetryMode,
   parseSudokuLaunchMode,
 } from '../engine/daily';
 import {
@@ -378,7 +379,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
       for (let attempt = 0; attempt < 10; attempt += 1) {
         const seed = computeOverflowSeed(difficulty, overflowCountRef.current);
         overflowCountRef.current += 1;
-        const generated = await wasmRef.current.generatePuzzle(seed, difficulty);
+        const generated = await wasmRef.current.generatePuzzle(seed, difficulty, 'mixed');
         if (!excludeIds.has(generated.id)) {
           return generated;
         }
@@ -448,7 +449,11 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
           }
           if (!puzzle) {
             const seed = computeDailySeed(dailyDate, difficulty);
-            puzzle = await wasmRef.current.generatePuzzle(seed, difficulty);
+            puzzle = await wasmRef.current.generatePuzzle(
+              seed,
+              difficulty,
+              getDailySymmetryMode(dailyDate),
+            );
             if (!active) {
               return;
             }
