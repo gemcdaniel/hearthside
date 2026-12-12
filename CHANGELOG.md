@@ -2,6 +2,26 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [2.1.0] - 2026-12-12
+
+Multiplayer & puzzle-variety release (`v2.1.0`) introducing real-time Head-to-Head Sudoku races over WebSockets, mixed symmetric and asymmetric (`SymmetryMixed`) puzzle generation across Go and WebAssembly, tuned Easy gameplay, and first-run onboarding + sync polish.
+
+### Added & Changed
+
+- **Real-Time Head-to-Head Sudoku Races (Phase 9):**
+  - Pure-Go WebSocket room manager (`services/api/internal/rooms`, `github.com/coder/websocket`) supporting 2–4 player private races via unambiguous 6-character codes and `/?room=<CODE>` deep links (`D48`, `D49`).
+  - Shared freshly generated `SymmetryMixed` puzzles with synchronized 3-2-1 countdowns, configurable `hintsAllowed` rule enforcement, spoiler-free live completion progress percentages (`H2HOpponentStrip`, `D50`), and authoritative cell-for-cell `solutionGrid` finish validation + Match Podium rankings with host **Rematch** (`D51`).
+  - Reconnect resiliency (`RoomClient`, `D52`) with a server-side 60-second active-player disconnect grace window, unlimited finished-player podium wait window, automatic screen-wake (`visibilitychange` / `pageshow`) standings resync, and local `h2h:` IndexedDB board recovery.
+  - Verified end-to-end with Go `-race` WebSocket tests, two-device desktop/mobile Playwright E2E coverage (`apps/web/e2e/h2h-race.spec.ts`), and 4-theme/mode WCAG 2.1 AA audits.
+
+- **Mixed-Symmetry & Asymmetric Sudoku Generation:**
+  - Added `SymmetryRotational`, `SymmetryAsymmetric`, and `SymmetryMixed` generation modes in `engine/sudoku`, regenerated the balanced 50/50 v2 starter bank while preserving authoritative backward compatibility with legacy v1 starter-bank IDs, rolled out `SymmetryMixed` Daily parity cutover across Go and WASM (`>= 2026-12-13`), and enabled `SymmetryMixed` for server bank replenishment and WASM overflow puzzles.
+  - Tuned Easy difficulty for smoother Auto-Show play, softened matching-note highlights, and added a toggle to disable matching-note highlighting altogether.
+
+- **Onboarding, Mobile Polish & Sync Fixes:**
+  - Guided first-run Welcome onboarding offering immediate offline creation with customizable avatar and nickname or household Sign In / Redeem Invite, plus editing support for the initial profile.
+  - Improved mobile Household Profiles layout alignment, synced updated profile avatars cleanly to locally linked devices, and eliminated self-push cloud sync echo notifications.
+
 ## [2.0.0] - 2026-12-12
 
 Connected, hardened family release (`v2.0.0`) adding an optional self-hosted Go + SQLite home-server backend, cloud save & stats sync, household/friends leaderboards, Matte Ceramic & Painted Wood artwork, and production security/backup hardening while keeping offline-first play 100% functional without signing in.
