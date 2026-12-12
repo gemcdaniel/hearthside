@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+
+const OFFLINE_READY_DISMISS_MS = 5000;
 
 export function PwaUpdateBanner() {
   const {
@@ -6,6 +9,18 @@ export function PwaUpdateBanner() {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+
+  useEffect(() => {
+    if (!offlineReady || needRefresh) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setOfflineReady(false);
+    }, OFFLINE_READY_DISMISS_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [offlineReady, needRefresh, setOfflineReady]);
 
   if (!needRefresh && !offlineReady) {
     return null;

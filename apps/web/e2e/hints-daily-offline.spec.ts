@@ -64,9 +64,54 @@ test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
     const firstEmpty = grid.getByRole('gridcell', { name: /, empty/ }).first();
     const emptyLabel = (await firstEmpty.getAttribute('aria-label')) ?? '';
     const coordMatch = /Row \d+, Column \d+/.exec(emptyLabel)?.[0] ?? 'Row 1, Column 1';
+    const coordParts = /Row (\d+), Column (\d+)/.exec(coordMatch);
+    const targetCellIndex =
+      coordParts && coordParts[1] && coordParts[2]
+        ? (Number(coordParts[1]) - 1) * 9 + (Number(coordParts[2]) - 1)
+        : 0;
+
     await firstEmpty.click();
     await page.getByRole('button', { name: /Enter 5,/ }).click();
     await expect(grid.getByRole('gridcell', { name: new RegExp(coordMatch) })).toContainText('5');
+
+    // Wait for SudokuGame's async IndexedDB save transaction to commit before simulating offline reload
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(async (cellIdx) => {
+            const db = await new Promise<IDBDatabase>((resolve, reject) => {
+              const req = indexedDB.open('hearthside-db');
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            });
+            try {
+              const saves = await new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
+                const tx = db.transaction('saves', 'readonly');
+                const req = tx.objectStore('saves').getAll();
+                req.onsuccess = () => resolve(req.result as Array<Record<string, unknown>>);
+                req.onerror = () => reject(req.error);
+              });
+              const dailySave = saves.find(
+                (s) =>
+                  typeof s.slot === 'string' &&
+                  s.slot.startsWith('daily:') &&
+                  s.deleted !== true &&
+                  typeof s.payload === 'string',
+              );
+              if (!dailySave || typeof dailySave.payload !== 'string') {
+                return false;
+              }
+              const parsed = JSON.parse(dailySave.payload) as {
+                state?: { cells?: Array<{ value: number }> };
+              };
+              return parsed.state?.cells?.[cellIdx]?.value === 5;
+            } finally {
+              db.close();
+            }
+          }, targetCellIndex),
+        { timeout: 5_000 },
+      )
+      .toBe(true);
 
     // Cut network completely and reload offline
     await page.context().setOffline(true);

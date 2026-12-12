@@ -29,6 +29,10 @@ body {
   gap: var(--hs-space-5);
 }
 
+.hs-shell[data-view='shell'] {
+  padding-bottom: 6rem;
+}
+
 .hs-header {
   display: flex;
   flex-wrap: wrap;
@@ -378,7 +382,7 @@ body {
   position: fixed;
   left: var(--hs-space-4);
   right: var(--hs-space-4);
-  bottom: var(--hs-space-4);
+  bottom: calc(5.25rem + env(safe-area-inset-bottom));
   max-width: 42rem;
   margin: 0 auto;
   padding: var(--hs-space-3) var(--hs-space-4);
@@ -391,7 +395,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--hs-space-3);
-  z-index: 20;
+  z-index: 35;
 }
 
 .hs-pwa-banner-text {
@@ -1704,6 +1708,14 @@ body {
   .hs-nav-profile-streak {
     font-size: var(--hs-text-xs);
     color: var(--hs-text-muted);
+  }
+
+  .hs-pwa-banner {
+    left: auto;
+    right: var(--hs-space-4);
+    bottom: var(--hs-space-4);
+    max-width: 24rem;
+    margin: 0;
   }
 }
 
