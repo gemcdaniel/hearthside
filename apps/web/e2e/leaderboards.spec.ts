@@ -4,43 +4,19 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  ensureServiceWorkerReady,
+  expectNoSevereAxeViolations,
+  goToTab,
+  launchDailyEasy,
+  launchStandardSudoku,
+  THEME_MODES,
+} from './helpers/shell';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(CURRENT_DIR, '../../..');
 const WEB_DIST_DIR = path.resolve(REPO_ROOT, 'apps/web/dist');
-
-const THEME_MODES = [
-  {
-    themeLabel: 'Clean Minimal',
-    modeLabel: 'Light',
-    themeId: 'clean-minimal',
-    modeId: 'light',
-    bodyBgRgb: 'rgb(248, 250, 252)',
-  },
-  {
-    themeLabel: 'Clean Minimal',
-    modeLabel: 'Dark',
-    themeId: 'clean-minimal',
-    modeId: 'dark',
-    bodyBgRgb: 'rgb(11, 17, 32)',
-  },
-  {
-    themeLabel: 'Warm Hearthside',
-    modeLabel: 'Light',
-    themeId: 'warm-hearthside',
-    modeId: 'light',
-    bodyBgRgb: 'rgb(250, 247, 242)',
-  },
-  {
-    themeLabel: 'Warm Hearthside',
-    modeLabel: 'Dark',
-    themeId: 'warm-hearthside',
-    modeId: 'dark',
-    bodyBgRgb: 'rgb(28, 25, 23)',
-  },
-] as const;
 
 function getLocalDateYYYYMMDD(date = new Date()): string {
   const year = date.getFullYear();
@@ -82,58 +58,14 @@ async function waitForHealth(baseUrl: string, timeoutMs = 15_000): Promise<void>
   throw new Error(`Timed out waiting for Go server healthz at ${baseUrl}`);
 }
 
-async function expectNoSevereAxeViolations(page: Page, label: string): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
-  await page.evaluate(() =>
-    Promise.allSettled(document.getAnimations({ subtree: true }).map((anim) => anim.finished)),
-  );
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const severe = results.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious',
-  );
-  const summary = severe
-    .map(
-      (v) =>
-        `[${v.impact ?? 'unknown'}] ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
-    )
-    .join('\n');
-  expect(severe, `${label} axe violations:\n${summary}`).toEqual([]);
-}
-
-async function ensureServiceWorkerReady(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    if ('serviceWorker' in navigator) {
-      await navigator.serviceWorker.ready;
-    }
-  });
-  const hasController = await page.evaluate(() => Boolean(navigator.serviceWorker?.controller));
-  if (!hasController) {
-    await page.reload();
-    await page.evaluate(async () => {
-      if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
-  }
-}
-
 async function syncViaSettings(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const settingsDialog = page.getByRole('dialog', { name: /Settings/ });
-  await expect(settingsDialog).toBeVisible();
-  const syncCard = settingsDialog.getByRole('region', { name: 'Cloud Sync Status' });
+  await goToTab(page, 'Settings');
+  const syncCard = page.getByRole('region', { name: 'Cloud Sync Status' });
+  await expect(syncCard).toBeVisible();
   await syncCard.getByRole('button', { name: 'Sync Now' }).click();
   await expect(syncCard.getByText('Synced', { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(syncCard.getByRole('button', { name: 'Sync Now' })).toBeEnabled({ timeout: 15_000 });
-  await settingsDialog.getByRole('button', { name: 'Close Settings' }).click();
-  await expect(settingsDialog).toBeHidden();
+  await goToTab(page, 'Play');
 }
 
 interface EmptyCellStep {
@@ -370,67 +302,73 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
     const dailySlot = `daily:${todayDate}:easy`;
 
     try {
-      // 1. Bootstrap Household A, enforce D38 nickname guardrails + Fun Nickname Picker, create invite for Household B
+      // 1. Bootstrap Household A on Settings, then link & add child profile on Family
       await pageA.goto(serverOrigin);
       await ensureServiceWorkerReady(pageA);
-      await pageA.getByRole('button', { name: 'Settings' }).click();
-      const settingsA = pageA.getByRole('dialog', { name: /Settings/ });
-      const bootForm = settingsA.getByRole('form', { name: 'Set Up Household' });
+      await goToTab(pageA, 'Settings');
+      const accountA = pageA.getByRole('region', { name: 'Account and Sync' });
+      const bootForm = accountA.getByRole('form', { name: 'Set Up Household' });
       await bootForm.getByLabel('Household name').fill('Oakwood Family');
       await bootForm.getByLabel('Your display name').fill('Alex');
       await bootForm.getByLabel('Email address').fill('alex@example.com');
       await bootForm.getByLabel('Password (min 10 characters)').fill('oakwood-pass-123');
       await bootForm.getByRole('button', { name: 'Set Up Household' }).click();
-      await expect(settingsA.getByText('Oakwood Family')).toBeVisible();
+      await expect(accountA.getByText('Oakwood Family')).toBeVisible();
 
-      await settingsA.getByRole('button', { name: 'Link Local' }).click();
-      await expect(settingsA.getByRole('region', { name: 'Cloud Sync Status' })).toBeVisible();
+      await goToTab(pageA, 'Family');
+      const familyA = pageA.getByRole('region', { name: 'Family' });
+      await familyA.getByRole('button', { name: 'Link Local' }).click();
+      await expect(familyA.getByText('On device (Player 1)')).toBeVisible();
 
-      const childForm = settingsA.getByRole('form', { name: 'Add Child Profile' });
+      const childForm = familyA.getByRole('form', { name: 'Add Child Profile' });
       const childNameInput = childForm.getByLabel(
         'Add child profile (no email or password needed)',
       );
       await childNameInput.fill('https://bad.example.com');
       await childForm.getByRole('button', { name: 'Add Child Profile' }).click();
       await expect(
-        settingsA.getByText(/Nicknames cannot contain website links or URLs/i),
+        familyA.getByText(/Nicknames cannot contain website links or URLs/i),
       ).toBeVisible();
 
       await childNameInput.fill('<script>');
       await childForm.getByRole('button', { name: 'Add Child Profile' }).click();
-      await expect(settingsA.getByText(/Nicknames cannot include < or > brackets/i)).toBeVisible();
+      await expect(familyA.getByText(/Nicknames cannot include < or > brackets/i)).toBeVisible();
 
       await childForm.getByRole('button', { name: 'Fun Nicknames' }).click();
       await childForm.getByRole('button', { name: 'Cozy Fox' }).click();
       await expect(childNameInput).toHaveValue('Cozy Fox');
       await childForm.getByRole('button', { name: 'Add Child Profile' }).click();
-      await expect(settingsA.getByText('Added child profile "Cozy Fox".')).toBeVisible();
+      await expect(familyA.getByText('Added child profile "Cozy Fox".')).toBeVisible();
 
-      const childFriendsCheckbox = settingsA.getByLabel('Show Cozy Fox on Friends leaderboards');
+      const childFriendsCheckbox = familyA.getByLabel('Show Cozy Fox on Friends leaderboards');
       await expect(childFriendsCheckbox).not.toBeChecked();
 
-      const inviteForm = settingsA.getByRole('form', { name: 'Create Invite' });
+      const inviteForm = familyA.getByRole('form', { name: 'Create Invite' });
       await inviteForm.getByLabel('Invite type').selectOption('new_household');
       await inviteForm.getByLabel('Email hint (optional)').fill('blair@example.com');
       await inviteForm.getByRole('button', { name: 'Create Invite' }).click();
-      const inviteUrl = await settingsA.getByLabel('One-time invite link').inputValue();
+      const inviteUrl = await familyA.getByLabel('One-time invite link').inputValue();
       expect(inviteUrl).toContain('/?invite=');
 
-      // Add Cozy Fox to device, then switch active profile back to Player 1 (Alex)
-      await settingsA.getByRole('button', { name: 'Add to Device' }).first().click();
+      // Add Cozy Fox to device, then switch active profile back to Player 1 in Who's Playing
+      await familyA.getByRole('button', { name: 'Add to Device' }).first().click();
       await expect(pageA.getByRole('button', { name: /Active profile: Cozy Fox/ })).toBeVisible();
-      await settingsA.getByRole('button', { name: 'Close Settings' }).click();
 
-      await pageA.getByRole('button', { name: /Active profile: Cozy Fox/ }).click();
-      await pageA.getByRole('menuitemradio', { name: /Player 1/ }).click();
+      const whosPlayingA = familyA.getByRole('region', { name: "Who's Playing" });
+      await whosPlayingA.getByRole('button', { name: /^Player 1/ }).click();
       await expect(pageA.getByRole('button', { name: /Active profile: Player 1/ })).toBeVisible();
+      await goToTab(pageA, 'Play');
 
-      // Household B redeems new_household invite and links its local profile
+      // Household B redeems new_household invite on Settings -> links local profile on Family
       await pageB.goto(inviteUrl);
       await expect(pageB).toHaveURL(`${serverOrigin}/`);
-      const settingsB = pageB.getByRole('dialog', { name: /Settings/ });
-      await expect(settingsB).toBeVisible();
-      const redeemForm = settingsB.getByRole('form', { name: 'Redeem Invite' });
+      await expect(
+        pageB
+          .getByRole('navigation', { name: 'Primary' })
+          .getByRole('button', { name: 'Settings' }),
+      ).toHaveAttribute('aria-current', 'page');
+      const accountB = pageB.getByRole('region', { name: 'Account and Sync' });
+      const redeemForm = accountB.getByRole('form', { name: 'Redeem Invite' });
       await redeemForm.getByLabel('Your display name').fill('Blair');
       await redeemForm.getByLabel('Email address').fill('blair@example.com');
       await redeemForm.getByLabel('Password (min 10 characters)').fill('birchwood-pass-123');
@@ -438,10 +376,12 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
         .getByLabel('New household name (only for new-household invites)')
         .fill('Birchwood Family');
       await redeemForm.getByRole('button', { name: 'Create Account from Invite' }).click();
-      await expect(settingsB.getByText('Birchwood Family')).toBeVisible();
-      await settingsB.getByRole('button', { name: 'Link Local' }).click();
-      await expect(settingsB.getByRole('region', { name: 'Cloud Sync Status' })).toBeVisible();
-      await settingsB.getByRole('button', { name: 'Close Settings' }).click();
+      await expect(accountB.getByText('Birchwood Family')).toBeVisible();
+
+      await goToTab(pageB, 'Family');
+      await pageB.getByRole('button', { name: 'Link Local' }).click();
+      await expect(pageB.getByText('On device (Player 1)')).toBeVisible();
+      await goToTab(pageB, 'Play');
 
       // 2. D35 Server-side tamper rejection: altered 81-char grid returns 422 and creates 0 entries
       const meRes = await householdAContext.request.get(`${serverOrigin}/api/v1/auth/me`);
@@ -483,8 +423,8 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
       const emptyBoardJson = (await emptyBoardRes.json()) as { entries: unknown[] };
       expect(emptyBoardJson.entries).toHaveLength(0);
 
-      // 3. Online Daily Solve on Household A (1 hint) -> Victory rank snippet & 4-theme Victory audit
-      await pageA.getByRole('button', { name: /Daily Easy/ }).click();
+      // 3. Online Daily Solve on Household A (1 hint) -> Victory rank snippet & 4-theme Victory audit -> Full Leaderboards screen
+      await launchDailyEasy(pageA);
       await solveActiveBoardFromIndexedDb(pageA, dailySlot, { useOneHint: true });
       const victoryA = pageA.getByRole('dialog', { name: /Puzzle Solved!/ });
       await expect(victoryA.getByText(/#1 of 1 in Household/)).toBeVisible({ timeout: 15_000 });
@@ -511,50 +451,54 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
       await expect(pageA.locator('body')).toHaveCSS('background-color', 'rgb(248, 250, 252)');
 
       await victoryA.getByRole('button', { name: 'View Leaderboard' }).click();
-      const lbDialogA = pageA.getByRole('dialog', { name: 'Leaderboards' });
-      await expect(lbDialogA).toBeVisible();
-      await expect(lbDialogA.getByText('Alex')).toBeVisible();
-      await expect(lbDialogA.getByText('1 hint')).toBeVisible();
-      await pageA.keyboard.press('Escape');
-      await expect(lbDialogA).toBeHidden();
-      await pageA.getByRole('button', { name: 'Back to Library' }).click();
+      const lbScreenA = pageA.getByRole('region', { name: 'Leaderboards' });
+      const standingsA = lbScreenA.getByRole('region', { name: 'Leaderboard Standings' });
+      await expect(lbScreenA).toBeVisible();
+      await expect(
+        pageA
+          .getByRole('navigation', { name: 'Primary' })
+          .getByRole('button', { name: 'Leaderboards', exact: true }),
+      ).toHaveAttribute('aria-current', 'page');
+      await expect(standingsA.getByText('Alex')).toBeVisible();
+      await expect(standingsA.getByText('1 hint')).toBeVisible();
+      await goToTab(pageA, 'Play');
 
       // Household B solves cleanly (0 hints) -> Friends board shows Clean vs 1 hint, zero PII, No-Hint Only filter
-      await pageB.getByRole('button', { name: /Daily Easy/ }).click();
+      await launchDailyEasy(pageB);
       await solveActiveBoardFromIndexedDb(pageB, dailySlot, { useOneHint: false });
       const victoryB = pageB.getByRole('dialog', { name: /Puzzle Solved!/ });
       await expect(victoryB.getByText(/#1 of 1 in Household/)).toBeVisible({ timeout: 15_000 });
       await victoryB.getByRole('button', { name: 'View Leaderboard' }).click();
 
-      const lbDialogB = pageB.getByRole('dialog', { name: 'Leaderboards' });
-      await expect(lbDialogB).toBeVisible();
-      await lbDialogB.getByRole('tab', { name: 'Friends' }).click();
-      await expect(lbDialogB.getByText('Alex')).toBeVisible({ timeout: 10_000 });
-      await expect(lbDialogB.getByText('Oakwood Family')).toBeVisible();
-      await expect(lbDialogB.getByText('1 hint')).toBeVisible();
-      await expect(lbDialogB.getByText('Blair')).toBeVisible();
-      await expect(lbDialogB.getByText('Clean')).toBeVisible();
-      await expect(lbDialogB).not.toContainText('@example.com');
+      const lbScreenB = pageB.getByRole('region', { name: 'Leaderboards' });
+      const standingsB = lbScreenB.getByRole('region', { name: 'Leaderboard Standings' });
+      await expect(lbScreenB).toBeVisible();
+      await lbScreenB.getByRole('tab', { name: 'Friends' }).click();
+      await expect(standingsB.getByText('Alex')).toBeVisible({ timeout: 10_000 });
+      await expect(standingsB.getByText('Oakwood Family')).toBeVisible();
+      await expect(standingsB.getByText('1 hint')).toBeVisible();
+      await expect(standingsB.getByText('Blair')).toBeVisible();
+      await expect(standingsB.getByText('Clean')).toBeVisible();
+      await expect(lbScreenB).not.toContainText('@example.com');
 
-      const noHintBtnB = lbDialogB.getByRole('button', { name: 'No-Hint Only' });
+      const noHintBtnB = lbScreenB.getByRole('button', { name: 'No-Hint Only' });
       await noHintBtnB.click();
-      await expect(lbDialogB.getByText('Blair')).toBeVisible();
-      await expect(lbDialogB.getByText('Alex')).toBeHidden();
+      await expect(standingsB.getByText('Blair')).toBeVisible();
+      await expect(standingsB.getByText('Alex')).toBeHidden();
       await noHintBtnB.click();
-      await expect(lbDialogB.getByText('Alex')).toBeVisible();
-      await pageB.keyboard.press('Escape');
-      await expect(lbDialogB).toBeHidden();
-      await pageB.getByRole('button', { name: 'Back to Library' }).click();
+      await expect(standingsB.getByText('Alex')).toBeVisible();
+      await goToTab(pageB, 'Play');
 
       // 4. Child offline Daily solve -> reconnect auto-post -> Family Daily & Friends privacy toggle
-      await pageA.getByRole('button', { name: /Active profile: Player 1/ }).click();
-      await pageA.getByRole('menuitemradio', { name: /Cozy Fox/ }).click();
+      await goToTab(pageA, 'Family');
+      await whosPlayingA.getByRole('button', { name: /^Cozy Fox/ }).click();
       await expect(pageA.getByRole('button', { name: /Active profile: Cozy Fox/ })).toBeVisible();
+      await goToTab(pageA, 'Play');
 
       allowOfflineNetworkErrors = true;
       await householdAContext.setOffline(true);
 
-      await pageA.getByRole('button', { name: /Daily Easy/ }).click();
+      await launchDailyEasy(pageA);
       await solveActiveBoardFromIndexedDb(pageA, dailySlot, { useOneHint: false });
       const childVictory = pageA.getByRole('dialog', { name: /Puzzle Solved!/ });
       await expect(
@@ -566,121 +510,96 @@ test.describe('Phase 6 Multi-Household Leaderboards, Privacy & WCAG 2.1 AA E2E',
       allowOfflineNetworkErrors = false;
       await syncViaSettings(pageA);
 
-      const familyCardA = pageA.getByRole('region', { name: "Today's Family Daily" });
-      await expect(familyCardA.getByText('Alex')).toBeVisible({ timeout: 10_000 });
-      await expect(familyCardA.getByText('Cozy Fox')).toBeVisible({ timeout: 10_000 });
-      await expect(familyCardA.getByLabel(/^Easy: Solved in /)).toHaveCount(2);
-
-      // Keyboard focus management on LeaderboardModal (Enter open + Escape focus restoration)
-      const lbTriggerA = familyCardA.getByRole('button', { name: 'Leaderboards' });
-      await lbTriggerA.focus();
-      await pageA.keyboard.press('Enter');
-      await expect(lbDialogA).toBeVisible();
-      await expect(lbDialogA.getByText('Alex')).toBeVisible();
-      await expect(lbDialogA.getByText('Cozy Fox')).toBeVisible();
-      await pageA.keyboard.press('Escape');
-      await expect(lbDialogA).toBeHidden();
-      await expect(lbTriggerA).toBeFocused();
+      await goToTab(pageA, 'Leaderboards');
+      const familyDailyA = lbScreenA.getByRole('region', { name: "Today's Family Daily" });
+      await expect(familyDailyA.getByText('Alex')).toBeVisible({ timeout: 10_000 });
+      await expect(familyDailyA.getByText('Cozy Fox')).toBeVisible({ timeout: 10_000 });
+      await expect(familyDailyA.getByLabel(/^Easy: Solved in /)).toHaveCount(2);
+      await expect(standingsA.getByText('Alex')).toBeVisible();
+      await expect(standingsA.getByText('Cozy Fox')).toBeVisible();
 
       // Household B Friends board MUST hide Cozy Fox while friendsVisible is OFF
-      await pageB
-        .getByRole('region', { name: "Today's Family Daily" })
-        .getByRole('button', { name: 'Leaderboards' })
-        .click();
-      await expect(lbDialogB).toBeVisible();
-      await lbDialogB.getByRole('tab', { name: 'Friends' }).click();
-      await expect(lbDialogB.getByText('Alex')).toBeVisible();
-      await expect(lbDialogB.getByText('Cozy Fox')).toBeHidden();
-      await pageB.keyboard.press('Escape');
-      await expect(lbDialogB).toBeHidden();
+      await goToTab(pageB, 'Leaderboards');
+      await lbScreenB.getByRole('tab', { name: 'Friends' }).click();
+      await expect(standingsB.getByText('Alex')).toBeVisible();
+      await expect(standingsB.getByText('Cozy Fox')).toBeHidden();
+      await goToTab(pageB, 'Play');
 
-      // Household A enables Show Cozy Fox on Friends leaderboards -> Household B sees Cozy Fox cleanly
-      await pageA.getByRole('button', { name: 'Settings' }).click();
-      await expect(settingsA).toBeVisible();
+      // Household A enables Show Cozy Fox on Friends leaderboards on Family -> Household B sees Cozy Fox cleanly
+      await goToTab(pageA, 'Family');
       await childFriendsCheckbox.click();
-      await expect(
-        settingsA.getByText('Cozy Fox is now shown on Friends leaderboards.'),
-      ).toBeVisible({ timeout: 10_000 });
+      await expect(familyA.getByText('Cozy Fox is now shown on Friends leaderboards.')).toBeVisible(
+        { timeout: 10_000 },
+      );
       await expect(childFriendsCheckbox).toBeChecked();
-      await settingsA.getByRole('button', { name: 'Close Settings' }).click();
+      await goToTab(pageA, 'Play');
 
-      await pageB
-        .getByRole('region', { name: "Today's Family Daily" })
-        .getByRole('button', { name: 'Leaderboards' })
-        .click();
-      await expect(lbDialogB).toBeVisible();
-      await lbDialogB.getByRole('tab', { name: 'Friends' }).click();
-      await expect(lbDialogB.getByText('Cozy Fox')).toBeVisible({ timeout: 10_000 });
-      await expect(lbDialogB).not.toContainText('@example.com');
-      await pageB.keyboard.press('Escape');
+      await goToTab(pageB, 'Leaderboards');
+      await lbScreenB.getByRole('tab', { name: 'Friends' }).click();
+      await expect(standingsB.getByText('Cozy Fox')).toBeVisible({ timeout: 10_000 });
+      await expect(lbScreenB).not.toContainText('@example.com');
+      await goToTab(pageB, 'Play');
 
       // 5. Per-puzzle leaderboard verification from Standard Easy solve
-      await pageA.getByRole('button', { name: 'Easy', exact: true }).click();
+      await launchStandardSudoku(pageA, 'Easy');
       await solveActiveBoardFromIndexedDb(pageA, 'easy', { useOneHint: false });
       const stdVictory = pageA.getByRole('dialog', { name: /Puzzle Solved!/ });
       await expect(stdVictory.getByText(/#1 of 1 in Household/)).toBeVisible({ timeout: 15_000 });
       await stdVictory.getByRole('button', { name: 'View Leaderboard' }).click();
-      await expect(lbDialogA).toBeVisible();
-      await expect(lbDialogA.getByText('This Puzzle')).toBeVisible();
-      await expect(lbDialogA.getByText('Cozy Fox')).toBeVisible();
-      await pageA.keyboard.press('Escape');
-      await expect(lbDialogA).toBeHidden();
-      await pageA.getByRole('button', { name: 'Back to Library' }).click();
+      await expect(lbScreenA).toBeVisible();
+      await expect(standingsA.getByText('This Puzzle')).toBeVisible();
+      await expect(standingsA.getByText('Cozy Fox')).toBeVisible();
+      await standingsA.getByRole('button', { name: 'Switch to Daily Boards' }).click();
 
-      // 6. WCAG 2.1 AA 4-theme/mode audit across Settings Nickname Picker, Family Daily, & LeaderboardModal tabs
+      // 6. WCAG 2.1 AA 4-theme/mode audit across Settings, Family Nickname Picker & friendsVisible, and full-page Leaderboards tabs
       for (const variant of THEME_MODES) {
-        await pageA.getByRole('button', { name: 'Settings' }).click();
-        await expect(settingsA).toBeVisible();
-        await settingsA.getByRole('button', { name: variant.themeLabel }).click();
-        await settingsA.getByRole('button', { name: variant.modeLabel }).click();
+        await goToTab(pageA, 'Settings');
+        const lookA = pageA.getByRole('region', { name: 'Look and Sound' });
+        await lookA.getByRole('button', { name: variant.themeLabel }).click();
+        await lookA.getByRole('button', { name: variant.modeLabel }).click();
         await expect(pageA.locator('html')).toHaveAttribute('data-theme', variant.themeId);
         await expect(pageA.locator('html')).toHaveAttribute('data-mode', variant.modeId);
         await expect(pageA.locator('body')).toHaveCSS('background-color', variant.bodyBgRgb);
 
-        const funNickBtn = settingsA
+        await goToTab(pageA, 'Family');
+        const funNickBtn = familyA
           .getByRole('form', { name: 'Add Child Profile' })
           .getByRole('button', { name: /^Fun Nicknames$/ });
-        if ((await funNickBtn.count()) > 0) {
+        if (
+          (await funNickBtn.count()) > 0 &&
+          (await funNickBtn.getAttribute('aria-expanded')) !== 'true'
+        ) {
           await funNickBtn.click();
         }
         await expectNoSevereAxeViolations(
           pageA,
-          `Settings Nickname Picker & friendsVisible (${variant.themeId}/${variant.modeId})`,
+          `Family Nickname Picker & friendsVisible (${variant.themeId}/${variant.modeId})`,
         );
-        await pageA.keyboard.press('Escape');
-        await expect(settingsA).toBeHidden();
 
+        await goToTab(pageA, 'Leaderboards');
+        await lbScreenA.getByRole('tab', { name: 'Household' }).click();
+        await expect(familyDailyA.getByText('Alex')).toBeVisible();
         await expectNoSevereAxeViolations(
           pageA,
-          `Library Today's Family Daily (${variant.themeId}/${variant.modeId})`,
+          `Leaderboards Household (${variant.themeId}/${variant.modeId})`,
         );
 
-        await familyCardA.getByRole('button', { name: 'Leaderboards' }).click();
-        await expect(lbDialogA).toBeVisible();
-        await lbDialogA.getByRole('tab', { name: 'Household' }).click();
+        await lbScreenA.getByRole('tab', { name: 'Friends' }).click();
+        await expect(lbScreenA.getByText('Blair')).toBeVisible();
         await expectNoSevereAxeViolations(
           pageA,
-          `LeaderboardModal Household (${variant.themeId}/${variant.modeId})`,
+          `Leaderboards Friends (${variant.themeId}/${variant.modeId})`,
         );
 
-        await lbDialogA.getByRole('tab', { name: 'Friends' }).click();
-        await expect(lbDialogA.getByText('Blair')).toBeVisible();
-        await expectNoSevereAxeViolations(
-          pageA,
-          `LeaderboardModal Friends (${variant.themeId}/${variant.modeId})`,
-        );
-
-        const filterBtn = lbDialogA.getByRole('button', { name: 'No-Hint Only' });
+        const filterBtn = lbScreenA.getByRole('button', { name: 'No-Hint Only' });
         await filterBtn.click();
         await expect(filterBtn).toHaveAttribute('aria-pressed', 'true');
         await expectNoSevereAxeViolations(
           pageA,
-          `LeaderboardModal Friends No-Hint Only (${variant.themeId}/${variant.modeId})`,
+          `Leaderboards Friends No-Hint Only (${variant.themeId}/${variant.modeId})`,
         );
         await filterBtn.click();
         await expect(filterBtn).toHaveAttribute('aria-pressed', 'false');
-        await pageA.keyboard.press('Escape');
-        await expect(lbDialogA).toBeHidden();
       }
 
       expect(pageErrors).toEqual([]);

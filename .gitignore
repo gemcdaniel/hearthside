@@ -26,3 +26,6 @@ data/
 *.db
 *.db-wal
 *.db-shm
+
+# Local high-res raw source artwork (optimized .webp assets live in assets/)
+assets/staging/

@@ -1,4 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CHARACTER_AVATAR_IDS } from '@hearthside/game-core';
 import { expect, test } from '@playwright/test';
+import {
+  ensureServiceWorkerReady,
+  expectAllVisibleImagesLoaded,
+  goToTab,
+  launchStandardSudoku,
+} from './helpers/shell';
+
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(CURRENT_DIR, '../../..');
+const DIST_SW_PATH = path.resolve(REPO_ROOT, 'apps/web/dist/sw.js');
 
 test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
   test('makes zero external network requests and dynamically syncs meta[name="theme-color"]', async ({
@@ -20,49 +34,46 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     const metaThemeColor = page.locator('meta[name="theme-color"]');
     await expect(metaThemeColor).toHaveAttribute('content', '#f8fafc');
 
-    // Switch through all 4 theme x mode pairs and confirm dynamic meta[name="theme-color"]
-    await page.getByRole('button', { name: 'Settings' }).click();
-    const dialog = page.getByRole('dialog', { name: /Settings/ });
+    // Switch through all 4 theme x mode pairs in Settings and confirm dynamic meta[name="theme-color"]
+    await goToTab(page, 'Settings');
+    const lookAndSound = page.getByRole('region', { name: 'Look and Sound' });
 
-    await dialog.getByRole('button', { name: 'Dark' }).click();
+    await lookAndSound.getByRole('button', { name: 'Dark' }).click();
     await expect(metaThemeColor).toHaveAttribute('content', '#0b1120');
 
-    await dialog.getByRole('button', { name: 'Warm Hearthside' }).click();
+    await lookAndSound.getByRole('button', { name: 'Warm Hearthside' }).click();
     await expect(metaThemeColor).toHaveAttribute('content', '#1c1917');
 
-    await dialog.getByRole('button', { name: 'Light' }).click();
+    await lookAndSound.getByRole('button', { name: 'Light' }).click();
     await expect(metaThemeColor).toHaveAttribute('content', '#faf7f2');
 
-    await dialog.getByRole('button', { name: 'Close Settings' }).click();
+    await goToTab(page, 'Play');
 
     // Launch Sudoku & run WASM hint to confirm all fonts, assets, and WASM come from localhost only
-    await page.getByRole('button', { name: 'Easy', exact: true }).click();
+    await launchStandardSudoku(page, 'Easy');
     await page.getByRole('button', { name: 'Hint' }).click();
     await expect(page.getByTestId('sudoku-hint-card')).toBeVisible({ timeout: 15_000 });
 
     expect(externalUrls).toEqual([]);
   });
 
-  test('cold-starts cleanly offline after Service Worker activation with zero console or request errors', async ({
+  test('precaches .webp art + PWA icons in sw.js and cold-starts offline across all 4 tabs', async ({
     page,
   }) => {
+    const swSource = fs.readFileSync(DIST_SW_PATH, 'utf8');
+    expect(swSource).toContain('icons/icon-192.png');
+    expect(swSource).toContain('icons/icon-512.png');
+    expect(swSource).toContain('icons/icon-maskable-512.png');
+    expect(swSource).toMatch(/daily-banner-[^"]+\.webp/);
+    expect(swSource).toMatch(/sudoku-cover-[^"]+\.webp/);
+    expect(swSource).toMatch(/hearthside-mark-[^"]+\.webp/);
+    for (const avatarId of CHARACTER_AVATAR_IDS) {
+      expect(swSource).toMatch(new RegExp(`${avatarId}-[^"]+\\.webp`));
+    }
+
     await page.goto('/');
     await expect(page.getByText('Welcome, Player 1')).toBeVisible();
-
-    await page.evaluate(async () => {
-      if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
-    const controlled = await page.evaluate(() => Boolean(navigator.serviceWorker?.controller));
-    if (!controlled) {
-      await page.reload();
-      await page.evaluate(async () => {
-        if ('serviceWorker' in navigator) {
-          await navigator.serviceWorker.ready;
-        }
-      });
-    }
+    await ensureServiceWorkerReady(page);
 
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
@@ -80,19 +91,32 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
       failedRequests.push(`${req.method()} ${req.url()} (${req.failure()?.errorText ?? 'failed'})`);
     });
 
-    // Cut network completely and cold-reload
+    // Cut network completely and cold-reload across all 4 tabs
     await page.context().setOffline(true);
     await page.reload();
     await expect(page.getByText('Welcome, Player 1')).toBeVisible({ timeout: 15_000 });
+    await expectAllVisibleImagesLoaded(page, 'Offline Play artwork');
 
-    // Exercise lazy Settings chunk offline
-    await page.getByRole('button', { name: 'Settings' }).click();
-    const settingsDialog = page.getByRole('dialog', { name: /Settings/ });
-    await expect(settingsDialog).toBeVisible();
-    await page.keyboard.press('Escape');
+    await goToTab(page, 'Leaderboards');
+    await expect(
+      page.getByText(/Sign in to a household account in Settings to view Household/),
+    ).toBeVisible();
 
-    // Launch Sudoku + execute WASM Hint offline
-    await page.getByRole('button', { name: 'Easy', exact: true }).click();
+    await goToTab(page, 'Family');
+    await page.getByRole('button', { name: '+ Add Local Profile' }).click();
+    await expect(
+      page.getByRole('form', { name: 'Add Local Profile' }).locator('img.hs-avatar-img'),
+    ).toHaveCount(CHARACTER_AVATAR_IDS.length);
+    await expectAllVisibleImagesLoaded(page, 'Offline Family avatars');
+
+    await goToTab(page, 'Settings');
+    const dataCard = page.getByRole('region', { name: 'Data and Diagnostics' });
+    await dataCard.getByText('Data & Diagnostics').click();
+    await dataCard.getByText('Developer Diagnostics').click();
+    await expect(dataCard.getByText('Hearthside v1.0.0')).toBeVisible();
+
+    await goToTab(page, 'Play');
+    await launchStandardSudoku(page, 'Easy');
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(grid).toBeVisible();
 
@@ -115,7 +139,7 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
         await page.emulateMedia({ reducedMotion: motion });
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto('/');
-        await page.getByRole('button', { name: 'Easy', exact: true }).click();
+        await launchStandardSudoku(page, 'Easy');
 
         const frame = page.locator('.hs-sudoku-frame');
         await expect(frame).toBeVisible();

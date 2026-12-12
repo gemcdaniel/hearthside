@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { launchStandardSudoku } from './helpers/shell';
 
 test.describe('Sudoku Gameplay, D8/D12/D20 Notes, D21 Mistakes & Pause Curtain', () => {
   test('enforces D8 peer hiding + undo restoration, D12/D20 auto-show, D21 split toggles, and pause curtain', async ({
@@ -7,7 +8,7 @@ test.describe('Sudoku Gameplay, D8/D12/D20 Notes, D21 Mistakes & Pause Curtain',
     await page.goto('/');
     await expect(page.getByText('Welcome, Player 1')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Easy', exact: true }).click();
+    await launchStandardSudoku(page, 'Easy');
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(grid).toBeVisible();
 

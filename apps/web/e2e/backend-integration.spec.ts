@@ -4,8 +4,14 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+  ensureServiceWorkerReady,
+  expectNoSevereAxeViolations,
+  goToTab,
+  launchDailyEasy,
+  launchStandardSudoku,
+} from './helpers/shell';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(CURRENT_DIR, '../../..');
@@ -42,22 +48,6 @@ async function waitForHealth(baseUrl: string, timeoutMs = 15_000): Promise<void>
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`Timed out waiting for Go server healthz at ${baseUrl}`);
-}
-
-async function expectNoSevereAxeViolations(page: Page, label: string): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const severe = results.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious',
-  );
-  const summary = severe
-    .map(
-      (v) =>
-        `[${v.impact ?? 'unknown'}] ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
-    )
-    .join('\n');
-  expect(severe, `${label} axe violations:\n${summary}`).toEqual([]);
 }
 
 test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
@@ -133,7 +123,7 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
     await page.goto(serverOrigin);
     await expect(page.getByText('Welcome, Player 1')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Easy', exact: true }).click();
+    await launchStandardSudoku(page, 'Easy');
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(grid).toBeVisible();
 
@@ -145,124 +135,123 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
     await expect(grid.getByRole('gridcell', { name: new RegExp(coordMatch) })).toContainText('5');
 
     await page.getByRole('button', { name: 'Back to Library' }).click();
-    await expect(page.getByRole('button', { name: /Easy Resume/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Continue Playing' })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Games' }).getByRole('button', { name: /Easy Resume/ }),
+    ).toBeVisible();
 
-    // 2. Open Settings -> Account & Household -> audit signed-out UI (Light & Dark), then bootstrap.
-    await page.getByRole('button', { name: 'Settings' }).click();
-    const settingsDialog = page.getByRole('dialog', { name: /Settings/ });
-    await expect(settingsDialog).toBeVisible();
-    await expect(settingsDialog.getByRole('heading', { name: 'Set Up Household' })).toBeVisible();
+    // 2. Navigate to Settings -> Account & Sync -> audit signed-out UI (Light & Dark), then bootstrap.
+    await goToTab(page, 'Settings');
+    const lookCard = page.getByRole('region', { name: 'Look and Sound' });
+    const accountCard = page.getByRole('region', { name: 'Account and Sync' });
+    await expect(accountCard.getByRole('heading', { name: 'Set Up Household' })).toBeVisible();
 
-    await expectNoSevereAxeViolations(page, 'Signed-out Account UI (Light)');
-    await settingsDialog.getByRole('button', { name: 'Dark' }).click();
+    await expectNoSevereAxeViolations(page, 'Signed-out Settings Account UI (Light)');
+    await lookCard.getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 17, 32)');
-    await expectNoSevereAxeViolations(page, 'Signed-out Account UI (Dark)');
-    await settingsDialog.getByRole('button', { name: 'Light' }).click();
+    await expectNoSevereAxeViolations(page, 'Signed-out Settings Account UI (Dark)');
+    await lookCard.getByRole('button', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(248, 250, 252)');
 
-    const bootstrapForm = settingsDialog.getByRole('form', { name: 'Set Up Household' });
+    const bootstrapForm = accountCard.getByRole('form', { name: 'Set Up Household' });
     await bootstrapForm.getByLabel('Household name').fill('The Oakwood Family');
     await bootstrapForm.getByLabel('Your display name').fill('Alex');
     await bootstrapForm.getByLabel('Email address').fill('alex@example.com');
     await bootstrapForm.getByLabel('Password (min 10 characters)').fill('oakwood-pass-123');
     await bootstrapForm.getByRole('button', { name: 'Set Up Household' }).click();
 
-    await expect(settingsDialog.getByText('The Oakwood Family')).toBeVisible();
-    await expect(settingsDialog.getByText(/Signed in as Alex/)).toBeVisible();
+    await expect(accountCard.getByText('The Oakwood Family')).toBeVisible();
+    await expect(accountCard.getByText(/Signed in as Alex/)).toBeVisible();
 
-    // 3. D29: Close Settings and confirm existing local profile save was NOT wiped after bootstrap.
-    await settingsDialog.getByRole('button', { name: 'Close Settings' }).click();
-    await page.getByRole('button', { name: /Easy Resume/ }).click();
+    // 3. D29: Return to Play and confirm existing local profile save was NOT wiped after bootstrap.
+    await goToTab(page, 'Play');
+    await launchStandardSudoku(page, 'Easy');
     const resumedGrid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(resumedGrid.getByRole('gridcell', { name: new RegExp(coordMatch) })).toContainText(
       '5',
     );
     await page.getByRole('button', { name: 'Back to Library' }).click();
 
-    // 4. Link local Player 1 -> Alex, add Child Profile ("Sammy"), Add to Device (kid-friendly defaults ON).
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await expect(settingsDialog).toBeVisible();
+    // 4. On Family: Link local Player 1 -> Alex, add Child Profile ("Sammy"), Add to Device.
+    await goToTab(page, 'Family');
+    const familyScreen = page.getByRole('region', { name: 'Family' });
+    await familyScreen.getByRole('button', { name: 'Link Local' }).click();
+    await expect(familyScreen.getByText('On device (Player 1)')).toBeVisible();
 
-    await settingsDialog.getByRole('button', { name: 'Link Local' }).click();
-    await expect(settingsDialog.getByText('On device (Player 1)')).toBeVisible();
-
-    const addChildForm = settingsDialog.getByRole('form', { name: 'Add Child Profile' });
+    const addChildForm = familyScreen.getByRole('form', { name: 'Add Child Profile' });
     await addChildForm.getByLabel('Add child profile (no email or password needed)').fill('Sammy');
     await addChildForm.getByRole('button', { name: 'Child avatar fox' }).click();
     await addChildForm.getByRole('button', { name: 'Child accent amber' }).click();
     await addChildForm.getByRole('button', { name: 'Add Child Profile' }).click();
 
-    await expect(settingsDialog.getByText('Added child profile "Sammy".')).toBeVisible();
-    await settingsDialog.getByRole('button', { name: 'Add to Device' }).first().click();
+    await expect(familyScreen.getByText('Added child profile "Sammy".')).toBeVisible();
+    await familyScreen.getByRole('button', { name: 'Add to Device' }).first().click();
 
     await expect(page.getByRole('button', { name: /Active profile: Sammy/ })).toBeVisible();
-    await expect(settingsDialog.getByLabel('Flag wrong values live (kid-friendly)')).toBeChecked();
 
-    // Audit signed-in Account & Household UI in Light and Dark modes.
-    await expectNoSevereAxeViolations(page, 'Signed-in Account UI (Light)');
-    await settingsDialog.getByRole('button', { name: 'Dark' }).click();
+    // Verify kid-friendly default in Settings and audit signed-in Settings & Family in Light/Dark modes.
+    await goToTab(page, 'Settings');
+    await expect(page.getByLabel('Flag wrong values live (kid-friendly)')).toBeChecked();
+    await expectNoSevereAxeViolations(page, 'Signed-in Settings Account UI (Light)');
+    await lookCard.getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 17, 32)');
-    await expectNoSevereAxeViolations(page, 'Signed-in Account UI (Dark)');
-    await settingsDialog.getByRole('button', { name: 'Light' }).click();
+    await expectNoSevereAxeViolations(page, 'Signed-in Settings Account UI (Dark)');
+
+    await goToTab(page, 'Family');
+    await expectNoSevereAxeViolations(page, 'Signed-in Family UI (Dark)');
+
+    await goToTab(page, 'Settings');
+    await lookCard.getByRole('button', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(248, 250, 252)');
 
-    // 5. Create join_household invite link, capture URL, sign out, verify local profiles remain intact.
-    const inviteForm = settingsDialog.getByRole('form', { name: 'Create Invite' });
+    // 5. On Family, create join_household invite link, capture URL, sign out in Settings, verify local profiles intact.
+    await goToTab(page, 'Family');
+    const inviteForm = familyScreen.getByRole('form', { name: 'Create Invite' });
     await inviteForm.getByLabel('Invite type').selectOption('join_household');
     await inviteForm.getByLabel('Email hint (optional)').fill('jordan@example.com');
     await inviteForm.getByRole('button', { name: 'Create Invite' }).click();
 
-    const inviteUrlInput = settingsDialog.getByLabel('One-time invite link');
+    const inviteUrlInput = familyScreen.getByLabel('One-time invite link');
     await expect(inviteUrlInput).toBeVisible();
     const inviteUrl = await inviteUrlInput.inputValue();
     expect(inviteUrl).toContain('/?invite=');
 
-    await settingsDialog.getByRole('button', { name: 'Sign Out' }).click();
-    await expect(settingsDialog.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
-    await settingsDialog.getByRole('button', { name: 'Close Settings' }).click();
+    await goToTab(page, 'Settings');
+    await accountCard.getByRole('button', { name: 'Sign Out' }).click();
+    await expect(accountCard.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
 
+    await goToTab(page, 'Play');
     await expect(page.getByText('Welcome, Sammy')).toBeVisible();
 
-    // 6. Follow captured invite URL -> URL bar stripped -> Redeem Invite opens prefilled -> register Jordan.
+    // 6. Follow captured invite URL -> URL bar stripped -> Settings Account & Sync opens prefilled -> register Jordan.
     await page.goto(inviteUrl);
     await expect(page).toHaveURL(`${serverOrigin}/`);
-    await expect(settingsDialog).toBeVisible();
-    await expect(settingsDialog.getByLabel('Invite code')).not.toHaveValue('');
+    await expect(
+      page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Settings' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(accountCard.getByLabel('Invite code')).not.toHaveValue('');
 
-    const redeemForm = settingsDialog.getByRole('form', { name: 'Redeem Invite' });
+    const redeemForm = accountCard.getByRole('form', { name: 'Redeem Invite' });
     await redeemForm.getByLabel('Your display name').fill('Jordan');
     await redeemForm.getByLabel('Email address').fill('jordan@example.com');
     await redeemForm.getByLabel('Password (min 10 characters)').fill('jordan-pass-123');
     await redeemForm.getByRole('button', { name: 'Create Account from Invite' }).click();
 
-    await expect(settingsDialog.getByText('The Oakwood Family')).toBeVisible();
-    await expect(settingsDialog.getByText(/Signed in as Jordan/)).toBeVisible();
+    await expect(accountCard.getByText('The Oakwood Family')).toBeVisible();
+    await expect(accountCard.getByText(/Signed in as Jordan/)).toBeVisible();
 
-    await settingsDialog.getByRole('button', { name: 'Sync Now' }).click();
-    await expect(settingsDialog.getByText(/Server sync: [1-9]\d* cached bank/)).toBeVisible({
+    await accountCard.getByRole('button', { name: 'Sync Now' }).first().click();
+    await expect(accountCard.getByText(/Server sync: [1-9]\d* cached bank/)).toBeVisible({
       timeout: 20_000,
     });
-    await settingsDialog.getByRole('button', { name: 'Close Settings' }).click();
 
-    // 7. Ensure Service Worker controls the page, go offline, reload, open cached Daily & run WASM hint.
-    await page.evaluate(async () => {
-      if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
-    const hasController = await page.evaluate(() => Boolean(navigator.serviceWorker?.controller));
-    if (!hasController) {
-      await page.reload();
-      await page.evaluate(async () => {
-        if ('serviceWorker' in navigator) {
-          await navigator.serviceWorker.ready;
-        }
-      });
-    }
+    // 7. Return to Play, ensure Service Worker controls the page, go offline, reload, open cached Daily & run WASM hint.
+    await goToTab(page, 'Play');
+    await ensureServiceWorkerReady(page);
 
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
@@ -281,7 +270,7 @@ test.describe('Phase 4 Full-Stack Go Server + Single-Container PWA E2E', () => {
     await page.reload();
     await expect(page.getByText('Welcome, Sammy')).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole('button', { name: /Daily Easy/ }).click();
+    await launchDailyEasy(page);
     const offlineDailyGrid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(offlineDailyGrid).toBeVisible({ timeout: 15_000 });
 

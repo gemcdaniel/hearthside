@@ -5,6 +5,7 @@ import type {
   SaveSlotSummary,
 } from '@hearthside/game-core';
 import { useState } from 'react';
+import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export type SavedSlotsByGame = Readonly<Record<string, Readonly<Record<string, SaveSlotSummary>>>>;
@@ -148,40 +149,12 @@ export function PlayView({
             data-art-slot="daily-banner"
             aria-hidden="true"
           >
-            <div className="hs-art-placeholder">
-              <svg viewBox="0 0 64 48" className="hs-daily-motif" focusable="false">
-                <rect
-                  x="6"
-                  y="10"
-                  width="52"
-                  height="32"
-                  rx="7"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                />
-                <line x1="6" y1="20" x2="58" y2="20" stroke="currentColor" strokeWidth="1.8" />
-                <line
-                  x1="20"
-                  y1="6"
-                  x2="20"
-                  y2="14"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="44"
-                  y1="6"
-                  x2="44"
-                  y2="14"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-                <circle cx="32" cy="31" r="5" fill="currentColor" />
-              </svg>
-            </div>
+            <img
+              src={DAILY_BANNER_URL}
+              alt=""
+              className="hs-art-img hs-art-img-daily"
+              decoding="async"
+            />
           </div>
 
           <div className="hs-daily-hero-body">
@@ -288,6 +261,7 @@ export function PlayView({
         <div className="hs-games-grid">
           {games.map((game) => {
             const gameSaves = savedSlotsByGame[game.id] ?? {};
+            const coverArtUrl = GAME_COVER_ART_URLS[game.id];
             return (
               <article key={game.id} className="hs-boutique-game-card">
                 <div
@@ -295,7 +269,16 @@ export function PlayView({
                   data-art-slot={`${game.id}-cover`}
                   aria-hidden="true"
                 >
-                  {renderSudokuCoverMotif()}
+                  {coverArtUrl ? (
+                    <img
+                      src={coverArtUrl}
+                      alt=""
+                      className="hs-art-img hs-art-img-cover"
+                      decoding="async"
+                    />
+                  ) : (
+                    renderSudokuCoverMotif()
+                  )}
                 </div>
 
                 <div className="hs-boutique-game-body">

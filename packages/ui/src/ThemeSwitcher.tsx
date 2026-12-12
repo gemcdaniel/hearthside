@@ -23,7 +23,6 @@ export function ThemeSwitcher({ theme, mode, onThemeChange, onModeChange }: Them
               key={option.id}
               type="button"
               className="hs-theme-preview-card"
-              aria-label={option.label}
               aria-pressed={isSelected}
               onClick={() => onThemeChange(option.id)}
             >

@@ -1,5 +1,6 @@
 import type { Profile } from '@hearthside/game-core';
 import { getAppTitle } from '../appInfo';
+import { HEARTHSIDE_MARK_URL } from '../assets/art';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export type ShellDestination = 'play' | 'leaderboards' | 'family' | 'settings';
@@ -121,26 +122,23 @@ function renderNavIcon(id: ShellDestination) {
   }
 }
 
-export function HearthsideEmblemSvg() {
+export function HearthsideEmblem() {
   return (
-    <svg viewBox="0 0 28 28" className="hs-emblem-svg" aria-hidden="true" focusable="false">
-      <rect
-        x="2"
-        y="2"
-        width="24"
-        height="24"
-        rx="6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.1"
+    <span className="hs-emblem-frame" aria-hidden="true">
+      <img
+        src={HEARTHSIDE_MARK_URL}
+        alt=""
+        className="hs-emblem-img"
+        width={28}
+        height={28}
+        decoding="async"
       />
-      <path
-        d="M14 7.5c2.2 2.4 3.5 4.4 3.5 6.6a3.5 3.5 0 1 1-7 0c0-1.4.6-2.8 1.7-4.2.5.9 1.1 1.4 1.8 1.8 0-1.6-.2-2.9 0-4.2Z"
-        fill="currentColor"
-      />
-    </svg>
+    </span>
   );
 }
+
+/** @deprecated Prefer HearthsideEmblem. Kept for drop-in caller compatibility. */
+export const HearthsideEmblemSvg = HearthsideEmblem;
 
 export function ShellNav({
   activeDestination,
@@ -159,7 +157,7 @@ export function ShellNav({
           className="hs-nav-brand-btn"
           onClick={() => onSelectDestination('play')}
         >
-          <HearthsideEmblemSvg />
+          <HearthsideEmblem />
           <span className="hs-nav-brand-name">{appTitle}</span>
         </button>
       </div>
@@ -192,7 +190,6 @@ export function ShellNav({
           type="button"
           className="hs-nav-profile-btn"
           onClick={() => onSelectDestination('family')}
-          aria-label={`Switch player (${activeProfile.name})`}
         >
           <ProfileAvatar
             avatarId={activeProfile.avatarId}

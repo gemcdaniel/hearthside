@@ -4,8 +4,13 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  ensureServiceWorkerReady,
+  expectNoSevereAxeViolations,
+  goToTab,
+  launchStandardSudoku,
+} from './helpers/shell';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(CURRENT_DIR, '../../..');
@@ -44,52 +49,17 @@ async function waitForHealth(baseUrl: string, timeoutMs = 15_000): Promise<void>
   throw new Error(`Timed out waiting for Go server healthz at ${baseUrl}`);
 }
 
-async function expectNoSevereAxeViolations(page: Page, label: string): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const severe = results.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious',
-  );
-  const summary = severe
-    .map(
-      (v) =>
-        `[${v.impact ?? 'unknown'}] ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
-    )
-    .join('\n');
-  expect(severe, `${label} axe violations:\n${summary}`).toEqual([]);
-}
-
-async function ensureServiceWorkerReady(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    if ('serviceWorker' in navigator) {
-      await navigator.serviceWorker.ready;
-    }
-  });
-  const hasController = await page.evaluate(() => Boolean(navigator.serviceWorker?.controller));
-  if (!hasController) {
-    await page.reload();
-    await page.evaluate(async () => {
-      if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
-  }
-}
-
 async function syncViaSettings(
   page: Page,
   expectedBadge: 'Synced' | 'Sync conflict' = 'Synced',
 ): Promise<void> {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const settingsDialog = page.getByRole('dialog', { name: /Settings/ });
-  await expect(settingsDialog).toBeVisible();
-  const syncCard = settingsDialog.getByRole('region', { name: 'Cloud Sync Status' });
+  await goToTab(page, 'Settings');
+  const syncCard = page.getByRole('region', { name: 'Cloud Sync Status' });
+  await expect(syncCard).toBeVisible();
   await syncCard.getByRole('button', { name: 'Sync Now' }).click();
   await expect(syncCard.getByText(expectedBadge, { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(syncCard.getByRole('button', { name: 'Sync Now' })).toBeEnabled({ timeout: 15_000 });
-  await settingsDialog.getByRole('button', { name: 'Close Settings' }).click();
-  await expect(settingsDialog).toBeHidden();
+  await goToTab(page, 'Play');
 }
 
 interface EmptyCellStep {
@@ -287,25 +257,27 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
     }
 
     try {
-      // 1. Setup Laptop & Tablet + ensure SW caches offline assets cleanly
+      // 1. Setup Laptop & Tablet + link profiles on Family
       await laptopPage.goto(serverOrigin);
       await ensureServiceWorkerReady(laptopPage);
-      await laptopPage.getByRole('button', { name: 'Settings' }).click();
-      const laptopSettings = laptopPage.getByRole('dialog', { name: /Settings/ });
-      const bootForm = laptopSettings.getByRole('form', { name: 'Set Up Household' });
+      await goToTab(laptopPage, 'Settings');
+      const laptopAccount = laptopPage.getByRole('region', { name: 'Account and Sync' });
+      const bootForm = laptopAccount.getByRole('form', { name: 'Set Up Household' });
       await bootForm.getByLabel('Household name').fill('Oakwood Sync Home');
       await bootForm.getByLabel('Your display name').fill('Alex');
       await bootForm.getByLabel('Email address').fill('alex@example.com');
       await bootForm.getByLabel('Password (min 10 characters)').fill('oakwood-pass-123');
       await bootForm.getByRole('button', { name: 'Set Up Household' }).click();
-      await expect(laptopSettings.getByText('Oakwood Sync Home')).toBeVisible();
+      await expect(laptopAccount.getByText('Oakwood Sync Home')).toBeVisible();
 
-      await laptopSettings.getByRole('button', { name: 'Link Local' }).click();
-      await expect(laptopSettings.getByRole('region', { name: 'Cloud Sync Status' })).toBeVisible();
-      await laptopSettings.getByRole('button', { name: 'Close Settings' }).click();
+      await goToTab(laptopPage, 'Family');
+      await laptopPage.getByRole('button', { name: 'Link Local' }).click();
+      await goToTab(laptopPage, 'Settings');
+      await expect(laptopPage.getByRole('region', { name: 'Cloud Sync Status' })).toBeVisible();
+      await goToTab(laptopPage, 'Play');
 
       // Laptop starts Easy puzzle, places one solved digit + one manual note, exits and syncs
-      await laptopPage.getByRole('button', { name: 'Easy', exact: true }).click();
+      await launchStandardSudoku(laptopPage, 'Easy');
       await expect(laptopPage.getByRole('grid', { name: '9 by 9 Sudoku board' })).toBeVisible();
       const easySteps = await readRemainingCellsForSlot(laptopPage, 'easy');
       const placedStep = easySteps[0]!;
@@ -335,25 +307,28 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await laptopPage.getByRole('button', { name: 'Back to Library' }).click();
       await syncViaSettings(laptopPage, 'Synced');
 
-      // Tablet signs in and adds Alex -> sees Easy Resume -> opens & finishes puzzle
+      // Tablet signs in on Settings and adds Alex on Family -> sees Easy Resume on Play -> finishes puzzle
       await tabletPage.goto(serverOrigin);
       await ensureServiceWorkerReady(tabletPage);
-      await tabletPage.getByRole('button', { name: 'Settings' }).click();
-      const tabletSettings = tabletPage.getByRole('dialog', { name: /Settings/ });
-      const loginForm = tabletSettings.getByRole('form', { name: 'Sign In' });
+      await goToTab(tabletPage, 'Settings');
+      const tabletAccount = tabletPage.getByRole('region', { name: 'Account and Sync' });
+      const loginForm = tabletAccount.getByRole('form', { name: 'Sign In' });
       await loginForm.getByLabel('Email address').fill('alex@example.com');
       await loginForm.getByLabel('Password').fill('oakwood-pass-123');
       await loginForm.getByRole('button', { name: 'Sign In' }).click();
-      await expect(tabletSettings.getByText('Oakwood Sync Home')).toBeVisible();
+      await expect(tabletAccount.getByText('Oakwood Sync Home')).toBeVisible();
 
-      await tabletSettings.getByRole('button', { name: 'Add to Device' }).first().click();
-      await expect(tabletSettings.getByRole('region', { name: 'Cloud Sync Status' })).toBeVisible();
-      await tabletSettings.getByRole('button', { name: 'Close Settings' }).click();
+      await goToTab(tabletPage, 'Family');
+      await tabletPage.getByRole('button', { name: 'Add to Device' }).first().click();
+      await goToTab(tabletPage, 'Settings');
+      await expect(tabletPage.getByRole('region', { name: 'Cloud Sync Status' })).toBeVisible();
+      await goToTab(tabletPage, 'Play');
 
-      await expect(tabletPage.getByRole('button', { name: /Easy Resume/ })).toBeVisible({
+      const tabletGames = tabletPage.getByRole('region', { name: 'Games' });
+      await expect(tabletGames.getByRole('button', { name: /Easy Resume/ })).toBeVisible({
         timeout: 15_000,
       });
-      await tabletPage.getByRole('button', { name: /Easy Resume/ }).click();
+      await launchStandardSudoku(tabletPage, 'Easy');
 
       const tabletGrid = tabletPage.getByRole('grid', { name: '9 by 9 Sudoku board' });
       await expect(
@@ -374,19 +349,20 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
         .click();
       await syncViaSettings(tabletPage, 'Synced');
 
-      // Laptop syncs and sees Easy cleared + Stats shows 1 won game
+      // Laptop syncs and sees Easy cleared on Play + Family Player Stats shows 1 won game
       await syncViaSettings(laptopPage, 'Synced');
-      await expect(laptopPage.getByRole('button', { name: /^Easy$/ })).toBeVisible();
-      await expect(laptopPage.getByRole('button', { name: /Easy Resume/ })).toBeHidden();
-      await laptopPage.getByRole('button', { name: 'View Stats' }).click();
-      const statsDialog = laptopPage.getByRole('dialog', { name: /Sudoku Statistics/ });
-      const firstLaptopStat = statsDialog.locator('.hs-sudoku-stat-card').first();
-      await expect(firstLaptopStat.locator('.hs-sudoku-stat-value')).toHaveText('1');
-      await expect(firstLaptopStat.locator('.hs-sudoku-stat-label')).toHaveText('Won / 1 started');
-      await statsDialog.getByRole('button', { name: 'Close Statistics' }).click();
+      const laptopGames = laptopPage.getByRole('region', { name: 'Games' });
+      await expect(laptopGames.getByRole('button', { name: /^Easy$/ })).toBeVisible();
+      await expect(laptopGames.getByRole('button', { name: /Easy Resume/ })).toBeHidden();
+
+      await goToTab(laptopPage, 'Family');
+      const laptopStats = laptopPage.getByRole('region', { name: 'Player Stats' });
+      await expect(laptopStats.locator('.hs-stat-tile-value').first()).toHaveText('1');
+      await expect(laptopStats.getByText(/1 started/)).toBeVisible();
+      await goToTab(laptopPage, 'Play');
 
       // 2. Offline Divergence & Conflict Resolution (D30)
-      await laptopPage.getByRole('button', { name: 'Medium', exact: true }).click();
+      await launchStandardSudoku(laptopPage, 'Medium');
       await expect(laptopPage.getByRole('grid', { name: '9 by 9 Sudoku board' })).toBeVisible();
       const medSteps = await readRemainingCellsForSlot(laptopPage, 'medium');
       const m0 = medSteps[0]!;
@@ -404,14 +380,14 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await syncViaSettings(laptopPage, 'Synced');
 
       await syncViaSettings(tabletPage, 'Synced');
-      await expect(tabletPage.getByRole('button', { name: /Medium Resume/ })).toBeVisible();
+      await expect(tabletGames.getByRole('button', { name: /Medium Resume/ })).toBeVisible();
 
       // Take both offline and make conflicting edits
       allowOfflineNetworkErrors = true;
       await laptopContext.setOffline(true);
       await tabletContext.setOffline(true);
 
-      await laptopPage.getByRole('button', { name: /Medium Resume/ }).click();
+      await launchStandardSudoku(laptopPage, 'Medium');
       await laptopPage
         .getByRole('grid', { name: '9 by 9 Sudoku board' })
         .getByRole('gridcell', { name: new RegExp(`Row ${m1.row}, Column ${m1.col}`) })
@@ -419,7 +395,7 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await laptopPage.keyboard.press(m1.digit);
       await laptopPage.getByRole('button', { name: 'Back to Library' }).click();
 
-      await tabletPage.getByRole('button', { name: /Medium Resume/ }).click();
+      await launchStandardSudoku(tabletPage, 'Medium');
       await tabletPage
         .getByRole('grid', { name: '9 by 9 Sudoku board' })
         .getByRole('gridcell', { name: new RegExp(`Row ${m2.row}, Column ${m2.col}`) })
@@ -435,12 +411,13 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await syncViaSettings(laptopPage, 'Synced');
       await syncViaSettings(tabletPage, 'Sync conflict');
 
-      // Conflict pill in header & 100dvh board layout check with conflict pill visible
+      // Conflict pill in header & 100dvh board layout check with conflict pill visible (nav rail hidden during play)
       const conflictPill = tabletPage.getByRole('button', { name: 'Resolve Conflict' });
       await expect(conflictPill).toBeVisible();
-      await tabletPage.getByRole('button', { name: 'Hard', exact: true }).click();
+      await launchStandardSudoku(tabletPage, 'Hard');
       await expect(tabletPage.getByRole('grid', { name: '9 by 9 Sudoku board' })).toBeVisible();
-      await expect(tabletPage.getByRole('button', { name: 'Resolve Conflict' })).toBeVisible();
+      await expect(tabletPage.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
+      await expect(conflictPill).toBeVisible();
       const layoutMetrics = await tabletPage.evaluate(() => ({
         scrollHeight: document.documentElement.scrollHeight,
         innerHeight: window.innerHeight,
@@ -448,9 +425,24 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       expect(layoutMetrics.scrollHeight).toBeLessThanOrEqual(layoutMetrics.innerHeight);
       await tabletPage.getByRole('button', { name: 'Back to Library' }).click();
 
-      // Resume-time conflict guard opens SyncConflictModal; audit Axe in Light & Dark modes
-      await tabletPage.getByRole('button', { name: /Medium Resume/ }).click();
+      // Header conflict pill opens SyncConflictModal, traps Tab, and restores focus on Escape
+      await conflictPill.click();
       const conflictDialog = tabletPage.getByRole('dialog', { name: 'Resolve Sync Conflict' });
+      await expect(conflictDialog).toBeVisible();
+      for (let i = 0; i < 6; i += 1) {
+        await tabletPage.keyboard.press('Tab');
+        const insideDialog = await tabletPage.evaluate(() => {
+          const dlg = document.querySelector('[role="dialog"][aria-modal="true"]');
+          return Boolean(dlg && document.activeElement && dlg.contains(document.activeElement));
+        });
+        expect(insideDialog).toBe(true);
+      }
+      await tabletPage.keyboard.press('Escape');
+      await expect(conflictDialog).toBeHidden();
+      await expect(conflictPill).toBeFocused();
+
+      // Resume-time conflict guard opens SyncConflictModal; audit Axe in Light mode, then Keep Cloud Copy
+      await launchStandardSudoku(tabletPage, 'Medium');
       await expect(conflictDialog).toBeVisible();
       await expect(conflictDialog.getByRole('heading', { name: 'This Device' })).toBeVisible();
       await expect(conflictDialog.getByRole('heading', { name: 'Cloud' })).toBeVisible();
@@ -473,7 +465,7 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await laptopContext.setOffline(true);
       await tabletContext.setOffline(true);
 
-      await laptopPage.getByRole('button', { name: /Medium Resume/ }).click();
+      await launchStandardSudoku(laptopPage, 'Medium');
       await laptopPage
         .getByRole('grid', { name: '9 by 9 Sudoku board' })
         .getByRole('gridcell', { name: new RegExp(`Row ${m3.row}, Column ${m3.col}`) })
@@ -481,7 +473,7 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await laptopPage.keyboard.press(m3.digit);
       await laptopPage.getByRole('button', { name: 'Back to Library' }).click();
 
-      await tabletPage.getByRole('button', { name: /Medium Resume/ }).click();
+      await launchStandardSudoku(tabletPage, 'Medium');
       await tabletPage
         .getByRole('grid', { name: '9 by 9 Sudoku board' })
         .getByRole('gridcell', { name: new RegExp(`Row ${m4.row}, Column ${m4.col}`) })
@@ -496,7 +488,7 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await syncViaSettings(laptopPage, 'Synced');
       await syncViaSettings(tabletPage, 'Sync conflict');
 
-      await tabletPage.getByRole('button', { name: /Medium Resume/ }).click();
+      await launchStandardSudoku(tabletPage, 'Medium');
       await expect(conflictDialog).toBeVisible();
       await conflictDialog.getByRole('button', { name: 'Keep This Device' }).click();
       await expect(conflictDialog).toBeHidden({ timeout: 15_000 });
@@ -505,7 +497,7 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await syncViaSettings(tabletPage, 'Synced');
 
       await syncViaSettings(laptopPage, 'Synced');
-      await laptopPage.getByRole('button', { name: /Medium Resume/ }).click();
+      await launchStandardSudoku(laptopPage, 'Medium');
       await expect(
         laptopGrid.getByRole('gridcell', { name: new RegExp(`Row ${m4.row}, Column ${m4.col}`) }),
       ).toHaveAttribute('aria-label', new RegExp(m4.digit));
@@ -517,26 +509,33 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await laptopContext.setOffline(true);
       await tabletContext.setOffline(true);
 
-      // Laptop offline: change theme to Warm Hearthside Dark + flagWrongValues, then win Easy
-      await laptopPage.getByRole('button', { name: 'Settings' }).click();
-      await laptopSettings.getByRole('button', { name: 'Warm Hearthside' }).click();
-      await laptopSettings.getByRole('button', { name: 'Dark' }).click();
-      await laptopSettings.getByLabel('Flag wrong values live (kid-friendly)').check();
-      await laptopSettings.getByRole('button', { name: 'Close Settings' }).click();
+      // Laptop offline: change theme to Warm Hearthside Dark + flagWrongValues in Settings, then win Easy
+      await goToTab(laptopPage, 'Settings');
+      const laptopLook = laptopPage.getByRole('region', { name: 'Look and Sound' });
+      await laptopLook.getByRole('button', { name: 'Warm Hearthside' }).click();
+      await laptopLook.getByRole('button', { name: 'Dark' }).click();
+      await laptopPage
+        .getByRole('region', { name: 'Gameplay' })
+        .getByLabel('Flag wrong values live (kid-friendly)')
+        .check();
+      await goToTab(laptopPage, 'Play');
 
-      await laptopPage.getByRole('button', { name: 'Easy', exact: true }).click();
+      await launchStandardSudoku(laptopPage, 'Easy');
       await solveActiveBoardFromIndexedDb(laptopPage, 'easy');
       await laptopPage
         .getByRole('dialog', { name: /Puzzle Solved!/ })
         .getByRole('button', { name: 'Back to Library' })
         .click();
 
-      // Tablet offline: uncheck local SFX mute, then win Hard
-      await tabletPage.getByRole('button', { name: 'Settings' }).click();
-      await tabletSettings.getByLabel('Sound effects (SFX)').uncheck();
-      await tabletSettings.getByRole('button', { name: 'Close Settings' }).click();
+      // Tablet offline: uncheck local SFX mute in Settings, then win Hard
+      await goToTab(tabletPage, 'Settings');
+      await tabletPage
+        .getByRole('region', { name: 'Look and Sound' })
+        .getByLabel('Sound effects (SFX)')
+        .uncheck();
+      await goToTab(tabletPage, 'Play');
 
-      await tabletPage.getByRole('button', { name: /^Hard/ }).click();
+      await launchStandardSudoku(tabletPage, 'Hard');
       await solveActiveBoardFromIndexedDb(tabletPage, 'hard');
       await tabletPage
         .getByRole('dialog', { name: /Puzzle Solved!/ })
@@ -550,28 +549,23 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
 
       await syncViaSettings(laptopPage, 'Synced');
       await syncViaSettings(tabletPage, 'Synced');
-      await syncViaSettings(laptopPage, 'Synced');
+      await syncViaSettings(tabletPage, 'Synced');
 
       await expect(tabletPage.locator('html')).toHaveAttribute('data-theme', 'warm-hearthside');
       await expect(tabletPage.locator('html')).toHaveAttribute('data-mode', 'dark');
       await expect(tabletPage.locator('body')).toHaveCSS('background-color', 'rgb(28, 25, 23)');
 
-      await tabletPage.getByRole('button', { name: 'Settings' }).click();
-      await expect(
-        tabletSettings.getByLabel('Flag wrong values live (kid-friendly)'),
-      ).toBeChecked();
-      await expect(tabletSettings.getByLabel('Sound effects (SFX)')).not.toBeChecked();
+      await goToTab(tabletPage, 'Settings');
+      await expect(tabletPage.getByLabel('Flag wrong values live (kid-friendly)')).toBeChecked();
+      await expect(tabletPage.getByLabel('Sound effects (SFX)')).not.toBeChecked();
       await expectNoSevereAxeViolations(tabletPage, 'Settings Sync Card (Dark)');
-      await tabletSettings.getByRole('button', { name: 'Close Settings' }).click();
 
-      // Verify both devices hold all 3 won games after lossless record merge
+      // Verify both devices hold all 3 won games on Family -> Player Stats after lossless record merge
       for (const p of [laptopPage, tabletPage]) {
-        await p.getByRole('button', { name: 'View Stats' }).click();
-        const sd = p.getByRole('dialog', { name: /Sudoku Statistics/ });
-        const wonCard = sd.locator('.hs-sudoku-stat-card').first();
-        await expect(wonCard.locator('.hs-sudoku-stat-value')).toHaveText('3');
-        await expect(wonCard.locator('.hs-sudoku-stat-label')).toHaveText(/^Won \/ \d+ started$/);
-        await sd.getByRole('button', { name: 'Close Statistics' }).click();
+        await goToTab(p, 'Family');
+        const statsCard = p.getByRole('region', { name: 'Player Stats' });
+        await expect(statsCard.locator('.hs-stat-tile-value').first()).toHaveText('3');
+        await expect(statsCard.getByText(/\d+ started/)).toBeVisible();
       }
 
       expect(pageErrors).toEqual([]);

@@ -1,5 +1,5 @@
 import {
-  AVATAR_IDS,
+  CHARACTER_AVATAR_IDS,
   MAX_NICKNAME_LENGTH,
   PROFILE_ACCENT_IDS,
   validateNickname,
@@ -83,7 +83,7 @@ export function FamilyView({
 }: FamilyViewProps) {
   const [addFormOpen, setAddFormOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newAvatar, setNewAvatar] = useState<AvatarId>('star');
+  const [newAvatar, setNewAvatar] = useState<AvatarId>('fox');
   const [newAccent, setNewAccent] = useState<ProfileAccentId>('terracotta');
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
@@ -292,7 +292,7 @@ export function FamilyView({
             <div className="hs-picker-row">
               <span className="hs-field-label">Avatar icon</span>
               <div className="hs-btn-group" role="group" aria-label="Choose avatar icon">
-                {AVATAR_IDS.map((avatarId) => (
+                {CHARACTER_AVATAR_IDS.map((avatarId) => (
                   <button
                     key={avatarId}
                     type="button"

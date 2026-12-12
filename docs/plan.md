@@ -1,6 +1,6 @@
-# Hearthside: Project Plan v1.7 (Phase 6.5 UI/UX & Art Pass)
+# Hearthside: Project Plan v1.9 (Phase 6.5 Complete — Next: Phase 7 Hardening & Release 2.0)
 
-Version 1.7, December 8, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
+Version 1.9, December 12, 2026. Status legend: **Confirmed** means locked by the project owner; **Proposed** means recommended default awaiting confirmation if changes are needed; **Open** means unresolved.
 
 Version 1.7 introduces **Phase 6.5: App-Quality UI/UX & Art Pass** ahead of Phase 7 hardening: locking the **Matte Ceramic & Painted Wood** visual direction (D40), replacing the overloaded Settings mega-modal with a responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) hidden during active gameplay (D41), segmenting Settings into scannable cards with live theme previews (D42), and restricting modals to transient gameplay/conflict interruptions (D43).
 
@@ -306,13 +306,13 @@ Exit met: a game started on a laptop finishes cleanly on a tablet, divergent act
 
 Exit met: household daily summary and per-puzzle/daily leaderboards work across devices with authoritative validation, parental child-visibility controls, and zero free-text sharing (Section 17).
 
-### Phase 6.5: App-quality UI/UX and art pass
+### Phase 6.5: App-quality UI/UX and art pass (Completed)
 
 1. Run 1 (Completed): Responsive 4-destination shell navigation (Bottom Tab Bar / Left Navigation Rail, hidden during active play) and dedicated **Play**, **Leaderboards**, **Family** (*"Who's Playing?"* switcher + Stats + Household/Invites), and segmented **Settings** screens with live theme previews (D40–D43).
-2. Run 2: Matte Ceramic & Painted Wood artwork integration (Hearthside emblem, `192`/`512`/maskable PWA icons, Sudoku cover, Daily hero banner, and 9-character avatar pack), live theme swatch previews, unified SVG icons, and `assets/manifest.json` provenance entries (D40).
-3. Run 3: Playwright E2E migration for the 4-tab shell, `@axe-core/playwright` WCAG 2.1 AA audit across all 4 theme×mode variants on every screen, offline precache verification, and Phase 6.5 sign-off.
+2. Run 2 (Completed): Matte Ceramic & Painted Wood artwork integration (Hearthside emblem, `192`/`512`/maskable PWA icons, Sudoku cover, Daily hero banner, and 10-character avatar pack), tactile surface/elevation tokens, and `assets/manifest.json` provenance entries (D40).
+3. Run 3 (Completed): Playwright E2E migration for the 4-tab shell, `@axe-core/playwright` WCAG 2.1 AA audit across all 4 theme×mode variants on every screen, offline `.webp` + PWA icon precache verification, and Phase 6.5 sign-off.
 
-Exit: calm, flagship-grade 4-tab navigation with bespoke artwork and avatars across mobile, tablet, and 4K desktop, zero critical/serious Axe violations, and zero offline/WASM regressions (Section 18).
+Exit met: calm, flagship-grade 4-tab navigation with bespoke artwork and avatars across mobile, tablet, and desktop, zero critical/serious Axe violations, and zero offline/WASM regressions (Section 18).
 
 ### Phase 7: Hardening and release 2.0
 
@@ -634,22 +634,22 @@ Done when: multi-household leaderboard E2E tests pass with zero severe Axe viola
 1. Build the responsive 4-destination shell (**Play**, **Leaderboards**, **Family**, **Settings**) with `< 768px` Bottom Tab Bar and `>= 768px` Left Navigation Rail, hidden automatically during active Sudoku play (`100dvh` zero-scroll preserved).
 2. Split the Settings mega-modal into dedicated **Play** (header streak pill, featured Daily hero card, Continue Playing card, Sudoku launch card), **Leaderboards** (full-page Today's Family Daily + Household/Friends rankings), **Family** (*"Who's Playing?"* instant switcher, active stats/streaks, household & child profiles, invites), and segmented **Settings** (**Look & Sound**, **Gameplay**, **Account & Sync**, collapsed **Data & Diagnostics**).
 
-### 18.2 Run 2: Artwork, avatars, and tactile surface polish
+### 18.2 Run 2: Artwork, avatars, and tactile surface polish (Completed)
 
-1. Optimize staged Matte Ceramic & Painted Wood assets into `assets/` (`hearthside-icon`, PWA `192`/`512`/maskable icons, `sudoku-cover.webp`, `daily-banner.webp`, and 9 `.webp` character avatars) and register every file in `assets/manifest.json`.
-2. Wire live visual theme swatches in **Look & Sound**, unified SVG navigation/status icons, and refined surface/elevation tokens across Clean Minimal & Warm Hearthside (Light & Dark).
+1. Optimized and bundled Matte Ceramic & Painted Wood assets into `assets/` and `apps/web/public/icons/` (`hearthside-mark.webp`, PWA `icon-192.png`/`icon-512.png`/`icon-maskable-512.png` icons, `sudoku-cover.webp`, `daily-banner.webp`, and 10 `.webp` character avatars) and registered every file in `assets/manifest.json` (excluding local raw `assets/staging/` JPEGs via `.gitignore`).
+2. Populated `ShellHeader`/`ShellNav` emblem, Play `[data-art-slot]` artwork, `ProfileAvatar` portrait rendering (retaining legacy vector fallbacks), Workbox `.webp` precaching, and refined surface/elevation tokens across Clean Minimal & Warm Hearthside (Light & Dark).
 
-### 18.3 Run 3: Playwright E2E, WCAG 2.1 AA, and layout verification
+### 18.3 Run 3: Playwright E2E, WCAG 2.1 AA, and layout verification (Completed)
 
-1. Update Playwright E2E suites (`a11y.spec.ts`, `cloud-sync.spec.ts`, `leaderboards.spec.ts`, `pwa-hardening.spec.ts`) for the 4-destination shell.
-2. Verify zero critical/serious `@axe-core/playwright` violations across all 4 theme×mode combinations, 0px horizontal/vertical overflow across phone/tablet/desktop viewports, and full Go/WASM/Web/E2E gates.
+1. Updated Playwright E2E suites (`a11y.spec.ts`, `backend-integration.spec.ts`, `cloud-sync.spec.ts`, `hints-daily-offline.spec.ts`, `layout-regression.spec.ts`, `leaderboards.spec.ts`, `profiles-and-settings.spec.ts`, `pwa-hardening.spec.ts`, `sudoku-gameplay.spec.ts`) for the 4-destination shell with shared `e2e/helpers/shell.ts`.
+2. Verified zero critical/serious `@axe-core/playwright` violations across all 4 theme×mode combinations (fixing WCAG 2.5.3 `label-content-name-mismatch` on `ThemeSwitcher`, `ShellNav`, and `ShellHeader`), verified 0px horizontal/vertical overflow and artwork integrity across phone/tablet/desktop viewports, confirmed offline `.webp`/icon SW precaching, and passed full Go/WASM/Web/E2E gates.
 
-### 18.4 Phase 6.5 exit checklist (In Progress)
+### 18.4 Phase 6.5 exit checklist (Complete)
 
 - [x] Run 1: Responsive Bottom Bar / Left Rail shell and dedicated Play, Leaderboards, Family, and segmented Settings screens complete.
-- [ ] Run 2: Hearthside emblem, PWA icons, Sudoku & Daily artwork, 9-character avatar pack, refined surface polish, and `assets/manifest.json` entries complete.
-- [ ] Run 3: Updated Playwright E2E suite, WCAG 2.1 AA audit across all 4 theme×mode variants, and offline PWA precache check passing cleanly.
+- [x] Run 2: Hearthside emblem, PWA icons, Sudoku & Daily artwork, 10-character avatar pack, refined surface polish, and `assets/manifest.json` entries complete.
+- [x] Run 3: Updated Playwright E2E suite, WCAG 2.1 AA audit across all 4 theme×mode variants, and offline PWA precache check passing cleanly.
 
 ## 19. Next step
 
-Start **Phase 6.5, Run 2**: generate and register bundled "Matte Ceramic & Painted Wood" illustrations (`assets/manifest.json`), populate reserved Play `[data-art-slot]` artwork & character avatars, and polish visual elevation before Run 3 E2E/a11y sign-off and **Phase 7: Hardening and release 2.0**.
+Start **Phase 7: Hardening and release 2.0**: security review of the internet-facing home server (TLS/Traefik, rate limiting, secrets handling), backup/restore drill, update and rollback procedures, final full-stack regression & real-device checks, and tagging Hearthside v2.0.

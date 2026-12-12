@@ -1,5 +1,5 @@
 import {
-  AVATAR_IDS,
+  CHARACTER_AVATAR_IDS,
   MAX_NICKNAME_LENGTH,
   PROFILE_ACCENT_IDS,
   isAvatarId,
@@ -793,7 +793,7 @@ export function AccountHouseholdSection({
                   <div className="hs-picker-row">
                     <span className="hs-field-label">Child avatar</span>
                     <div className="hs-btn-group" role="group" aria-label="Choose child avatar">
-                      {AVATAR_IDS.map((avatarId) => (
+                      {CHARACTER_AVATAR_IDS.map((avatarId) => (
                         <button
                           key={avatarId}
                           type="button"

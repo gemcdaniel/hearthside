@@ -36,7 +36,7 @@ describe('ShellNav', () => {
     fireEvent.click(within(nav).getByRole('button', { name: 'Family' }));
     expect(onSelect).toHaveBeenCalledWith('family');
 
-    fireEvent.click(within(nav).getByRole('button', { name: 'Switch player (Alex)' }));
+    fireEvent.click(within(nav).getByRole('button', { name: /Alex/ }));
     expect(onSelect).toHaveBeenCalledWith('family');
   });
 });

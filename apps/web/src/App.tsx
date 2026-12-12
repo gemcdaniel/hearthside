@@ -670,10 +670,20 @@ export function App() {
   const primaryGameSummary = playerSummaryByGame[games[0]?.id ?? 'sudoku'];
   const primaryDailyStreak = primaryGameSummary?.currentDailyStreak ?? 0;
 
-  const navigateToDestination = useCallback((destination: ShellDestination) => {
-    audioService.playSfx('tap');
-    setActiveTab(destination);
-  }, []);
+  const navigateToDestination = useCallback(
+    (destination: ShellDestination) => {
+      audioService.playSfx('tap');
+      if (destination === 'leaderboards') {
+        setLeaderboardTarget({
+          kind: 'daily',
+          date: todayDateYYYYMMDD,
+          difficulty: 'easy',
+        });
+      }
+      setActiveTab(destination);
+    },
+    [todayDateYYYYMMDD],
+  );
 
   const shellContent = (
     <div className="hs-shell" data-view={activeLaunch ? 'game' : 'shell'}>

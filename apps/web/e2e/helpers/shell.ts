@@ -1,0 +1,129 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+
+export type ShellTab = 'Play' | 'Leaderboards' | 'Family' | 'Settings';
+
+export const THEME_MODES = [
+  {
+    themeLabel: 'Clean Minimal',
+    modeLabel: 'Light',
+    themeId: 'clean-minimal',
+    modeId: 'light',
+    bodyBgRgb: 'rgb(248, 250, 252)',
+  },
+  {
+    themeLabel: 'Clean Minimal',
+    modeLabel: 'Dark',
+    themeId: 'clean-minimal',
+    modeId: 'dark',
+    bodyBgRgb: 'rgb(11, 17, 32)',
+  },
+  {
+    themeLabel: 'Warm Hearthside',
+    modeLabel: 'Light',
+    themeId: 'warm-hearthside',
+    modeId: 'light',
+    bodyBgRgb: 'rgb(250, 247, 242)',
+  },
+  {
+    themeLabel: 'Warm Hearthside',
+    modeLabel: 'Dark',
+    themeId: 'warm-hearthside',
+    modeId: 'dark',
+    bodyBgRgb: 'rgb(28, 25, 23)',
+  },
+] as const;
+
+export async function goToTab(page: Page, tab: ShellTab): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Primary' });
+  const btn = nav.getByRole('button', { name: tab, exact: true });
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-current', 'page');
+}
+
+export async function expectNoSevereAxeViolations(page: Page, label: string): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations({ subtree: true }).map((anim) => anim.finished)),
+  );
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const severe = results.violations.filter(
+    (v) => v.impact === 'critical' || v.impact === 'serious',
+  );
+  const summary = severe
+    .map(
+      (v) =>
+        `[${v.impact ?? 'unknown'}] ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
+    )
+    .join('\n');
+  expect(severe, `${label} axe violations:\n${summary}`).toEqual([]);
+}
+
+export async function expectAllVisibleImagesLoaded(page: Page, label = 'page'): Promise<void> {
+  const images = await page.evaluate(() => {
+    return Array.from(document.querySelectorAll('img')).map((img) => {
+      const style = window.getComputedStyle(img);
+      const rect = img.getBoundingClientRect();
+      const visible =
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        rect.width > 0 &&
+        rect.height > 0;
+      return {
+        src: img.currentSrc || img.getAttribute('src') || '',
+        visible,
+        complete: img.complete,
+        naturalWidth: img.naturalWidth,
+      };
+    });
+  });
+
+  const visibleImages = images.filter((img) => img.visible);
+  expect(visibleImages.length, `Expected at least one visible <img> on ${label}`).toBeGreaterThan(
+    0,
+  );
+  const broken = visibleImages.filter((img) => !img.complete || img.naturalWidth <= 0);
+  expect(broken, `Broken images on ${label}: ${JSON.stringify(broken)}`).toEqual([]);
+}
+
+export async function launchStandardSudoku(
+  page: Page,
+  difficulty: 'Easy' | 'Medium' | 'Hard',
+): Promise<void> {
+  const gamesRegion = page.getByRole('region', { name: 'Games' });
+  await gamesRegion.getByRole('button', { name: new RegExp(`^${difficulty}`) }).click();
+}
+
+export async function launchDailyEasy(page: Page): Promise<void> {
+  const dailyRegion = page.getByRole('region', { name: 'Daily Puzzle' });
+  const easyTierBtn = dailyRegion.getByRole('button', { name: /^Easy/ });
+  if ((await easyTierBtn.getAttribute('aria-pressed')) !== 'true') {
+    await easyTierBtn.click();
+    await expect(easyTierBtn).toHaveAttribute('aria-pressed', 'true');
+  }
+  await dailyRegion.getByRole('button', { name: /^(Play|Resume|Replay) Daily \(Easy\)$/ }).click();
+}
+
+export async function ensureServiceWorkerReady(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    if ('serviceWorker' in navigator) {
+      await navigator.serviceWorker.ready;
+    }
+  });
+  const hasController = await page.evaluate(() => Boolean(navigator.serviceWorker?.controller));
+  if (!hasController) {
+    await page.reload();
+    await page.evaluate(async () => {
+      if ('serviceWorker' in navigator) {
+        await navigator.serviceWorker.ready;
+      }
+    });
+  }
+}

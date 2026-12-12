@@ -32,8 +32,13 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
 
     expect(await screen.findByText('Welcome, Player 1')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
-    expect(container.querySelector('[data-art-slot="daily-banner"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-art-slot="sudoku-cover"]')).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-art-slot="daily-banner"] img.hs-art-img-daily'),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-art-slot="sudoku-cover"] img.hs-art-img-cover'),
+    ).toBeInTheDocument();
+    expect(container.querySelector('.hs-emblem-img')).toBeInTheDocument();
 
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(nav).getByRole('button', { name: 'Play' })).toHaveAttribute(

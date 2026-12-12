@@ -20,9 +20,9 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: [
         'icons/icon.svg',
-        'icons/pwa-192x192.png',
-        'icons/pwa-512x512.png',
-        'icons/pwa-maskable-512x512.png',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/icon-maskable-512.png',
         'offline.html',
       ],
       manifest: {
@@ -42,19 +42,19 @@ export default defineConfig({
             purpose: 'any',
           },
           {
-            src: '/icons/pwa-192x192.png',
+            src: '/icons/icon-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/pwa-512x512.png',
+            src: '/icons/icon-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/pwa-maskable-512x512.png',
+            src: '/icons/icon-maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -62,7 +62,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,wasm,json,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,webmanifest,wasm,json,woff2}'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
@@ -71,6 +71,9 @@ export default defineConfig({
     }),
   ],
   server: {
+    fs: {
+      allow: ['../..'],
+    },
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8080',

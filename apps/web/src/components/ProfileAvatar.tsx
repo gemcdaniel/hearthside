@@ -1,12 +1,13 @@
-import type { AvatarId, ProfileAccentId } from '@hearthside/game-core';
+import { isCharacterAvatarId, type AvatarId, type ProfileAccentId } from '@hearthside/game-core';
+import { CHARACTER_AVATAR_URLS } from '../assets/art';
 
 interface ProfileAvatarProps {
   readonly avatarId: AvatarId;
   readonly accentColor: ProfileAccentId;
-  readonly size?: 'sm' | 'md';
+  readonly size?: 'sm' | 'md' | 'lg';
 }
 
-function renderAvatarPath(avatarId: AvatarId) {
+function renderLegacyAvatarPath(avatarId: Exclude<AvatarId, keyof typeof CHARACTER_AVATAR_URLS>) {
   switch (avatarId) {
     case 'hearth':
       return (
@@ -36,34 +37,6 @@ function renderAvatarPath(avatarId: AvatarId) {
           <path d="m14.8 9.2-1.7 4.5-4.5 1.7 1.7-4.5 4.5-1.7Z" fill="currentColor" />
         </>
       );
-    case 'owl':
-      return (
-        <>
-          <path
-            d="M6 7.5 8.5 5h7L18 7.5v7.5a6 6 0 1 1-12 0V7.5Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-          <circle cx="9.5" cy="10.5" r="1.3" fill="currentColor" />
-          <circle cx="14.5" cy="10.5" r="1.3" fill="currentColor" />
-          <path d="m12 12-1.2 1.8h2.4L12 12Z" fill="currentColor" />
-        </>
-      );
-    case 'fox':
-      return (
-        <>
-          <path
-            d="M5 5.5 9.5 9h5L19 5.5v7.2L12 19l-7-6.3V5.5Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          <circle cx="9.5" cy="11.5" r="1" fill="currentColor" />
-          <circle cx="14.5" cy="11.5" r="1" fill="currentColor" />
-        </>
-      );
     case 'gem':
       return (
         <path
@@ -90,10 +63,35 @@ function renderAvatarPath(avatarId: AvatarId) {
 }
 
 export function ProfileAvatar({ avatarId, accentColor, size = 'md' }: ProfileAvatarProps) {
+  if (isCharacterAvatarId(avatarId)) {
+    return (
+      <span
+        className="hs-avatar"
+        data-kind="portrait"
+        data-accent={accentColor}
+        data-size={size}
+        aria-hidden="true"
+      >
+        <img
+          src={CHARACTER_AVATAR_URLS[avatarId]}
+          alt=""
+          className="hs-avatar-img"
+          decoding="async"
+        />
+      </span>
+    );
+  }
+
   return (
-    <span className="hs-avatar" data-accent={accentColor} data-size={size} aria-hidden="true">
+    <span
+      className="hs-avatar"
+      data-kind="glyph"
+      data-accent={accentColor}
+      data-size={size}
+      aria-hidden="true"
+    >
       <svg viewBox="0 0 24 24" className="hs-avatar-svg">
-        {renderAvatarPath(avatarId)}
+        {renderLegacyAvatarPath(avatarId)}
       </svg>
     </span>
   );

@@ -15,6 +15,10 @@
   --hs-control-border: #64748b;
   --hs-shadow-board: 0 2px 10px rgba(15, 23, 42, 0.06);
   --hs-shadow-banner: 0 8px 24px rgba(15, 23, 42, 0.14);
+  --hs-shadow-card: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --hs-shadow-card-hover: 0 8px 20px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --hs-shadow-avatar: 0 2px 6px rgba(15, 23, 42, 0.12);
+  --hs-art-filter: none;
   --hs-backdrop: rgba(15, 23, 42, 0.55);
 
   /* Profile avatar accents */
@@ -157,6 +161,10 @@
   --hs-control-border: #64748b;
   --hs-shadow-board: 0 2px 14px rgba(0, 0, 0, 0.42);
   --hs-shadow-banner: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --hs-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.22);
+  --hs-shadow-card-hover: 0 10px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --hs-shadow-avatar: 0 2px 8px rgba(0, 0, 0, 0.38);
+  --hs-art-filter: brightness(0.92) contrast(1.03);
   --hs-backdrop: rgba(2, 6, 23, 0.72);
 
   --hs-avatar-cobalt-bg: #1e3a8a;
@@ -257,6 +265,10 @@
   --hs-control-border: #8c8379;
   --hs-shadow-board: 0 2px 12px rgba(36, 33, 30, 0.06);
   --hs-shadow-banner: 0 8px 24px rgba(36, 33, 30, 0.16);
+  --hs-shadow-card: 0 2px 10px rgba(36, 33, 30, 0.06), 0 1px 3px rgba(36, 33, 30, 0.04);
+  --hs-shadow-card-hover: 0 10px 24px rgba(36, 33, 30, 0.1), 0 2px 6px rgba(36, 33, 30, 0.06);
+  --hs-shadow-avatar: 0 2px 6px rgba(36, 33, 30, 0.14);
+  --hs-art-filter: none;
   --hs-backdrop: rgba(36, 33, 30, 0.52);
 
   --hs-avatar-cobalt-bg: #dbeafe;
@@ -366,6 +378,10 @@
   --hs-control-border: #786e64;
   --hs-shadow-board: 0 4px 16px rgba(0, 0, 0, 0.45);
   --hs-shadow-banner: 0 8px 28px rgba(0, 0, 0, 0.6);
+  --hs-shadow-card: 0 3px 12px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --hs-shadow-card-hover: 0 12px 26px rgba(0, 0, 0, 0.46), 0 3px 8px rgba(0, 0, 0, 0.32);
+  --hs-shadow-avatar: 0 2px 8px rgba(0, 0, 0, 0.42);
+  --hs-art-filter: brightness(0.92) contrast(1.03);
   --hs-backdrop: rgba(18, 16, 14, 0.74);
 
   --hs-avatar-cobalt-bg: #1e3a8a;

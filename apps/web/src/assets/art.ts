@@ -1,0 +1,34 @@
+import type { CharacterAvatarId } from '@hearthside/game-core';
+import bearAvatarUrl from '../../../../assets/avatars/bear.webp';
+import bunnyAvatarUrl from '../../../../assets/avatars/bunny.webp';
+import catAvatarUrl from '../../../../assets/avatars/cat.webp';
+import foxAvatarUrl from '../../../../assets/avatars/fox.webp';
+import hedgehogAvatarUrl from '../../../../assets/avatars/hedgehog.webp';
+import otterAvatarUrl from '../../../../assets/avatars/otter.webp';
+import owlAvatarUrl from '../../../../assets/avatars/owl.webp';
+import pandaAvatarUrl from '../../../../assets/avatars/panda.webp';
+import pupAvatarUrl from '../../../../assets/avatars/pup.webp';
+import squirrelAvatarUrl from '../../../../assets/avatars/squirrel.webp';
+import hearthsideMarkUrl from '../../../../assets/branding/hearthside-mark.webp';
+import dailyBannerUrl from '../../../../assets/games/daily-banner.webp';
+import sudokuCoverUrl from '../../../../assets/games/sudoku-cover.webp';
+
+export const HEARTHSIDE_MARK_URL = hearthsideMarkUrl;
+export const DAILY_BANNER_URL = dailyBannerUrl;
+
+export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
+  sudoku: sudokuCoverUrl,
+};
+
+export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {
+  bear: bearAvatarUrl,
+  bunny: bunnyAvatarUrl,
+  cat: catAvatarUrl,
+  fox: foxAvatarUrl,
+  hedgehog: hedgehogAvatarUrl,
+  otter: otterAvatarUrl,
+  owl: owlAvatarUrl,
+  panda: pandaAvatarUrl,
+  pup: pupAvatarUrl,
+  squirrel: squirrelAvatarUrl,
+};

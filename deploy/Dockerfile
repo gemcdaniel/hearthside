@@ -22,6 +22,9 @@ RUN bun install --frozen-lockfile
 COPY packages ./packages
 COPY games ./games
 COPY apps/web ./apps/web
+COPY assets/avatars ./assets/avatars
+COPY assets/branding ./assets/branding
+COPY assets/games ./assets/games
 COPY --from=wasm-builder /app/apps/web/public/wasm ./apps/web/public/wasm
 
 RUN bun run build && \

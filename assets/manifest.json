@@ -11,28 +11,132 @@
       "termsUrl": "https://github.com/gemcdaniel/hearthside"
     },
     {
-      "path": "apps/web/public/icons/pwa-192x192.png",
-      "source": "Generated placeholder PWA icon (192x192)",
+      "path": "apps/web/public/icons/icon-192.png",
+      "source": "Matte Ceramic & Painted Wood PWA launcher icon (192x192 PNG)",
       "license": "Proprietary (internal household project)",
       "attribution": "Hearthside project",
-      "tool": "Python stdlib PNG generator",
-      "termsUrl": "https://github.com/gemcdaniel/hearthside"
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
     },
     {
-      "path": "apps/web/public/icons/pwa-512x512.png",
-      "source": "Generated placeholder PWA icon (512x512)",
+      "path": "apps/web/public/icons/icon-512.png",
+      "source": "Matte Ceramic & Painted Wood PWA launcher icon (512x512 PNG)",
       "license": "Proprietary (internal household project)",
       "attribution": "Hearthside project",
-      "tool": "Python stdlib PNG generator",
-      "termsUrl": "https://github.com/gemcdaniel/hearthside"
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
     },
     {
-      "path": "apps/web/public/icons/pwa-maskable-512x512.png",
-      "source": "Generated placeholder maskable PWA icon (512x512)",
+      "path": "apps/web/public/icons/icon-maskable-512.png",
+      "source": "Matte Ceramic & Painted Wood maskable PWA launcher icon (512x512 PNG)",
       "license": "Proprietary (internal household project)",
       "attribution": "Hearthside project",
-      "tool": "Python stdlib PNG generator",
-      "termsUrl": "https://github.com/gemcdaniel/hearthside"
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/branding/hearthside-mark.webp",
+      "source": "Matte Ceramic & Painted Wood Hearthside hearth brand emblem (256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/daily-banner.webp",
+      "source": "Matte Ceramic & Painted Wood Daily Puzzle sun-over-hills hero illustration (1280x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/sudoku-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Sudoku tile box game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/bear.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Bear, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/bunny.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Bunny, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/cat.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Cat, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/fox.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Fox, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/hedgehog.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Hedgehog, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/otter.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Otter, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/owl.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Owl, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/panda.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Panda, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/pup.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Pup, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/squirrel.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Squirrel, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
     },
     {
       "path": "node_modules/@fontsource-variable/plus-jakarta-sans",

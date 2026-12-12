@@ -2,7 +2,7 @@ import type { Profile, SyncStatusState } from '@hearthside/game-core';
 import type { RefObject } from 'react';
 import { getAppTitle } from '../appInfo';
 import { ProfileAvatar } from './ProfileAvatar';
-import { HearthsideEmblemSvg } from './ShellNav';
+import { HearthsideEmblem } from './ShellNav';
 
 interface ShellHeaderProps {
   readonly activeProfile: Profile;
@@ -42,7 +42,7 @@ export function ShellHeader({
             onClick={onNavigateHome}
             aria-label={`${appTitle} home`}
           >
-            <HearthsideEmblemSvg />
+            <HearthsideEmblem />
             <span>{appTitle}</span>
           </button>
         </h1>
@@ -89,7 +89,6 @@ export function ShellHeader({
           <button
             type="button"
             className="hs-btn hs-btn-secondary hs-profile-trigger"
-            aria-label={`Active profile: ${activeProfile.name}`}
             onClick={onOpenFamily}
           >
             <ProfileAvatar
@@ -97,6 +96,7 @@ export function ShellHeader({
               accentColor={activeProfile.accentColor}
               size="sm"
             />
+            <span className="hs-sr-only">Active profile: </span>
             <span className="hs-profile-trigger-name">{activeProfile.name}</span>
             {dailyStreak > 0 ? (
               <span className="hs-badge" data-tone="success">

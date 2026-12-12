@@ -33,6 +33,9 @@ function walkFiles(dir: string, relativePrefix: string): string[] {
     const fullPath = resolve(dir, entry.name);
     const relPath = posix.join(relativePrefix, entry.name);
     if (entry.isDirectory()) {
+      if (relPath === 'assets/staging') {
+        continue;
+      }
       results.push(...walkFiles(fullPath, relPath));
     } else if (entry.isFile()) {
       results.push(relPath);
@@ -60,7 +63,7 @@ describe('assets/manifest.json provenance guard (D6)', () => {
       expect(seenPaths.has(entry.path)).toBe(false);
       seenPaths.add(entry.path);
 
-      if (entry.path.startsWith('assets/')) {
+      if (entry.path.startsWith('assets/') || entry.path.startsWith('apps/')) {
         expect(existsSync(resolve(REPO_ROOT, entry.path))).toBe(true);
       }
     }

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { ensureServiceWorkerReady, launchDailyEasy, launchStandardSudoku } from './helpers/shell';
 
 test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
   test('steps through wrong-entry guard then Tier 1 -> 2 -> 3 -> 4 undoable WASM hint', async ({
     page,
   }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Easy', exact: true }).click();
+    await launchStandardSudoku(page, 'Easy');
 
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     const cellR1C1 = grid.getByRole('gridcell', { name: /Row 1, Column 1/ });
@@ -50,23 +51,9 @@ test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
     await page.goto('/');
     await expect(page.getByText('Welcome, Player 1')).toBeVisible();
 
-    // Ensure Service Worker is active and controlling this client before going offline
-    await page.evaluate(async () => {
-      if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
-    const hasController = await page.evaluate(() => Boolean(navigator.serviceWorker?.controller));
-    if (!hasController) {
-      await page.reload();
-      await page.evaluate(async () => {
-        if ('serviceWorker' in navigator) {
-          await navigator.serviceWorker.ready;
-        }
-      });
-    }
+    await ensureServiceWorkerReady(page);
 
-    await page.getByRole('button', { name: /Daily Easy/ }).click();
+    await launchDailyEasy(page);
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(grid).toBeVisible({ timeout: 20_000 });
 
@@ -86,9 +73,14 @@ test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
     await page.reload();
 
     await expect(page.getByText('Welcome, Player 1')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: /Daily Easy/ })).toContainText('Resume');
+    await expect(page.getByRole('region', { name: 'Continue Playing' })).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Daily Puzzle' })
+        .getByRole('button', { name: 'Resume Daily (Easy)' }),
+    ).toBeVisible();
 
-    await page.getByRole('button', { name: /Daily Easy/ }).click();
+    await launchDailyEasy(page);
     const offlineGrid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(offlineGrid).toBeVisible();
     await expect(offlineGrid.getByRole('gridcell', { name: new RegExp(coordMatch) })).toContainText(

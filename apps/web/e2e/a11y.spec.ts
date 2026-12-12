@@ -1,111 +1,80 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-
-const THEME_MODES = [
-  { themeLabel: 'Clean Minimal', modeLabel: 'Light', themeId: 'clean-minimal', modeId: 'light' },
-  { themeLabel: 'Clean Minimal', modeLabel: 'Dark', themeId: 'clean-minimal', modeId: 'dark' },
-  {
-    themeLabel: 'Warm Hearthside',
-    modeLabel: 'Light',
-    themeId: 'warm-hearthside',
-    modeId: 'light',
-  },
-  {
-    themeLabel: 'Warm Hearthside',
-    modeLabel: 'Dark',
-    themeId: 'warm-hearthside',
-    modeId: 'dark',
-  },
-] as const;
-
-async function expectNoCriticalOrSeriousViolations(page: Page, contextLabel: string) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-
-  const severe = results.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious',
-  );
-  const formatted = severe
-    .map(
-      (v) =>
-        `[${v.impact ?? 'unknown'}] ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
-    )
-    .join('\n');
-
-  expect(severe, `${contextLabel} axe violations:\n${formatted}`).toEqual([]);
-}
+import { expect, test } from '@playwright/test';
+import {
+  expectNoSevereAxeViolations,
+  goToTab,
+  launchStandardSudoku,
+  THEME_MODES,
+  type ShellTab,
+} from './helpers/shell';
 
 test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () => {
   for (const variant of THEME_MODES) {
-    test(`passes WCAG 2.1 AA across all views and modals in ${variant.themeLabel} (${variant.modeLabel})`, async ({
+    test(`passes WCAG 2.1 AA across all 4 shell tabs, active board, and modals in ${variant.themeLabel} (${variant.modeLabel})`, async ({
       page,
     }) => {
       await page.goto('/');
       await expect(page.getByText('Welcome, Player 1')).toBeVisible();
 
-      // Switch to target theme & mode inside Settings
-      await page.getByRole('button', { name: 'Settings' }).click();
-      const settingsDialog = page.getByRole('dialog', { name: /Settings/ });
-      await expect(settingsDialog).toBeVisible();
-      await settingsDialog.getByRole('button', { name: variant.themeLabel }).click();
-      await settingsDialog.getByRole('button', { name: variant.modeLabel }).click();
+      // 1. Switch to target theme & mode on Settings, expand Data & Diagnostics, and audit Settings
+      await goToTab(page, 'Settings');
+      const lookAndSound = page.getByRole('region', { name: 'Look and Sound' });
+      await lookAndSound.getByRole('button', { name: variant.themeLabel }).click();
+      await lookAndSound.getByRole('button', { name: variant.modeLabel }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', variant.themeId);
       await expect(page.locator('html')).toHaveAttribute('data-mode', variant.modeId);
+      await expect(page.locator('body')).toHaveCSS('background-color', variant.bodyBgRgb);
 
-      // 1. Audit Settings modal
-      await expectNoCriticalOrSeriousViolations(
+      const dataCard = page.getByRole('region', { name: 'Data and Diagnostics' });
+      await dataCard.getByText('Data & Diagnostics').click();
+      await expect(dataCard.getByRole('button', { name: 'Export Save Data (JSON)' })).toBeVisible();
+      await expectNoSevereAxeViolations(
         page,
-        `Settings modal (${variant.themeId}/${variant.modeId})`,
-      );
-      await page.keyboard.press('Escape');
-      await expect(settingsDialog).toBeHidden();
-
-      // 2. Audit Library home screen
-      await expectNoCriticalOrSeriousViolations(
-        page,
-        `Library view (${variant.themeId}/${variant.modeId})`,
+        `Settings tab (${variant.themeId}/${variant.modeId})`,
       );
 
-      // 3. Audit Profile Switcher dialog
-      await page.getByRole('button', { name: /Active profile:/ }).click();
-      const switcherDialog = page.getByRole('dialog', { name: 'Switch profile' });
-      await expect(switcherDialog).toBeVisible();
-      await expectNoCriticalOrSeriousViolations(
+      // 2. Audit Leaderboards screen
+      await goToTab(page, 'Leaderboards');
+      await expect(page.getByRole('region', { name: 'Leaderboard Standings' })).toBeVisible();
+      await expectNoSevereAxeViolations(
         page,
-        `Profile Switcher (${variant.themeId}/${variant.modeId})`,
+        `Leaderboards tab (${variant.themeId}/${variant.modeId})`,
       );
-      await page.keyboard.press('Escape');
-      await expect(switcherDialog).toBeHidden();
 
-      // 4. Audit Stats modal
-      await page.getByRole('button', { name: 'View Stats' }).click();
-      const statsDialog = page.getByRole('dialog', { name: 'Sudoku Statistics' });
-      await expect(statsDialog).toBeVisible();
-      await expectNoCriticalOrSeriousViolations(
-        page,
-        `Stats modal (${variant.themeId}/${variant.modeId})`,
-      );
-      await page.keyboard.press('Escape');
-      await expect(statsDialog).toBeHidden();
+      // 3. Audit Family screen (Who's Playing? + expanded Add Local Profile + Player Stats)
+      await goToTab(page, 'Family');
+      await expect(page.getByRole('region', { name: "Who's Playing" })).toBeVisible();
+      await page.getByRole('button', { name: '+ Add Local Profile' }).click();
+      await expect(page.getByRole('form', { name: 'Add Local Profile' })).toBeVisible();
+      await expectNoSevereAxeViolations(page, `Family tab (${variant.themeId}/${variant.modeId})`);
 
-      // 5. Launch Easy Sudoku and exercise notes, Auto-Show, conflict, and Hint highlight
-      await page.getByRole('button', { name: 'Easy', exact: true }).click();
+      // 4. Create an in-progress save on Play so Continue Playing renders, then audit Play
+      await goToTab(page, 'Play');
+      await launchStandardSudoku(page, 'Easy');
       const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
       await expect(grid).toBeVisible();
 
       const emptyCells = grid.getByRole('gridcell', { name: /, empty/ });
-      const secondEmpty = emptyCells.nth(1);
-      await secondEmpty.click();
+      await emptyCells.first().click();
+      await page.getByRole('button', { name: /Enter 5,/ }).click();
+      await page.getByRole('button', { name: 'Back to Library' }).click();
+
+      await expect(page.getByRole('region', { name: 'Continue Playing' })).toBeVisible();
+      await expectNoSevereAxeViolations(page, `Play tab (${variant.themeId}/${variant.modeId})`);
+
+      // 5. Resume Easy Sudoku and exercise Notes, Auto-Show, Conflict, and WASM Hint
+      await launchStandardSudoku(page, 'Easy');
+      const activeGrid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
+      await expect(activeGrid).toBeVisible();
+
+      const remainingEmpty = activeGrid.getByRole('gridcell', { name: /, empty/ });
+      await remainingEmpty.first().click();
       await page.getByRole('button', { name: 'Notes' }).click();
       await page.getByRole('button', { name: /Note 2,/ }).click();
       await page.getByRole('button', { name: 'Notes' }).click();
 
-      // Enable Auto-Show
       await page.getByRole('button', { name: 'Auto-Show' }).click();
 
-      // Create duplicate conflict in R1C1 (row 0 already has 8 in R1C6) and request Hint
-      const cellR1C1 = grid.getByRole('gridcell', { name: /Row 1, Column 1/ });
+      const cellR1C1 = activeGrid.getByRole('gridcell', { name: /Row 1, Column 1/ });
       await cellR1C1.click();
       await page.getByRole('button', { name: /Enter 8,/ }).click();
       await expect(cellR1C1).toHaveAttribute('data-conflict', 'true');
@@ -113,12 +82,12 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
       await page.getByRole('button', { name: 'Hint' }).click();
       await expect(page.getByTestId('sudoku-hint-card')).toBeVisible({ timeout: 15_000 });
 
-      await expectNoCriticalOrSeriousViolations(
+      await expectNoSevereAxeViolations(
         page,
         `Active Sudoku board (${variant.themeId}/${variant.modeId})`,
       );
 
-      // 6. Advance the saved puzzle to 1 empty cell remaining via IndexedDB and audit Victory modal
+      // 6. Advance saved puzzle to 1 empty cell remaining via IndexedDB and audit Victory modal
       const lastDigit = await page.evaluate(async () => {
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
           const req = indexedDB.open('hearthside-db');
@@ -171,7 +140,7 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
       });
 
       await page.reload();
-      await page.getByRole('button', { name: /^Easy/ }).click();
+      await launchStandardSudoku(page, 'Easy');
       const resumedGrid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
       const resumedR1C1 = resumedGrid.getByRole('gridcell', { name: /Row 1, Column 1/ });
       await resumedR1C1.click();
@@ -179,28 +148,44 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
 
       const victoryDialog = page.getByRole('dialog', { name: /Puzzle Solved/i });
       await expect(victoryDialog).toBeVisible();
-      await expectNoCriticalOrSeriousViolations(
+      await expectNoSevereAxeViolations(
         page,
         `Victory modal (${variant.themeId}/${variant.modeId})`,
       );
     });
   }
 
-  test('supports keyboard-only gameplay, roving grid focus, and modal focus trapping/restoration', async ({
+  test('supports keyboard-only 4-tab navigation, roving grid focus, and modal focus trapping/restoration', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(page.getByText('Welcome, Player 1')).toBeVisible();
 
+    // Keyboard activation across all 4 Primary navigation destinations
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    for (const tab of [
+      'Leaderboards',
+      'Family',
+      'Settings',
+      'Play',
+    ] as const satisfies ShellTab[]) {
+      const tabBtn = nav.getByRole('button', { name: tab, exact: true });
+      await tabBtn.focus();
+      await page.keyboard.press('Enter');
+      await expect(tabBtn).toHaveAttribute('aria-current', 'page');
+    }
+
     // Launch Easy Sudoku via keyboard Enter
-    const easyBtn = page.getByRole('button', { name: 'Easy', exact: true });
+    const gamesRegion = page.getByRole('region', { name: 'Games' });
+    const easyBtn = gamesRegion.getByRole('button', { name: 'Easy', exact: true });
     await easyBtn.focus();
     await page.keyboard.press('Enter');
 
     const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
     await expect(grid).toBeVisible();
+    await expect(nav).toHaveCount(0);
 
-    // Focus first grid cell and verify ArrowRight moves activeElement to Column 2, ArrowLeft returns to Column 1
+    // Focus first grid cell and verify ArrowRight/ArrowLeft roving focus
     const r1c1 = grid.getByRole('gridcell', { name: /Row 1, Column 1/ });
     const r1c2 = grid.getByRole('gridcell', { name: /Row 1, Column 2/ });
     await r1c1.focus();
@@ -229,7 +214,7 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
     await expect(page.getByTestId('sudoku-hint-card')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('sudoku-live-announcer')).toContainText(/Hint 1\/4/);
 
-    // Pause ('p') moves focus to Resume Game; Enter resumes cleanly
+    // Pause ('p') moves focus to Resume Game; Enter resumes cleanly and restores focus to Pause
     await page.keyboard.press('p');
     const resumeBtn = page.getByRole('button', { name: 'Resume Game' });
     await expect(resumeBtn).toBeFocused();
@@ -245,17 +230,8 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
     await page.keyboard.press('Enter');
     const confirmDialog = page.getByRole('dialog', { name: 'New Puzzle?' });
     await expect(confirmDialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(confirmDialog).toBeHidden();
-    await expect(newPuzzleBtn).toBeFocused();
 
-    // Settings modal traps Tab strictly inside dialog and restores focus to Settings button on Escape
-    const settingsBtn = page.getByRole('button', { name: 'Settings' });
-    await settingsBtn.click();
-    const settingsDialog = page.getByRole('dialog', { name: /Settings/ });
-    await expect(settingsDialog).toBeVisible();
-
-    for (let i = 0; i < 16; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       await page.keyboard.press('Tab');
       const insideDialog = await page.evaluate(() => {
         const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
@@ -265,7 +241,7 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
     }
 
     await page.keyboard.press('Escape');
-    await expect(settingsDialog).toBeHidden();
-    await expect(settingsBtn).toBeFocused();
+    await expect(confirmDialog).toBeHidden();
+    await expect(newPuzzleBtn).toBeFocused();
   });
 });

@@ -1,0 +1,16 @@
+.git
+node_modules
+**/node_modules
+dist
+**/dist
+assets/staging
+.vite
+coverage
+playwright-report
+test-results
+.playwright
+data
+*.db
+*.db-wal
+*.db-shm
+apps/web/public/wasm

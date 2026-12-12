@@ -1,18 +1,47 @@
 export type ThemeId = 'clean-minimal' | 'warm-hearthside';
 export type ColorMode = 'light' | 'dark';
 
-export type AvatarId = 'hearth' | 'star' | 'leaf' | 'compass' | 'owl' | 'fox' | 'gem' | 'sun';
-
-export const AVATAR_IDS: readonly AvatarId[] = [
-  'hearth',
-  'star',
-  'leaf',
-  'compass',
-  'owl',
+export const CHARACTER_AVATAR_IDS = [
+  'bear',
+  'bunny',
+  'cat',
   'fox',
-  'gem',
-  'sun',
-];
+  'hedgehog',
+  'otter',
+  'owl',
+  'panda',
+  'pup',
+  'squirrel',
+] as const;
+
+export type CharacterAvatarId = (typeof CHARACTER_AVATAR_IDS)[number];
+
+export const LEGACY_AVATAR_IDS = ['hearth', 'star', 'leaf', 'compass', 'gem', 'sun'] as const;
+
+export type LegacyAvatarId = (typeof LEGACY_AVATAR_IDS)[number];
+
+export type AvatarId = CharacterAvatarId | LegacyAvatarId;
+
+export const AVATAR_IDS: readonly AvatarId[] = [...CHARACTER_AVATAR_IDS, ...LEGACY_AVATAR_IDS];
+
+export const AVATAR_LABELS: Readonly<Record<AvatarId, string>> = {
+  bear: 'Bear',
+  bunny: 'Bunny',
+  cat: 'Cat',
+  fox: 'Fox',
+  hedgehog: 'Hedgehog',
+  otter: 'Otter',
+  owl: 'Owl',
+  panda: 'Panda',
+  pup: 'Pup',
+  squirrel: 'Squirrel',
+  hearth: 'Hearth',
+  star: 'Star',
+  leaf: 'Leaf',
+  compass: 'Compass',
+  gem: 'Gem',
+  sun: 'Sun',
+};
 
 export type ProfileAccentId = 'cobalt' | 'terracotta' | 'forest' | 'plum' | 'amber' | 'teal';
 
@@ -81,6 +110,10 @@ export function isThemeId(value: unknown): value is ThemeId {
 
 export function isColorMode(value: unknown): value is ColorMode {
   return value === 'light' || value === 'dark';
+}
+
+export function isCharacterAvatarId(value: unknown): value is CharacterAvatarId {
+  return typeof value === 'string' && (CHARACTER_AVATAR_IDS as readonly string[]).includes(value);
 }
 
 export function isAvatarId(value: unknown): value is AvatarId {
