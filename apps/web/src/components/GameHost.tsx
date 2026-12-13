@@ -83,7 +83,9 @@ export function GameHost({
   const podiumOpen = Boolean(
     headToHeadService &&
     h2hRoom &&
-    (h2hRoom.state === 'finished' || h2hLocalPlayer?.status === 'finished'),
+    (h2hRoom.state === 'finished' ||
+      h2hLocalPlayer?.status === 'finished' ||
+      h2hLocalPlayer?.status === 'dnf'),
   );
 
   return (

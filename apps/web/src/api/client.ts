@@ -685,14 +685,32 @@ export async function createRoom(input: CreateRoomRequest): Promise<ApiResult<Ro
     method: 'POST',
     body: {
       profileId: input.profileId,
-      difficulty: input.difficulty,
-      hintsAllowed: input.hintsAllowed,
+      ...(input.gameId ? { gameId: input.gameId } : {}),
+      ...(input.difficulty ? { difficulty: input.difficulty } : {}),
+      ...(input.hintsAllowed !== undefined ? { hintsAllowed: input.hintsAllowed } : {}),
+      ...(input.wordtilesMode ? { wordtilesMode: input.wordtilesMode } : {}),
+      ...(input.hardMode !== undefined ? { hardMode: input.hardMode } : {}),
     },
   });
   if (res.status !== 'ok') {
     return res;
   }
   return { status: 'ok', data: res.data.room };
+}
+
+export async function listRooms(profileId?: string): Promise<ApiResult<readonly RoomSummary[]>> {
+  const params = new URLSearchParams();
+  if (profileId) {
+    params.set('profileId', profileId);
+  }
+  const qs = params.toString();
+  const res = await requestJson<{ readonly rooms: readonly RoomSummary[] }>(
+    qs ? `/api/v1/rooms?${qs}` : '/api/v1/rooms',
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.rooms ?? [] };
 }
 
 export async function getRoom(code: string, profileId?: string): Promise<ApiResult<RoomSummary>> {

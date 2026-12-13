@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 )
 
 func deterministicGenerator() func(sudoku.Difficulty) (sudoku.PuzzleRecord, error) {
@@ -432,4 +433,232 @@ func TestSweepExpiredRooms(t *testing.T) {
 		time.Sleep(15 * time.Millisecond)
 	}
 	t.Fatalf("expected empty room %s to be swept after EmptyRoomTTL", created.Code)
+}
+
+func TestWordtilesRoomLifecycleRankingSpoilerFreeAndReconnect(t *testing.T) {
+	t.Parallel()
+
+	targets := []string{"CRANE", "SLATE"}
+	var matchIdx int
+	var genMu sync.Mutex
+
+	mgr := NewManager(ManagerOptions{
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    200 * time.Millisecond,
+		WordtilesGenerator: func(mode wordtiles.Mode) (wordtiles.Puzzle, error) {
+			genMu.Lock()
+			defer genMu.Unlock()
+			target := targets[matchIdx%len(targets)]
+			matchIdx++
+			return wordtiles.Puzzle{
+				ID:         "wt-room-test-" + string(rune('0'+matchIdx)),
+				Mode:       mode,
+				WordLength: 5,
+				BoardCount: 1,
+				MaxGuesses: 6,
+				Targets:    []string{target},
+			}, nil
+		},
+	})
+	defer mgr.Close()
+
+	host := PlayerIdentity{ProfileID: "p1", Nickname: "Robin", AvatarID: "fox", AccentColor: "amber"}
+	guest := PlayerIdentity{ProfileID: "p2", Nickname: "Pip", AvatarID: "hearth", AccentColor: "cobalt"}
+
+	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
+		GameID:        GameWordtiles,
+		WordtilesMode: "5-letter",
+		HardMode:      false,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoomWithOptions: %v", err)
+	}
+	if created.GameID != GameWordtiles || created.WordtilesMode != wordtiles.Mode5Letter {
+		t.Fatalf("unexpected created room: %+v", created)
+	}
+
+	sub1, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("host join: %v", err)
+	}
+	sub2, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest join: %v", err)
+	}
+
+	// Host enables Hard Mode in lobby.
+	hmTrue := true
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:     MsgTypeUpdateSettings,
+		HardMode: &hmTrue,
+	}); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+
+	readyTrue := true
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{
+		Type:  MsgTypeReady,
+		Ready: &readyTrue,
+	}); err != nil {
+		t.Fatalf("guest ready: %v", err)
+	}
+
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeStartMatch,
+	}); err != nil {
+		t.Fatalf("start match: %v", err)
+	}
+
+	playing1, raw1 := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StatePlaying
+	})
+	_, raw2 := waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StatePlaying
+	})
+	if playing1.WordtilesPuzzle == nil || playing1.WordtilesPuzzle.WordLength != 5 || !playing1.WordtilesPuzzle.HardMode {
+		t.Fatalf("unexpected wordtiles puzzle snapshot: %+v", playing1.WordtilesPuzzle)
+	}
+	if strings.Contains(string(raw1), "CRANE") || strings.Contains(string(raw2), "CRANE") {
+		t.Fatalf("target CRANE leaked during playing state")
+	}
+
+	// Non-dictionary word rejects with ErrInvalidWord.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitGuess,
+		Word: "ZZZZZ",
+	}); !errors.Is(err, ErrInvalidWord) {
+		t.Fatalf("expected ErrInvalidWord, got %v", err)
+	}
+
+	// Host guesses CHIME (reveals C at 0, E at 4).
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitGuess,
+		Word: "CHIME",
+	}); err != nil {
+		t.Fatalf("host guess 1: %v", err)
+	}
+	// Guest receives spoiler-free color pips with zero letters of CHIME.
+	guestAfterHostG1, rawGuestAfter := readLatestRoomSnapshot(t, sub2, time.Second)
+	if strings.Contains(string(rawGuestAfter), "CHIME") {
+		t.Fatalf("guessed word CHIME leaked into opponent broadcast: %s", string(rawGuestAfter))
+	}
+	if guestAfterHostG1.Players[0].GuessesUsed != 1 || len(guestAfterHostG1.Players[0].Pips) != 1 {
+		t.Fatalf("expected host pip row on guest snapshot, got %+v", guestAfterHostG1.Players[0])
+	}
+
+	// Host Hard Mode violation (STOMP omits C and E).
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitGuess,
+		Word: "STOMP",
+	}); !errors.Is(err, ErrHardModeViolation) {
+		t.Fatalf("expected ErrHardModeViolation, got %v", err)
+	}
+
+	// Guest solves in 3 guesses FIRST (STOMP, CHIME, CRANE).
+	for _, w := range []string{"STOMP", "CHIME", "CRANE"} {
+		if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{
+			Type: MsgTypeSubmitGuess,
+			Word: w,
+		}); err != nil {
+			t.Fatalf("guest guess %s: %v", w, err)
+		}
+	}
+
+	// Host disconnects & reconnects mid-match -> restores full guess history (CHIME).
+	mgr.Disconnect(created.Code, host.ProfileID, sub1.ConnID)
+	sub1Re, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("host reconnect: %v", err)
+	}
+	reSnap, _ := readLatestRoomSnapshot(t, sub1Re, time.Second)
+	if reSnap.MyWordtiles == nil || len(reSnap.MyWordtiles.Rows) != 1 || reSnap.MyWordtiles.Rows[0].Word != "CHIME" {
+		t.Fatalf("expected restored guess history on reconnect, got %+v", reSnap.MyWordtiles)
+	}
+
+	// Host solves in 2 guesses SECOND (CRANE) -> fewest guesses ranks Host #1 ahead of Guest #2!
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1Re.ConnID, ClientMessage{
+		Type: MsgTypeSubmitGuess,
+		Word: "CRANE",
+	}); err != nil {
+		t.Fatalf("host winning guess: %v", err)
+	}
+
+	finishedSnap, _ := waitForRoomCondition(t, sub1Re, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateFinished
+	})
+	if finishedSnap.MyWordtiles == nil || len(finishedSnap.MyWordtiles.Targets) != 1 || finishedSnap.MyWordtiles.Targets[0] != "CRANE" {
+		t.Fatalf("expected target CRANE revealed on finish, got %+v", finishedSnap.MyWordtiles)
+	}
+	if *finishedSnap.Players[0].Rank != 1 || *finishedSnap.Players[1].Rank != 2 {
+		t.Fatalf("expected Host #1 (2 guesses) ahead of Guest #2 (3 guesses), got ranks %d, %d",
+			*finishedSnap.Players[0].Rank, *finishedSnap.Players[1].Rank)
+	}
+
+	// Rematch resets to lobby and generates fresh target SLATE.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1Re.ConnID, ClientMessage{
+		Type: MsgTypeRematch,
+	}); err != nil {
+		t.Fatalf("rematch: %v", err)
+	}
+	rematchSnap, _ := waitForRoomCondition(t, sub1Re, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateLobby
+	})
+	if rematchSnap.State != StateLobby || rematchSnap.MyWordtiles != nil {
+		t.Fatalf("expected clean lobby on rematch, got %+v", rematchSnap)
+	}
+}
+
+func TestListVisibleRoomsPrivacyAndSeated(t *testing.T) {
+	mgr := NewManager(ManagerOptions{
+		CountdownDuration: 50 * time.Millisecond,
+		ReconnectGrace:    time.Second,
+	})
+	defer mgr.Close()
+
+	hostA := PlayerIdentity{ProfileID: "p-a1", HouseholdID: "hh-a", Nickname: "Alex", AvatarID: "fox", AccentColor: "terracotta"}
+	memberA := PlayerIdentity{ProfileID: "p-a2", HouseholdID: "hh-a", Nickname: "Sam", AvatarID: "otter", AccentColor: "cobalt"}
+	outsiderB := PlayerIdentity{ProfileID: "p-b1", HouseholdID: "hh-b", Nickname: "Blair", AvatarID: "owl", AccentColor: "forest"}
+
+	roomA, err := mgr.CreateRoomWithOptions(hostA, CreateRoomOptions{
+		GameID:        GameWordtiles,
+		WordtilesMode: "5-letter",
+	})
+	if err != nil {
+		t.Fatalf("create roomA: %v", err)
+	}
+
+	// Same household sees the open lobby room; different household does not.
+	visA := mgr.ListVisibleRooms("hh-a", memberA.ProfileID)
+	if len(visA) != 1 || visA[0].Code != roomA.Code || visA[0].Seated || visA[0].HostAvatarID != "fox" {
+		t.Fatalf("expected household A member to see roomA lobby, got %+v", visA)
+	}
+	if visB := mgr.ListVisibleRooms("hh-b", outsiderB.ProfileID); len(visB) != 0 {
+		t.Fatalf("expected household B not to see unjoined roomA, got %+v", visB)
+	}
+
+	// Once outsiderB joins via code, outsiderB sees it with Seated: true even after match starts.
+	subA, err := mgr.JoinOrReconnect(roomA.Code, hostA)
+	if err != nil {
+		t.Fatalf("join hostA: %v", err)
+	}
+	subB, err := mgr.JoinOrReconnect(roomA.Code, outsiderB)
+	if err != nil {
+		t.Fatalf("join outsiderB: %v", err)
+	}
+	ready := true
+	if err := mgr.HandleMessage(roomA.Code, outsiderB.ProfileID, subB.ConnID, ClientMessage{Type: MsgTypeReady, Ready: &ready}); err != nil {
+		t.Fatalf("ready outsiderB: %v", err)
+	}
+	if err := mgr.HandleMessage(roomA.Code, hostA.ProfileID, subA.ConnID, ClientMessage{Type: MsgTypeStartMatch}); err != nil {
+		t.Fatalf("start match: %v", err)
+	}
+
+	// Non-seated memberA no longer sees roomA once playing; seated outsiderB does with Seated: true.
+	if visAPlaying := mgr.ListVisibleRooms("hh-a", memberA.ProfileID); len(visAPlaying) != 0 {
+		t.Fatalf("expected non-seated memberA not to see playing roomA, got %+v", visAPlaying)
+	}
+	visBSeated := mgr.ListVisibleRooms("hh-b", outsiderB.ProfileID)
+	if len(visBSeated) != 1 || !visBSeated[0].Seated || !visBSeated[0].Joinable {
+		t.Fatalf("expected seated outsiderB to see playing roomA for rejoin, got %+v", visBSeated)
+	}
 }

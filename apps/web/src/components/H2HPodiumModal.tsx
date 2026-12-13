@@ -36,6 +36,8 @@ function compareStandings(a: RoomPlayerSnapshot, b: RoomPlayerSnapshot): number 
     return rankA - rankB;
   }
   if (a.status !== b.status) {
+    if (a.status === 'dnf') return b.status === 'forfeited' ? -1 : 1;
+    if (b.status === 'dnf') return a.status === 'forfeited' ? 1 : -1;
     if (a.status === 'active') return -1;
     if (b.status === 'active') return 1;
   }
@@ -69,6 +71,8 @@ export function H2HPodiumModal({
   const isHost = room.hostProfileId === localRemoteProfileId;
   const localPlayer = room.players.find((p) => p.profileId === localRemoteProfileId);
   const matchFinished = room.state === 'finished';
+  const isWordtiles = room.gameId === 'wordtiles';
+  const revealedTargets = room.myWordtiles?.targets ?? [];
 
   return (
     <div className="hs-modal-backdrop" role="presentation">
@@ -83,12 +87,28 @@ export function H2HPodiumModal({
         <div className="hs-h2h-podium-body">
           <p className="hs-eyebrow hs-tabular">Room {formatRoomCodeDisplay(room.code)}</p>
           <h2 id={titleId} className="hs-section-title">
-            {matchFinished ? 'Race Results' : 'Puzzle Solved!'}
+            {matchFinished
+              ? 'Race Results'
+              : localPlayer?.status === 'dnf'
+                ? 'Out of Guesses'
+                : isWordtiles
+                  ? 'Word Solved!'
+                  : 'Puzzle Solved!'}
           </h2>
           <p className="hs-card-desc">
-            {room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} ·{' '}
-            {room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}
+            {isWordtiles
+              ? `${room.wordtilesMode ?? '5-letter'} · ${room.hardMode ? 'Hard Mode' : 'Standard'}`
+              : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
           </p>
+
+          {isWordtiles && revealedTargets.length > 0 ? (
+            <div className="hs-h2h-targets-reveal" aria-label="Target word">
+              <span className="hs-field-label">
+                {revealedTargets.length > 1 ? 'Words' : 'Word'}
+              </span>
+              <span className="hs-h2h-targets-text hs-tabular">{revealedTargets.join(' · ')}</span>
+            </div>
+          ) : null}
 
           <ol className="hs-h2h-podium-list" aria-label="Standings">
             {ordered.map((player) => {
@@ -110,9 +130,11 @@ export function H2HPodiumModal({
                     >
                       {player.status === 'finished' && player.rank !== undefined
                         ? `#${player.rank}`
-                        : player.status === 'forfeited'
-                          ? '—'
-                          : '•••'}
+                        : player.status === 'dnf'
+                          ? 'DNF'
+                          : player.status === 'forfeited'
+                            ? '—'
+                            : '•••'}
                     </span>
                     <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="sm" />
                     <span className="hs-h2h-podium-name">
@@ -122,10 +144,16 @@ export function H2HPodiumModal({
                   </div>
                   <span className="hs-h2h-podium-time hs-tabular">
                     {player.status === 'finished'
-                      ? formatMMSS(player.elapsedMs)
-                      : player.status === 'forfeited'
-                        ? 'Left race'
-                        : `Racing… (${player.progress}%)`}
+                      ? isWordtiles
+                        ? `${player.guessesUsed ?? 0}/${player.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6} · ${formatMMSS(player.elapsedMs)}`
+                        : formatMMSS(player.elapsedMs)
+                      : player.status === 'dnf'
+                        ? `DNF (${player.guessesUsed ?? 0}/${player.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6})`
+                        : player.status === 'forfeited'
+                          ? 'Left race'
+                          : isWordtiles
+                            ? `Racing… (${player.guessesUsed ?? 0}/${player.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6})`
+                            : `Racing… (${player.progress}%)`}
                   </span>
                 </li>
               );

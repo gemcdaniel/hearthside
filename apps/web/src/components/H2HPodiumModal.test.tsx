@@ -183,4 +183,66 @@ describe('H2HPodiumModal', () => {
     expect(screen.queryByRole('dialog', { name: 'Race Results' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it('renders Wordtiles podium with guessesUsed/maxGuesses, DNF below finishers, and target reveal', () => {
+    const wtRoom: RoomSnapshot = {
+      ...finishedRoom,
+      gameId: 'wordtiles',
+      wordtilesMode: '5-letter',
+      hardMode: true,
+      wordtilesPuzzle: {
+        puzzleId: 'wt-1',
+        mode: '5-letter',
+        wordLength: 5,
+        boardCount: 1,
+        maxGuesses: 6,
+        hardMode: true,
+      },
+      myWordtiles: {
+        guesses: ['SLATE', 'CRANE'],
+        rows: [],
+        boards: [],
+        targets: ['CRANE'],
+      },
+      players: [
+        {
+          ...finishedRoom.players[1]!,
+          rank: 1,
+          guessesUsed: 2,
+          maxGuesses: 6,
+          elapsedMs: 92_000,
+          status: 'finished',
+        },
+        {
+          ...finishedRoom.players[0]!,
+          rank: 2,
+          guessesUsed: 6,
+          maxGuesses: 6,
+          elapsedMs: 120_000,
+          status: 'dnf',
+        },
+      ],
+    };
+
+    render(
+      <H2HPodiumModal
+        open={true}
+        room={wtRoom}
+        localRemoteProfileId="rp-1"
+        connectionStatus="connected"
+        onRematch={vi.fn()}
+        onLeaveToPlay={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('CRANE')).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('#1');
+    expect(items[0]).toHaveTextContent('Sunny Otter');
+    expect(items[0]).toHaveTextContent('2/6 · 01:32');
+
+    expect(items[1]).toHaveTextContent('DNF');
+    expect(items[1]).toHaveTextContent('Cozy Fox (You)');
+    expect(items[1]).toHaveTextContent('DNF (6/6)');
+  });
 });

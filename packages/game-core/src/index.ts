@@ -89,6 +89,7 @@ export {
   type RoomConnectionStatus,
   type RoomDifficulty,
   type RoomErrorPayload,
+  type RoomGameId,
   type RoomPlayerSnapshot,
   type RoomPlayerStatus,
   type RoomPuzzleSnapshot,
@@ -96,6 +97,12 @@ export {
   type RoomSnapshot,
   type RoomState,
   type RoomSummary,
+  type RoomTileState,
+  type RoomWordtilesBoardState,
+  type RoomWordtilesEvaluatedRow,
+  type RoomWordtilesMode,
+  type RoomWordtilesPlayerView,
+  type RoomWordtilesPuzzleSnapshot,
 } from './room';
 export type {
   BaseGameStats,

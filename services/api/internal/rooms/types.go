@@ -7,6 +7,13 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordtiles"
+)
+
+// Supported room game identifiers.
+const (
+	GameSudoku    = "sudoku"
+	GameWordtiles = "wordtiles"
 )
 
 // Room configuration defaults and capacity limits.
@@ -26,20 +33,37 @@ const (
 
 // Domain sentinel errors returned by Manager operations.
 var (
-	ErrRoomNotFound     = errors.New("room not found")
-	ErrInvalidRoomCode  = errors.New("invalid room code")
-	ErrRoomFull         = errors.New("room is full")
-	ErrMatchInProgress  = errors.New("match already in progress")
-	ErrNotHost          = errors.New("only the room host can perform this action")
-	ErrNotEnoughPlayers = errors.New("at least 2 connected players are required to start")
-	ErrNotAllReady      = errors.New("all connected players must be ready")
-	ErrInvalidState     = errors.New("action not allowed in current room state")
-	ErrInvalidInput     = errors.New("invalid room input")
-	ErrInvalidSolution  = errors.New("solution does not match puzzle")
-	ErrPlayerNotInRoom  = errors.New("player is not seated in room")
-	ErrPlayerForfeited  = errors.New("player seat was forfeited")
-	ErrTooManyRooms     = errors.New("server room capacity reached")
+	ErrRoomNotFound      = errors.New("room not found")
+	ErrInvalidRoomCode   = errors.New("invalid room code")
+	ErrRoomFull          = errors.New("room is full")
+	ErrMatchInProgress   = errors.New("match already in progress")
+	ErrNotHost           = errors.New("only the room host can perform this action")
+	ErrNotEnoughPlayers  = errors.New("at least 2 connected players are required to start")
+	ErrNotAllReady       = errors.New("all connected players must be ready")
+	ErrInvalidState      = errors.New("action not allowed in current room state")
+	ErrInvalidInput      = errors.New("invalid room input")
+	ErrInvalidSolution   = errors.New("solution does not match puzzle")
+	ErrInvalidWord       = errors.New("word is not in the dictionary")
+	ErrHardModeViolation = errors.New("guess violates Hard Mode clues")
+	ErrPlayerNotInRoom   = errors.New("player is not seated in room")
+	ErrPlayerForfeited   = errors.New("player seat was forfeited")
+	ErrTooManyRooms      = errors.New("server room capacity reached")
 )
+
+// HardModeError wraps ErrHardModeViolation with a player-facing clue message.
+type HardModeError struct {
+	Message string
+}
+
+// Error implements error.
+func (e *HardModeError) Error() string {
+	return e.Message
+}
+
+// Unwrap allows errors.Is(err, ErrHardModeViolation).
+func (e *HardModeError) Unwrap() error {
+	return ErrHardModeViolation
+}
 
 // RoomState represents the lifecycle phase of a head-to-head race room.
 type RoomState string
@@ -61,8 +85,10 @@ type PlayerStatus string
 const (
 	// PlayerActive means the player is seated in lobby or currently solving.
 	PlayerActive PlayerStatus = "active"
-	// PlayerFinished means the player's 81-char solution passed server verification.
+	// PlayerFinished means the player solved the puzzle and passed server verification.
 	PlayerFinished PlayerStatus = "finished"
+	// PlayerDNF means a Wordtiles racer exhausted all guesses without solving.
+	PlayerDNF PlayerStatus = "dnf"
 	// PlayerForfeited means the player left or exceeded the disconnect grace window mid-match.
 	PlayerForfeited PlayerStatus = "forfeited"
 )
@@ -76,13 +102,43 @@ const (
 	MsgTypeStartMatch     = "start_match"
 	MsgTypeProgress       = "progress"
 	MsgTypeSubmitSolution = "submit_solution"
+	MsgTypeSubmitGuess    = "submit_guess"
 	MsgTypeRematch        = "rematch"
 	MsgTypeLeave          = "leave"
 )
 
+// CreateRoomOptions configures a new Sudoku or Wordtiles Head-to-Head room.
+type CreateRoomOptions struct {
+	GameID        string
+	Difficulty    string
+	HintsAllowed  bool
+	WordtilesMode string
+	HardMode      bool
+}
+
+// WordtilesPuzzleSnapshot contains ONLY public Wordtiles race metadata (never targets).
+type WordtilesPuzzleSnapshot struct {
+	PuzzleID   string         `json:"puzzleId"`
+	Mode       wordtiles.Mode `json:"mode"`
+	WordLength int            `json:"wordLength"`
+	BoardCount int            `json:"boardCount"`
+	MaxGuesses int            `json:"maxGuesses"`
+	HardMode   bool           `json:"hardMode"`
+}
+
+// WordtilesPlayerView holds the receiving player's own evaluated Wordtiles state.
+// Targets is omitted while the player is still actively playing.
+type WordtilesPlayerView struct {
+	Guesses []string                      `json:"guesses"`
+	Rows    []wordtiles.EvaluatedGuess    `json:"rows"`
+	Boards  []wordtiles.QuordleBoardState `json:"boards"`
+	Targets []string                      `json:"targets,omitempty"`
+}
+
 // PlayerIdentity describes a verified household profile joining or hosting a room (zero PII).
 type PlayerIdentity struct {
 	ProfileID   string
+	HouseholdID string
 	Nickname    string
 	AvatarID    string
 	AccentColor string
@@ -99,61 +155,79 @@ type PuzzleSnapshot struct {
 
 // PlayerSnapshot carries spoiler-free racer state broadcast to all players in the room.
 type PlayerSnapshot struct {
-	ProfileID         string       `json:"profileId"`
-	Nickname          string       `json:"nickname"`
-	AvatarID          string       `json:"avatarId"`
-	AccentColor       string       `json:"accentColor"`
-	IsChild           bool         `json:"isChild"`
-	IsHost            bool         `json:"isHost"`
-	Connected         bool         `json:"connected"`
-	Ready             bool         `json:"ready"`
-	Progress          int          `json:"progress"`
-	Status            PlayerStatus `json:"status"`
-	Rank              *int         `json:"rank,omitempty"`
-	ElapsedMs         *int64       `json:"elapsedMs,omitempty"`
-	FinishedAt        *string      `json:"finishedAt,omitempty"`
-	ReconnectDeadline *string      `json:"reconnectDeadline,omitempty"`
+	ProfileID         string                  `json:"profileId"`
+	Nickname          string                  `json:"nickname"`
+	AvatarID          string                  `json:"avatarId"`
+	AccentColor       string                  `json:"accentColor"`
+	IsChild           bool                    `json:"isChild"`
+	IsHost            bool                    `json:"isHost"`
+	Connected         bool                    `json:"connected"`
+	Ready             bool                    `json:"ready"`
+	Progress          int                     `json:"progress"`
+	GuessesUsed       int                     `json:"guessesUsed,omitempty"`
+	MaxGuesses        int                     `json:"maxGuesses,omitempty"`
+	Pips              [][]wordtiles.TileState `json:"pips,omitempty"`
+	Status            PlayerStatus            `json:"status"`
+	Rank              *int                    `json:"rank,omitempty"`
+	ElapsedMs         *int64                  `json:"elapsedMs,omitempty"`
+	FinishedAt        *string                 `json:"finishedAt,omitempty"`
+	ReconnectDeadline *string                 `json:"reconnectDeadline,omitempty"`
 }
 
 // RoomSnapshot represents the authoritative, spoiler-free state of a room.
 type RoomSnapshot struct {
-	Code          string            `json:"code"`
-	State         RoomState         `json:"state"`
-	HostProfileID string            `json:"hostProfileId"`
-	Difficulty    sudoku.Difficulty `json:"difficulty"`
-	HintsAllowed  bool              `json:"hintsAllowed"`
-	MaxPlayers    int               `json:"maxPlayers"`
-	MinPlayers    int               `json:"minPlayers"`
-	MatchNumber   int               `json:"matchNumber"`
-	CreatedAt     string            `json:"createdAt"`
-	StartAt       *string           `json:"startAt,omitempty"`
-	FinishedAt    *string           `json:"finishedAt,omitempty"`
-	ServerTime    string            `json:"serverTime"`
-	Puzzle        *PuzzleSnapshot   `json:"puzzle,omitempty"`
-	Players       []PlayerSnapshot  `json:"players"`
+	Code            string                   `json:"code"`
+	GameID          string                   `json:"gameId"`
+	State           RoomState                `json:"state"`
+	HostProfileID   string                   `json:"hostProfileId"`
+	Difficulty      sudoku.Difficulty        `json:"difficulty"`
+	HintsAllowed    bool                     `json:"hintsAllowed"`
+	WordtilesMode   wordtiles.Mode           `json:"wordtilesMode,omitempty"`
+	HardMode        bool                     `json:"hardMode,omitempty"`
+	MaxPlayers      int                      `json:"maxPlayers"`
+	MinPlayers      int                      `json:"minPlayers"`
+	MatchNumber     int                      `json:"matchNumber"`
+	CreatedAt       string                   `json:"createdAt"`
+	StartAt         *string                  `json:"startAt,omitempty"`
+	FinishedAt      *string                  `json:"finishedAt,omitempty"`
+	ServerTime      string                   `json:"serverTime"`
+	Puzzle          *PuzzleSnapshot          `json:"puzzle,omitempty"`
+	WordtilesPuzzle *WordtilesPuzzleSnapshot `json:"wordtilesPuzzle,omitempty"`
+	MyWordtiles     *WordtilesPlayerView     `json:"myWordtiles,omitempty"`
+	Players         []PlayerSnapshot         `json:"players"`
 }
 
 // RoomSummary provides authenticated lookup metadata before upgrading to WebSocket.
 type RoomSummary struct {
-	Code         string            `json:"code"`
-	State        RoomState         `json:"state"`
-	Difficulty   sudoku.Difficulty `json:"difficulty"`
-	HintsAllowed bool              `json:"hintsAllowed"`
-	PlayerCount  int               `json:"playerCount"`
-	MaxPlayers   int               `json:"maxPlayers"`
-	Joinable     bool              `json:"joinable"`
-	HostNickname string            `json:"hostNickname"`
+	Code            string            `json:"code"`
+	GameID          string            `json:"gameId"`
+	State           RoomState         `json:"state"`
+	Difficulty      sudoku.Difficulty `json:"difficulty"`
+	HintsAllowed    bool              `json:"hintsAllowed"`
+	WordtilesMode   wordtiles.Mode    `json:"wordtilesMode,omitempty"`
+	HardMode        bool              `json:"hardMode,omitempty"`
+	PlayerCount     int               `json:"playerCount"`
+	MaxPlayers      int               `json:"maxPlayers"`
+	Joinable        bool              `json:"joinable"`
+	Seated          bool              `json:"seated,omitempty"`
+	HostNickname    string            `json:"hostNickname"`
+	HostAvatarID    string            `json:"hostAvatarId,omitempty"`
+	HostAccentColor string            `json:"hostAccentColor,omitempty"`
+	CreatedAt       string            `json:"createdAt,omitempty"`
 }
 
 // ClientMessage represents inbound WebSocket JSON events from a connected player.
 type ClientMessage struct {
-	Type         string `json:"type"`
-	Ready        *bool  `json:"ready,omitempty"`
-	Difficulty   string `json:"difficulty,omitempty"`
-	HintsAllowed *bool  `json:"hintsAllowed,omitempty"`
-	Force        bool   `json:"force,omitempty"`
-	FilledCount  *int   `json:"filledCount,omitempty"`
-	SolutionGrid string `json:"solutionGrid,omitempty"`
+	Type          string `json:"type"`
+	Ready         *bool  `json:"ready,omitempty"`
+	Difficulty    string `json:"difficulty,omitempty"`
+	HintsAllowed  *bool  `json:"hintsAllowed,omitempty"`
+	WordtilesMode string `json:"wordtilesMode,omitempty"`
+	HardMode      *bool  `json:"hardMode,omitempty"`
+	Force         bool   `json:"force,omitempty"`
+	FilledCount   *int   `json:"filledCount,omitempty"`
+	SolutionGrid  string `json:"solutionGrid,omitempty"`
+	Word          string `json:"word,omitempty"`
 }
 
 // ErrorPayload represents a non-fatal room protocol error sent over WebSocket.

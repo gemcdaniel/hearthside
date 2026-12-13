@@ -22,9 +22,12 @@ const (
 )
 
 type createRoomRequest struct {
-	ProfileID    string `json:"profileId"`
-	Difficulty   string `json:"difficulty"`
-	HintsAllowed bool   `json:"hintsAllowed"`
+	ProfileID     string `json:"profileId"`
+	GameID        string `json:"gameId,omitempty"`
+	Difficulty    string `json:"difficulty,omitempty"`
+	HintsAllowed  bool   `json:"hintsAllowed,omitempty"`
+	WordtilesMode string `json:"wordtilesMode,omitempty"`
+	HardMode      bool   `json:"hardMode,omitempty"`
 }
 
 type roomEnvelopeResponse struct {
@@ -33,6 +36,40 @@ type roomEnvelopeResponse struct {
 
 type roomSummaryResponse struct {
 	Room rooms.RoomSummary `json:"room"`
+}
+
+type roomListResponse struct {
+	Rooms []rooms.RoomSummary `json:"rooms"`
+}
+
+func listRoomsHandler(store *auth.Store, roomMgr *rooms.Manager, logger *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if store == nil || roomMgr == nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "service_unavailable", "room service unavailable")
+			return
+		}
+		sc, ok := sessionFromContext(r.Context())
+		if !ok {
+			WriteError(w, r, http.StatusUnauthorized, "unauthorized", "authentication required")
+			return
+		}
+
+		profileID := strings.TrimSpace(r.URL.Query().Get("profileId"))
+		if profileID != "" {
+			if _, err := store.GetHouseholdProfile(r.Context(), sc.Household.ID, profileID); err != nil {
+				if errors.Is(err, auth.ErrNotFound) {
+					WriteError(w, r, http.StatusNotFound, "profile_not_found", "profile not found")
+					return
+				}
+				logger.Error("authorize room list profile failed", slog.String("request_id", RequestIDFromContext(r.Context())), slog.String("error", err.Error()))
+				WriteError(w, r, http.StatusInternalServerError, "internal_error", "failed to verify profile")
+				return
+			}
+		}
+
+		visible := roomMgr.ListVisibleRooms(sc.Household.ID, profileID)
+		WriteJSON(w, http.StatusOK, roomListResponse{Rooms: visible})
+	}
 }
 
 func createRoomHandler(store *auth.Store, roomMgr *rooms.Manager, logger *slog.Logger) http.HandlerFunc {
@@ -69,7 +106,13 @@ func createRoomHandler(store *auth.Store, roomMgr *rooms.Manager, logger *slog.L
 			return
 		}
 
-		snap, err := roomMgr.CreateRoom(playerIdentityFromProfile(profile), req.Difficulty, req.HintsAllowed)
+		snap, err := roomMgr.CreateRoomWithOptions(playerIdentityFromProfile(profile), rooms.CreateRoomOptions{
+			GameID:        req.GameID,
+			Difficulty:    req.Difficulty,
+			HintsAllowed:  req.HintsAllowed,
+			WordtilesMode: req.WordtilesMode,
+			HardMode:      req.HardMode,
+		})
 		if err != nil {
 			writeRoomHTTPError(w, r, logger, "create room failed", err)
 			return
@@ -276,6 +319,7 @@ func sendWSError(ctx context.Context, conn *websocket.Conn, code, message string
 func playerIdentityFromProfile(p *auth.Profile) rooms.PlayerIdentity {
 	return rooms.PlayerIdentity{
 		ProfileID:   p.ID,
+		HouseholdID: p.HouseholdID,
 		Nickname:    p.Name,
 		AvatarID:    p.AvatarID,
 		AccentColor: p.AccentColor,
@@ -303,6 +347,10 @@ func roomErrorCode(err error) string {
 		return "invalid_state"
 	case errors.Is(err, rooms.ErrInvalidSolution):
 		return "invalid_solution"
+	case errors.Is(err, rooms.ErrInvalidWord):
+		return "invalid_word"
+	case errors.Is(err, rooms.ErrHardModeViolation):
+		return "hard_mode_violation"
 	case errors.Is(err, rooms.ErrPlayerNotInRoom):
 		return "player_not_in_room"
 	case errors.Is(err, rooms.ErrPlayerForfeited):

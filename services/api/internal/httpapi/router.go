@@ -133,6 +133,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("DELETE /api/v1/challenges/{id}", requireAuth(store, archiveChallengeHandler(challengeSvc, logger)))
 
 	// Authenticated real-time head-to-head room routes (Phase 9).
+	mux.Handle("GET /api/v1/rooms", requireAuth(store, listRoomsHandler(store, roomMgr, logger)))
 	mux.Handle("POST /api/v1/rooms", requireAuth(store, createRoomHandler(store, roomMgr, logger)))
 	mux.Handle("GET /api/v1/rooms/{code}", requireAuth(store, getRoomSummaryHandler(store, roomMgr, logger)))
 	mux.Handle("GET /api/v1/ws/rooms/{code}", requireAuth(store, wsRoomHandler(store, roomMgr, cfg.PublicBaseURL, logger)))

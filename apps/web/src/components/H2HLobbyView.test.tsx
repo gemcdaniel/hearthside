@@ -124,4 +124,35 @@ describe('H2HLobbyView', () => {
     fireEvent.click(readyBtn);
     expect(onSetReady).toHaveBeenCalledWith(true);
   });
+
+  it('renders Wordtiles Race Room and dispatches Wordtiles mode and Hard Mode updates', () => {
+    const onUpdateSettings = vi.fn();
+    const wordtilesRoom = buildRoom({
+      gameId: 'wordtiles',
+      wordtilesMode: '5-letter',
+      hardMode: false,
+    });
+
+    render(
+      <H2HLobbyView
+        roomCode="K7M4P2"
+        room={wordtilesRoom}
+        localRemoteProfileId="host-1"
+        connectionStatus="connected"
+        lastError={null}
+        terminalError={null}
+        onSetReady={vi.fn()}
+        onUpdateSettings={onUpdateSettings}
+        onStartMatch={vi.fn()}
+        onLeave={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Wordtiles Race Room' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quordle' }));
+    expect(onUpdateSettings).toHaveBeenCalledWith({ wordtilesMode: 'quordle' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hard Mode: OFF' }));
+    expect(onUpdateSettings).toHaveBeenCalledWith({ hardMode: true });
+  });
 });

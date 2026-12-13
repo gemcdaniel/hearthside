@@ -4,8 +4,10 @@ import type {
   LeaderboardSubmissionResult,
   PuzzleRecordLogEntry,
   RoomDifficulty,
+  RoomGameId,
   RoomSnapshot,
   RoomSummary,
+  RoomWordtilesMode,
   SyncedProfilePreferences,
 } from '@hearthside/game-core';
 
@@ -203,8 +205,11 @@ export type SubmitLeaderboardResultOutcome =
 
 export interface CreateRoomRequest {
   readonly profileId: string;
-  readonly difficulty: RoomDifficulty;
-  readonly hintsAllowed: boolean;
+  readonly gameId?: RoomGameId;
+  readonly difficulty?: RoomDifficulty;
+  readonly hintsAllowed?: boolean;
+  readonly wordtilesMode?: RoomWordtilesMode;
+  readonly hardMode?: boolean;
 }
 
 export interface RoomEnvelopeResponse {

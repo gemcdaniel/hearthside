@@ -16,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/db"
@@ -492,4 +493,129 @@ func (e *testAPIEnv) doJSONWithOrigin(
 ) *httptest.ResponseRecorder {
 	t.Helper()
 	return e.doJSON(t, method, path, body, cookie, map[string]string{"Origin": origin})
+}
+
+func TestWordtilesRoomsHTTPAndWebSocketFlow(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "wt-rooms-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer func() {
+		_ = database.Close()
+	}()
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate: %v", err)
+	}
+
+	roomMgr := rooms.NewManager(rooms.ManagerOptions{
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    2 * time.Second,
+		WordtilesGenerator: func(mode wordtiles.Mode) (wordtiles.Puzzle, error) {
+			return wordtiles.Puzzle{
+				ID:         "wt-ws-apple",
+				Mode:       mode,
+				WordLength: 5,
+				BoardCount: 1,
+				MaxGuesses: 6,
+				Targets:    []string{"APPLE"},
+			}, nil
+		},
+	})
+	defer roomMgr.Close()
+
+	cfg := config.Config{
+		Addr:          config.DefaultAddr,
+		PublicBaseURL: testPublicBaseURL,
+		CookieSecure:  false,
+	}
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Config: cfg,
+		Rooms:  roomMgr,
+	})
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+
+	env := &testAPIEnv{
+		handler: handler,
+		now:     func() *time.Time { now := time.Now(); return &now }(),
+	}
+
+	bootA := env.doJSON(t, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
+		"householdName": "Cedar",
+		"displayName":   "Robin",
+		"email":         "robin-wt-ws@example.com",
+		"password":      "cedar-pass-123",
+	}, nil, nil)
+	var resA auth.Result
+	_ = json.NewDecoder(bootA.Body).Decode(&resA)
+	cookieA := extractSessionCookie(t, bootA)
+	host := resA.Profiles[0]
+
+	childRec := env.doJSON(t, http.MethodPost, "/api/v1/household/profiles", map[string]string{"name": "Pip"}, cookieA, nil)
+	var childResp struct {
+		Profile auth.Profile `json:"profile"`
+	}
+	_ = json.NewDecoder(childRec.Body).Decode(&childResp)
+	guest := childResp.Profile
+
+	createRec := env.doJSONWithOrigin(t, testPublicBaseURL, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"profileId":     host.ID,
+		"gameId":        "wordtiles",
+		"wordtilesMode": "5-letter",
+		"hardMode":      false,
+	}, cookieA)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create wordtiles room = %d (%s)", createRec.Code, createRec.Body.String())
+	}
+	var createPayload struct {
+		Room rooms.RoomSnapshot `json:"room"`
+	}
+	_ = json.NewDecoder(createRec.Body).Decode(&createPayload)
+	code := createPayload.Room.Code
+
+	// Same-household profile sees the open lobby room via GET /api/v1/rooms.
+	listRec := env.doJSON(t, http.MethodGet, "/api/v1/rooms?profileId="+guest.ID, nil, cookieA, nil)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list rooms = %d (%s)", listRec.Code, listRec.Body.String())
+	}
+	var listPayload struct {
+		Rooms []rooms.RoomSummary `json:"rooms"`
+	}
+	_ = json.NewDecoder(listRec.Body).Decode(&listPayload)
+	if len(listPayload.Rooms) != 1 || listPayload.Rooms[0].Code != code || listPayload.Rooms[0].Seated {
+		t.Fatalf("unexpected GET /api/v1/rooms payload: %+v", listPayload.Rooms)
+	}
+
+	cookieHeaderA := cookieA.Name + "=" + cookieA.Value
+	wsA, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, host.ID)
+	if err != nil {
+		t.Fatalf("dial host ws: %v", err)
+	}
+	defer func() { _ = wsA.CloseNow() }()
+
+	wsB, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, guest.ID)
+	if err != nil {
+		t.Fatalf("dial guest ws: %v", err)
+	}
+	defer func() { _ = wsB.CloseNow() }()
+
+	readyTrue := true
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeReady, Ready: &readyTrue})
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeStartMatch})
+
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+
+	// Guest exhausts 6 wrong guesses -> DNF, while Host solves in 1 guess -> Host #1, Guest DNF.
+	for range 6 {
+		sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeSubmitGuess, Word: "CRANE"})
+	}
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeSubmitGuess, Word: "APPLE"})
+
+	finA, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StateFinished })
+	if *finA.Players[0].Rank != 1 || finA.Players[1].Status != rooms.PlayerDNF || finA.Players[1].Rank != nil {
+		t.Fatalf("unexpected final standings: %+v", finA.Players)
+	}
 }

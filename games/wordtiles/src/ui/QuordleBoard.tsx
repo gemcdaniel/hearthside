@@ -89,11 +89,7 @@ export function QuordleBoard({
                 <button
                   type="button"
                   className="hs-wt-quordle-card-btn"
-                  aria-label={
-                    isFocused
-                      ? `Board ${board.index + 1}, return to all 4 boards`
-                      : `Focus Board ${board.index + 1}${board.solved ? ' (solved)' : ''}`
-                  }
+                  aria-pressed={isFocused}
                   onClick={() => setFocusedBoard(isFocused ? null : board.index)}
                 >
                   <span>Board {board.index + 1}</span>

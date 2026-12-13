@@ -81,4 +81,58 @@ describe('H2HOpponentStrip', () => {
     expect(screen.getByText('Clever Owl')).toBeInTheDocument();
     expect(screen.getByText('#1 · 01:05')).toBeInTheDocument();
   });
+
+  it('renders spoiler-free Wordtiles color pips, guess count, and DNF without exposing letters', () => {
+    const wordtilesRoom: RoomSnapshot = {
+      ...baseRoom,
+      gameId: 'wordtiles',
+      wordtilesMode: '5-letter',
+      hardMode: false,
+      players: [
+        {
+          ...baseRoom.players[0]!,
+          guessesUsed: 2,
+          maxGuesses: 6,
+          pips: [
+            ['absent', 'present', 'absent', 'correct', 'absent'],
+            ['correct', 'absent', 'present', 'correct', 'absent'],
+          ],
+        },
+        {
+          ...baseRoom.players[1]!,
+          guessesUsed: 3,
+          maxGuesses: 6,
+          pips: [
+            ['absent', 'absent', 'present', 'absent', 'absent'],
+            ['present', 'correct', 'absent', 'absent', 'correct'],
+            ['correct', 'correct', 'present', 'absent', 'correct'],
+          ],
+        },
+        {
+          ...baseRoom.players[2]!,
+          status: 'dnf',
+          rank: undefined,
+          elapsedMs: 120_000,
+          guessesUsed: 6,
+          maxGuesses: 6,
+          pips: [['absent', 'absent', 'absent', 'absent', 'absent']],
+        },
+      ],
+    };
+
+    const { container } = render(
+      <H2HOpponentStrip
+        room={wordtilesRoom}
+        localRemoteProfileId="rp-1"
+        connectionStatus="connected"
+      />,
+    );
+
+    expect(screen.getByText('Sunny Otter')).toBeInTheDocument();
+    expect(screen.getByText('3/6')).toBeInTheDocument();
+    expect(screen.getByText(/DNF/)).toBeInTheDocument();
+    expect(container.querySelectorAll('.hs-h2h-pip-grid').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.hs-h2h-pip[data-state="correct"]').length).toBe(5);
+    expect(container.textContent).not.toMatch(/CRANE|SLATE|APPLE/);
+  });
 });

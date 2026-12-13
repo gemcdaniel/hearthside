@@ -1,6 +1,6 @@
 import type { ShellServices, SyncSaveTriggerReason } from '@hearthside/game-core';
 import { useFocusTrap } from '@hearthside/ui';
-import { Suspense, lazy, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BOARD_SIZE, COL_OF, GRID_SIZE, PEERS, ROW_OF } from '../engine/boardMath';
 import {
   DEFAULT_EASY_MIN_CLUES,
@@ -1450,6 +1450,14 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
   const selectedCellObj = state.selectedCell !== null ? state.cells[state.selectedCell] : undefined;
   const canEraseSelected = Boolean(selectedCellObj && !selectedCellObj.given);
 
+  const h2hClockOffsetMs = useMemo(() => {
+    if (!h2hRoom?.serverTime) {
+      return 0;
+    }
+    const parsed = Date.parse(h2hRoom.serverTime);
+    return Number.isFinite(parsed) ? parsed - Date.now() : 0;
+  }, [h2hRoom?.serverTime]);
+
   const displayedElapsedMs = (() => {
     if (!isH2H) {
       return state.elapsedMs;
@@ -1460,7 +1468,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     if (h2hRoom?.state === 'playing' && h2hRoom.startAt) {
       const startMs = Date.parse(h2hRoom.startAt);
       if (Number.isFinite(startMs)) {
-        return Math.max(0, h2hNowMs - startMs);
+        return Math.max(0, h2hNowMs + h2hClockOffsetMs - startMs);
       }
     }
     return 0;
@@ -1474,7 +1482,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     if (!Number.isFinite(startMs)) {
       return 3;
     }
-    return Math.max(0, Math.ceil((startMs - h2hNowMs) / 1000));
+    return Math.max(0, Math.ceil((startMs - (h2hNowMs + h2hClockOffsetMs)) / 1000));
   })();
 
   const hintTierMessage =

@@ -4,32 +4,41 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"math"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 )
 
 // ManagerOptions configures timing, puzzle generation, and logging for a Manager.
 type ManagerOptions struct {
-	Logger            *slog.Logger
-	Now               func() time.Time
-	CountdownDuration time.Duration
-	ReconnectGrace    time.Duration
-	IdleRoomTTL       time.Duration
-	EmptyRoomTTL      time.Duration
-	SweepInterval     time.Duration
-	PuzzleGenerator   func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
+	Logger             *slog.Logger
+	Now                func() time.Time
+	CountdownDuration  time.Duration
+	ReconnectGrace     time.Duration
+	IdleRoomTTL        time.Duration
+	EmptyRoomTTL       time.Duration
+	SweepInterval      time.Duration
+	PuzzleGenerator    func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
+	WordtilesGenerator func(wordtiles.Mode) (wordtiles.Puzzle, error)
 }
 
 type matchPuzzle struct {
 	snapshot PuzzleSnapshot
 	solution string
+}
+
+type wordtilesMatchPuzzle struct {
+	snapshot WordtilesPuzzleSnapshot
+	targets  []string
 }
 
 type playerSeat struct {
@@ -42,30 +51,40 @@ type playerSeat struct {
 	elapsedMs         *int64
 	finishedAt        *time.Time
 	reconnectDeadline *time.Time
+	wtGuesses         []string
+	wtRows            []wordtiles.EvaluatedGuess
+	wtBoards          []wordtiles.QuordleBoardState
+	wtPips            [][]wordtiles.TileState
 	connID            uint64
 	sub               *Subscription
 	graceTimer        *time.Timer
 }
 
 type room struct {
-	mu             sync.Mutex
-	code           string
-	state          RoomState
-	hostProfileID  string
-	difficulty     sudoku.Difficulty
-	hintsAllowed   bool
-	matchNumber    int
-	createdAt      time.Time
-	lastActiveAt   time.Time
-	emptySince     *time.Time
-	startAt        *time.Time
-	finishedAt     *time.Time
-	nextRank       int
-	puzzle         *matchPuzzle
-	pendingPuzzle  *matchPuzzle
-	countdownTimer *time.Timer
-	players        []*playerSeat
-	closed         bool
+	mu              sync.Mutex
+	code            string
+	gameID          string
+	state           RoomState
+	hostProfileID   string
+	hostHouseholdID string
+	difficulty      sudoku.Difficulty
+	hintsAllowed    bool
+	wordtilesMode   wordtiles.Mode
+	hardMode        bool
+	matchNumber     int
+	createdAt       time.Time
+	lastActiveAt    time.Time
+	emptySince      *time.Time
+	startAt         *time.Time
+	finishedAt      *time.Time
+	nextRank        int
+	puzzle          *matchPuzzle
+	pendingPuzzle   *matchPuzzle
+	wtPuzzle        *wordtilesMatchPuzzle
+	wtPendingPuzzle *wordtilesMatchPuzzle
+	countdownTimer  *time.Timer
+	players         []*playerSeat
+	closed          bool
 }
 
 // Manager coordinates in-memory real-time head-to-head rooms and their lifecycles.
@@ -83,6 +102,7 @@ type Manager struct {
 	emptyRoomTTL      time.Duration
 	sweepInterval     time.Duration
 	generatePuzzle    func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
+	generateWordtiles func(wordtiles.Mode) (wordtiles.Puzzle, error)
 
 	stopCh   chan struct{}
 	stopOnce sync.Once
@@ -123,6 +143,10 @@ func NewManager(opts ManagerOptions) *Manager {
 	if genFn == nil {
 		genFn = defaultGeneratePuzzle
 	}
+	wtGenFn := opts.WordtilesGenerator
+	if wtGenFn == nil {
+		wtGenFn = defaultGenerateWordtilesPuzzle
+	}
 
 	m := &Manager{
 		rooms:             make(map[string]*room),
@@ -134,6 +158,7 @@ func NewManager(opts ManagerOptions) *Manager {
 		emptyRoomTTL:      emptyTTL,
 		sweepInterval:     sweepInterval,
 		generatePuzzle:    genFn,
+		generateWordtiles: wtGenFn,
 		stopCh:            make(chan struct{}),
 	}
 
@@ -163,14 +188,39 @@ func (m *Manager) Close() {
 	m.wg.Wait()
 }
 
-// CreateRoom allocates a new private room hosted by host with the requested difficulty and hint rules.
+// CreateRoom allocates a new private Sudoku room hosted by host with the requested difficulty and hint rules.
 func (m *Manager) CreateRoom(host PlayerIdentity, rawDifficulty string, hintsAllowed bool) (RoomSnapshot, error) {
+	return m.CreateRoomWithOptions(host, CreateRoomOptions{
+		GameID:       GameSudoku,
+		Difficulty:   rawDifficulty,
+		HintsAllowed: hintsAllowed,
+	})
+}
+
+// CreateRoomWithOptions allocates a new private Sudoku or Wordtiles room hosted by host.
+func (m *Manager) CreateRoomWithOptions(host PlayerIdentity, opts CreateRoomOptions) (RoomSnapshot, error) {
 	if strings.TrimSpace(host.ProfileID) == "" {
 		return RoomSnapshot{}, fmt.Errorf("%w: host profileId is required", ErrInvalidInput)
 	}
-	diff, err := parseDifficultyOrDefault(rawDifficulty)
+	gameID, err := parseGameIDOrDefault(opts.GameID)
 	if err != nil {
 		return RoomSnapshot{}, err
+	}
+
+	diff := sudoku.DifficultyMedium
+	wtMode := wordtiles.Mode5Letter
+	if gameID == GameSudoku {
+		parsedDiff, parseErr := parseDifficultyOrDefault(opts.Difficulty)
+		if parseErr != nil {
+			return RoomSnapshot{}, parseErr
+		}
+		diff = parsedDiff
+	} else {
+		parsedMode, _, parseErr := parseWordtilesModeOrDefault(opts.WordtilesMode)
+		if parseErr != nil {
+			return RoomSnapshot{}, parseErr
+		}
+		wtMode = parsedMode
 	}
 
 	now := m.now().UTC()
@@ -203,15 +253,19 @@ func (m *Manager) CreateRoom(host PlayerIdentity, rawDifficulty string, hintsAll
 
 	emptySince := now
 	r := &room{
-		code:          code,
-		state:         StateLobby,
-		hostProfileID: host.ProfileID,
-		difficulty:    diff,
-		hintsAllowed:  hintsAllowed,
-		createdAt:     now,
-		lastActiveAt:  now,
-		emptySince:    &emptySince,
-		nextRank:      1,
+		code:            code,
+		gameID:          gameID,
+		state:           StateLobby,
+		hostProfileID:   host.ProfileID,
+		hostHouseholdID: host.HouseholdID,
+		difficulty:      diff,
+		hintsAllowed:    opts.HintsAllowed,
+		wordtilesMode:   wtMode,
+		hardMode:        opts.HardMode,
+		createdAt:       now,
+		lastActiveAt:    now,
+		emptySince:      &emptySince,
+		nextRank:        1,
 		players: []*playerSeat{
 			{
 				identity: host,
@@ -221,14 +275,13 @@ func (m *Manager) CreateRoom(host PlayerIdentity, rawDifficulty string, hintsAll
 	}
 	m.rooms[code] = r
 	m.ensureReaperLocked()
-	snapshot := r.snapshotLocked(now)
+	snapshot := r.snapshotForPlayerLocked(now, host.ProfileID)
 	m.mu.Unlock()
 
 	m.logger.Info(
 		"room created",
 		slog.String("room_code", code),
-		slog.String("difficulty", string(diff)),
-		slog.Bool("hints_allowed", hintsAllowed),
+		slog.String("game_id", gameID),
 	)
 	return snapshot, nil
 }
@@ -254,11 +307,55 @@ func (m *Manager) GetSummary(rawCode, profileID string) (RoomSummary, error) {
 		return RoomSummary{}, ErrRoomNotFound
 	}
 
-	var hostNickname string
+	return r.summaryLocked(profileID), nil
+}
+
+// ListVisibleRooms returns open lobby rooms hosted by householdID and any active rooms
+// where profileID currently holds a non-forfeited seat (for one-tap Join or Rejoin).
+func (m *Manager) ListVisibleRooms(householdID, profileID string) []RoomSummary {
+	m.mu.RLock()
+	roomList := make([]*room, 0, len(m.rooms))
+	for _, r := range m.rooms {
+		roomList = append(roomList, r)
+	}
+	m.mu.RUnlock()
+
+	visible := make([]RoomSummary, 0, len(roomList))
+	for _, r := range roomList {
+		r.mu.Lock()
+		if r.closed {
+			r.mu.Unlock()
+			continue
+		}
+		summary := r.summaryLocked(profileID)
+		isHouseholdLobby := householdID != "" &&
+			r.hostHouseholdID == householdID &&
+			r.state == StateLobby &&
+			len(r.players) < MaxPlayers
+		r.mu.Unlock()
+
+		if summary.Seated || isHouseholdLobby {
+			visible = append(visible, summary)
+		}
+	}
+
+	sort.Slice(visible, func(i, j int) bool {
+		if visible[i].Seated != visible[j].Seated {
+			return visible[i].Seated
+		}
+		return visible[i].CreatedAt > visible[j].CreatedAt
+	})
+	return visible
+}
+
+func (r *room) summaryLocked(profileID string) RoomSummary {
+	var hostNickname, hostAvatarID, hostAccentColor string
 	hasEligibleSeat := false
 	for _, seat := range r.players {
 		if seat.identity.ProfileID == r.hostProfileID {
 			hostNickname = seat.identity.Nickname
+			hostAvatarID = seat.identity.AvatarID
+			hostAccentColor = seat.identity.AccentColor
 		}
 		if profileID != "" && seat.identity.ProfileID == profileID && seat.status != PlayerForfeited {
 			hasEligibleSeat = true
@@ -267,15 +364,22 @@ func (m *Manager) GetSummary(rawCode, profileID string) (RoomSummary, error) {
 
 	joinable := hasEligibleSeat || (r.state == StateLobby && len(r.players) < MaxPlayers)
 	return RoomSummary{
-		Code:         r.code,
-		State:        r.state,
-		Difficulty:   r.difficulty,
-		HintsAllowed: r.hintsAllowed,
-		PlayerCount:  len(r.players),
-		MaxPlayers:   MaxPlayers,
-		Joinable:     joinable,
-		HostNickname: hostNickname,
-	}, nil
+		Code:            r.code,
+		GameID:          r.gameID,
+		State:           r.state,
+		Difficulty:      r.difficulty,
+		HintsAllowed:    r.hintsAllowed,
+		WordtilesMode:   r.wordtilesMode,
+		HardMode:        r.hardMode,
+		PlayerCount:     len(r.players),
+		MaxPlayers:      MaxPlayers,
+		Joinable:        joinable,
+		Seated:          hasEligibleSeat,
+		HostNickname:    hostNickname,
+		HostAvatarID:    hostAvatarID,
+		HostAccentColor: hostAccentColor,
+		CreatedAt:       r.createdAt.UTC().Format(canonicalTimestampLayout),
+	}
 }
 
 // CanJoin validates before WebSocket upgrade whether profileID may join or reconnect to rawCode.
@@ -398,13 +502,13 @@ func (m *Manager) JoinOrReconnect(rawCode string, player PlayerIdentity) (*Subsc
 
 	playerCount := len(r.players)
 	roomState := r.state
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
 	if replacedSub != nil {
 		replacedSub.close()
 	}
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 
 	if reconnected {
 		m.logger.Info(
@@ -483,10 +587,10 @@ func (m *Manager) Disconnect(rawCode, profileID string, connID uint64) {
 
 	roomState := r.state
 	playerCount := len(r.players)
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 
 	m.logger.Info(
 		"room player disconnected",
@@ -510,7 +614,7 @@ func (m *Manager) HandleMessage(rawCode, profileID string, connID uint64, msg Cl
 		}
 		return m.handleReady(code, profileID, connID, *msg.Ready)
 	case MsgTypeUpdateSettings:
-		return m.handleUpdateSettings(code, profileID, connID, msg.Difficulty, msg.HintsAllowed)
+		return m.handleUpdateSettings(code, profileID, connID, msg)
 	case MsgTypeStartMatch:
 		return m.handleStartMatch(code, profileID, connID, msg.Force)
 	case MsgTypeProgress:
@@ -520,6 +624,8 @@ func (m *Manager) HandleMessage(rawCode, profileID string, connID uint64, msg Cl
 		return m.handleProgress(code, profileID, connID, *msg.FilledCount)
 	case MsgTypeSubmitSolution:
 		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid)
+	case MsgTypeSubmitGuess:
+		return m.handleSubmitGuess(code, profileID, connID, msg.Word)
 	case MsgTypeRematch:
 		return m.handleRematch(code, profileID, connID)
 	case MsgTypeLeave:
@@ -543,14 +649,14 @@ func (m *Manager) handleReady(code, profileID string, connID uint64, ready bool)
 	seat.ready = ready
 	now := m.now().UTC()
 	r.lastActiveAt = now
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 	return nil
 }
 
-func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, rawDifficulty string, hintsAllowed *bool) error {
+func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, msg ClientMessage) error {
 	r, _, err := m.lockRoomForSeat(code, profileID, connID)
 	if err != nil {
 		return err
@@ -565,28 +671,54 @@ func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, ra
 		return ErrNotHost
 	}
 
-	newDiff := r.difficulty
-	if strings.TrimSpace(rawDifficulty) != "" {
-		parsed, parseErr := parseDifficultyOrDefault(rawDifficulty)
-		if parseErr != nil {
-			r.mu.Unlock()
-			return parseErr
+	changed := false
+	if r.gameID == GameWordtiles {
+		newMode := r.wordtilesMode
+		if strings.TrimSpace(msg.WordtilesMode) != "" {
+			parsedMode, _, parseErr := parseWordtilesModeOrDefault(msg.WordtilesMode)
+			if parseErr != nil {
+				r.mu.Unlock()
+				return parseErr
+			}
+			newMode = parsedMode
 		}
-		newDiff = parsed
-	}
-	newHints := r.hintsAllowed
-	if hintsAllowed != nil {
-		newHints = *hintsAllowed
+		newHard := r.hardMode
+		if msg.HardMode != nil {
+			newHard = *msg.HardMode
+		}
+		changed = newMode != r.wordtilesMode || newHard != r.hardMode
+		if newMode != r.wordtilesMode {
+			r.wtPendingPuzzle = nil
+		} else if r.wtPendingPuzzle != nil {
+			r.wtPendingPuzzle.snapshot.HardMode = newHard
+		}
+		r.wordtilesMode = newMode
+		r.hardMode = newHard
+	} else {
+		newDiff := r.difficulty
+		if strings.TrimSpace(msg.Difficulty) != "" {
+			parsed, parseErr := parseDifficultyOrDefault(msg.Difficulty)
+			if parseErr != nil {
+				r.mu.Unlock()
+				return parseErr
+			}
+			newDiff = parsed
+		}
+		newHints := r.hintsAllowed
+		if msg.HintsAllowed != nil {
+			newHints = *msg.HintsAllowed
+		}
+
+		changed = newDiff != r.difficulty || newHints != r.hintsAllowed
+		if newDiff != r.difficulty {
+			r.pendingPuzzle = nil
+		} else if r.pendingPuzzle != nil {
+			r.pendingPuzzle.snapshot.HintsAllowed = newHints
+		}
+		r.difficulty = newDiff
+		r.hintsAllowed = newHints
 	}
 
-	changed := newDiff != r.difficulty || newHints != r.hintsAllowed
-	if newDiff != r.difficulty {
-		r.pendingPuzzle = nil
-	} else if r.pendingPuzzle != nil {
-		r.pendingPuzzle.snapshot.HintsAllowed = newHints
-	}
-	r.difficulty = newDiff
-	r.hintsAllowed = newHints
 	if changed {
 		for _, p := range r.players {
 			if p.identity.ProfileID != r.hostProfileID {
@@ -597,10 +729,10 @@ func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, ra
 
 	now := m.now().UTC()
 	r.lastActiveAt = now
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 	return nil
 }
 
@@ -634,19 +766,36 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 		return ErrNotEnoughPlayers
 	}
 
-	// Capture puzzle selection under lock, releasing lock if puzzle generation is needed.
+	gameID := r.gameID
 	difficulty := r.difficulty
 	hintsAllowed := r.hintsAllowed
+	wtMode := r.wordtilesMode
+	wtHard := r.hardMode
+
 	var prepared *matchPuzzle
-	if r.pendingPuzzle != nil && r.pendingPuzzle.snapshot.Difficulty == difficulty {
+	var wtPrepared *wordtilesMatchPuzzle
+	if gameID == GameWordtiles {
+		if r.wtPendingPuzzle != nil && r.wtPendingPuzzle.snapshot.Mode == wtMode {
+			wtPrepared = r.wtPendingPuzzle
+			wtPrepared.snapshot.HardMode = wtHard
+			r.wtPendingPuzzle = nil
+		}
+	} else if r.pendingPuzzle != nil && r.pendingPuzzle.snapshot.Difficulty == difficulty {
 		prepared = r.pendingPuzzle
 		prepared.snapshot.HintsAllowed = hintsAllowed
 		r.pendingPuzzle = nil
 	}
 
-	if prepared == nil {
+	if (gameID == GameWordtiles && wtPrepared == nil) || (gameID == GameSudoku && prepared == nil) {
 		r.mu.Unlock()
-		generated, genErr := m.buildMatchPuzzle(difficulty, hintsAllowed)
+		var generated *matchPuzzle
+		var wtGenerated *wordtilesMatchPuzzle
+		var genErr error
+		if gameID == GameWordtiles {
+			wtGenerated, genErr = m.buildWordtilesMatchPuzzle(wtMode, wtHard)
+		} else {
+			generated, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
+		}
 		if genErr != nil {
 			return genErr
 		}
@@ -679,13 +828,21 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 			r.mu.Unlock()
 			return ErrNotEnoughPlayers
 		}
-		if r.difficulty != difficulty {
-			// Host changed difficulty concurrently before this start finished generating; abort cleanly.
-			r.mu.Unlock()
-			return ErrInvalidState
+		if gameID == GameWordtiles {
+			if r.wordtilesMode != wtMode {
+				r.mu.Unlock()
+				return ErrInvalidState
+			}
+			wtPrepared = wtGenerated
+			wtPrepared.snapshot.HardMode = r.hardMode
+		} else {
+			if r.difficulty != difficulty {
+				r.mu.Unlock()
+				return ErrInvalidState
+			}
+			prepared = generated
+			prepared.snapshot.HintsAllowed = r.hintsAllowed
 		}
-		prepared = generated
-		prepared.snapshot.HintsAllowed = r.hintsAllowed
 	}
 
 	// Prune disconnected lobby ghosts now that the match is starting.
@@ -705,6 +862,13 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 		p.elapsedMs = nil
 		p.finishedAt = nil
 		p.reconnectDeadline = nil
+		p.wtGuesses = nil
+		p.wtRows = nil
+		p.wtBoards = nil
+		p.wtPips = nil
+		if gameID == GameWordtiles && wtPrepared.snapshot.Mode == wordtiles.ModeQuordle {
+			p.wtBoards = newEmptyQuordleBoards(wtPrepared.targets)
+		}
 		activeSeats = append(activeSeats, p)
 	}
 	r.players = activeSeats
@@ -719,6 +883,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	r.finishedAt = nil
 	r.nextRank = 1
 	r.puzzle = prepared
+	r.wtPuzzle = wtPrepared
 	r.lastActiveAt = now
 
 	if r.countdownTimer != nil {
@@ -729,10 +894,10 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	})
 
 	playerCount := len(r.players)
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 	m.logger.Info(
 		"room countdown started",
 		slog.String("room_code", code),
@@ -762,10 +927,10 @@ func (m *Manager) transitionToPlaying(code string, expectedMatch int) {
 	r.state = StatePlaying
 	r.lastActiveAt = now
 	playerCount := len(r.players)
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 	m.logger.Info(
 		"room match started",
 		slog.String("room_code", code),
@@ -802,10 +967,198 @@ func (m *Manager) handleProgress(code, profileID string, connID uint64, filledCo
 
 	seat.progress = pct
 	r.lastActiveAt = now
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
+	return nil
+}
+
+func (m *Manager) handleSubmitGuess(code, profileID string, connID uint64, rawWord string) error {
+	r, seat, err := m.lockRoomForSeat(code, profileID, connID)
+	if err != nil {
+		return err
+	}
+
+	if r.gameID != GameWordtiles {
+		r.mu.Unlock()
+		return ErrInvalidState
+	}
+
+	now := m.now().UTC()
+	if r.state == StateCountdown && r.startAt != nil && !now.Before(*r.startAt) {
+		r.state = StatePlaying
+	}
+	if r.state != StatePlaying && r.state != StateFinished {
+		r.mu.Unlock()
+		return ErrInvalidState
+	}
+	if seat.status == PlayerForfeited {
+		r.mu.Unlock()
+		return ErrPlayerForfeited
+	}
+	if seat.status != PlayerActive {
+		r.mu.Unlock()
+		return nil
+	}
+	if r.wtPuzzle == nil {
+		r.mu.Unlock()
+		return ErrInvalidState
+	}
+
+	snap := r.wtPuzzle.snapshot
+	normWord, ok := wordtiles.NormalizeWord(rawWord)
+	if !ok || len(normWord) != snap.WordLength {
+		r.mu.Unlock()
+		return fmt.Errorf("%w: guess must be %d letters (A-Z)", ErrInvalidWord, snap.WordLength)
+	}
+	if !wordtiles.IsValidGuess(snap.WordLength, normWord) {
+		r.mu.Unlock()
+		return fmt.Errorf("%w: %q is not in the word list", ErrInvalidWord, normWord)
+	}
+
+	if r.hardMode {
+		var hmErr error
+		if snap.Mode == wordtiles.ModeQuordle {
+			hmErr = wordtiles.ValidateQuordleHardMode(seat.wtBoards, normWord)
+		} else {
+			hmErr = wordtiles.ValidateHardMode(seat.wtRows, normWord)
+		}
+		if hmErr != nil {
+			r.mu.Unlock()
+			var viol *wordtiles.HardModeViolation
+			if errors.As(hmErr, &viol) {
+				return &HardModeError{Message: viol.Message}
+			}
+			return hmErr
+		}
+	}
+
+	var pipRow []wordtiles.TileState
+	solved := false
+	if snap.Mode == wordtiles.ModeQuordle {
+		guessIdx := len(seat.wtGuesses) + 1
+		pipRow = make([]wordtiles.TileState, 4)
+		allBoardsSolved := true
+		var firstUnsolvedStates []wordtiles.TileState
+		for b := range 4 {
+			if seat.wtBoards[b].Solved {
+				pipRow[b] = wordtiles.TileCorrect
+				continue
+			}
+			states, evalErr := wordtiles.EvaluateGuess(r.wtPuzzle.targets[b], normWord)
+			if evalErr != nil {
+				r.mu.Unlock()
+				return evalErr
+			}
+			if firstUnsolvedStates == nil {
+				firstUnsolvedStates = states
+			}
+			seat.wtBoards[b].Rows = append(seat.wtBoards[b].Rows, wordtiles.EvaluatedGuess{
+				Word:   normWord,
+				States: states,
+			})
+			boardSolved := true
+			hasPresent := false
+			for _, st := range states {
+				if st != wordtiles.TileCorrect {
+					boardSolved = false
+				}
+				if st == wordtiles.TileCorrect || st == wordtiles.TilePresent {
+					hasPresent = true
+				}
+			}
+			if boardSolved {
+				seat.wtBoards[b].Solved = true
+				seat.wtBoards[b].SolvedAtGuess = guessIdx
+				pipRow[b] = wordtiles.TileCorrect
+			} else {
+				allBoardsSolved = false
+				if hasPresent {
+					pipRow[b] = wordtiles.TilePresent
+				} else {
+					pipRow[b] = wordtiles.TileAbsent
+				}
+			}
+		}
+		if firstUnsolvedStates == nil {
+			firstUnsolvedStates = []wordtiles.TileState{
+				wordtiles.TileCorrect,
+				wordtiles.TileCorrect,
+				wordtiles.TileCorrect,
+				wordtiles.TileCorrect,
+				wordtiles.TileCorrect,
+			}
+		}
+		seat.wtRows = append(seat.wtRows, wordtiles.EvaluatedGuess{Word: normWord, States: firstUnsolvedStates})
+		solved = allBoardsSolved
+	} else {
+		states, evalErr := wordtiles.EvaluateGuess(r.wtPuzzle.targets[0], normWord)
+		if evalErr != nil {
+			r.mu.Unlock()
+			return evalErr
+		}
+		seat.wtRows = append(seat.wtRows, wordtiles.EvaluatedGuess{Word: normWord, States: states})
+		pipRow = states
+		solved = true
+		for _, st := range states {
+			if st != wordtiles.TileCorrect {
+				solved = false
+				break
+			}
+		}
+	}
+
+	seat.wtGuesses = append(seat.wtGuesses, normWord)
+	seat.wtPips = append(seat.wtPips, pipRow)
+	seat.progress = int(math.Round(float64(len(seat.wtGuesses)) * 100.0 / float64(snap.MaxGuesses)))
+
+	if solved {
+		var elapsedMs int64 = 1
+		if r.startAt != nil {
+			elapsedMs = max(now.Sub(*r.startAt).Milliseconds(), 1)
+		}
+		finishedAt := now
+		seat.status = PlayerFinished
+		seat.progress = 100
+		seat.elapsedMs = &elapsedMs
+		seat.finishedAt = &finishedAt
+		if seat.graceTimer != nil {
+			seat.graceTimer.Stop()
+			seat.graceTimer = nil
+		}
+		seat.reconnectDeadline = nil
+		r.recomputeWordtilesRanksLocked()
+	} else if len(seat.wtGuesses) >= snap.MaxGuesses {
+		var elapsedMs int64 = 1
+		if r.startAt != nil {
+			elapsedMs = max(now.Sub(*r.startAt).Milliseconds(), 1)
+		}
+		finishedAt := now
+		seat.status = PlayerDNF
+		seat.elapsedMs = &elapsedMs
+		seat.finishedAt = &finishedAt
+		if seat.graceTimer != nil {
+			seat.graceTimer.Stop()
+			seat.graceTimer = nil
+		}
+		seat.reconnectDeadline = nil
+	}
+
+	r.lastActiveAt = now
+	finishedNow := r.maybeFinishMatchLocked(now)
+	matchNo := r.matchNumber
+	msgs := r.preparePersonalBroadcastLocked(now)
+	r.mu.Unlock()
+
+	fanOutPersonal(msgs)
+	if finishedNow {
+		m.logger.Info(
+			"room match finished",
+			slog.String("room_code", code),
+			slog.Int("match_number", matchNo),
+		)
+	}
 	return nil
 }
 
@@ -862,10 +1215,10 @@ func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, gr
 	r.lastActiveAt = now
 	finishedNow := r.maybeFinishMatchLocked(now)
 	matchNo := r.matchNumber
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 	if finishedNow {
 		m.logger.Info(
 			"room match finished",
@@ -890,12 +1243,22 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 		return ErrNotHost
 	}
 
+	gameID := r.gameID
 	difficulty := r.difficulty
 	hintsAllowed := r.hintsAllowed
+	wtMode := r.wordtilesMode
+	wtHard := r.hardMode
 	matchNo := r.matchNumber
 	r.mu.Unlock()
 
-	nextPuzzle, genErr := m.buildMatchPuzzle(difficulty, hintsAllowed)
+	var nextPuzzle *matchPuzzle
+	var nextWTPuzzle *wordtilesMatchPuzzle
+	var genErr error
+	if gameID == GameWordtiles {
+		nextWTPuzzle, genErr = m.buildWordtilesMatchPuzzle(wtMode, wtHard)
+	} else {
+		nextPuzzle, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
+	}
 	if genErr != nil {
 		return genErr
 	}
@@ -935,20 +1298,34 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 		p.elapsedMs = nil
 		p.finishedAt = nil
 		p.reconnectDeadline = nil
+		p.wtGuesses = nil
+		p.wtRows = nil
+		p.wtBoards = nil
+		p.wtPips = nil
 		kept = append(kept, p)
 	}
 	r.players = kept
 	r.promoteHostLocked()
 
 	now := m.now().UTC()
-	nextPuzzle.snapshot.HintsAllowed = r.hintsAllowed
-	if r.difficulty == nextPuzzle.snapshot.Difficulty {
-		r.pendingPuzzle = nextPuzzle
+	if gameID == GameWordtiles {
+		nextWTPuzzle.snapshot.HardMode = r.hardMode
+		if r.wordtilesMode == nextWTPuzzle.snapshot.Mode {
+			r.wtPendingPuzzle = nextWTPuzzle
+		} else {
+			r.wtPendingPuzzle = nil
+		}
+		r.wtPuzzle = nil
 	} else {
-		r.pendingPuzzle = nil
+		nextPuzzle.snapshot.HintsAllowed = r.hintsAllowed
+		if r.difficulty == nextPuzzle.snapshot.Difficulty {
+			r.pendingPuzzle = nextPuzzle
+		} else {
+			r.pendingPuzzle = nil
+		}
+		r.puzzle = nil
 	}
 	r.state = StateLobby
-	r.puzzle = nil
 	r.startAt = nil
 	r.finishedAt = nil
 	r.nextRank = 1
@@ -959,10 +1336,10 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 	}
 
 	playerCount := len(r.players)
-	payload, subs := r.prepareBroadcastLocked(now)
+	msgs := r.preparePersonalBroadcastLocked(now)
 	r.mu.Unlock()
 
-	fanOut(payload, subs)
+	fanOutPersonal(msgs)
 	m.logger.Info(
 		"room rematch lobby ready",
 		slog.String("room_code", code),
@@ -1006,10 +1383,9 @@ func (m *Manager) handleLeave(code, profileID string, connID uint64) error {
 	}
 
 	isEmpty := len(r.players) == 0
-	var payload []byte
-	var subs []*Subscription
+	var msgs []personalMessage
 	if !isEmpty {
-		payload, subs = r.prepareBroadcastLocked(now)
+		msgs = r.preparePersonalBroadcastLocked(now)
 	}
 	r.mu.Unlock()
 
@@ -1019,7 +1395,7 @@ func (m *Manager) handleLeave(code, profileID string, connID uint64) error {
 	if isEmpty {
 		m.deleteIfEmpty(code, r)
 	} else {
-		fanOut(payload, subs)
+		fanOutPersonal(msgs)
 	}
 	return nil
 }
@@ -1064,17 +1440,16 @@ func (m *Manager) expireGrace(code, profileID string, expectedConnID uint64) {
 
 	isEmpty := len(r.players) == 0
 	roomState := r.state
-	var payload []byte
-	var subs []*Subscription
+	var msgs []personalMessage
 	if !isEmpty {
-		payload, subs = r.prepareBroadcastLocked(now)
+		msgs = r.preparePersonalBroadcastLocked(now)
 	}
 	r.mu.Unlock()
 
 	if isEmpty {
 		m.deleteIfEmpty(code, r)
 	} else {
-		fanOut(payload, subs)
+		fanOutPersonal(msgs)
 	}
 
 	m.logger.Info(
@@ -1207,6 +1582,68 @@ func (m *Manager) buildMatchPuzzle(diff sudoku.Difficulty, hintsAllowed bool) (*
 	}, nil
 }
 
+func (m *Manager) buildWordtilesMatchPuzzle(mode wordtiles.Mode, hardMode bool) (*wordtilesMatchPuzzle, error) {
+	p, err := m.generateWordtiles(mode)
+	if err != nil {
+		return nil, fmt.Errorf("generate wordtiles room puzzle: %w", err)
+	}
+	return &wordtilesMatchPuzzle{
+		snapshot: WordtilesPuzzleSnapshot{
+			PuzzleID:   p.ID,
+			Mode:       p.Mode,
+			WordLength: p.WordLength,
+			BoardCount: p.BoardCount,
+			MaxGuesses: p.MaxGuesses,
+			HardMode:   hardMode,
+		},
+		targets: append([]string(nil), p.Targets...),
+	}, nil
+}
+
+func newEmptyQuordleBoards(targets []string) []wordtiles.QuordleBoardState {
+	boards := make([]wordtiles.QuordleBoardState, len(targets))
+	for i := range targets {
+		boards[i] = wordtiles.QuordleBoardState{
+			Index: i,
+			Rows:  []wordtiles.EvaluatedGuess{},
+		}
+	}
+	return boards
+}
+
+func (r *room) recomputeWordtilesRanksLocked() {
+	winners := make([]*playerSeat, 0, len(r.players))
+	for _, p := range r.players {
+		if p.status == PlayerFinished {
+			winners = append(winners, p)
+		}
+	}
+	sort.Slice(winners, func(i, j int) bool {
+		gi, gj := len(winners[i].wtGuesses), len(winners[j].wtGuesses)
+		if gi != gj {
+			return gi < gj
+		}
+		var ei, ej int64
+		if winners[i].elapsedMs != nil {
+			ei = *winners[i].elapsedMs
+		}
+		if winners[j].elapsedMs != nil {
+			ej = *winners[j].elapsedMs
+		}
+		if ei != ej {
+			return ei < ej
+		}
+		if winners[i].finishedAt != nil && winners[j].finishedAt != nil && !winners[i].finishedAt.Equal(*winners[j].finishedAt) {
+			return winners[i].finishedAt.Before(*winners[j].finishedAt)
+		}
+		return winners[i].identity.ProfileID < winners[j].identity.ProfileID
+	})
+	for idx, w := range winners {
+		rank := idx + 1
+		w.rank = &rank
+	}
+}
+
 func (r *room) findPlayerLocked(profileID string) *playerSeat {
 	for _, seat := range r.players {
 		if seat.identity.ProfileID == profileID {
@@ -1237,16 +1674,19 @@ func (r *room) promoteHostLocked() {
 	for _, p := range r.players {
 		if p.connected && p.status != PlayerForfeited {
 			r.hostProfileID = p.identity.ProfileID
+			r.hostHouseholdID = p.identity.HouseholdID
 			return
 		}
 	}
 	for _, p := range r.players {
 		if p.status != PlayerForfeited {
 			r.hostProfileID = p.identity.ProfileID
+			r.hostHouseholdID = p.identity.HouseholdID
 			return
 		}
 	}
 	r.hostProfileID = r.players[0].identity.ProfileID
+	r.hostHouseholdID = r.players[0].identity.HouseholdID
 }
 
 func (r *room) hasConnectedPlayerLocked() bool {
@@ -1307,8 +1747,14 @@ func (r *room) closeLocked() {
 	}
 }
 
-func (r *room) snapshotLocked(now time.Time) RoomSnapshot {
+func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string) RoomSnapshot {
 	players := make([]PlayerSnapshot, 0, len(r.players))
+	var myWordtiles *WordtilesPlayerView
+	var maxGuesses int
+	if r.wtPuzzle != nil {
+		maxGuesses = r.wtPuzzle.snapshot.MaxGuesses
+	}
+
 	for _, p := range r.players {
 		var finishedStr *string
 		if p.finishedAt != nil {
@@ -1320,6 +1766,14 @@ func (r *room) snapshotLocked(now time.Time) RoomSnapshot {
 			s := p.reconnectDeadline.UTC().Format(canonicalTimestampLayout)
 			deadlineStr = &s
 		}
+		var pipsCopy [][]wordtiles.TileState
+		if r.gameID == GameWordtiles && len(p.wtPips) > 0 {
+			pipsCopy = make([][]wordtiles.TileState, len(p.wtPips))
+			for i, row := range p.wtPips {
+				pipsCopy[i] = append([]wordtiles.TileState(nil), row...)
+			}
+		}
+
 		players = append(players, PlayerSnapshot{
 			ProfileID:         p.identity.ProfileID,
 			Nickname:          p.identity.Nickname,
@@ -1330,12 +1784,51 @@ func (r *room) snapshotLocked(now time.Time) RoomSnapshot {
 			Connected:         p.connected,
 			Ready:             p.ready,
 			Progress:          p.progress,
+			GuessesUsed:       len(p.wtGuesses),
+			MaxGuesses:        maxGuesses,
+			Pips:              pipsCopy,
 			Status:            p.status,
 			Rank:              copyIntPtr(p.rank),
 			ElapsedMs:         copyInt64Ptr(p.elapsedMs),
 			FinishedAt:        finishedStr,
 			ReconnectDeadline: deadlineStr,
 		})
+
+		if r.gameID == GameWordtiles && p.identity.ProfileID == recipientProfileID && r.state != StateLobby {
+			rowsCopy := make([]wordtiles.EvaluatedGuess, len(p.wtRows))
+			for i, row := range p.wtRows {
+				rowsCopy[i] = wordtiles.EvaluatedGuess{
+					Word:   row.Word,
+					States: append([]wordtiles.TileState(nil), row.States...),
+				}
+			}
+			boardsCopy := make([]wordtiles.QuordleBoardState, len(p.wtBoards))
+			for i, b := range p.wtBoards {
+				bRows := make([]wordtiles.EvaluatedGuess, len(b.Rows))
+				for j, br := range b.Rows {
+					bRows[j] = wordtiles.EvaluatedGuess{
+						Word:   br.Word,
+						States: append([]wordtiles.TileState(nil), br.States...),
+					}
+				}
+				boardsCopy[i] = wordtiles.QuordleBoardState{
+					Index:         b.Index,
+					Rows:          bRows,
+					Solved:        b.Solved,
+					SolvedAtGuess: b.SolvedAtGuess,
+				}
+			}
+			var targetsCopy []string
+			if r.wtPuzzle != nil && (p.status == PlayerFinished || p.status == PlayerDNF || r.state == StateFinished) {
+				targetsCopy = append([]string(nil), r.wtPuzzle.targets...)
+			}
+			myWordtiles = &WordtilesPlayerView{
+				Guesses: append([]string(nil), p.wtGuesses...),
+				Rows:    rowsCopy,
+				Boards:  boardsCopy,
+				Targets: targetsCopy,
+			}
+		}
 	}
 
 	var startAtStr *string
@@ -1354,52 +1847,114 @@ func (r *room) snapshotLocked(now time.Time) RoomSnapshot {
 		snap := r.puzzle.snapshot
 		puzzleCopy = &snap
 	}
+	var wtPuzzleCopy *WordtilesPuzzleSnapshot
+	if r.wtPuzzle != nil && r.state != StateLobby {
+		snap := r.wtPuzzle.snapshot
+		wtPuzzleCopy = &snap
+	}
 
 	return RoomSnapshot{
-		Code:          r.code,
-		State:         r.state,
-		HostProfileID: r.hostProfileID,
-		Difficulty:    r.difficulty,
-		HintsAllowed:  r.hintsAllowed,
-		MaxPlayers:    MaxPlayers,
-		MinPlayers:    MinPlayersToStart,
-		MatchNumber:   r.matchNumber,
-		CreatedAt:     r.createdAt.UTC().Format(canonicalTimestampLayout),
-		StartAt:       startAtStr,
-		FinishedAt:    finishedAtStr,
-		ServerTime:    now.UTC().Format(canonicalTimestampLayout),
-		Puzzle:        puzzleCopy,
-		Players:       players,
+		Code:            r.code,
+		GameID:          r.gameID,
+		State:           r.state,
+		HostProfileID:   r.hostProfileID,
+		Difficulty:      r.difficulty,
+		HintsAllowed:    r.hintsAllowed,
+		WordtilesMode:   r.wordtilesMode,
+		HardMode:        r.hardMode,
+		MaxPlayers:      MaxPlayers,
+		MinPlayers:      MinPlayersToStart,
+		MatchNumber:     r.matchNumber,
+		CreatedAt:       r.createdAt.UTC().Format(canonicalTimestampLayout),
+		StartAt:         startAtStr,
+		FinishedAt:      finishedAtStr,
+		ServerTime:      now.UTC().Format(canonicalTimestampLayout),
+		Puzzle:          puzzleCopy,
+		WordtilesPuzzle: wtPuzzleCopy,
+		MyWordtiles:     myWordtiles,
+		Players:         players,
 	}
 }
 
-func (r *room) prepareBroadcastLocked(now time.Time) ([]byte, []*Subscription) {
-	snap := r.snapshotLocked(now)
-	msg := ServerMessage{
-		Type: MsgTypeRoomState,
-		Room: &snap,
-	}
-	payload, err := json.Marshal(msg)
-	if err != nil {
-		return nil, nil
-	}
+type personalMessage struct {
+	sub     *Subscription
+	payload []byte
+}
 
-	subs := make([]*Subscription, 0, len(r.players))
-	for _, p := range r.players {
-		if p.sub != nil {
-			subs = append(subs, p.sub)
+func (r *room) preparePersonalBroadcastLocked(now time.Time) []personalMessage {
+	msgs := make([]personalMessage, 0, len(r.players))
+	if r.gameID != GameWordtiles {
+		snap := r.snapshotForPlayerLocked(now, "")
+		payload, err := json.Marshal(ServerMessage{
+			Type: MsgTypeRoomState,
+			Room: &snap,
+		})
+		if err != nil {
+			return nil
 		}
+		for _, p := range r.players {
+			if p.sub != nil {
+				msgs = append(msgs, personalMessage{sub: p.sub, payload: payload})
+			}
+		}
+		return msgs
 	}
-	return payload, subs
+
+	for _, p := range r.players {
+		if p.sub == nil {
+			continue
+		}
+		snap := r.snapshotForPlayerLocked(now, p.identity.ProfileID)
+		payload, err := json.Marshal(ServerMessage{
+			Type: MsgTypeRoomState,
+			Room: &snap,
+		})
+		if err != nil {
+			continue
+		}
+		msgs = append(msgs, personalMessage{sub: p.sub, payload: payload})
+	}
+	return msgs
 }
 
-func fanOut(payload []byte, subs []*Subscription) {
-	if len(payload) == 0 || len(subs) == 0 {
-		return
+func fanOutPersonal(msgs []personalMessage) {
+	for _, m := range msgs {
+		m.sub.enqueue(m.payload)
 	}
-	for _, sub := range subs {
-		sub.enqueue(payload)
+}
+
+func defaultGenerateWordtilesPuzzle(mode wordtiles.Mode) (wordtiles.Puzzle, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return wordtiles.Puzzle{}, fmt.Errorf("random wordtiles seed: %w", err)
 	}
+	seed := binary.BigEndian.Uint64(buf[:])
+	return wordtiles.PracticePuzzle(seed, mode)
+}
+
+func parseGameIDOrDefault(raw string) (string, error) {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	switch trimmed {
+	case "", GameSudoku:
+		return GameSudoku, nil
+	case GameWordtiles:
+		return GameWordtiles, nil
+	default:
+		return "", fmt.Errorf("%w: gameId must be sudoku or wordtiles", ErrInvalidInput)
+	}
+}
+
+func parseWordtilesModeOrDefault(raw string) (wordtiles.Mode, wordtiles.ModeConfig, error) {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	if trimmed == "" {
+		trimmed = string(wordtiles.Mode5Letter)
+	}
+	mode := wordtiles.Mode(trimmed)
+	cfg, err := wordtiles.ConfigForMode(mode)
+	if err != nil {
+		return "", wordtiles.ModeConfig{}, fmt.Errorf("%w: wordtilesMode must be 4-letter, 5-letter, 6-letter, or quordle", ErrInvalidInput)
+	}
+	return mode, cfg, nil
 }
 
 func defaultGeneratePuzzle(diff sudoku.Difficulty) (sudoku.PuzzleRecord, error) {

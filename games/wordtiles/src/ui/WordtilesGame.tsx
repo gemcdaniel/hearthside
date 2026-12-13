@@ -1,19 +1,24 @@
 import type {
   FamilyWordChallengeDetail,
+  RoomSnapshot,
   ShellServices,
   SyncSaveTriggerReason,
 } from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  boardCountForMode,
   formatWordtilesModeLabel,
   formatWordtilesSlotLabel,
   generatePracticeSeed,
+  maxGuessesForMode,
   parseWordtilesLaunchMode,
+  wordLengthForMode,
   wordtilesDailyCacheKey,
 } from '../engine/daily';
 import {
   createWordtilesState,
   deriveKeyboardStates,
+  deriveQuordleKeyboardStates,
   reduceWordtiles,
   wordtilesActions,
 } from '../engine/reducer';
@@ -94,18 +99,122 @@ function buildStateFromChallengeDetail(detail: FamilyWordChallengeDetail): Wordt
   };
 }
 
+function buildStateFromH2HRoom(
+  room: RoomSnapshot,
+  localRemoteProfileId: string,
+  prevState: WordtilesState | null,
+): WordtilesState | null {
+  const puzzle = room.wordtilesPuzzle;
+  if (!puzzle) {
+    return null;
+  }
+  const view = room.myWordtiles;
+  const localPlayer = room.players.find((p) => p.profileId === localRemoteProfileId);
+  const mode = puzzle.mode;
+  const wordLength = puzzle.wordLength || wordLengthForMode(mode);
+  const boardCount = puzzle.boardCount || boardCountForMode(mode);
+  const maxGuesses = puzzle.maxGuesses || maxGuessesForMode(mode);
+  const targets = (view?.targets ?? []).map((t) => t.toUpperCase());
+  const target = targets[0] ?? '';
+
+  const boards =
+    view?.boards && view.boards.length > 0
+      ? view.boards.map((b) => ({
+          index: b.index,
+          target: targets[b.index] ?? '',
+          rows: b.rows.map((r) => ({ word: r.word.toUpperCase(), states: [...r.states] })),
+          solved: b.solved,
+          solvedAtGuess: b.solvedAtGuess ?? null,
+        }))
+      : mode !== 'quordle'
+        ? [
+            {
+              index: 0,
+              target,
+              rows: (view?.rows ?? []).map((r) => ({
+                word: r.word.toUpperCase(),
+                states: [...r.states],
+              })),
+              solved: localPlayer?.status === 'finished',
+              solvedAtGuess: localPlayer?.status === 'finished' ? (view?.rows?.length ?? 0) : null,
+            },
+          ]
+        : Array.from({ length: boardCount }, (_, index) => ({
+            index,
+            target: targets[index] ?? '',
+            rows: [],
+            solved: false,
+            solvedAtGuess: null,
+          }));
+
+  const guesses =
+    mode === 'quordle'
+      ? (view?.guesses ?? []).map((w) => ({ word: w.toUpperCase(), states: [] }))
+      : (view?.rows ?? []).map((r) => ({ word: r.word.toUpperCase(), states: [...r.states] }));
+
+  const committedCount = guesses.length;
+  const prevSamePuzzle = prevState?.puzzleId === puzzle.puzzleId;
+  const guessCommitted = prevSamePuzzle && committedCount > prevState.guesses.length;
+  const status =
+    localPlayer?.status === 'finished' ? 'won' : localPlayer?.status === 'dnf' ? 'lost' : 'playing';
+  const currentInput =
+    status !== 'playing' || guessCommitted ? '' : prevSamePuzzle ? prevState.currentInput : '';
+  const startMs = room.startAt ? Date.parse(room.startAt) : Number.NaN;
+  const serverNow = Date.parse(room.serverTime);
+  const effectiveNow = Number.isFinite(serverNow) ? serverNow : Date.now();
+  const elapsedMs =
+    (localPlayer?.status === 'finished' || localPlayer?.status === 'dnf') &&
+    typeof localPlayer.elapsedMs === 'number'
+      ? localPlayer.elapsedMs
+      : room.state === 'playing' && !Number.isNaN(startMs)
+        ? Math.max(0, effectiveNow - startMs)
+        : prevSamePuzzle
+          ? prevState.elapsedMs
+          : 0;
+
+  return {
+    puzzleId: puzzle.puzzleId,
+    mode,
+    playType: 'standard',
+    wordLength,
+    boardCount,
+    maxGuesses,
+    target,
+    targets,
+    boards,
+    hardMode: puzzle.hardMode,
+    guesses,
+    currentInput,
+    status,
+    elapsedMs,
+    keyboardStates: mode === 'quordle' ? {} : deriveKeyboardStates(guesses),
+    ...(mode === 'quordle' ? { quordleKeyStates: deriveQuordleKeyboardStates(boards) } : {}),
+    errorMessage: guessCommitted ? null : prevSamePuzzle ? prevState.errorMessage : null,
+    errorNonce: prevSamePuzzle ? prevState.errorNonce : 0,
+    lastCommittedRow: committedCount > 0 ? committedCount - 1 : null,
+  };
+}
+
 export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGameProps) {
+  const h2h = services.headToHead?.room.gameId === 'wordtiles' ? services.headToHead : undefined;
+  const isH2H = Boolean(h2h);
+  const isH2HCountdown = isH2H && h2h?.room.state === 'countdown';
+
   const launch = parseWordtilesLaunchMode(initialMode);
   const wtSettings = getWordtilesSettings(services.settings);
   const clientRef = useRef<WordtilesWasmClient>(wasmClient ?? getDefaultWordtilesWasmClient());
   clientRef.current = wasmClient ?? clientRef.current;
 
-  const [state, setState] = useState<WordtilesState | null>(null);
+  const [state, setState] = useState<WordtilesState | null>(() =>
+    h2h ? buildStateFromH2HRoom(h2h.room, h2h.localRemoteProfileId, null) : null,
+  );
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(3);
   const [challengeDetail, setChallengeDetail] = useState<FamilyWordChallengeDetail | null>(null);
   const [stats, setStats] = useState<WordtilesProfileStats>(createEmptyWordtilesStats);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isH2H);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [h2hPendingGuess, setH2hPendingGuess] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [isNewBest, setIsNewBest] = useState(false);
   const [leaderboardStatus, setLeaderboardStatus] = useState<WordtilesLeaderboardStatus>(null);
@@ -119,6 +228,8 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
   const startedAtRef = useRef<string>(new Date().toISOString());
   const dirtyRef = useRef(false);
   const submittingRef = useRef(false);
+  const h2hPendingRef = useRef(false);
+  const h2hPendingTimerRef = useRef<number | null>(null);
 
   const persistState = useCallback(
     async (nextState: WordtilesState, reason: SyncSaveTriggerReason) => {
@@ -230,6 +341,9 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
   );
 
   useEffect(() => {
+    if (isH2H) {
+      return undefined;
+    }
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
@@ -300,6 +414,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       cancelled = true;
     };
   }, [
+    isH2H,
     launch.challengeId,
     launch.playType,
     launch.slot,
@@ -309,19 +424,121 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
     wtSettings.hardMode,
   ]);
 
-  // Keep Hard Mode synced if changed via Settings (standard/daily only; challenges lock creator Hard Mode).
+  // Pre-warm the Wordtiles WASM worker on mount for solo play so the first Enter is instant.
   useEffect(() => {
+    if (isH2H) {
+      return;
+    }
+    void clientRef.current.isValidGuess(5, 'CRANE').catch(() => {});
+  }, [isH2H]);
+
+  // Sync Head-to-Head Wordtiles state from WebSocket room snapshots.
+  useEffect(() => {
+    if (!h2h) {
+      return;
+    }
+    const prev = stateRef.current;
+    const next = buildStateFromH2HRoom(h2h.room, h2h.localRemoteProfileId, prev);
+    if (next) {
+      const committedNewRow =
+        prev !== null &&
+        prev.puzzleId === next.puzzleId &&
+        next.guesses.length > prev.guesses.length;
+      if (committedNewRow || next.status !== 'playing') {
+        h2hPendingRef.current = false;
+        setH2hPendingGuess(false);
+        if (h2hPendingTimerRef.current !== null) {
+          window.clearTimeout(h2hPendingTimerRef.current);
+          h2hPendingTimerRef.current = null;
+        }
+      }
+      if (committedNewRow) {
+        if (next.status === 'won') {
+          services.audio.playSfx('win');
+        } else if (next.status === 'lost') {
+          services.audio.playSfx('conflict');
+        } else {
+          services.audio.playSfx('place');
+        }
+      }
+      setState(next);
+      stateRef.current = next;
+      setLoading(false);
+      setLoadError(null);
+    }
+  }, [h2h, h2h?.room, services.audio]);
+
+  // Surface server-side H2H guess rejections (invalid word / hard mode) on the active row.
+  useEffect(() => {
+    if (!isH2H || !h2h?.lastError) {
+      return;
+    }
+    h2hPendingRef.current = false;
+    setH2hPendingGuess(false);
+    if (h2hPendingTimerRef.current !== null) {
+      window.clearTimeout(h2hPendingTimerRef.current);
+      h2hPendingTimerRef.current = null;
+    }
+    services.audio.playSfx('conflict');
+    setState((prev) =>
+      prev ? reduceWordtiles(prev, wordtilesActions.rejectGuess(h2h.lastError!.message)) : prev,
+    );
+  }, [h2h?.lastError, isH2H, services.audio]);
+
+  // H2H 3-2-1 countdown synced to server startAt (compensated for client/server clock skew).
+  useEffect(() => {
+    if (!isH2HCountdown || !h2h?.room.startAt) {
+      return undefined;
+    }
+    const startMs = Date.parse(h2h.room.startAt);
+    const serverNow = Date.parse(h2h.room.serverTime);
+    const clockOffsetMs = Number.isFinite(serverNow) ? serverNow - Date.now() : 0;
+    const updateCountdown = () => {
+      const remaining = Math.max(1, Math.ceil((startMs - (Date.now() + clockOffsetMs)) / 1000));
+      setCountdownSeconds(remaining);
+    };
+    updateCountdown();
+    const id = window.setInterval(updateCountdown, 100);
+    return () => window.clearInterval(id);
+  }, [h2h?.room.serverTime, h2h?.room.startAt, isH2HCountdown]);
+
+  // Keep Hard Mode synced if changed via Settings (standard/daily only; challenges & H2H lock rules).
+  useEffect(() => {
+    if (isH2H) {
+      return;
+    }
     setState((prev) =>
       prev && prev.playType !== 'challenge'
         ? reduceWordtiles(prev, wordtilesActions.setHardMode(wtSettings.hardMode))
         : prev,
     );
-  }, [wtSettings.hardMode]);
+  }, [isH2H, wtSettings.hardMode]);
 
-  // Active 1s timer while playing and tab is visible.
+  // Active timer: synced to server startAt in H2H, or 1s local tick in solo/challenge.
   useEffect(() => {
-    if (!state || state.status !== 'playing' || challengeDetail?.isCreator) {
+    if (!state || state.status !== 'playing' || challengeDetail?.isCreator || isH2HCountdown) {
       return undefined;
+    }
+    if (isH2H) {
+      const startMs = h2h?.room.startAt ? Date.parse(h2h.room.startAt) : Number.NaN;
+      if (Number.isNaN(startMs)) {
+        return undefined;
+      }
+      const serverNow = h2h?.room.serverTime ? Date.parse(h2h.room.serverTime) : Number.NaN;
+      const clockOffsetMs = Number.isFinite(serverNow) ? serverNow - Date.now() : 0;
+      const id = window.setInterval(() => {
+        setState((prev) => {
+          if (!prev || prev.status !== 'playing') {
+            return prev;
+          }
+          const nextElapsed = Math.max(0, Date.now() + clockOffsetMs - startMs);
+          if (Math.floor(nextElapsed / 1000) === Math.floor(prev.elapsedMs / 1000)) {
+            return prev;
+          }
+          return { ...prev, elapsedMs: nextElapsed };
+        });
+      }, 250);
+      return () => window.clearInterval(id);
     }
     const id = window.setInterval(() => {
       if (document.hidden) {
@@ -336,7 +553,14 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [state?.status, state?.puzzleId]);
+  }, [
+    challengeDetail?.isCreator,
+    h2h?.room.startAt,
+    isH2H,
+    isH2HCountdown,
+    state?.puzzleId,
+    state?.status,
+  ]);
 
   // Flush save on visibility hide and unmount.
   useEffect(() => {
@@ -356,7 +580,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
   const handleLetter = useCallback(
     (letter: string) => {
-      if (submittingRef.current || challengeDetailRef.current?.isCreator) {
+      if (submittingRef.current || challengeDetailRef.current?.isCreator || isH2HCountdown) {
         return;
       }
       setState((prev) => {
@@ -370,11 +594,11 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
         return next;
       });
     },
-    [services.audio],
+    [isH2HCountdown, services.audio],
   );
 
   const handleBackspace = useCallback(() => {
-    if (submittingRef.current || challengeDetailRef.current?.isCreator) {
+    if (submittingRef.current || challengeDetailRef.current?.isCreator || isH2HCountdown) {
       return;
     }
     setState((prev) => {
@@ -387,7 +611,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       }
       return next;
     });
-  }, [services.audio]);
+  }, [isH2HCountdown, services.audio]);
 
   const handleEnter = useCallback(async () => {
     const current = stateRef.current;
@@ -395,7 +619,9 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       !current ||
       current.status !== 'playing' ||
       submittingRef.current ||
-      challengeDetailRef.current?.isCreator
+      h2hPendingRef.current ||
+      challengeDetailRef.current?.isCreator ||
+      isH2HCountdown
     ) {
       return;
     }
@@ -406,6 +632,22 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       setState((prev) =>
         prev ? reduceWordtiles(prev, wordtilesActions.rejectGuess('Not enough letters')) : prev,
       );
+      return;
+    }
+
+    if (isH2H && h2h?.submitGuess) {
+      h2hPendingRef.current = true;
+      setH2hPendingGuess(true);
+      if (h2hPendingTimerRef.current !== null) {
+        window.clearTimeout(h2hPendingTimerRef.current);
+      }
+      h2hPendingTimerRef.current = window.setTimeout(() => {
+        h2hPendingRef.current = false;
+        setH2hPendingGuess(false);
+        h2hPendingTimerRef.current = null;
+      }, 5000);
+      services.audio.playSfx('tap');
+      h2h.submitGuess(candidate);
       return;
     }
 
@@ -615,7 +857,9 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
         setSummaryOpen(true);
       } else {
         services.audio.playSfx('place');
-        await persistState(nextState, 'move');
+        submittingRef.current = false;
+        setSubmitting(false);
+        void persistState(nextState, 'move');
       }
     } catch (err) {
       setState((prev) =>
@@ -633,6 +877,9 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       setSubmitting(false);
     }
   }, [
+    h2h,
+    isH2H,
+    isH2HCountdown,
     launch.challengeId,
     persistState,
     services.activeProfile.id,
@@ -714,8 +961,9 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
   }
 
   const isCreatorView = Boolean(challengeDetail?.isCreator);
-  const modeTitle =
-    state.playType === 'challenge'
+  const modeTitle = isH2H
+    ? `Race · ${formatWordtilesModeLabel(state.mode)}`
+    : state.playType === 'challenge'
       ? `Challenge · ${formatWordtilesModeLabel(state.mode)}`
       : state.playType === 'daily' && state.dailyDate
         ? `Daily · ${formatWordtilesModeLabel(state.mode)}`
@@ -724,15 +972,17 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
   const railTone = state.errorMessage ? 'error' : 'info';
   const railText =
     state.errorMessage ??
-    (isCreatorView
-      ? `Created by you · ${challengeDetail?.results.length ?? 0} finished`
-      : state.status === 'won'
-        ? `Solved in ${state.guesses.length}/${state.maxGuesses}!`
-        : state.status === 'lost'
-          ? state.targets.length > 1
-            ? `Words: ${state.targets.join(' · ')}`
-            : `The word was ${state.target}`
-          : `Guess ${Math.min(state.guesses.length + 1, state.maxGuesses)} of ${state.maxGuesses}`);
+    (h2hPendingGuess
+      ? 'Checking…'
+      : isCreatorView
+        ? `Created by you · ${challengeDetail?.results.length ?? 0} finished`
+        : state.status === 'won'
+          ? `Solved in ${state.guesses.length}/${state.maxGuesses}!`
+          : state.status === 'lost'
+            ? state.targets.length > 1
+              ? `Words: ${state.targets.join(' · ')}`
+              : `The word was ${state.target}`
+            : `Guess ${Math.min(state.guesses.length + 1, state.maxGuesses)} of ${state.maxGuesses}`);
 
   return (
     <section
@@ -746,8 +996,8 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
           <button
             type="button"
             className="hs-wt-hud-btn"
-            aria-label="Back to Library"
-            onClick={handleBackToLibrary}
+            aria-label={isH2H ? 'Leave Race' : 'Back to Library'}
+            onClick={isH2H ? () => h2h?.leaveMatch() : handleBackToLibrary}
           >
             <svg
               viewBox="0 0 20 20"
@@ -764,7 +1014,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
                 strokeLinejoin="round"
               />
             </svg>
-            <span className="hs-wt-hud-label">Library</span>
+            <span className="hs-wt-hud-label">{isH2H ? 'Leave' : 'Library'}</span>
           </button>
 
           <span className="hs-wt-mode-pill">{modeTitle}</span>
@@ -775,7 +1025,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
           <span className="hs-wt-timer" aria-label="Elapsed time">
             {formatMMSS(state.elapsedMs)}
           </span>
-          {state.playType === 'standard' ? (
+          {!isH2H && state.playType === 'standard' ? (
             <button
               type="button"
               className="hs-wt-hud-btn"
@@ -801,28 +1051,30 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
               <span className="hs-wt-hud-label">New Word</span>
             </button>
           ) : null}
-          <button
-            type="button"
-            className="hs-wt-hud-btn"
-            aria-label="Wordtiles Stats"
-            onClick={() => setSummaryOpen(true)}
-          >
-            <svg
-              viewBox="0 0 20 20"
-              className="hs-wt-hud-icon"
-              aria-hidden="true"
-              focusable="false"
+          {!isH2H ? (
+            <button
+              type="button"
+              className="hs-wt-hud-btn"
+              aria-label="Wordtiles Stats"
+              onClick={() => setSummaryOpen(true)}
             >
-              <path
-                d="M4 16V9.5m6 6.5V4m6 12v-4.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className="hs-wt-hud-label">Stats</span>
-          </button>
+              <svg
+                viewBox="0 0 20 20"
+                className="hs-wt-hud-icon"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M4 16V9.5m6 6.5V4m6 12v-4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="hs-wt-hud-label">Stats</span>
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -852,7 +1104,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
           {railText}
         </div>
 
-        {state.status !== 'playing' || isCreatorView ? (
+        {!isH2H && (state.status !== 'playing' || isCreatorView) ? (
           <div className="hs-wt-postgame-bar" role="group" aria-label="Completed puzzle actions">
             <button
               type="button"
@@ -878,47 +1130,64 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       <WordtilesKeyboard
         keyStates={state.keyboardStates}
         quordleKeyStates={state.quordleKeyStates}
-        disabled={state.status !== 'playing' || submitting || isCreatorView}
+        disabled={state.status !== 'playing' || submitting || isCreatorView || isH2HCountdown}
         onLetter={handleLetter}
         onBackspace={handleBackspace}
         onEnter={() => void handleEnter()}
       />
 
-      <WordtilesSummaryModal
-        open={summaryOpen}
-        mode={state.mode}
-        playType={state.playType}
-        dailyDate={state.dailyDate}
-        hardMode={state.hardMode}
-        status={state.status}
-        target={state.target}
-        targets={state.targets}
-        guessCount={state.guesses.length}
-        maxGuesses={state.maxGuesses}
-        elapsedMs={state.elapsedMs}
-        isNewPersonalBest={isNewBest}
-        stats={stats}
-        leaderboardStatus={leaderboardStatus}
-        challengeCreatorName={challengeDetail?.creator.profileName}
-        challengeResults={challengeDetail?.results}
-        activeProfileId={services.activeProfile.remoteProfileId ?? services.activeProfile.id}
-        onOpenLeaderboard={
-          state.playType === 'daily' && state.dailyDate && services.leaderboards
-            ? () => {
-                setSummaryOpen(false);
-                services.leaderboards?.openLeaderboard({
-                  kind: 'daily',
-                  gameId: 'wordtiles',
-                  date: state.dailyDate,
-                  difficulty: state.mode,
-                });
-              }
-            : undefined
-        }
-        onPlayAgain={state.playType === 'standard' ? () => void handleNewGame() : undefined}
-        onClose={() => setSummaryOpen(false)}
-        onExitToLibrary={handleBackToLibrary}
-      />
+      {isH2HCountdown ? (
+        <div
+          className="hs-wt-h2h-countdown"
+          role="status"
+          aria-live="assertive"
+          aria-label={`Race starting in ${countdownSeconds}`}
+        >
+          <div className="hs-wt-h2h-countdown-card">
+            <span className="hs-wt-h2h-countdown-eyebrow">Head-to-Head Race</span>
+            <span className="hs-wt-h2h-countdown-number">{countdownSeconds}</span>
+            <span className="hs-wt-h2h-countdown-sub">Get ready…</span>
+          </div>
+        </div>
+      ) : null}
+
+      {!isH2H ? (
+        <WordtilesSummaryModal
+          open={summaryOpen}
+          mode={state.mode}
+          playType={state.playType}
+          dailyDate={state.dailyDate}
+          hardMode={state.hardMode}
+          status={state.status}
+          target={state.target}
+          targets={state.targets}
+          guessCount={state.guesses.length}
+          maxGuesses={state.maxGuesses}
+          elapsedMs={state.elapsedMs}
+          isNewPersonalBest={isNewBest}
+          stats={stats}
+          leaderboardStatus={leaderboardStatus}
+          challengeCreatorName={challengeDetail?.creator.profileName}
+          challengeResults={challengeDetail?.results}
+          activeProfileId={services.activeProfile.remoteProfileId ?? services.activeProfile.id}
+          onOpenLeaderboard={
+            state.playType === 'daily' && state.dailyDate && services.leaderboards
+              ? () => {
+                  setSummaryOpen(false);
+                  services.leaderboards?.openLeaderboard({
+                    kind: 'daily',
+                    gameId: 'wordtiles',
+                    date: state.dailyDate,
+                    difficulty: state.mode,
+                  });
+                }
+              : undefined
+          }
+          onPlayAgain={state.playType === 'standard' ? () => void handleNewGame() : undefined}
+          onClose={() => setSummaryOpen(false)}
+          onExitToLibrary={handleBackToLibrary}
+        />
+      ) : null}
     </section>
   );
 }

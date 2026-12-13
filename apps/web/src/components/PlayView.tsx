@@ -1,13 +1,19 @@
 import {
+  isAvatarId,
+  isProfileAccentId,
   normalizeRoomCode,
   type GameDailyTierStatus,
   type GameMetadata,
   type GamePlayerSummary,
   type Profile,
   type RoomDifficulty,
+  type RoomGameId,
+  type RoomSummary,
+  type RoomWordtilesMode,
   type SaveSlotSummary,
 } from '@hearthside/game-core';
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { listRooms } from '../api/client';
 import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
 import { FamilyChallengesCard } from './FamilyChallengesCard';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -26,14 +32,19 @@ export interface RecentSaveCardInfo {
   readonly updatedAt: string;
 }
 
+export interface HostRoomOptions {
+  readonly gameId: RoomGameId;
+  readonly difficulty: RoomDifficulty;
+  readonly hintsAllowed: boolean;
+  readonly wordtilesMode: RoomWordtilesMode;
+  readonly hardMode: boolean;
+}
+
 export interface PlayHeadToHeadProps {
   readonly signedIn: boolean;
   readonly linked: boolean;
   readonly online: boolean;
-  readonly onCreateRoom: (
-    difficulty: RoomDifficulty,
-    hintsAllowed: boolean,
-  ) => Promise<string | null>;
+  readonly onCreateRoom: (options: HostRoomOptions) => Promise<string | null>;
   readonly onJoinRoom: (code: string) => Promise<string | null>;
   readonly onOpenAccountSettings: () => void;
   readonly onOpenFamily: () => void;
@@ -162,8 +173,11 @@ export function PlayView({
   }));
 
   const [hostSetupOpen, setHostSetupOpen] = useState(false);
+  const [hostGameId, setHostGameId] = useState<RoomGameId>('sudoku');
   const [hostDifficulty, setHostDifficulty] = useState<RoomDifficulty>('medium');
   const [hostHintsAllowed, setHostHintsAllowed] = useState(false);
+  const [hostWordtilesMode, setHostWordtilesMode] = useState<RoomWordtilesMode>('5-letter');
+  const [hostHardMode, setHostHardMode] = useState(false);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [h2hBusy, setH2hBusy] = useState(false);
   const [h2hError, setH2hError] = useState<string | null>(null);
@@ -184,7 +198,13 @@ export function PlayView({
     }
     setH2hBusy(true);
     setH2hError(null);
-    const errMsg = await headToHead.onCreateRoom(hostDifficulty, hostHintsAllowed);
+    const errMsg = await headToHead.onCreateRoom({
+      gameId: hostGameId,
+      difficulty: hostDifficulty,
+      hintsAllowed: hostHintsAllowed,
+      wordtilesMode: hostWordtilesMode,
+      hardMode: hostHardMode,
+    });
     setH2hBusy(false);
     if (errMsg) {
       setH2hError(errMsg);
@@ -204,6 +224,65 @@ export function PlayView({
     setH2hBusy(true);
     setH2hError(null);
     const errMsg = await headToHead.onJoinRoom(normalized);
+    setH2hBusy(false);
+    if (errMsg) {
+      setH2hError(errMsg);
+    }
+  }
+
+  const canPollRooms = Boolean(
+    headToHead?.signedIn && headToHead.linked && headToHead.online && activeProfile.remoteProfileId,
+  );
+  const [openRooms, setOpenRooms] = useState<readonly RoomSummary[]>([]);
+  const [roomsRefreshing, setRoomsRefreshing] = useState(false);
+
+  const refreshOpenRooms = useCallback(async () => {
+    const remoteProfileId = activeProfile.remoteProfileId;
+    if (!canPollRooms || !remoteProfileId) {
+      setOpenRooms([]);
+      return;
+    }
+    setRoomsRefreshing(true);
+    try {
+      const res = await listRooms(remoteProfileId);
+      if (res.status === 'ok') {
+        setOpenRooms(res.data);
+      }
+    } finally {
+      setRoomsRefreshing(false);
+    }
+  }, [activeProfile.remoteProfileId, canPollRooms]);
+
+  useEffect(() => {
+    if (!canPollRooms) {
+      setOpenRooms([]);
+      return undefined;
+    }
+    void refreshOpenRooms();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        void refreshOpenRooms();
+      }
+    }, 10_000);
+    const onVisibility = () => {
+      if (!document.hidden) {
+        void refreshOpenRooms();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [canPollRooms, refreshOpenRooms]);
+
+  async function handleJoinListedRoom(code: string) {
+    if (!headToHead || h2hBusy) {
+      return;
+    }
+    setH2hBusy(true);
+    setH2hError(null);
+    const errMsg = await headToHead.onJoinRoom(code);
     setH2hBusy(false);
     if (errMsg) {
       setH2hError(errMsg);
@@ -480,56 +559,200 @@ export function PlayView({
                 {hostSetupOpen ? (
                   <div className="hs-h2h-host-setup" role="region" aria-label="Host Race Options">
                     <div className="hs-h2h-rule-group">
-                      <span className="hs-field-label">Difficulty</span>
-                      <div className="hs-btn-group" role="group" aria-label="Host race difficulty">
-                        {(['easy', 'medium', 'hard'] as const).map((diff) => (
+                      <span className="hs-field-label">Game</span>
+                      <div className="hs-btn-group" role="group" aria-label="Host race game">
+                        {(['sudoku', 'wordtiles'] as const).map((gid) => (
                           <button
-                            key={diff}
+                            key={gid}
                             type="button"
                             className={
-                              hostDifficulty === diff
+                              hostGameId === gid
                                 ? 'hs-btn hs-btn-primary'
                                 : 'hs-btn hs-btn-secondary'
                             }
-                            aria-pressed={hostDifficulty === diff}
+                            aria-pressed={hostGameId === gid}
                             disabled={h2hBusy}
-                            onClick={() => setHostDifficulty(diff)}
+                            onClick={() => setHostGameId(gid)}
                           >
-                            {diff.slice(0, 1).toUpperCase() + diff.slice(1)}
+                            {gid === 'sudoku' ? 'Sudoku' : 'Wordtiles'}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="hs-h2h-host-footer">
-                      <button
-                        type="button"
-                        className={
-                          hostHintsAllowed ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
-                        }
-                        aria-pressed={hostHintsAllowed}
-                        disabled={h2hBusy}
-                        onClick={() => setHostHintsAllowed((v) => !v)}
-                      >
-                        {hostHintsAllowed ? 'Hints Allowed: ON' : 'Hints Allowed: OFF'}
-                      </button>
+                    {hostGameId === 'sudoku' ? (
+                      <>
+                        <div className="hs-h2h-rule-group">
+                          <span className="hs-field-label">Difficulty</span>
+                          <div
+                            className="hs-btn-group"
+                            role="group"
+                            aria-label="Host race difficulty"
+                          >
+                            {(['easy', 'medium', 'hard'] as const).map((diff) => (
+                              <button
+                                key={diff}
+                                type="button"
+                                className={
+                                  hostDifficulty === diff
+                                    ? 'hs-btn hs-btn-primary'
+                                    : 'hs-btn hs-btn-secondary'
+                                }
+                                aria-pressed={hostDifficulty === diff}
+                                disabled={h2hBusy}
+                                onClick={() => setHostDifficulty(diff)}
+                              >
+                                {diff.slice(0, 1).toUpperCase() + diff.slice(1)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
 
-                      <button
-                        type="button"
-                        className="hs-btn hs-btn-primary"
-                        disabled={h2hBusy}
-                        onClick={() => void handleHostSubmit()}
-                      >
-                        {h2hBusy ? 'Creating…' : 'Create Room'}
-                      </button>
-                    </div>
+                        <div className="hs-h2h-host-footer">
+                          <button
+                            type="button"
+                            className={
+                              hostHintsAllowed ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
+                            }
+                            aria-pressed={hostHintsAllowed}
+                            disabled={h2hBusy}
+                            onClick={() => setHostHintsAllowed((v) => !v)}
+                          >
+                            {hostHintsAllowed ? 'Hints Allowed: ON' : 'Hints Allowed: OFF'}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="hs-btn hs-btn-primary"
+                            disabled={h2hBusy}
+                            onClick={() => void handleHostSubmit()}
+                          >
+                            {h2hBusy ? 'Creating…' : 'Create Room'}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="hs-h2h-rule-group">
+                          <span className="hs-field-label">Wordtiles Mode</span>
+                          <div className="hs-btn-group" role="group" aria-label="Host race mode">
+                            {(
+                              [
+                                { id: '4-letter', label: '4-Letter' },
+                                { id: '5-letter', label: '5-Letter' },
+                                { id: '6-letter', label: '6-Letter' },
+                                { id: 'quordle', label: 'Quordle' },
+                              ] as const
+                            ).map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                className={
+                                  hostWordtilesMode === m.id
+                                    ? 'hs-btn hs-btn-primary'
+                                    : 'hs-btn hs-btn-secondary'
+                                }
+                                aria-pressed={hostWordtilesMode === m.id}
+                                disabled={h2hBusy}
+                                onClick={() => setHostWordtilesMode(m.id)}
+                              >
+                                {m.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="hs-h2h-host-footer">
+                          <button
+                            type="button"
+                            className={
+                              hostHardMode ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
+                            }
+                            aria-pressed={hostHardMode}
+                            disabled={h2hBusy}
+                            onClick={() => setHostHardMode((v) => !v)}
+                          >
+                            {hostHardMode ? 'Hard Mode: ON' : 'Hard Mode: OFF'}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="hs-btn hs-btn-primary"
+                            disabled={h2hBusy}
+                            onClick={() => void handleHostSubmit()}
+                          >
+                            {h2hBusy ? 'Creating…' : 'Create Room'}
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 ) : null}
               </div>
 
+              <div className="hs-h2h-open-rooms">
+                <div className="hs-h2h-open-rooms-head">
+                  <span className="hs-field-label">Open Family Races</span>
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-secondary hs-h2h-refresh-btn"
+                    disabled={roomsRefreshing || h2hBusy}
+                    onClick={() => void refreshOpenRooms()}
+                  >
+                    {roomsRefreshing ? 'Refreshing…' : 'Refresh'}
+                  </button>
+                </div>
+                {openRooms.length > 0 ? (
+                  <ul className="hs-h2h-open-list" aria-label="Open family races">
+                    {openRooms.map((room) => {
+                      const avatarId = isAvatarId(room.hostAvatarId) ? room.hostAvatarId : 'fox';
+                      const accentColor = isProfileAccentId(room.hostAccentColor)
+                        ? room.hostAccentColor
+                        : 'terracotta';
+                      const gameLabel =
+                        room.gameId === 'wordtiles'
+                          ? `Wordtiles · ${room.wordtilesMode === 'quordle' ? 'Quordle' : (room.wordtilesMode ?? '5-letter')}`
+                          : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
+                      return (
+                        <li key={room.code} className="hs-h2h-open-row">
+                          <div className="hs-h2h-open-info">
+                            <ProfileAvatar
+                              avatarId={avatarId}
+                              accentColor={accentColor}
+                              size="sm"
+                            />
+                            <div className="hs-h2h-open-text">
+                              <span className="hs-h2h-open-host">
+                                {room.hostNickname || 'Family'}&rsquo;s Race
+                              </span>
+                              <span className="hs-h2h-open-meta">
+                                {gameLabel} · {room.playerCount}/{room.maxPlayers}
+                                {room.seated ? ' · Active seat' : ''}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="hs-btn hs-btn-primary"
+                            disabled={h2hBusy}
+                            onClick={() => void handleJoinListedRoom(room.code)}
+                          >
+                            {room.seated ? 'Rejoin' : 'Join'}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="hs-account-meta">
+                    No open family races right now. Host one above or join a friend with a code.
+                  </p>
+                )}
+              </div>
+
               <form className="hs-h2h-join-form" onSubmit={(e) => void handleJoinSubmit(e)}>
                 <label htmlFor={joinCodeInputId} className="hs-field-label">
-                  Join with Code
+                  Join with Code (friends or quick-join)
                 </label>
                 <div className="hs-h2h-join-row">
                   <input

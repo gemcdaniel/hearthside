@@ -6,6 +6,7 @@ import {
   type RoomDifficulty,
   type RoomErrorPayload,
   type RoomSnapshot,
+  type RoomWordtilesMode,
 } from '@hearthside/game-core';
 import { useEffect, useState } from 'react';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -21,6 +22,8 @@ export interface H2HLobbyViewProps {
   readonly onUpdateSettings: (updates: {
     readonly difficulty?: RoomDifficulty;
     readonly hintsAllowed?: boolean;
+    readonly wordtilesMode?: RoomWordtilesMode;
+    readonly hardMode?: boolean;
   }) => void;
   readonly onStartMatch: () => void;
   readonly onLeave: () => void;
@@ -31,6 +34,28 @@ const DIFFICULTIES: readonly { readonly id: RoomDifficulty; readonly label: stri
   { id: 'medium', label: 'Medium' },
   { id: 'hard', label: 'Hard' },
 ];
+
+const WORDTILES_MODES: readonly { readonly id: RoomWordtilesMode; readonly label: string }[] = [
+  { id: '4-letter', label: '4-Letter' },
+  { id: '5-letter', label: '5-Letter' },
+  { id: '6-letter', label: '6-Letter' },
+  { id: 'quordle', label: 'Quordle' },
+];
+
+function formatWordtilesModeLabel(mode?: RoomWordtilesMode): string {
+  switch (mode) {
+    case '4-letter':
+      return '4-Letter';
+    case '5-letter':
+      return '5-Letter';
+    case '6-letter':
+      return '6-Letter';
+    case 'quordle':
+      return 'Quordle';
+    default:
+      return '5-Letter';
+  }
+}
 
 function formatDifficultyLabel(diff: RoomDifficulty): string {
   switch (diff) {
@@ -133,7 +158,9 @@ export function H2HLobbyView({
       <div className="hs-h2h-lobby-header">
         <div>
           <p className="hs-eyebrow">Head-to-Head Lobby</p>
-          <h2 className="hs-section-title">Sudoku Race Room</h2>
+          <h2 className="hs-section-title">
+            {room?.gameId === 'wordtiles' ? 'Wordtiles Race Room' : 'Sudoku Race Room'}
+          </h2>
         </div>
         <span className="hs-badge" data-tone={statusTone} role="status">
           {statusLabel}
@@ -177,56 +204,113 @@ export function H2HLobbyView({
               <h3 className="hs-card-title">Match Rules</h3>
               {!isHost ? (
                 <div className="hs-h2h-rules-badges">
-                  <span className="hs-badge">{formatDifficultyLabel(room.difficulty)}</span>
-                  <span className="hs-badge" data-tone={room.hintsAllowed ? 'success' : 'neutral'}>
-                    {room.hintsAllowed ? 'Hints Allowed' : 'Hints Off'}
-                  </span>
+                  {room.gameId === 'wordtiles' ? (
+                    <>
+                      <span className="hs-badge">
+                        {formatWordtilesModeLabel(room.wordtilesMode)}
+                      </span>
+                      <span className="hs-badge" data-tone={room.hardMode ? 'accent' : 'neutral'}>
+                        {room.hardMode ? 'Hard Mode' : 'Standard'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="hs-badge">{formatDifficultyLabel(room.difficulty)}</span>
+                      <span
+                        className="hs-badge"
+                        data-tone={room.hintsAllowed ? 'success' : 'neutral'}
+                      >
+                        {room.hintsAllowed ? 'Hints Allowed' : 'Hints Off'}
+                      </span>
+                    </>
+                  )}
                 </div>
               ) : null}
             </div>
 
             {isHost ? (
-              <div className="hs-h2h-host-rules">
-                <div className="hs-h2h-rule-group">
-                  <span className="hs-field-label">Difficulty</span>
-                  <div className="hs-btn-group" role="group" aria-label="Race difficulty">
-                    {DIFFICULTIES.map((d) => (
-                      <button
-                        key={d.id}
-                        type="button"
-                        className={
-                          room.difficulty === d.id
-                            ? 'hs-btn hs-btn-primary'
-                            : 'hs-btn hs-btn-secondary'
-                        }
-                        aria-pressed={room.difficulty === d.id}
-                        disabled={connectionStatus !== 'connected'}
-                        onClick={() => onUpdateSettings({ difficulty: d.id })}
-                      >
-                        {d.label}
-                      </button>
-                    ))}
+              room.gameId === 'wordtiles' ? (
+                <div className="hs-h2h-host-rules">
+                  <div className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Mode</span>
+                    <div className="hs-btn-group" role="group" aria-label="Wordtiles race mode">
+                      {WORDTILES_MODES.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={
+                            room.wordtilesMode === m.id
+                              ? 'hs-btn hs-btn-primary'
+                              : 'hs-btn hs-btn-secondary'
+                          }
+                          aria-pressed={room.wordtilesMode === m.id}
+                          disabled={connectionStatus !== 'connected'}
+                          onClick={() => onUpdateSettings({ wordtilesMode: m.id })}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Hard Mode</span>
+                    <button
+                      type="button"
+                      className={
+                        room.hardMode ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
+                      }
+                      aria-pressed={Boolean(room.hardMode)}
+                      disabled={connectionStatus !== 'connected'}
+                      onClick={() => onUpdateSettings({ hardMode: !room.hardMode })}
+                    >
+                      {room.hardMode ? 'Hard Mode: ON' : 'Hard Mode: OFF'}
+                    </button>
                   </div>
                 </div>
+              ) : (
+                <div className="hs-h2h-host-rules">
+                  <div className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Difficulty</span>
+                    <div className="hs-btn-group" role="group" aria-label="Race difficulty">
+                      {DIFFICULTIES.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          className={
+                            room.difficulty === d.id
+                              ? 'hs-btn hs-btn-primary'
+                              : 'hs-btn hs-btn-secondary'
+                          }
+                          aria-pressed={room.difficulty === d.id}
+                          disabled={connectionStatus !== 'connected'}
+                          onClick={() => onUpdateSettings({ difficulty: d.id })}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-                <div className="hs-h2h-rule-group">
-                  <span className="hs-field-label">Hints</span>
-                  <button
-                    type="button"
-                    className={
-                      room.hintsAllowed ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
-                    }
-                    aria-pressed={room.hintsAllowed}
-                    disabled={connectionStatus !== 'connected'}
-                    onClick={() => onUpdateSettings({ hintsAllowed: !room.hintsAllowed })}
-                  >
-                    {room.hintsAllowed ? 'Hints Allowed: ON' : 'Hints Allowed: OFF'}
-                  </button>
+                  <div className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Hints</span>
+                    <button
+                      type="button"
+                      className={
+                        room.hintsAllowed ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
+                      }
+                      aria-pressed={room.hintsAllowed}
+                      disabled={connectionStatus !== 'connected'}
+                      onClick={() => onUpdateSettings({ hintsAllowed: !room.hintsAllowed })}
+                    >
+                      {room.hintsAllowed ? 'Hints Allowed: ON' : 'Hints Allowed: OFF'}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )
             ) : (
               <p className="hs-card-desc">
-                The room host chooses difficulty and hint rules before the race starts.
+                The room host chooses the match rules before the race starts.
               </p>
             )}
           </section>

@@ -6,6 +6,7 @@ import {
   type RoomErrorPayload,
   type RoomServerMessage,
   type RoomSnapshot,
+  type RoomWordtilesMode,
 } from '@hearthside/game-core';
 
 const DEFAULT_GRACE_MS = 60_000;
@@ -514,12 +515,25 @@ export class RoomClient {
   updateSettings(updates: {
     readonly difficulty?: RoomDifficulty;
     readonly hintsAllowed?: boolean;
+    readonly wordtilesMode?: RoomWordtilesMode;
+    readonly hardMode?: boolean;
   }): void {
     this.sendRaw({
       type: 'update_settings',
       ...(updates.difficulty !== undefined ? { difficulty: updates.difficulty } : {}),
       ...(updates.hintsAllowed !== undefined ? { hintsAllowed: updates.hintsAllowed } : {}),
+      ...(updates.wordtilesMode !== undefined ? { wordtilesMode: updates.wordtilesMode } : {}),
+      ...(updates.hardMode !== undefined ? { hardMode: updates.hardMode } : {}),
     });
+  }
+
+  submitGuess(word: string): void {
+    const hadError = this.lastError !== null;
+    this.lastError = null;
+    this.sendRaw({ type: 'submit_guess', word });
+    if (hadError) {
+      this.emit();
+    }
   }
 
   startMatch(force = false): void {

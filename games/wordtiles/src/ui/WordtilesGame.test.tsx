@@ -327,7 +327,7 @@ describe('WordtilesGame component', () => {
     expect(screen.getByRole('grid', { name: 'Board 4' })).toBeInTheDocument();
 
     // Tap Board 2 to focus it, then return to All 4
-    fireEvent.click(screen.getByRole('button', { name: /Focus Board 2/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Board 2.*Focus/i }));
     expect(screen.getByRole('button', { name: 'All 4' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Board 2' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'All 4' }));
@@ -468,5 +468,193 @@ describe('WordtilesGame component', () => {
     const resultsList = screen.getByRole('list', { name: 'Household Challenge Results' });
     expect(within(resultsList).getByText('Alex')).toBeInTheDocument();
     expect(within(resultsList).getByText('1/6')).toBeInTheDocument();
+  });
+
+  it('supports Head-to-Head countdown overlay, submitGuess, and server error display', () => {
+    const submitGuess = vi.fn();
+    const leaveMatch = vi.fn();
+    const { services: baseServices } = createServices();
+
+    const makeRoom = (
+      state: 'countdown' | 'playing',
+      rows: { word: string; states: TileState[] }[] = [],
+    ) => ({
+      code: 'K7M4P2',
+      state,
+      gameId: 'wordtiles' as const,
+      hostProfileId: 'rp-1',
+      difficulty: 'medium' as const,
+      hintsAllowed: false,
+      wordtilesMode: '5-letter' as const,
+      hardMode: false,
+      maxPlayers: 4,
+      minPlayers: 2,
+      matchNumber: 1,
+      createdAt: '2026-12-13T10:00:00.000Z',
+      startAt: new Date(Date.now() + 2500).toISOString(),
+      serverTime: new Date().toISOString(),
+      wordtilesPuzzle: {
+        puzzleId: 'wt-h2h-1',
+        mode: '5-letter' as const,
+        wordLength: 5,
+        boardCount: 1,
+        maxGuesses: 6,
+        hardMode: false,
+      },
+      myWordtiles: {
+        guesses: rows.map((r) => r.word),
+        rows,
+        boards: [],
+      },
+      players: [
+        {
+          profileId: 'rp-1',
+          nickname: 'Robin',
+          avatarId: 'fox',
+          accentColor: 'terracotta',
+          isChild: false,
+          isHost: true,
+          connected: true,
+          ready: true,
+          progress: 0,
+          status: 'active' as const,
+        },
+      ],
+    });
+
+    const countdownServices: ShellServices = {
+      ...baseServices,
+      headToHead: {
+        roomCode: 'K7M4P2',
+        localRemoteProfileId: 'rp-1',
+        connectionStatus: 'connected',
+        lastError: null,
+        room: makeRoom('countdown'),
+        reportProgress: vi.fn(),
+        submitSolution: vi.fn(),
+        submitGuess,
+        requestRematch: vi.fn(),
+        leaveMatch,
+      },
+    };
+
+    const { rerender } = render(<WordtilesGame services={countdownServices} />);
+    expect(screen.getByText('Head-to-Head Race')).toBeInTheDocument();
+
+    // Keyboard input is blocked during countdown.
+    for (const ch of ['C', 'R', 'A', 'N', 'E', 'Enter']) {
+      fireEvent.keyDown(window, { key: ch });
+    }
+    expect(submitGuess).not.toHaveBeenCalled();
+
+    // Transition to playing.
+    const playingServices: ShellServices = {
+      ...baseServices,
+      headToHead: {
+        roomCode: 'K7M4P2',
+        localRemoteProfileId: 'rp-1',
+        connectionStatus: 'connected',
+        lastError: null,
+        room: makeRoom('playing'),
+        reportProgress: vi.fn(),
+        submitSolution: vi.fn(),
+        submitGuess,
+        requestRematch: vi.fn(),
+        leaveMatch,
+      },
+    };
+    rerender(<WordtilesGame services={playingServices} />);
+    expect(screen.queryByText('Head-to-Head Race')).not.toBeInTheDocument();
+
+    for (const ch of ['C', 'R', 'A', 'N', 'Z', 'Backspace', 'E', 'Enter']) {
+      fireEvent.keyDown(window, { key: ch });
+    }
+    expect(submitGuess).toHaveBeenCalledWith('CRANE');
+
+    // Server error surfaces in status rail.
+    const errorServices: ShellServices = {
+      ...baseServices,
+      headToHead: {
+        roomCode: 'K7M4P2',
+        localRemoteProfileId: 'rp-1',
+        connectionStatus: 'connected',
+        room: makeRoom('playing'),
+        lastError: { code: 'invalid_word', message: 'Not in word list' },
+        reportProgress: vi.fn(),
+        submitSolution: vi.fn(),
+        submitGuess,
+        requestRematch: vi.fn(),
+        leaveMatch,
+      },
+    };
+    rerender(<WordtilesGame services={errorServices} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Not in word list');
+  });
+
+  it('compensates H2H countdown for client/server clock skew using serverTime', () => {
+    const { services: baseServices } = createServices();
+    const skewedServerNow = Date.now() - 10_000;
+    const skewedStartAt = skewedServerNow + 2_900;
+
+    const services: ShellServices = {
+      ...baseServices,
+      headToHead: {
+        roomCode: 'K7M4P2',
+        localRemoteProfileId: 'rp-1',
+        connectionStatus: 'connected',
+        lastError: null,
+        room: {
+          code: 'K7M4P2',
+          state: 'countdown',
+          gameId: 'wordtiles',
+          hostProfileId: 'rp-1',
+          difficulty: 'medium',
+          hintsAllowed: false,
+          wordtilesMode: '5-letter',
+          hardMode: false,
+          maxPlayers: 4,
+          minPlayers: 2,
+          matchNumber: 1,
+          createdAt: new Date(skewedServerNow - 5000).toISOString(),
+          startAt: new Date(skewedStartAt).toISOString(),
+          serverTime: new Date(skewedServerNow).toISOString(),
+          wordtilesPuzzle: {
+            puzzleId: 'wt-h2h-skew',
+            mode: '5-letter',
+            wordLength: 5,
+            boardCount: 1,
+            maxGuesses: 6,
+            hardMode: false,
+          },
+          myWordtiles: {
+            guesses: [],
+            rows: [],
+            boards: [],
+          },
+          players: [
+            {
+              profileId: 'rp-1',
+              nickname: 'Robin',
+              avatarId: 'fox',
+              accentColor: 'terracotta',
+              isChild: false,
+              isHost: true,
+              connected: true,
+              ready: true,
+              progress: 0,
+              status: 'active',
+            },
+          ],
+        },
+        reportProgress: vi.fn(),
+        submitSolution: vi.fn(),
+        submitGuess: vi.fn(),
+        requestRematch: vi.fn(),
+        leaveMatch: vi.fn(),
+      },
+    };
+
+    render(<WordtilesGame services={services} />);
+    expect(screen.getByLabelText('Race starting in 3')).toBeInTheDocument();
   });
 });

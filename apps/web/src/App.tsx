@@ -88,6 +88,54 @@ const FALLBACK_PROFILE: Profile = {
   createdAt: '2026-11-27T00:00:00.000Z',
 };
 
+const ACTIVE_H2H_ROOM_STORAGE_KEY = 'hearthside:active-h2h-room';
+const ACTIVE_H2H_ROOM_MAX_AGE_MS = 30 * 60 * 1000;
+
+function saveActiveH2HRoom(code: string, remoteProfileId: string): void {
+  try {
+    window.sessionStorage.setItem(
+      ACTIVE_H2H_ROOM_STORAGE_KEY,
+      JSON.stringify({ code, remoteProfileId, savedAt: Date.now() }),
+    );
+  } catch {
+    // Ignore storage quota/privacy mode errors.
+  }
+}
+
+function readActiveH2HRoom(): { code: string; remoteProfileId: string } | null {
+  try {
+    const raw = window.sessionStorage.getItem(ACTIVE_H2H_ROOM_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as {
+      code?: unknown;
+      remoteProfileId?: unknown;
+      savedAt?: unknown;
+    };
+    if (
+      typeof parsed.code !== 'string' ||
+      typeof parsed.remoteProfileId !== 'string' ||
+      typeof parsed.savedAt !== 'number' ||
+      Date.now() - parsed.savedAt > ACTIVE_H2H_ROOM_MAX_AGE_MS
+    ) {
+      window.sessionStorage.removeItem(ACTIVE_H2H_ROOM_STORAGE_KEY);
+      return null;
+    }
+    return { code: parsed.code, remoteProfileId: parsed.remoteProfileId };
+  } catch {
+    return null;
+  }
+}
+
+function clearActiveH2HRoom(): void {
+  try {
+    window.sessionStorage.removeItem(ACTIVE_H2H_ROOM_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 function createInitialFallbackSettings(): ProfileSettings {
   const initialTheme = loadInitialThemePreference();
   return {
@@ -930,6 +978,7 @@ export function App() {
 
   const startRoomClient = useCallback(
     (code: string, remoteProfileId: string, initialRoom?: RoomSnapshot) => {
+      saveActiveH2HRoom(code, remoteProfileId);
       roomClientRef.current?.dispose();
       const client = new RoomClient({
         code,
@@ -939,6 +988,9 @@ export function App() {
       roomClientRef.current = client;
       client.subscribe((nextState) => {
         if (roomClientRef.current === client) {
+          if (nextState.terminalError) {
+            clearActiveH2HRoom();
+          }
           setRoomClientState(nextState);
         }
       });
@@ -948,6 +1000,7 @@ export function App() {
   );
 
   const handleLeaveRoom = useCallback(() => {
+    clearActiveH2HRoom();
     const client = roomClientRef.current;
     roomClientRef.current = null;
     if (client) {
@@ -959,7 +1012,13 @@ export function App() {
   }, []);
 
   const handleCreateRoom = useCallback(
-    async (difficulty: RoomDifficulty, hintsAllowed: boolean): Promise<string | null> => {
+    async (options: {
+      readonly gameId?: 'sudoku' | 'wordtiles';
+      readonly difficulty: RoomDifficulty;
+      readonly hintsAllowed: boolean;
+      readonly wordtilesMode?: '4-letter' | '5-letter' | '6-letter' | 'quordle';
+      readonly hardMode?: boolean;
+    }): Promise<string | null> => {
       const remoteProfileId = activeProfile.remoteProfileId;
       if (!sessionRef.current || !remoteProfileId) {
         return 'Sign in and link a household profile before hosting a race.';
@@ -969,8 +1028,11 @@ export function App() {
       }
       const res = await createRoom({
         profileId: remoteProfileId,
-        difficulty,
-        hintsAllowed,
+        gameId: options.gameId ?? 'sudoku',
+        difficulty: options.difficulty,
+        hintsAllowed: options.hintsAllowed,
+        ...(options.wordtilesMode ? { wordtilesMode: options.wordtilesMode } : {}),
+        ...(options.hardMode !== undefined ? { hardMode: options.hardMode } : {}),
       });
       if (res.status === 'unauthorized') {
         return 'Session expired. Please sign in again.';
@@ -1064,6 +1126,45 @@ export function App() {
     handleJoinRoom,
   ]);
 
+  // Auto-rejoin active H2H room after a page refresh if the seat is still valid.
+  const attemptedAutoRejoinRef = useRef(false);
+  useEffect(() => {
+    if (
+      attemptedAutoRejoinRef.current ||
+      !storageReady ||
+      needsOnboarding ||
+      !isOnline ||
+      !session ||
+      !activeProfile.remoteProfileId ||
+      pendingRoomCode ||
+      roomClientState
+    ) {
+      return;
+    }
+    attemptedAutoRejoinRef.current = true;
+    const stored = readActiveH2HRoom();
+    if (!stored || stored.remoteProfileId !== activeProfile.remoteProfileId) {
+      return;
+    }
+    const remoteProfileId = activeProfile.remoteProfileId;
+    void getRoom(stored.code, remoteProfileId).then((res) => {
+      if (res.status === 'ok' && res.data.joinable) {
+        startRoomClient(res.data.code, remoteProfileId);
+      } else if (res.status === 'error') {
+        clearActiveH2HRoom();
+      }
+    });
+  }, [
+    storageReady,
+    needsOnboarding,
+    isOnline,
+    session,
+    activeProfile.remoteProfileId,
+    pendingRoomCode,
+    roomClientState,
+    startRoomClient,
+  ]);
+
   const activeHeadToHeadService = useMemo<HeadToHeadMatchService | undefined>(() => {
     if (!roomClientState?.room || roomClientState.room.state === 'lobby') {
       return undefined;
@@ -1080,6 +1181,7 @@ export function App() {
       lastError: roomClientState.lastError,
       reportProgress: (filledCount) => client.sendProgress(filledCount),
       submitSolution: (solutionGrid) => client.submitSolution(solutionGrid),
+      submitGuess: (word) => client.submitGuess(word),
       requestRematch: () => client.requestRematch(),
       leaveMatch: handleLeaveRoom,
     };
@@ -1315,7 +1417,12 @@ export function App() {
 
         {activeHeadToHeadService ? (
           <GameHost
-            gameId="sudoku"
+            gameId={activeHeadToHeadService.room.gameId ?? 'sudoku'}
+            initialMode={
+              activeHeadToHeadService.room.gameId === 'wordtiles'
+                ? (activeHeadToHeadService.room.wordtilesMode ?? '5-letter')
+                : activeHeadToHeadService.room.difficulty
+            }
             activeProfile={activeProfile}
             settings={settings}
             audio={audioService}

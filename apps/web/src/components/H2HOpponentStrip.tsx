@@ -63,36 +63,63 @@ export function H2HOpponentStrip({
             ? opponent.accentColor
             : 'terracotta';
           const pct = Math.max(0, Math.min(100, opponent.progress));
+          const isWordtiles = room.gameId === 'wordtiles';
+          const maxG = opponent.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6;
+          const usedG = opponent.guessesUsed ?? 0;
+
+          let statText = `${pct}%`;
+          if (opponent.status === 'finished' && opponent.rank !== undefined) {
+            statText = isWordtiles
+              ? `#${opponent.rank} · ${usedG}/${maxG}`
+              : `#${opponent.rank} · ${formatMMSS(opponent.elapsedMs)}`;
+          } else if (opponent.status === 'dnf') {
+            statText = `DNF · ${usedG}/${maxG}`;
+          } else if (opponent.status === 'forfeited') {
+            statText = 'Left';
+          } else if (!opponent.connected) {
+            statText = 'Offline';
+          } else if (isWordtiles) {
+            statText = `${usedG}/${maxG}`;
+          }
+
           return (
             <div key={opponent.profileId} className="hs-h2h-opponent-chip">
               <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="sm" />
               <div className="hs-h2h-opponent-info">
                 <div className="hs-h2h-opponent-head">
                   <span className="hs-h2h-opponent-name">{opponent.nickname}</span>
-                  <span className="hs-h2h-opponent-stat hs-tabular">
-                    {opponent.status === 'finished' && opponent.rank !== undefined
-                      ? `#${opponent.rank} · ${formatMMSS(opponent.elapsedMs)}`
-                      : opponent.status === 'forfeited'
-                        ? 'Left'
-                        : !opponent.connected
-                          ? 'Offline'
-                          : `${pct}%`}
-                  </span>
+                  <span className="hs-h2h-opponent-stat hs-tabular">{statText}</span>
                 </div>
-                <div
-                  className="hs-h2h-progress-track"
-                  role="progressbar"
-                  aria-label={`${opponent.nickname} progress`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={pct}
-                >
+                {isWordtiles ? (
                   <div
-                    className="hs-h2h-progress-fill"
-                    data-finished={opponent.status === 'finished' ? 'true' : 'false'}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
+                    className="hs-h2h-pip-grid"
+                    role="img"
+                    aria-label={`${opponent.nickname}: ${usedG} of ${maxG} guesses`}
+                  >
+                    {(opponent.pips ?? []).map((row, rowIdx) => (
+                      <div key={rowIdx} className="hs-h2h-pip-row">
+                        {row.map((st, colIdx) => (
+                          <span key={colIdx} className="hs-h2h-pip" data-state={st} />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    className="hs-h2h-progress-track"
+                    role="progressbar"
+                    aria-label={`${opponent.nickname} progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                  >
+                    <div
+                      className="hs-h2h-progress-fill"
+                      data-finished={opponent.status === 'finished' ? 'true' : 'false'}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           );
