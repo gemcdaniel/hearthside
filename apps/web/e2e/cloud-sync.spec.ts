@@ -446,12 +446,12 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await tabletPage.keyboard.press(m2.digit);
       await tabletPage.getByRole('button', { name: 'Back to Library' }).click();
 
-      // Laptop online -> revision 2; Tablet online -> conflict!
+      // Laptop online first -> revision 2; then Tablet online -> conflict!
       await laptopContext.setOffline(false);
+      await syncViaSettings(laptopPage, 'Synced');
+
       await tabletContext.setOffline(false);
       allowOfflineNetworkErrors = false;
-
-      await syncViaSettings(laptopPage, 'Synced');
       await syncViaSettings(tabletPage, 'Sync conflict');
 
       // Conflict pill in header & 100dvh board layout check with conflict pill visible (nav rail hidden during play)
@@ -525,10 +525,10 @@ test.describe('Phase 5 Two-Device Cloud Save & Stats Sync E2E', () => {
       await tabletPage.getByRole('button', { name: 'Back to Library' }).click();
 
       await laptopContext.setOffline(false);
+      await syncViaSettings(laptopPage, 'Synced');
+
       await tabletContext.setOffline(false);
       allowOfflineNetworkErrors = false;
-
-      await syncViaSettings(laptopPage, 'Synced');
       await syncViaSettings(tabletPage, 'Sync conflict');
 
       await launchStandardSudoku(tabletPage, 'Medium');
