@@ -39,6 +39,7 @@ export {
 } from './nickname';
 export type {
   GameCategory,
+  GameCardExtrasProps,
   GameDailyTierStatus,
   GameDailyTierStatusKind,
   GameDifficultyBest,

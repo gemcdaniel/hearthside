@@ -75,6 +75,7 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(await screen.findByText('Welcome, Player 1')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Wordtiles' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Word Search' })).toBeInTheDocument();
     expect(
       container.querySelector('[data-art-slot="daily-banner"] img.hs-art-img-daily'),
     ).toBeInTheDocument();
@@ -84,16 +85,32 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(
       container.querySelector('[data-art-slot="wordtiles-cover"] img.hs-art-img-cover'),
     ).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-art-slot="wordsearch-cover"] img.hs-art-img-cover'),
+    ).toBeInTheDocument();
     expect(container.querySelector('.hs-emblem-img')).toBeInTheDocument();
 
     const dailyRegion = screen.getByRole('region', { name: 'Daily Puzzle' });
+    const dailyTabs = within(dailyRegion).getByRole('tablist', { name: 'Daily puzzle game' });
+    expect(within(dailyTabs).getByRole('tab', { name: /^Sudoku/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(
       within(dailyRegion).getByRole('group', { name: 'Sudoku daily tiers' }),
     ).toBeInTheDocument();
+
+    fireEvent.click(within(dailyTabs).getByRole('tab', { name: /^Wordtiles/ }));
     expect(
       within(dailyRegion).getByRole('group', { name: 'Wordtiles daily tiers' }),
     ).toBeInTheDocument();
     expect(within(dailyRegion).getByRole('button', { name: /^4-Letter/ })).toBeInTheDocument();
+
+    fireEvent.click(within(dailyTabs).getByRole('tab', { name: /^Word Search/ }));
+    expect(
+      within(dailyRegion).getByRole('group', { name: 'Word Search daily tiers' }),
+    ).toBeInTheDocument();
+    expect(within(dailyRegion).getByRole('button', { name: /^Easy/ })).toBeInTheDocument();
 
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(nav).getByRole('button', { name: 'Play' })).toHaveAttribute(

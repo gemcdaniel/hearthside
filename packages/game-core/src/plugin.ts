@@ -84,6 +84,10 @@ export interface GameLibraryExtrasProps {
   readonly onLaunchMode: (modeId?: string) => void;
 }
 
+export interface GameCardExtrasProps {
+  readonly onLaunchMode: (modeId: string) => void;
+}
+
 export type GameDailyTierStatusKind = 'not_started' | 'in_progress' | 'solved';
 
 export interface GameDailyTierStatus {

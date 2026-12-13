@@ -12,9 +12,10 @@ import {
   type RoomWordtilesMode,
   type SaveSlotSummary,
 } from '@hearthside/game-core';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { listRooms } from '../api/client';
 import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
+import { shellGameRegistry } from '../games/shellRegistry';
 import { FamilyChallengesCard } from './FamilyChallengesCard';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -172,6 +173,7 @@ export function PlayView({
     tierId: defaultTier?.id ?? 'easy',
   }));
 
+  const dailyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [hostSetupOpen, setHostSetupOpen] = useState(false);
   const [hostGameId, setHostGameId] = useState<RoomGameId>('sudoku');
   const [hostDifficulty, setHostDifficulty] = useState<RoomDifficulty>('medium');
@@ -335,23 +337,95 @@ export function PlayView({
               </span>
             </div>
 
-            <div className="hs-daily-game-groups">
-              {dailyGroups.map((group) => (
-                <div key={group.game.id} className="hs-daily-game-row">
+            <div className="hs-scroll-tablist" role="tablist" aria-label="Daily puzzle game">
+              {dailyGroups.map((group, idx) => {
+                const isActiveGroup = selectedGroup?.game.id === group.game.id;
+                const solvedCount = group.tiers.filter((t) => t.status === 'solved').length;
+                return (
+                  <button
+                    key={group.game.id}
+                    ref={(el) => {
+                      dailyTabRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActiveGroup}
+                    tabIndex={isActiveGroup ? 0 : -1}
+                    className={`hs-btn hs-scroll-tab ${isActiveGroup ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                    onClick={() => {
+                      const preferred =
+                        group.tiers.find((t) => t.status === 'in_progress') ??
+                        group.tiers.find((t) => t.status === 'not_started') ??
+                        group.tiers[0];
+                      setSelectedDaily({
+                        gameId: group.game.id,
+                        tierId: preferred?.id ?? 'easy',
+                      });
+                    }}
+                    onKeyDown={(event) => {
+                      if (dailyGroups.length === 0) {
+                        return;
+                      }
+                      let nextIdx: number | null = null;
+                      if (event.key === 'ArrowRight') {
+                        nextIdx = (idx + 1) % dailyGroups.length;
+                      } else if (event.key === 'ArrowLeft') {
+                        nextIdx = (idx - 1 + dailyGroups.length) % dailyGroups.length;
+                      } else if (event.key === 'Home') {
+                        nextIdx = 0;
+                      } else if (event.key === 'End') {
+                        nextIdx = dailyGroups.length - 1;
+                      }
+                      if (nextIdx === null) {
+                        return;
+                      }
+                      event.preventDefault();
+                      const nextGroup = dailyGroups[nextIdx];
+                      if (!nextGroup) {
+                        return;
+                      }
+                      const preferred =
+                        nextGroup.tiers.find((t) => t.status === 'in_progress') ??
+                        nextGroup.tiers.find((t) => t.status === 'not_started') ??
+                        nextGroup.tiers[0];
+                      setSelectedDaily({
+                        gameId: nextGroup.game.id,
+                        tierId: preferred?.id ?? 'easy',
+                      });
+                      dailyTabRefs.current[nextIdx]?.focus();
+                    }}
+                  >
+                    <span>{group.game.name}</span>
+                    <span className="hs-scroll-tab-count">
+                      {solvedCount}/{group.tiers.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedGroup ? (
+              <div
+                className="hs-daily-game-groups"
+                role="tabpanel"
+                aria-label={`${selectedGroup.game.name} daily puzzles`}
+              >
+                <div className="hs-daily-game-row">
                   <div className="hs-daily-game-label-row">
-                    <span className="hs-daily-game-name">{group.game.name}</span>
-                    {group.currentStreak > 0 ? (
-                      <span className="hs-daily-game-streak">{group.currentStreak}d streak</span>
+                    <span className="hs-daily-game-name">{selectedGroup.game.name}</span>
+                    {selectedGroup.currentStreak > 0 ? (
+                      <span className="hs-daily-game-streak">
+                        {selectedGroup.currentStreak}d streak
+                      </span>
                     ) : null}
                   </div>
                   <div
                     className="hs-daily-tier-grid"
                     role="group"
-                    aria-label={`${group.game.name} daily tiers`}
+                    aria-label={`${selectedGroup.game.name} daily tiers`}
                   >
-                    {group.tiers.map((tier) => {
-                      const isSelected =
-                        selectedGroup?.game.id === group.game.id && activeTier?.id === tier.id;
+                    {selectedGroup.tiers.map((tier) => {
+                      const isSelected = activeTier?.id === tier.id;
                       let statusText = 'Not started';
                       if (tier.status === 'in_progress') {
                         statusText = `Resume · ${formatMMSS(tier.elapsedMs)}`;
@@ -366,7 +440,10 @@ export function PlayView({
                           data-status={tier.status}
                           aria-pressed={isSelected}
                           onClick={() =>
-                            setSelectedDaily({ gameId: group.game.id, tierId: tier.id })
+                            setSelectedDaily({
+                              gameId: selectedGroup.game.id,
+                              tierId: tier.id,
+                            })
                           }
                         >
                           <span className="hs-daily-tier-label">{tier.label}</span>
@@ -395,8 +472,8 @@ export function PlayView({
                     })}
                   </div>
                 </div>
-              ))}
-            </div>
+              </div>
+            ) : null}
 
             {selectedGroup && activeTier ? (
               <div className="hs-daily-hero-actions">
@@ -460,68 +537,74 @@ export function PlayView({
           {games.map((game) => {
             const gameSaves = savedSlotsByGame[game.id] ?? {};
             const coverArtUrl = GAME_COVER_ART_URLS[game.id];
+            const CardExtras = shellGameRegistry.get(game.id)?.CardExtras;
             return (
-              <article key={game.id} className="hs-boutique-game-card">
-                <div
-                  className="hs-art-slot hs-art-slot-cover"
-                  data-art-slot={`${game.id}-cover`}
-                  aria-hidden="true"
-                >
-                  {coverArtUrl ? (
-                    <img
-                      src={coverArtUrl}
-                      alt=""
-                      className="hs-art-img hs-art-img-cover"
-                      decoding="async"
-                    />
-                  ) : (
-                    renderFallbackCoverMotif()
-                  )}
-                </div>
+              <div key={game.id} className="hs-game-card-slot">
+                <article className="hs-boutique-game-card">
+                  <div
+                    className="hs-art-slot hs-art-slot-cover"
+                    data-art-slot={`${game.id}-cover`}
+                    aria-hidden="true"
+                  >
+                    {coverArtUrl ? (
+                      <img
+                        src={coverArtUrl}
+                        alt=""
+                        className="hs-art-img hs-art-img-cover"
+                        decoding="async"
+                      />
+                    ) : (
+                      renderFallbackCoverMotif()
+                    )}
+                  </div>
 
-                <div className="hs-boutique-game-body">
-                  <div className="hs-game-card-badges">
-                    <h3 className="hs-game-card-title">{game.name}</h3>
-                    {game.supportsOffline ? (
-                      <span className="hs-badge" data-tone="success">
-                        Offline Ready
-                      </span>
+                  <div className="hs-boutique-game-body">
+                    <div className="hs-game-card-badges">
+                      <h3 className="hs-game-card-title">{game.name}</h3>
+                      {game.supportsOffline ? (
+                        <span className="hs-badge" data-tone="success">
+                          Offline Ready
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="hs-game-card-desc">{game.description}</p>
+
+                    <div className="hs-btn-group">
+                      {game.supportedModes.map((mode, index) => {
+                        const saveSummary = gameSaves[mode.id];
+                        const isInProgress = Boolean(saveSummary && !saveSummary.completed);
+                        const isCompleted = Boolean(saveSummary && saveSummary.completed);
+                        const savedTime = saveSummary ? formatMMSS(saveSummary.elapsedMs) : '';
+                        const completedLabel = saveSummary?.progressLabel?.includes('(Finished)')
+                          ? `Done · ${savedTime}`
+                          : `Solved · ${savedTime}`;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            className={
+                              index === 0 || isInProgress
+                                ? 'hs-btn hs-btn-primary hs-mode-btn'
+                                : 'hs-btn hs-btn-secondary hs-mode-btn'
+                            }
+                            onClick={() => onLaunchGame(game.id, mode.id)}
+                          >
+                            <span>{mode.label}</span>
+                            {isInProgress ? (
+                              <span className="hs-mode-resume">Resume · {savedTime}</span>
+                            ) : isCompleted ? (
+                              <span className="hs-mode-done">{completedLabel}</span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {CardExtras ? (
+                      <CardExtras onLaunchMode={(modeId) => onLaunchGame(game.id, modeId)} />
                     ) : null}
                   </div>
-                  <p className="hs-game-card-desc">{game.description}</p>
-
-                  <div className="hs-btn-group">
-                    {game.supportedModes.map((mode, index) => {
-                      const saveSummary = gameSaves[mode.id];
-                      const isInProgress = Boolean(saveSummary && !saveSummary.completed);
-                      const isCompleted = Boolean(saveSummary && saveSummary.completed);
-                      const savedTime = saveSummary ? formatMMSS(saveSummary.elapsedMs) : '';
-                      const completedLabel = saveSummary?.progressLabel?.includes('(Finished)')
-                        ? `Done · ${savedTime}`
-                        : `Solved · ${savedTime}`;
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          className={
-                            index === 0 || isInProgress
-                              ? 'hs-btn hs-btn-primary hs-mode-btn'
-                              : 'hs-btn hs-btn-secondary hs-mode-btn'
-                          }
-                          onClick={() => onLaunchGame(game.id, mode.id)}
-                        >
-                          <span>{mode.label}</span>
-                          {isInProgress ? (
-                            <span className="hs-mode-resume">Resume · {savedTime}</span>
-                          ) : isCompleted ? (
-                            <span className="hs-mode-done">{completedLabel}</span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </article>
+                </article>
+              </div>
             );
           })}
         </div>

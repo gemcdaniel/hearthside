@@ -129,6 +129,7 @@ export function LeaderboardsView({
     'idle',
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const gameTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
@@ -234,28 +235,57 @@ export function LeaderboardsView({
           </p>
         </div>
 
-        <div className="hs-btn-group" role="tablist" aria-label="Leaderboard game">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={gameId === 'sudoku'}
-            className={`hs-btn ${gameId === 'sudoku' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-            onClick={() => setGameId('sudoku')}
-          >
-            Sudoku
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={gameId === 'wordtiles'}
-            className={`hs-btn ${gameId === 'wordtiles' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-            onClick={() => {
-              setGameId('wordtiles');
-              setModeKind('daily');
-            }}
-          >
-            Wordtiles
-          </button>
+        <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
+          {(['sudoku', 'wordtiles'] as const).map((gid, idx, arr) => {
+            const selected = gameId === gid;
+            const label = gid === 'sudoku' ? 'Sudoku' : 'Wordtiles';
+            return (
+              <button
+                key={gid}
+                ref={(el) => {
+                  gameTabRefs.current[idx] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                onClick={() => {
+                  setGameId(gid);
+                  if (gid === 'wordtiles') {
+                    setModeKind('daily');
+                  }
+                }}
+                onKeyDown={(event) => {
+                  let nextIdx: number | null = null;
+                  if (event.key === 'ArrowRight') {
+                    nextIdx = (idx + 1) % arr.length;
+                  } else if (event.key === 'ArrowLeft') {
+                    nextIdx = (idx - 1 + arr.length) % arr.length;
+                  } else if (event.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (event.key === 'End') {
+                    nextIdx = arr.length - 1;
+                  }
+                  if (nextIdx === null) {
+                    return;
+                  }
+                  event.preventDefault();
+                  const nextGid = arr[nextIdx];
+                  if (!nextGid) {
+                    return;
+                  }
+                  setGameId(nextGid);
+                  if (nextGid === 'wordtiles') {
+                    setModeKind('daily');
+                  }
+                  gameTabRefs.current[nextIdx]?.focus();
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

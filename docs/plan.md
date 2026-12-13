@@ -816,20 +816,20 @@ Done when: all Go `-race`, linter, WASM, Vitest, Vite production build, and Play
 
 Done when: `engine/wordsearch` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
 
-### 22.2 Run 2: Word Search plugin, drag-to-select board, cover art & sync (Next)
+### 22.2 Run 2: Word Search plugin, drag-to-select board, cover art & sync (Completed)
 
-1. Create `games/wordsearch` plugin + WASM worker (`/wasm/wordsearch-go.wasm`), tactile drag/tap-to-select ceramic letter grid (`100dvh` zero-scroll), theme selector, word list chips, cover artwork, and local/cloud save + stats sync.
+1. Created `@hearthside/game-wordsearch` (`games/wordsearch`) with a dedicated Web Worker wrapping `/wasm/wordsearch-go.wasm`, pure straight-line geometry & reducer, tactile ceramic pointer-drag / tap / keyboard-navigable grid (`100dvh` zero-scroll), SVG highlight capsules across all 4 theme×mode variants, themed Unlimited picker, `assets/games/wordsearch-cover.webp` + `assets/manifest.json` entry, IndexedDB + Phase 5 cloud save & stats sync, and horizontally scrollable Daily/Leaderboard game tabs.
 
-### 22.3 Run 3: Leaderboards, H2H Word Search races & Phase 11 sign-off
+### 22.3 Run 3: Leaderboards, H2H Word Search races & Phase 11 sign-off (Next)
 
 1. Wire authoritative Word Search Daily/Practice leaderboards (`elapsedMs ASC`) and spoiler-free H2H Word Search races (`foundCount / totalWords`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 11.
 
 ### 22.4 Phase 11 exit checklist (In progress)
 
 - [x] Run 1: ADR D59, `engine/wordsearch` pure-Go engine, 11 curated family-safe packs, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
-- [ ] Run 2: `games/wordsearch` plugin, drag-to-select ceramic grid, theme selector, cover art, and local/cloud sync complete.
+- [x] Run 2: `games/wordsearch` plugin, drag-to-select ceramic grid, theme selector, cover art, and local/cloud sync complete.
 - [ ] Run 3: Word Search leaderboards, H2H races (`foundCount / totalWords`), Playwright E2E, WCAG 2.1 AA audit, and Phase 11 sign-off complete.
 
 ## 23. Next step
 
-**Phase 11, Run 1 complete.** Proceed next to **Phase 11, Run 2** (`games/wordsearch` plugin, drag-to-select UI, cover art, and offline/cloud sync).
+**Phase 11, Run 2 complete.** Proceed next to **Phase 11, Run 3** (Word Search leaderboards, H2H Word Search races, Playwright E2E, WCAG 2.1 AA audit, and Phase 11 sign-off).

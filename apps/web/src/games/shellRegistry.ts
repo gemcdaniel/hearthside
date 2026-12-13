@@ -1,5 +1,6 @@
 import {
   createGameRegistry,
+  type GameCardExtrasProps,
   type GameGameplaySettingsProps,
   type GameLibraryExtrasProps,
   type GamePlayerSummary,
@@ -32,6 +33,17 @@ import {
   summarizeWordtilesPlayerProgress,
   wordtilesPlugin,
 } from '@hearthside/game-wordtiles';
+import {
+  WORDSEARCH_STATS_SCHEMA_VERSION,
+  WordsearchCardExtras,
+  WordsearchGame,
+  formatWordsearchSlotLabel,
+  normalizeWordsearchStats,
+  parseWordsearchLaunchMode,
+  recomputeWordsearchStatsFromRecords,
+  summarizeWordsearchPlayerProgress,
+  wordsearchPlugin,
+} from '@hearthside/game-wordsearch';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -43,6 +55,7 @@ export interface ShellGameEntry extends GamePluginDescriptor {
   readonly Component: ComponentType<GameMountProps>;
   readonly GameplaySettings?: ComponentType<GameGameplaySettingsProps>;
   readonly LibraryExtras?: ComponentType<GameLibraryExtrasProps>;
+  readonly CardExtras?: ComponentType<GameCardExtrasProps>;
   readonly resolveSlot?: (modeId?: string) => string;
   readonly formatSlotLabel?: (slot: string) => string;
   readonly formatProgressLabel?: (filledCount: number, completed: boolean) => string;
@@ -117,6 +130,36 @@ shellGameRegistry.register({
     stats: recomputeWordtilesStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeWordtilesStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: wordsearchPlugin.metadata,
+  schemaVersion: wordsearchPlugin.schemaVersion,
+  Component: WordsearchGame,
+  CardExtras: WordsearchCardExtras,
+  resolveSlot: (modeId) => parseWordsearchLaunchMode(modeId).slot,
+  formatSlotLabel: formatWordsearchSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} words${completed ? ' (Solved)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = wordsearchPlugin.deserializeState(payload);
+      return wordsearchPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  summarizePlayerProgress: summarizeWordsearchPlayerProgress,
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: WORDSEARCH_STATS_SCHEMA_VERSION,
+    stats: recomputeWordsearchStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeWordsearchStats(legacyBaseline) : undefined,
     ),
   }),
 });

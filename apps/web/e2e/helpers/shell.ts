@@ -121,7 +121,10 @@ export async function launchStandardSudoku(
   difficulty: 'Easy' | 'Medium' | 'Hard',
 ): Promise<void> {
   const gamesRegion = page.getByRole('region', { name: 'Games' });
-  await gamesRegion.getByRole('button', { name: new RegExp(`^${difficulty}`) }).click();
+  const sudokuCard = gamesRegion
+    .locator('article')
+    .filter({ has: page.getByRole('heading', { name: 'Sudoku', exact: true }) });
+  await sudokuCard.getByRole('button', { name: new RegExp(`^${difficulty}`) }).click();
 }
 
 export async function launchDailyEasy(page: Page): Promise<void> {

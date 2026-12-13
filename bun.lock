@@ -38,6 +38,7 @@
         "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
+        "@hearthside/game-wordsearch": "workspace:*",
         "@hearthside/game-wordtiles": "workspace:*",
         "@hearthside/ui": "workspace:*",
         "react": "^19.3.1",
@@ -54,6 +55,18 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
+      },
+    },
+    "games/wordsearch": {
+      "name": "@hearthside/game-wordsearch",
+      "version": "2.2.0",
+      "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
       },
     },
     "games/wordtiles": {
@@ -293,6 +306,8 @@
     "@hearthside/game-core": ["@hearthside/game-core@workspace:packages/game-core"],
 
     "@hearthside/game-sudoku": ["@hearthside/game-sudoku@workspace:games/sudoku"],
+
+    "@hearthside/game-wordsearch": ["@hearthside/game-wordsearch@workspace:games/wordsearch"],
 
     "@hearthside/game-wordtiles": ["@hearthside/game-wordtiles@workspace:games/wordtiles"],
 
