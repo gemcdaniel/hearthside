@@ -22,7 +22,7 @@ Thumbs.db
 .env.*.local
 
 # Runtime SQLite databases
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
