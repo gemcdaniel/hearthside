@@ -384,7 +384,7 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
 
     const gamesRegion = screen.getByRole('region', { name: 'Games' });
     const fiveLetterBtn = within(gamesRegion).getByRole('button', { name: /^5-Letter/ });
-    expect(within(fiveLetterBtn).getByText('Solved · 01:05')).toBeInTheDocument();
+    expect(await within(fiveLetterBtn).findByText('Solved · 01:05')).toBeInTheDocument();
     expect(within(fiveLetterBtn).queryByText(/Resume/)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Continue Playing' })).not.toBeInTheDocument();
   });
