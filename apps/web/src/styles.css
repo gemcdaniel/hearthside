@@ -2773,3 +2773,93 @@ body {
   color: var(--hs-text-muted);
   flex-shrink: 0;
 }
+
+/* Family Word Challenges */
+.hs-challenges-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+}
+
+.hs-challenge-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+}
+
+.hs-challenge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+}
+
+.hs-challenge-row-info {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  min-width: 0;
+}
+
+.hs-challenge-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hs-challenge-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hs-challenge-modal {
+  max-width: 30rem;
+}
+
+.hs-challenge-modal-body {
+  padding: var(--hs-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-4);
+}
+
+.hs-challenge-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hs-challenge-word-row {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+}
+
+.hs-challenge-word-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+}
+
+.hs-challenge-valid {
+  margin: 0;
+  font-size: var(--hs-text-sm);
+  font-weight: 600;
+  color: var(--hs-success);
+}
+
+.hs-challenge-actions {
+  justify-content: flex-end;
+}

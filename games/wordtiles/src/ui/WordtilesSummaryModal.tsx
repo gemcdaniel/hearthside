@@ -1,3 +1,4 @@
+import type { FamilyWordChallengeResultRow } from '@hearthside/game-core';
 import { useFocusTrap } from '@hearthside/ui';
 import { useId, useRef } from 'react';
 import { formatWordtilesModeLabel } from '../engine/daily';
@@ -29,6 +30,9 @@ export interface WordtilesSummaryModalProps {
   readonly isNewPersonalBest: boolean;
   readonly stats: WordtilesProfileStats;
   readonly leaderboardStatus?: WordtilesLeaderboardStatus;
+  readonly challengeCreatorName?: string;
+  readonly challengeResults?: readonly FamilyWordChallengeResultRow[];
+  readonly activeProfileId?: string;
   readonly onOpenLeaderboard?: () => void;
   readonly onPlayAgain?: () => void;
   readonly onClose: () => void;
@@ -57,6 +61,9 @@ export function WordtilesSummaryModal({
   isNewPersonalBest,
   stats,
   leaderboardStatus,
+  challengeCreatorName,
+  challengeResults,
+  activeProfileId,
   onOpenLeaderboard,
   onPlayAgain,
   onClose,
@@ -111,21 +118,29 @@ export function WordtilesSummaryModal({
             {heading}
           </h2>
           <p className="hs-library-caption">
-            {playType === 'daily' && dailyDate ? `Daily (${dailyDate}) · ` : ''}
+            {playType === 'challenge'
+              ? `Family Challenge${challengeCreatorName ? ` by ${challengeCreatorName}` : ''} · `
+              : playType === 'daily' && dailyDate
+                ? `Daily (${dailyDate}) · `
+                : ''}
             {formatWordtilesModeLabel(mode)}
             {hardMode ? ' · Hard Mode' : ''}
           </p>
 
-          {isNewPersonalBest && status === 'won' ? (
+          {isNewPersonalBest && status === 'won' && playType !== 'challenge' ? (
             <span className="hs-badge" data-tone="success">
               New Personal Best!
             </span>
           ) : null}
 
-          {status === 'lost' ? (
+          {status === 'lost' || (playType === 'challenge' && target) ? (
             <div className="hs-wt-answer-reveal">
               <span className="hs-wt-answer-label">
-                {targets && targets.length > 1 ? 'The words were' : 'The word was'}
+                {targets && targets.length > 1
+                  ? 'The words were'
+                  : playType === 'challenge'
+                    ? 'Challenge word'
+                    : 'The word was'}
               </span>
               {targets && targets.length > 1 ? (
                 <div className="hs-wt-answer-grid">
@@ -185,32 +200,64 @@ export function WordtilesSummaryModal({
             </div>
           </div>
 
-          <div className="hs-wt-dist-wrap">
-            <h3 className="hs-wt-dist-title">
-              Guess Distribution ({formatWordtilesModeLabel(mode)})
-            </h3>
-            <div className="hs-wt-dist-list">
-              {modeStats.guessDistribution.map((count, index) => {
-                const rowNum = index + 1;
-                const widthPct = Math.max(8, Math.round((count / maxDist) * 100));
-                const isWinningRow = status === 'won' && guessCount === rowNum;
-                return (
-                  <div key={rowNum} className="hs-wt-dist-row">
-                    <span>{rowNum}</span>
-                    <div className="hs-wt-dist-bar-track">
-                      <div
-                        className="hs-wt-dist-bar"
-                        data-highlight={isWinningRow ? 'true' : 'false'}
-                        style={{ width: `${widthPct}%` }}
+          {playType === 'challenge' ? (
+            <div className="hs-wt-challenge-results">
+              <h3 className="hs-wt-dist-title">Household Results</h3>
+              {challengeResults && challengeResults.length > 0 ? (
+                <ol
+                  className="hs-wt-challenge-results-list"
+                  aria-label="Household Challenge Results"
+                >
+                  {challengeResults.map((row, idx) => {
+                    const isSelf = activeProfileId === row.profileId;
+                    return (
+                      <li
+                        key={row.profileId}
+                        className="hs-wt-challenge-result-row"
+                        data-self={isSelf ? 'true' : 'false'}
                       >
-                        {count}
+                        <span className="hs-wt-challenge-rank">#{idx + 1}</span>
+                        <span className="hs-wt-challenge-name">{row.profileName}</span>
+                        <span className="hs-wt-challenge-score">
+                          {row.status === 'won' ? `${row.guessesUsed}/${maxGuesses}` : 'Missed'}
+                        </span>
+                        <span className="hs-wt-challenge-time">{formatMMSS(row.elapsedMs)}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="hs-library-caption">No other household members have finished yet.</p>
+              )}
+            </div>
+          ) : (
+            <div className="hs-wt-dist-wrap">
+              <h3 className="hs-wt-dist-title">
+                Guess Distribution ({formatWordtilesModeLabel(mode)})
+              </h3>
+              <div className="hs-wt-dist-list">
+                {modeStats.guessDistribution.map((count, index) => {
+                  const rowNum = index + 1;
+                  const widthPct = Math.max(8, Math.round((count / maxDist) * 100));
+                  const isWinningRow = status === 'won' && guessCount === rowNum;
+                  return (
+                    <div key={rowNum} className="hs-wt-dist-row">
+                      <span>{rowNum}</span>
+                      <div className="hs-wt-dist-bar-track">
+                        <div
+                          className="hs-wt-dist-bar"
+                          data-highlight={isWinningRow ? 'true' : 'false'}
+                          style={{ width: `${widthPct}%` }}
+                        >
+                          {count}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="hs-btn-group hs-wt-summary-actions">
             {onOpenLeaderboard ? (

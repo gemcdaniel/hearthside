@@ -368,4 +368,105 @@ describe('WordtilesGame component', () => {
       difficulty: 'quordle',
     });
   });
+
+  it('plays a Family Word Challenge via server service and shows Household Results on completion', async () => {
+    const getChallenge = vi.fn().mockResolvedValue({
+      id: 'ch-1',
+      creator: {
+        profileId: 'remote-robin',
+        profileName: 'Robin',
+        avatarId: 'fox',
+        accentColor: 'amber',
+        isChild: false,
+      },
+      mode: '4-letter',
+      wordLength: 4,
+      maxGuesses: 6,
+      hardMode: true,
+      createdAt: '2026-12-13T10:00:00Z',
+      isCreator: false,
+      canArchive: false,
+      myStatus: 'not_started',
+      myGuessesUsed: 0,
+      myElapsedMs: 0,
+      results: [],
+      rows: [],
+    });
+
+    const submitGuess = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        code: 'hard_mode_violation',
+        message: '1st letter must be B',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        detail: {
+          id: 'ch-1',
+          creator: {
+            profileId: 'remote-robin',
+            profileName: 'Robin',
+            avatarId: 'fox',
+            accentColor: 'amber',
+            isChild: false,
+          },
+          mode: '4-letter',
+          wordLength: 4,
+          maxGuesses: 6,
+          hardMode: true,
+          createdAt: '2026-12-13T10:00:00Z',
+          isCreator: false,
+          canArchive: false,
+          myStatus: 'won',
+          myGuessesUsed: 1,
+          myElapsedMs: 4000,
+          secretWord: 'BEAR',
+          rows: [{ word: 'BEAR', states: ['correct', 'correct', 'correct', 'correct'] }],
+          results: [
+            {
+              profileId: 'p1',
+              profileName: 'Alex',
+              avatarId: 'hearth',
+              accentColor: 'cobalt',
+              isChild: false,
+              status: 'won',
+              guessesUsed: 1,
+              elapsedMs: 4000,
+              completedAt: '2026-12-13T10:01:00Z',
+            },
+          ],
+        },
+      });
+
+    const { services: baseServices } = createServices();
+    const services: ShellServices = {
+      ...baseServices,
+      challenges: {
+        getChallenge,
+        submitGuess,
+      },
+    };
+
+    render(<WordtilesGame services={services} initialMode="challenge:ch-1" />);
+    await screen.findByRole('grid', { name: '6 by 4 Wordtiles board' });
+
+    for (const ch of ['P', 'E', 'A', 'R', 'Enter']) {
+      fireEvent.keyDown(window, { key: ch });
+    }
+    expect(await screen.findByText('1st letter must be B')).toBeInTheDocument();
+
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.keyDown(window, { key: 'Backspace' });
+    }
+    for (const ch of ['B', 'E', 'A', 'R', 'Enter']) {
+      fireEvent.keyDown(window, { key: ch });
+    }
+
+    expect(await screen.findByRole('heading', { name: 'Word Solved!' })).toBeInTheDocument();
+    expect(screen.getByText('BEAR')).toBeInTheDocument();
+    const resultsList = screen.getByRole('list', { name: 'Household Challenge Results' });
+    expect(within(resultsList).getByText('Alex')).toBeInTheDocument();
+    expect(within(resultsList).getByText('1/6')).toBeInTheDocument();
+  });
 });

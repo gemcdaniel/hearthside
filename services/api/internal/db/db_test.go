@@ -47,8 +47,8 @@ func TestOpenPragmasAndMigrateIdempotent(t *testing.T) {
 	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migrationCount); err != nil {
 		t.Fatalf("count schema_migrations failed: %v", err)
 	}
-	if migrationCount != 6 {
-		t.Fatalf("migrationCount = %d, want 6", migrationCount)
+	if migrationCount != 7 {
+		t.Fatalf("migrationCount = %d, want 7", migrationCount)
 	}
 
 	tables := []string{
@@ -67,6 +67,8 @@ func TestOpenPragmasAndMigrateIdempotent(t *testing.T) {
 		"game_puzzle_records",
 		"profile_preferences",
 		"leaderboard_entries",
+		"family_word_challenges",
+		"family_word_challenge_attempts",
 	}
 	for _, table := range tables {
 		var name string

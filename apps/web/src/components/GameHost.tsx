@@ -1,6 +1,7 @@
 import type {
   AudioService,
   CloudSyncService,
+  FamilyWordChallengeService,
   HeadToHeadMatchService,
   LeaderboardService,
   Profile,
@@ -24,6 +25,7 @@ interface GameHostProps {
   readonly syncService?: CloudSyncService;
   readonly leaderboardService?: LeaderboardService;
   readonly headToHeadService?: HeadToHeadMatchService;
+  readonly challengeService?: FamilyWordChallengeService;
   readonly onExitToLibrary: () => void;
 }
 
@@ -38,6 +40,7 @@ export function GameHost({
   syncService,
   leaderboardService,
   headToHeadService,
+  challengeService,
   onExitToLibrary,
 }: GameHostProps) {
   const entry = shellGameRegistry.get(gameId);
@@ -69,6 +72,7 @@ export function GameHost({
     ...(syncService ? { sync: syncService } : {}),
     ...(leaderboardService ? { leaderboards: leaderboardService } : {}),
     ...(headToHeadService ? { headToHead: headToHeadService } : {}),
+    ...(challengeService ? { challenges: challengeService } : {}),
     onExitToLibrary,
   };
 

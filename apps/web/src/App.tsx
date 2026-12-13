@@ -5,6 +5,7 @@ import {
   haveSyncedProfilePreferencesChanged,
   normalizeRoomCode,
   type AvatarId,
+  type FamilyWordChallengeService,
   type GamePlayerSummary,
   type HeadToHeadMatchService,
   type LeaderboardOpenTarget,
@@ -23,11 +24,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createRoom,
   getAuthProviders,
+  getFamilyChallenge,
   getMe,
   getRoom,
   hasSessionHint,
   isNavigatorOnline,
   listHouseholdProfiles,
+  submitFamilyChallengeGuess,
   updateHouseholdProfile,
 } from './api/client';
 import type { AuthProvidersInfo, AuthSessionPayload, RemoteHouseholdProfile } from './api/types';
@@ -1114,6 +1117,40 @@ export function App() {
     ],
   );
 
+  const activeGameChallengeService = useMemo<FamilyWordChallengeService | undefined>(() => {
+    const remoteId = activeProfile.remoteProfileId;
+    if (!activeLaunch || activeLaunch.gameId !== 'wordtiles' || !remoteId) {
+      return undefined;
+    }
+    return {
+      async getChallenge(challengeId: string) {
+        const res = await getFamilyChallenge(challengeId, remoteId);
+        if (res.status !== 'ok') {
+          throw new Error(
+            res.status === 'error' ? res.message : 'Unable to load Family Word Challenge.',
+          );
+        }
+        return res.data;
+      },
+      async submitGuess(challengeId: string, word: string, elapsedMs: number) {
+        const res = await submitFamilyChallengeGuess(challengeId, {
+          profileId: remoteId,
+          word,
+          elapsedMs,
+        });
+        if (res.status === 'ok') {
+          return { ok: true, detail: res.data };
+        }
+        return {
+          ok: false,
+          ...(res.status === 'error' && res.code ? { code: res.code } : {}),
+          message:
+            res.status === 'error' ? res.message : 'Offline — connect to submit challenge guess.',
+        };
+      },
+    };
+  }, [activeLaunch, activeProfile.remoteProfileId]);
+
   function handleLaunchGame(gameId: string, modeId?: string) {
     audioService.playSfx('tap');
     const slot = shellGameRegistry.get(gameId)?.resolveSlot?.(modeId) ?? modeId ?? 'easy';
@@ -1311,6 +1348,7 @@ export function App() {
             reloadKey={gameReloadNonce}
             syncService={activeGameSyncService}
             leaderboardService={activeGameLeaderboardService}
+            challengeService={activeGameChallengeService}
             onExitToLibrary={handleExitToLibrary}
           />
         ) : activeTab === 'play' ? (
@@ -1327,6 +1365,16 @@ export function App() {
               online: isOnline,
               onCreateRoom: handleCreateRoom,
               onJoinRoom: handleJoinRoom,
+              onOpenAccountSettings: () => navigateToDestination('settings'),
+              onOpenFamily: () => navigateToDestination('family'),
+            }}
+            familyChallenges={{
+              signedIn: session !== null,
+              linked: Boolean(activeProfile.remoteProfileId),
+              online: isOnline,
+              refreshVersion: leaderboardRefreshVersion,
+              onPlayChallenge: (challengeId) =>
+                handleLaunchGame('wordtiles', `challenge:${challengeId}`),
               onOpenAccountSettings: () => navigateToDestination('settings'),
               onOpenFamily: () => navigateToDestination('family'),
             }}

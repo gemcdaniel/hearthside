@@ -1,4 +1,5 @@
 import type { AudioService } from './audio';
+import type { FamilyWordChallengeService } from './challenge';
 import type { LeaderboardService } from './leaderboard';
 import type { Profile, ProfileSettings } from './profile';
 import type { HeadToHeadMatchService } from './room';
@@ -66,6 +67,7 @@ export interface ShellServices {
   readonly sync?: CloudSyncService;
   readonly leaderboards?: LeaderboardService;
   readonly headToHead?: HeadToHeadMatchService;
+  readonly challenges?: FamilyWordChallengeService;
   readonly onExitToLibrary: () => void;
 }
 

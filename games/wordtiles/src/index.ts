@@ -1,3 +1,5 @@
+import { getDefaultWordtilesWasmClient } from './wasm/wordtilesWasmClient';
+
 export { wordtilesMetadata } from './metadata';
 export {
   WORDTILES_ENGINE_VERSION,
@@ -68,3 +70,7 @@ export {
   getDefaultWordtilesWasmClient,
   type WordtilesWasmClient,
 } from './wasm/wordtilesWasmClient';
+
+export function validateWordtilesWord(length: number, word: string): Promise<boolean> {
+  return getDefaultWordtilesWasmClient().isValidGuess(length, word);
+}

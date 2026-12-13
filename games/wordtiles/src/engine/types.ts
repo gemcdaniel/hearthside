@@ -1,7 +1,7 @@
 import type { GameEvent } from '@hearthside/game-core';
 
 export type WordtilesMode = '4-letter' | '5-letter' | '6-letter' | 'quordle';
-export type WordtilesPlayType = 'standard' | 'daily';
+export type WordtilesPlayType = 'standard' | 'daily' | 'challenge';
 
 export type TileState = 'absent' | 'present' | 'correct';
 export type KeyboardLetterState = 'unused' | TileState;

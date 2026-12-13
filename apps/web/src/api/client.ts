@@ -2,6 +2,9 @@ import type {
   AnyLeaderboardDifficulty,
   CloudSaveRecord,
   DailyLeaderboardResponse,
+  FamilyWordChallengeDetail,
+  FamilyWordChallengeMode,
+  FamilyWordChallengeSummary,
   HouseholdDailySummary,
   LeaderboardScope,
   LeaderboardSubmissionPayload,
@@ -704,6 +707,88 @@ export async function getRoom(code: string, profileId?: string): Promise<ApiResu
     return res;
   }
   return { status: 'ok', data: res.data.room };
+}
+
+export async function createFamilyChallenge(input: {
+  readonly profileId: string;
+  readonly mode: FamilyWordChallengeMode;
+  readonly secretWord: string;
+  readonly hardMode: boolean;
+}): Promise<ApiResult<FamilyWordChallengeSummary>> {
+  const res = await requestJson<{ readonly challenge: FamilyWordChallengeSummary }>(
+    '/api/v1/challenges',
+    {
+      method: 'POST',
+      body: input,
+    },
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.challenge };
+}
+
+export async function listFamilyChallenges(
+  profileId: string,
+): Promise<ApiResult<readonly FamilyWordChallengeSummary[]>> {
+  const params = new URLSearchParams({ profileId });
+  const res = await requestJson<{ readonly challenges: readonly FamilyWordChallengeSummary[] }>(
+    `/api/v1/challenges?${params.toString()}`,
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.challenges };
+}
+
+export async function getFamilyChallenge(
+  challengeId: string,
+  profileId: string,
+): Promise<ApiResult<FamilyWordChallengeDetail>> {
+  const params = new URLSearchParams({ profileId });
+  const res = await requestJson<{ readonly challenge: FamilyWordChallengeDetail }>(
+    `/api/v1/challenges/${encodeURIComponent(challengeId)}?${params.toString()}`,
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.challenge };
+}
+
+export async function submitFamilyChallengeGuess(
+  challengeId: string,
+  input: {
+    readonly profileId: string;
+    readonly word: string;
+    readonly elapsedMs: number;
+  },
+): Promise<ApiResult<FamilyWordChallengeDetail>> {
+  const res = await requestJson<{ readonly challenge: FamilyWordChallengeDetail }>(
+    `/api/v1/challenges/${encodeURIComponent(challengeId)}/guesses`,
+    {
+      method: 'POST',
+      body: input,
+    },
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.challenge };
+}
+
+export async function archiveFamilyChallenge(
+  challengeId: string,
+  profileId: string,
+): Promise<ApiResult<boolean>> {
+  const params = new URLSearchParams({ profileId });
+  const res = await requestJson<{ readonly archived: boolean }>(
+    `/api/v1/challenges/${encodeURIComponent(challengeId)}?${params.toString()}`,
+    { method: 'DELETE' },
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.archived };
 }
 
 export const defaultSyncApiClient: SyncApiClient = {

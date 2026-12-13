@@ -9,6 +9,7 @@ import {
 } from '@hearthside/game-core';
 import { useId, useState } from 'react';
 import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
+import { FamilyChallengesCard } from './FamilyChallengesCard';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export type SavedSlotsByGame = Readonly<Record<string, Readonly<Record<string, SaveSlotSummary>>>>;
@@ -38,6 +39,16 @@ export interface PlayHeadToHeadProps {
   readonly onOpenFamily: () => void;
 }
 
+export interface PlayFamilyChallengesProps {
+  readonly signedIn: boolean;
+  readonly linked: boolean;
+  readonly online: boolean;
+  readonly refreshVersion: number;
+  readonly onPlayChallenge: (challengeId: string) => void;
+  readonly onOpenAccountSettings: () => void;
+  readonly onOpenFamily: () => void;
+}
+
 export interface PlayViewProps {
   readonly games: readonly GameMetadata[];
   readonly activeProfile: Profile;
@@ -46,6 +57,7 @@ export interface PlayViewProps {
   readonly playerSummaryByGame: Readonly<Record<string, GamePlayerSummary>>;
   readonly todayDateYYYYMMDD: string;
   readonly headToHead?: PlayHeadToHeadProps;
+  readonly familyChallenges?: PlayFamilyChallengesProps;
   readonly onLaunchGame: (gameId: string, modeId?: string) => void;
 }
 
@@ -114,6 +126,7 @@ export function PlayView({
   playerSummaryByGame,
   todayDateYYYYMMDD,
   headToHead,
+  familyChallenges,
   onLaunchGame,
 }: PlayViewProps) {
   const dailyGroups: DailyGameGroup[] = games
@@ -582,6 +595,19 @@ export function PlayView({
             </div>
           )}
         </section>
+      ) : null}
+
+      {familyChallenges ? (
+        <FamilyChallengesCard
+          activeProfile={activeProfile}
+          signedIn={familyChallenges.signedIn}
+          linked={familyChallenges.linked}
+          online={familyChallenges.online}
+          refreshVersion={familyChallenges.refreshVersion}
+          onPlayChallenge={familyChallenges.onPlayChallenge}
+          onOpenAccountSettings={familyChallenges.onOpenAccountSettings}
+          onOpenFamily={familyChallenges.onOpenFamily}
+        />
       ) : null}
     </section>
   );

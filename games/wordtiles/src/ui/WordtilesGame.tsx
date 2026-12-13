@@ -1,4 +1,8 @@
-import type { ShellServices, SyncSaveTriggerReason } from '@hearthside/game-core';
+import type {
+  FamilyWordChallengeDetail,
+  ShellServices,
+  SyncSaveTriggerReason,
+} from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   formatWordtilesModeLabel,
@@ -7,7 +11,12 @@ import {
   parseWordtilesLaunchMode,
   wordtilesDailyCacheKey,
 } from '../engine/daily';
-import { createWordtilesState, reduceWordtiles, wordtilesActions } from '../engine/reducer';
+import {
+  createWordtilesState,
+  deriveKeyboardStates,
+  reduceWordtiles,
+  wordtilesActions,
+} from '../engine/reducer';
 import {
   WORDTILES_STATE_SCHEMA_VERSION,
   deserializeWordtilesState,
@@ -47,6 +56,44 @@ function formatMMSS(elapsedMs: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+function buildStateFromChallengeDetail(detail: FamilyWordChallengeDetail): WordtilesState {
+  const guesses = detail.rows.map((row) => ({
+    word: row.word.toUpperCase(),
+    states: [...row.states],
+  }));
+  const status =
+    detail.myStatus === 'won' ? 'won' : detail.myStatus === 'lost' ? 'lost' : 'playing';
+  const target = (detail.secretWord ?? '').toUpperCase();
+  return {
+    puzzleId: `challenge:${detail.id}`,
+    mode: detail.mode,
+    playType: 'challenge',
+    wordLength: detail.wordLength,
+    boardCount: 1,
+    maxGuesses: detail.maxGuesses,
+    target,
+    targets: [target],
+    boards: [
+      {
+        index: 0,
+        target,
+        rows: guesses,
+        solved: status === 'won',
+        solvedAtGuess: status === 'won' ? guesses.length : null,
+      },
+    ],
+    hardMode: detail.hardMode,
+    guesses,
+    currentInput: '',
+    status,
+    elapsedMs: detail.myElapsedMs,
+    keyboardStates: deriveKeyboardStates(guesses),
+    errorMessage: null,
+    errorNonce: 0,
+    lastCommittedRow: guesses.length > 0 ? guesses.length - 1 : null,
+  };
+}
+
 export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGameProps) {
   const launch = parseWordtilesLaunchMode(initialMode);
   const wtSettings = getWordtilesSettings(services.settings);
@@ -54,6 +101,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
   clientRef.current = wasmClient ?? clientRef.current;
 
   const [state, setState] = useState<WordtilesState | null>(null);
+  const [challengeDetail, setChallengeDetail] = useState<FamilyWordChallengeDetail | null>(null);
   const [stats, setStats] = useState<WordtilesProfileStats>(createEmptyWordtilesStats);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -64,6 +112,8 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
   const stateRef = useRef<WordtilesState | null>(null);
   stateRef.current = state;
+  const challengeDetailRef = useRef<FamilyWordChallengeDetail | null>(null);
+  challengeDetailRef.current = challengeDetail;
   const statsRef = useRef<WordtilesProfileStats>(stats);
   statsRef.current = stats;
   const startedAtRef = useRef<string>(new Date().toISOString());
@@ -72,6 +122,10 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
   const persistState = useCallback(
     async (nextState: WordtilesState, reason: SyncSaveTriggerReason) => {
+      if (nextState.playType === 'challenge') {
+        dirtyRef.current = false;
+        return;
+      }
       const summary = extractWordtilesSaveSummary(nextState);
       try {
         await services.storage.saveGame({
@@ -147,17 +201,19 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
         })
         .catch(() => {});
 
-      void services.sync?.recordPuzzleAttempt({
-        gameId: 'wordtiles',
-        puzzleId: fresh.puzzleId,
-        difficulty: fresh.mode,
-        mode: fresh.playType,
-        ...(fresh.dailyDate ? { dailyDate: fresh.dailyDate } : {}),
-        status: 'started',
-        elapsedMs: 0,
-        hintsUsed: 0,
-        startedAt: nowIso,
-      });
+      if (fresh.playType !== 'challenge') {
+        void services.sync?.recordPuzzleAttempt({
+          gameId: 'wordtiles',
+          puzzleId: fresh.puzzleId,
+          difficulty: fresh.mode,
+          mode: fresh.playType,
+          ...(fresh.dailyDate ? { dailyDate: fresh.dailyDate } : {}),
+          status: 'started',
+          elapsedMs: 0,
+          hintsUsed: 0,
+          startedAt: nowIso,
+        });
+      }
 
       await persistState(fresh, 'move');
     },
@@ -180,6 +236,24 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
     void (async () => {
       try {
+        if (launch.playType === 'challenge') {
+          if (!launch.challengeId || !services.challenges) {
+            throw new Error('Family Word Challenge service is unavailable.');
+          }
+          const detail = await services.challenges.getChallenge(launch.challengeId);
+          if (cancelled) {
+            return;
+          }
+          const loaded = buildStateFromChallengeDetail(detail);
+          setChallengeDetail(detail);
+          challengeDetailRef.current = detail;
+          setState(loaded);
+          stateRef.current = loaded;
+          setSummaryOpen(false);
+          setLoading(false);
+          return;
+        }
+
         const [savedEnvelope, statsRecord] = await Promise.all([
           services.storage.loadSave<string>(launch.slot),
           services.storage.loadStats(),
@@ -225,18 +299,28 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
     return () => {
       cancelled = true;
     };
-  }, [launch.slot, launch.playType, services.storage, startFreshPuzzle, wtSettings.hardMode]);
+  }, [
+    launch.challengeId,
+    launch.playType,
+    launch.slot,
+    services.challenges,
+    services.storage,
+    startFreshPuzzle,
+    wtSettings.hardMode,
+  ]);
 
-  // Keep Hard Mode synced if changed via Settings.
+  // Keep Hard Mode synced if changed via Settings (standard/daily only; challenges lock creator Hard Mode).
   useEffect(() => {
     setState((prev) =>
-      prev ? reduceWordtiles(prev, wordtilesActions.setHardMode(wtSettings.hardMode)) : prev,
+      prev && prev.playType !== 'challenge'
+        ? reduceWordtiles(prev, wordtilesActions.setHardMode(wtSettings.hardMode))
+        : prev,
     );
   }, [wtSettings.hardMode]);
 
   // Active 1s timer while playing and tab is visible.
   useEffect(() => {
-    if (!state || state.status !== 'playing') {
+    if (!state || state.status !== 'playing' || challengeDetail?.isCreator) {
       return undefined;
     }
     const id = window.setInterval(() => {
@@ -272,7 +356,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
   const handleLetter = useCallback(
     (letter: string) => {
-      if (submittingRef.current) {
+      if (submittingRef.current || challengeDetailRef.current?.isCreator) {
         return;
       }
       setState((prev) => {
@@ -290,7 +374,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
   );
 
   const handleBackspace = useCallback(() => {
-    if (submittingRef.current) {
+    if (submittingRef.current || challengeDetailRef.current?.isCreator) {
       return;
     }
     setState((prev) => {
@@ -307,7 +391,12 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
   const handleEnter = useCallback(async () => {
     const current = stateRef.current;
-    if (!current || current.status !== 'playing' || submittingRef.current) {
+    if (
+      !current ||
+      current.status !== 'playing' ||
+      submittingRef.current ||
+      challengeDetailRef.current?.isCreator
+    ) {
       return;
     }
 
@@ -323,6 +412,42 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
     submittingRef.current = true;
     setSubmitting(true);
     try {
+      if (current.playType === 'challenge') {
+        if (!launch.challengeId || !services.challenges) {
+          throw new Error('Family Word Challenge service is unavailable.');
+        }
+        const outcome = await services.challenges.submitGuess(
+          launch.challengeId,
+          candidate,
+          current.elapsedMs,
+        );
+        if (!outcome.ok) {
+          services.audio.playSfx('conflict');
+          setState((prev) =>
+            prev ? reduceWordtiles(prev, wordtilesActions.rejectGuess(outcome.message)) : prev,
+          );
+          return;
+        }
+
+        const nextDetail = outcome.detail;
+        const nextState = buildStateFromChallengeDetail(nextDetail);
+        setChallengeDetail(nextDetail);
+        challengeDetailRef.current = nextDetail;
+        setState(nextState);
+        stateRef.current = nextState;
+
+        if (nextState.status === 'won') {
+          services.audio.playSfx('win');
+          setSummaryOpen(true);
+        } else if (nextState.status === 'lost') {
+          services.audio.playSfx('conflict');
+          setSummaryOpen(true);
+        } else {
+          services.audio.playSfx('place');
+        }
+        return;
+      }
+
       const validWord = await clientRef.current.isValidGuess(current.wordLength, candidate);
       if (!validWord) {
         services.audio.playSfx('conflict');
@@ -401,9 +526,10 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       if (nextState.status === 'won') {
         services.audio.playSfx('win');
         const wonAtIso = nextState.completedAt ?? new Date(nowMs).toISOString();
+        const recordMode = nextState.playType === 'daily' ? 'daily' : 'standard';
         const wonResult = recordWordtilesGameWon(statsRef.current, {
           mode: nextState.mode,
-          playType: nextState.playType,
+          playType: recordMode,
           dailyDate: nextState.dailyDate,
           guessCount: nextState.guesses.length,
           elapsedMs: nextState.elapsedMs,
@@ -428,7 +554,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
             gameId: 'wordtiles',
             puzzleId: nextState.puzzleId,
             difficulty: nextState.mode,
-            mode: nextState.playType,
+            mode: recordMode,
             ...(nextState.dailyDate ? { dailyDate: nextState.dailyDate } : {}),
             completedAt: wonAtIso,
             elapsedMs: nextState.elapsedMs,
@@ -440,7 +566,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
           gameId: 'wordtiles',
           puzzleId: nextState.puzzleId,
           difficulty: nextState.mode,
-          mode: nextState.playType,
+          mode: recordMode,
           ...(nextState.dailyDate ? { dailyDate: nextState.dailyDate } : {}),
           status: 'completed',
           elapsedMs: nextState.elapsedMs,
@@ -507,9 +633,11 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       setSubmitting(false);
     }
   }, [
+    launch.challengeId,
     persistState,
     services.activeProfile.id,
     services.audio,
+    services.challenges,
     services.leaderboards,
     services.storage,
     services.sync,
@@ -585,21 +713,26 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
     );
   }
 
+  const isCreatorView = Boolean(challengeDetail?.isCreator);
   const modeTitle =
-    state.playType === 'daily' && state.dailyDate
-      ? `Daily · ${formatWordtilesModeLabel(state.mode)}`
-      : formatWordtilesModeLabel(state.mode);
+    state.playType === 'challenge'
+      ? `Challenge · ${formatWordtilesModeLabel(state.mode)}`
+      : state.playType === 'daily' && state.dailyDate
+        ? `Daily · ${formatWordtilesModeLabel(state.mode)}`
+        : formatWordtilesModeLabel(state.mode);
 
   const railTone = state.errorMessage ? 'error' : 'info';
   const railText =
     state.errorMessage ??
-    (state.status === 'won'
-      ? `Solved in ${state.guesses.length}/${state.maxGuesses}!`
-      : state.status === 'lost'
-        ? state.targets.length > 1
-          ? `Words: ${state.targets.join(' · ')}`
-          : `The word was ${state.target}`
-        : `Guess ${Math.min(state.guesses.length + 1, state.maxGuesses)} of ${state.maxGuesses}`);
+    (isCreatorView
+      ? `Created by you · ${challengeDetail?.results.length ?? 0} finished`
+      : state.status === 'won'
+        ? `Solved in ${state.guesses.length}/${state.maxGuesses}!`
+        : state.status === 'lost'
+          ? state.targets.length > 1
+            ? `Words: ${state.targets.join(' · ')}`
+            : `The word was ${state.target}`
+          : `Guess ${Math.min(state.guesses.length + 1, state.maxGuesses)} of ${state.maxGuesses}`);
 
   return (
     <section
@@ -719,14 +852,14 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
           {railText}
         </div>
 
-        {state.status !== 'playing' ? (
+        {state.status !== 'playing' || isCreatorView ? (
           <div className="hs-wt-postgame-bar" role="group" aria-label="Completed puzzle actions">
             <button
               type="button"
               className="hs-btn hs-btn-secondary hs-wt-postgame-btn"
               onClick={() => setSummaryOpen(true)}
             >
-              View Summary
+              {isCreatorView ? 'View Results' : 'View Summary'}
             </button>
             {state.playType === 'standard' ? (
               <button
@@ -745,7 +878,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       <WordtilesKeyboard
         keyStates={state.keyboardStates}
         quordleKeyStates={state.quordleKeyStates}
-        disabled={state.status !== 'playing' || submitting}
+        disabled={state.status !== 'playing' || submitting || isCreatorView}
         onLetter={handleLetter}
         onBackspace={handleBackspace}
         onEnter={() => void handleEnter()}
@@ -766,6 +899,9 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
         isNewPersonalBest={isNewBest}
         stats={stats}
         leaderboardStatus={leaderboardStatus}
+        challengeCreatorName={challengeDetail?.creator.profileName}
+        challengeResults={challengeDetail?.results}
+        activeProfileId={services.activeProfile.remoteProfileId ?? services.activeProfile.id}
         onOpenLeaderboard={
           state.playType === 'daily' && state.dailyDate && services.leaderboards
             ? () => {

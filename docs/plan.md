@@ -759,22 +759,30 @@ Done when: Multi-game shell and core 4/5/6-letter Wordtiles pass Vitest, typeche
 
 Done when: Quordle 4-board mode, authoritative Wordtiles leaderboards, and multi-game Leaderboards UI pass Go `-race`, linter, Vitest, typecheck, lint, and Vite production build cleanly.
 
-### 21.4 Run 4: Family Word Challenge & Generalized Head-to-Head Wordtiles races (Next)
+### 21.4 Run 4: Custom Family Word Challenge (Completed)
 
-1. Add SQLite migration & endpoints/UI for **Family Word Challenge** (`D56`) and generalize `services/api/internal/rooms` with `gameId` (`sudoku` | `wordtiles`) so 2–4 players race on shared Daily/Practice words with spoiler-free color-pip opponent strips and fewest-guesses / solve-time tiebreaker podium rankings (`D57`).
+1. Added SQLite migration `0007_family_challenges.sql`, household-scoped `services/api/internal/challenges` service, and authenticated/CSRF-protected endpoints (`POST/GET /api/v1/challenges`, `GET /api/v1/challenges/{id}`, `POST /api/v1/challenges/{id}/guesses`, `DELETE /api/v1/challenges/{id}`) with dictionary validation, spoiler protection (`secretWord` omitted until creator or finished), Hard Mode enforcement, and `-race` integration tests (`D56`).
+2. Extended `packages/game-core`, `games/wordtiles`, and `apps/web` with the **Family Word Challenges** card on the Play screen, masked **Create Challenge** modal with live WASM dictionary feedback, server-evaluated Wordtiles challenge gameplay, and **Household Results** ranking in the summary modal.
 
-### 21.5 Run 5: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off
+Done when: Family Word Challenge creation, spoiler-free guess submission, Hard Mode enforcement, and Household Results pass Go `-race`, linter, Vitest, typecheck, lint, and Vite production build cleanly.
+
+### 21.5 Run 5: Generalized Head-to-Head Wordtiles races (Next)
+
+1. Generalize `services/api/internal/rooms` with `gameId` (`sudoku` | `wordtiles`) so 2–4 players race on shared Daily/Practice words with spoiler-free color-pip opponent strips and fewest-guesses / solve-time tiebreaker podium rankings (`D57`).
+
+### 21.6 Run 6: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off
 
 1. Add Playwright E2E coverage across solo modes, Hard Mode, Family Word Challenge, and two-player H2H Wordtiles races, audit all 4 theme×mode variants with `@axe-core/playwright`, and complete the full Go/WASM/Web/E2E gate.
 
-### 21.6 Phase 10 exit checklist (In progress)
+### 21.7 Phase 10 exit checklist (In progress)
 
 - [x] Run 1: ADRs D53–D58, `engine/wordtiles` pure-Go engine, tiered 4/5/6-letter dictionaries, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit + fuzz tests complete.
 - [x] Run 2: Multi-game shell generalization, `games/wordtiles` plugin, 4/5/6-letter tactile ceramic UI, Hard Mode, cover art, and local/synced stats complete.
 - [x] Run 3: Quordle 4-board mode, authoritative Wordtiles Daily/Quordle leaderboards, and multi-game Leaderboards UI complete.
-- [ ] Run 4: Family Word Challenge (`D56`) and generalized H2H `gameId` rooms / spoiler-free Wordtiles race UI (`D57`) complete.
-- [ ] Run 5: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off complete.
+- [x] Run 4: Custom Family Word Challenge (`D56`) SQLite schema, API, Play screen card/modal, and Household Results complete.
+- [ ] Run 5: Generalized H2H `gameId` rooms and spoiler-free Wordtiles race UI (`D57`) complete.
+- [ ] Run 6: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off complete.
 
 ## 22. Next step
 
-**Phase 10, Run 3 complete.** Proceed next to **Phase 10, Run 4** (Family Word Challenge & generalized Head-to-Head Wordtiles races).
+**Phase 10, Run 4 complete.** Proceed next to **Phase 10, Run 5** (generalized Head-to-Head Wordtiles races).

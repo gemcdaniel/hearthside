@@ -78,10 +78,21 @@ export interface ParsedWordtilesLaunch {
   readonly playType: WordtilesPlayType;
   readonly mode: WordtilesMode;
   readonly dailyDate?: string;
+  readonly challengeId?: string;
   readonly slot: string;
 }
 
 export function parseWordtilesLaunchMode(initialMode?: string): ParsedWordtilesLaunch {
+  if (initialMode && initialMode.startsWith('challenge:')) {
+    const challengeId = initialMode.slice('challenge:'.length).trim();
+    return {
+      playType: 'challenge',
+      mode: '5-letter',
+      challengeId,
+      slot: initialMode,
+    };
+  }
+
   if (initialMode && initialMode.startsWith('daily:')) {
     const [, dateKey = '', rawMode = ''] = initialMode.split(':');
     const mode: WordtilesMode = isWordtilesMode(rawMode) ? rawMode : '5-letter';

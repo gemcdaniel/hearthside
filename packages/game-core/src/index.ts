@@ -1,4 +1,16 @@
 export { AUDIO_CUES, isAudioCue, type AudioCue, type AudioService } from './audio';
+export type {
+  FamilyWordChallengeAttemptStatus,
+  FamilyWordChallengeDetail,
+  FamilyWordChallengeEvaluatedRow,
+  FamilyWordChallengeMode,
+  FamilyWordChallengePlayer,
+  FamilyWordChallengeResultRow,
+  FamilyWordChallengeService,
+  FamilyWordChallengeSubmitOutcome,
+  FamilyWordChallengeSummary,
+  FamilyWordChallengeTileState,
+} from './challenge';
 export { APP_DISPLAY_NAME, APP_VERSION } from './config';
 export type {
   AnyLeaderboardDifficulty,

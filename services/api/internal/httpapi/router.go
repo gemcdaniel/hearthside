@@ -10,6 +10,7 @@ import (
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
+	"github.com/gemcdaniel/hearthside/services/api/internal/challenges"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/leaderboards"
 	"github.com/gemcdaniel/hearthside/services/api/internal/puzzles"
@@ -30,6 +31,7 @@ type Dependencies struct {
 	Puzzles        *puzzles.Service
 	Sync           *cloudsync.Service
 	Leaderboards   *leaderboards.Service
+	Challenges     *challenges.Service
 	Rooms          *rooms.Manager
 	OIDCHTTPClient *http.Client
 	Now            func() time.Time
@@ -59,6 +61,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	puzzleSvc := deps.Puzzles
 	syncSvc := deps.Sync
 	lbSvc := deps.Leaderboards
+	challengeSvc := deps.Challenges
 	roomMgr := deps.Rooms
 	if deps.DB != nil {
 		store = auth.NewStore(deps.DB, deps.Now)
@@ -70,6 +73,9 @@ func NewHandler(deps Dependencies) http.Handler {
 		}
 		if lbSvc == nil {
 			lbSvc = leaderboards.NewService(deps.DB, puzzleSvc, deps.Now)
+		}
+		if challengeSvc == nil {
+			challengeSvc = challenges.NewService(deps.DB, deps.Now)
 		}
 	}
 	if roomMgr == nil {
@@ -118,6 +124,13 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("GET /api/v1/leaderboards/daily", requireAuth(store, dailyLeaderboardHandler(lbSvc, logger)))
 	mux.Handle("GET /api/v1/leaderboards/puzzles/{puzzleId}", requireAuth(store, puzzleLeaderboardHandler(lbSvc, logger)))
 	mux.Handle("GET /api/v1/leaderboards/household/daily-summary", requireAuth(store, householdDailySummaryHandler(lbSvc, logger)))
+
+	// Authenticated Custom Family Word Challenge routes (Phase 10, Run 4).
+	mux.Handle("POST /api/v1/challenges", requireAuth(store, createChallengeHandler(challengeSvc, logger)))
+	mux.Handle("GET /api/v1/challenges", requireAuth(store, listChallengesHandler(challengeSvc, logger)))
+	mux.Handle("GET /api/v1/challenges/{id}", requireAuth(store, getChallengeHandler(challengeSvc, logger)))
+	mux.Handle("POST /api/v1/challenges/{id}/guesses", requireAuth(store, submitChallengeGuessHandler(challengeSvc, logger)))
+	mux.Handle("DELETE /api/v1/challenges/{id}", requireAuth(store, archiveChallengeHandler(challengeSvc, logger)))
 
 	// Authenticated real-time head-to-head room routes (Phase 9).
 	mux.Handle("POST /api/v1/rooms", requireAuth(store, createRoomHandler(store, roomMgr, logger)))
