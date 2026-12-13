@@ -1843,7 +1843,7 @@ body {
 
 .hs-scroll-tab-count {
   font-size: var(--hs-text-xs);
-  opacity: 0.82;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
