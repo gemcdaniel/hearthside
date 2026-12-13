@@ -144,7 +144,11 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
   const h2h = services.headToHead;
   const isH2H = Boolean(h2h);
   const h2hRoom = h2h?.room ?? null;
+  const h2hRoomState = h2hRoom?.state ?? null;
   const h2hPuzzle = h2hRoom?.puzzle ?? null;
+  const h2hPuzzleId = h2hPuzzle?.puzzleId ?? null;
+  const h2hPuzzleRef = useRef(h2hPuzzle);
+  h2hPuzzleRef.current = h2hPuzzle;
   const h2hMatchNumber = h2hRoom?.matchNumber ?? 0;
   const h2hLocalPlayer = h2hRoom
     ? (h2hRoom.players.find((p) => p.profileId === h2h?.localRemoteProfileId) ?? null)
@@ -433,7 +437,8 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
     async function init() {
       try {
         if (isH2H) {
-          if (!h2hPuzzle) {
+          const currentH2HPuzzle = h2hPuzzleRef.current;
+          if (!currentH2HPuzzle) {
             setGeneratingPuzzle(true);
             return;
           }
@@ -448,7 +453,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
           if (existingSave) {
             try {
               const restored = deserializeSudokuState(existingSave.payload);
-              if (restored.puzzle.id === h2hPuzzle.puzzleId) {
+              if (restored.puzzle.id === currentH2HPuzzle.puzzleId) {
                 const unpaused = restored.paused
                   ? reduceSudoku(restored, sudokuActions.setPaused(false))
                   : restored;
@@ -464,12 +469,12 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
           }
 
           const matchPuzzle: PuzzleRecord = {
-            id: h2hPuzzle.puzzleId,
+            id: currentH2HPuzzle.puzzleId,
             seed: 0,
             engineVersion: SUDOKU_ENGINE_VERSION,
-            difficulty: h2hPuzzle.difficulty,
+            difficulty: currentH2HPuzzle.difficulty,
             techniquesRequired: [],
-            clues: h2hPuzzle.clues,
+            clues: currentH2HPuzzle.clues,
             solution: '',
           };
           const fresh = createSudokuState(matchPuzzle, { mode: 'standard' });
@@ -594,7 +599,7 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
   }, [
     difficulty,
     isH2H,
-    h2hPuzzle,
+    h2hPuzzleId,
     h2hMatchNumber,
     mode,
     dailyDate,
@@ -618,37 +623,37 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
   }, [h2hRoom?.serverTime]);
 
   useEffect(() => {
-    if (!isH2H || !h2hRoom) {
+    if (!isH2H || !h2hRoomState) {
       return;
     }
     const shouldTick =
-      h2hRoom.state === 'countdown' || (h2hRoom.state === 'playing' && !isH2HFinished);
+      h2hRoomState === 'countdown' || (h2hRoomState === 'playing' && !isH2HFinished);
     if (!shouldTick) {
       return;
     }
     setH2hNowMs(Date.now() + h2hClockOffsetRef.current);
-    const intervalMs = h2hRoom.state === 'countdown' ? 150 : 500;
+    const intervalMs = h2hRoomState === 'countdown' ? 150 : 500;
     const timer = window.setInterval(() => {
       setH2hNowMs(Date.now() + h2hClockOffsetRef.current);
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [isH2H, h2hRoom, isH2HFinished]);
+  }, [isH2H, h2hRoomState, isH2HFinished]);
 
   // Win celebration when server confirms local H2H finish.
   useEffect(() => {
-    if (!isH2H || !h2hPuzzle || h2hLocalPlayer?.status !== 'finished') {
+    if (!isH2H || !h2hPuzzleId || h2hLocalPlayer?.status !== 'finished') {
       return;
     }
     setH2hSubmitting(false);
-    if (h2hWonPuzzleIdRef.current !== h2hPuzzle.puzzleId) {
-      h2hWonPuzzleIdRef.current = h2hPuzzle.puzzleId;
+    if (h2hWonPuzzleIdRef.current !== h2hPuzzleId) {
+      h2hWonPuzzleIdRef.current = h2hPuzzleId;
       setActiveHint({ kind: 'idle' });
       setCheckMessage(null);
       setVictoryRippleActive(true);
       servicesRef.current.audio.playSfx('win');
       setAnnouncement('Race finished! Checking standings.');
     }
-  }, [isH2H, h2hPuzzle, h2hLocalPlayer?.status]);
+  }, [isH2H, h2hPuzzleId, h2hLocalPlayer?.status]);
 
   // Surface server invalid_solution errors cleanly without getting stuck submitting.
   useEffect(() => {

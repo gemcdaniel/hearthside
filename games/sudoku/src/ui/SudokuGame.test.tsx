@@ -800,6 +800,17 @@ describe('SudokuGame UI', () => {
 
     // Place final cell 1 -> auto-submits 81-char solutionGrid cleanly.
     fireEvent.pointerDown(within(grid).getAllByRole('gridcell')[1]!);
+    expect(within(grid).getAllByRole('gridcell')[1]).toHaveAttribute('aria-selected', 'true');
+
+    // Simulate an opponent room_state broadcast arriving with a new room/puzzle object reference.
+    const loadSaveSpy = vi.spyOn(storage, 'loadSave');
+    const clonedRoom = JSON.parse(JSON.stringify(makeH2HRoom('playing'))) as RoomSnapshot;
+    rerender(<SudokuGame services={{ ...baseServices, headToHead: makeService(clonedRoom) }} />);
+    expect(loadSaveSpy).not.toHaveBeenCalled();
+    expect(within(grid).getAllByRole('gridcell')[0]).toHaveTextContent(expectedDigit0);
+    expect(within(grid).getAllByRole('gridcell')[1]).toHaveAttribute('aria-selected', 'true');
+    loadSaveSpy.mockRestore();
+
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`Enter ${expectedDigit1},`) }));
     expect(submitSolution).toHaveBeenCalledWith(basePuzzle.solution);
 

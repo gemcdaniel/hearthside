@@ -222,10 +222,13 @@ async function placeDigitsOnBoard(page: Page, moves: readonly CellMove[]): Promi
     await expect(notesBtn).toHaveAttribute('aria-pressed', 'false');
   }
   for (const move of moves) {
-    await grid
-      .getByRole('gridcell', { name: new RegExp(`^Row ${move.row}, Column ${move.col}(?:,|$)`) })
-      .click();
+    const cell = grid.getByRole('gridcell', {
+      name: new RegExp(`^Row ${move.row}, Column ${move.col}(?:,|$)`),
+    });
+    await cell.click();
+    await expect(cell).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press(move.digit);
+    await expect(cell.locator('.hs-sudoku-digit')).toHaveText(move.digit);
   }
 }
 
