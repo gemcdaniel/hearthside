@@ -55,3 +55,52 @@ func TestValidateHardMode(t *testing.T) {
 		t.Fatalf("expected PLANT (with one A) to satisfy multi-guess history, got %v", err)
 	}
 }
+
+func TestValidateQuordleHardMode(t *testing.T) {
+	t.Parallel()
+
+	// 1. Combined satisfiable clues across unsolved boards are enforced; solved boards are ignored.
+	s0, _ := EvaluateGuess("CRANE", "CHIME") // C at pos 0, E at pos 4
+	s1, _ := EvaluateGuess("SLATE", "PLAIN") // L at pos 1, A at pos 2
+	sSolved, _ := EvaluateGuess("CLOUD", "CLOUD")
+	boards := []QuordleBoardState{
+		{Index: 0, Target: "CRANE", Rows: []EvaluatedGuess{{Word: "CHIME", States: s0}}, Solved: false},
+		{Index: 1, Target: "SLATE", Rows: []EvaluatedGuess{{Word: "PLAIN", States: s1}}, Solved: false},
+		{Index: 2, Target: "CLOUD", Rows: []EvaluatedGuess{{Word: "CLOUD", States: sSolved}}, Solved: true, SolvedAtGuess: 1},
+		{Index: 3, Target: "BRINK", Rows: []EvaluatedGuess{{Word: "STOMP", States: []TileState{TileAbsent, TileAbsent, TileAbsent, TileAbsent, TileAbsent}}}, Solved: false},
+	}
+
+	// Candidate missing L at pos 1 violates combined lock (C _ _ _ E + _ L A _ _ => C L A _ E).
+	err := ValidateQuordleHardMode(boards, "CRANE")
+	var viol *HardModeViolation
+	if !errors.As(err, &viol) {
+		t.Fatalf("expected *HardModeViolation when combined clues violated, got %v", err)
+	}
+
+	// Candidate CLAVE satisfies C at 0, L at 1, A at 2, E at 4 (ignoring solved board CLOUD).
+	if err := ValidateQuordleHardMode(boards, "CLAVE"); err != nil {
+		t.Fatalf("expected CLAVE to satisfy combined unsolved clues, got %v", err)
+	}
+
+	// 2. Conflicting clues across unsolved boards: must satisfy at least one constrained unsolved board.
+	c0, _ := EvaluateGuess("CRANE", "CRISP") // C at 0, R at 1
+	c1, _ := EvaluateGuess("BLAME", "BLACK") // B at 0, L at 1, A at 2
+	conflicting := []QuordleBoardState{
+		{Index: 0, Target: "CRANE", Rows: []EvaluatedGuess{{Word: "CRISP", States: c0}}, Solved: false},
+		{Index: 1, Target: "BLAME", Rows: []EvaluatedGuess{{Word: "BLACK", States: c1}}, Solved: false},
+	}
+
+	// Satisfies board 0 (C at 0, R at 1).
+	if err := ValidateQuordleHardMode(conflicting, "CRANE"); err != nil {
+		t.Fatalf("expected CRANE to satisfy board 0 in conflict fallback, got %v", err)
+	}
+	// Satisfies board 1 (B at 0, L at 1, A at 2).
+	if err := ValidateQuordleHardMode(conflicting, "BLAME"); err != nil {
+		t.Fatalf("expected BLAME to satisfy board 1 in conflict fallback, got %v", err)
+	}
+	// Satisfies neither board.
+	err = ValidateQuordleHardMode(conflicting, "STOMP")
+	if !errors.As(err, &viol) {
+		t.Fatalf("expected *HardModeViolation when neither conflicting board satisfied, got %v", err)
+	}
+}

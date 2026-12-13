@@ -1807,6 +1807,9 @@ function isPendingLeaderboardSubmission(value: unknown): value is PendingLeaderb
   if (!isRecord(value) || !isRecord(value.payload)) {
     return false;
   }
+  const hasSudokuSolution = isNonEmptyString(value.payload.solutionGrid);
+  const hasWordtilesGuesses =
+    Array.isArray(value.payload.guesses) && value.payload.guesses.length > 0;
   return (
     isNonEmptyString(value.localProfileId) &&
     isNonEmptyString(value.gameId) &&
@@ -1814,7 +1817,7 @@ function isPendingLeaderboardSubmission(value: unknown): value is PendingLeaderb
     isNonEmptyString(value.remoteProfileId) &&
     isNonEmptyString(value.queuedAt) &&
     isNonEmptyString(value.payload.puzzleId) &&
-    isNonEmptyString(value.payload.solutionGrid)
+    (hasSudokuSolution || hasWordtilesGuesses)
   );
 }
 

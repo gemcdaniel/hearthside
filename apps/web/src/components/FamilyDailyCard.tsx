@@ -10,6 +10,7 @@ import { getHouseholdDailySummary, isNavigatorOnline } from '../api/client';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export interface FamilyDailyCardProps {
+  readonly gameId?: 'sudoku' | 'wordtiles';
   readonly signedIn: boolean;
   readonly activeRemoteProfileId?: string;
   readonly dateYYYYMMDD: string;
@@ -18,6 +19,13 @@ export interface FamilyDailyCardProps {
   readonly onOpenLeaderboard?: (target: LeaderboardOpenTarget) => void;
 }
 
+const WORDTILES_TIERS: readonly { readonly id: string; readonly label: string }[] = [
+  { id: '4-letter', label: '4L' },
+  { id: '5-letter', label: '5L' },
+  { id: '6-letter', label: '6L' },
+  { id: 'quordle', label: 'Quordle' },
+];
+
 function formatMMSS(elapsedMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
   const minutes = Math.floor(totalSeconds / 60);
@@ -25,12 +33,54 @@ function formatMMSS(elapsedMs: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function TierPill({ label, status }: { readonly label: string; readonly status: DailyTierStatus }) {
+function TierPill({
+  label,
+  status,
+  gameId = 'sudoku',
+}: {
+  readonly label: string;
+  readonly status: DailyTierStatus;
+  readonly gameId?: 'sudoku' | 'wordtiles';
+}) {
   if (!status.solved || status.elapsedMs === undefined) {
     return (
       <span className="hs-family-tier-pill" data-solved="false" aria-label={`${label}: Not solved`}>
         <span className="hs-family-tier-name">{label}</span>
         <span className="hs-family-tier-time">—</span>
+      </span>
+    );
+  }
+
+  if (gameId === 'wordtiles') {
+    const guessesText =
+      status.guessesUsed !== undefined && status.maxGuesses !== undefined
+        ? `${status.guessesUsed}/${status.maxGuesses}`
+        : null;
+    return (
+      <span
+        className="hs-family-tier-pill"
+        data-solved="true"
+        aria-label={`${label}: Solved${guessesText ? ` in ${guessesText} guesses` : ''}, ${formatMMSS(status.elapsedMs)}${status.hardMode ? ', Hard Mode' : ''}`}
+      >
+        <svg
+          viewBox="0 0 16 16"
+          className="hs-family-tier-check"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M3.2 8.4 6.5 11.7 13 4.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="hs-family-tier-name">{label}</span>
+        {guessesText ? <span className="hs-family-tier-time">{guessesText}</span> : null}
+        <span className="hs-family-tier-time">{formatMMSS(status.elapsedMs)}</span>
+        {status.hardMode ? <span className="hs-family-tier-hints">Hard</span> : null}
       </span>
     );
   }
@@ -65,6 +115,7 @@ function TierPill({ label, status }: { readonly label: string; readonly status: 
 }
 
 export function FamilyDailyCard({
+  gameId = 'sudoku',
   signedIn,
   activeRemoteProfileId,
   dateYYYYMMDD,
@@ -84,7 +135,10 @@ export function FamilyDailyCard({
       return;
     }
     setStatus((prev) => (prev === 'ready' ? 'ready' : 'loading'));
-    const res = await getHouseholdDailySummary(dateYYYYMMDD);
+    const res =
+      gameId === 'wordtiles'
+        ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordtiles')
+        : await getHouseholdDailySummary(dateYYYYMMDD);
     if (res.status === 'ok') {
       setSummary(res.data);
       setStatus('ready');
@@ -96,7 +150,7 @@ export function FamilyDailyCard({
     } else {
       setStatus('error');
     }
-  }, [signedIn, dateYYYYMMDD]);
+  }, [gameId, signedIn, dateYYYYMMDD]);
 
   useEffect(() => {
     if (!signedIn) {
@@ -189,9 +243,22 @@ export function FamilyDailyCard({
                   ) : null}
                 </div>
                 <div className="hs-family-tier-group">
-                  <TierPill label="Easy" status={member.easy} />
-                  <TierPill label="Med" status={member.medium} />
-                  <TierPill label="Hard" status={member.hard} />
+                  {gameId === 'wordtiles' ? (
+                    WORDTILES_TIERS.map((tier) => (
+                      <TierPill
+                        key={tier.id}
+                        label={tier.label}
+                        gameId="wordtiles"
+                        status={member.tiers?.[tier.id] ?? { solved: false }}
+                      />
+                    ))
+                  ) : (
+                    <>
+                      <TierPill label="Easy" status={member.easy} />
+                      <TierPill label="Med" status={member.medium} />
+                      <TierPill label="Hard" status={member.hard} />
+                    </>
+                  )}
                 </div>
               </div>
             );

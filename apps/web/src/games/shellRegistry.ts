@@ -99,7 +99,7 @@ shellGameRegistry.register({
   resolveSlot: (modeId) => parseWordtilesLaunchMode(modeId).slot,
   formatSlotLabel: formatWordtilesSlotLabel,
   formatProgressLabel: (filledCount, completed) =>
-    `${filledCount} / 6 guesses${completed ? ' (Finished)' : ''}`,
+    `${filledCount} guesses${completed ? ' (Finished)' : ''}`,
   extractSaveSummary: (payload) => {
     if (typeof payload !== 'string') {
       return null;

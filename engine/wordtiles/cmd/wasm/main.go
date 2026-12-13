@@ -31,6 +31,7 @@ func main() {
 	api.Set("isValidGuess", wrapJSONCall(wordtiles.IsValidGuessJSON))
 	api.Set("evaluateGuess", wrapJSONCall(wordtiles.EvaluateGuessJSON))
 	api.Set("validateHardMode", wrapJSONCall(wordtiles.ValidateHardModeJSON))
+	api.Set("validateQuordleHardMode", wrapJSONCall(wordtiles.ValidateQuordleHardModeJSON))
 	api.Set("evaluateQuordle", wrapJSONCall(wordtiles.EvaluateQuordleJSON))
 	api.Set("verifySession", wrapJSONCall(wordtiles.VerifySessionJSON))
 	api.Set("version", js.FuncOf(versionJS))

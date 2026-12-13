@@ -1,6 +1,7 @@
 import type {
   EvaluatedGuess,
   HardModeViolation,
+  QuordleBoardState,
   TileState,
   WordtilesMode,
   WordtilesPuzzle,
@@ -17,6 +18,8 @@ interface HearthsideWordtilesWasmApi {
   isValidGuess(requestJson: string): string;
   evaluateGuess(requestJson: string): string;
   validateHardMode(requestJson: string): string;
+  validateQuordleHardMode(requestJson: string): string;
+  evaluateQuordle(requestJson: string): string;
 }
 
 export type WordtilesWorkerRequest =
@@ -49,6 +52,18 @@ export type WordtilesWorkerRequest =
       readonly kind: 'validateHardMode';
       readonly history: readonly EvaluatedGuess[];
       readonly candidate: string;
+    }
+  | {
+      readonly id: number;
+      readonly kind: 'validateQuordleHardMode';
+      readonly boards: readonly QuordleBoardState[];
+      readonly candidate: string;
+    }
+  | {
+      readonly id: number;
+      readonly kind: 'evaluateQuordle';
+      readonly targets: readonly string[];
+      readonly guesses: readonly string[];
     };
 
 export type WordtilesWorkerResponse =
@@ -73,8 +88,14 @@ export type WordtilesWorkerResponse =
   | {
       readonly id: number;
       readonly ok: true;
-      readonly kind: 'validateHardMode';
+      readonly kind: 'validateHardMode' | 'validateQuordleHardMode';
       readonly result: { readonly valid: boolean; readonly violation?: HardModeViolation };
+    }
+  | {
+      readonly id: number;
+      readonly ok: true;
+      readonly kind: 'evaluateQuordle';
+      readonly result: { readonly boards: readonly QuordleBoardState[] };
     }
   | {
       readonly id: number;
@@ -199,6 +220,14 @@ interface RawHardModeResponse {
   readonly error?: string;
 }
 
+interface RawEvaluateQuordleResponse {
+  readonly ok: boolean;
+  readonly state?: {
+    readonly boards: readonly QuordleBoardState[];
+  };
+  readonly error?: string;
+}
+
 async function handleRequest(request: WordtilesWorkerRequest): Promise<WordtilesWorkerResponse> {
   const api = await getWordtilesApi();
 
@@ -242,22 +271,57 @@ async function handleRequest(request: WordtilesWorkerRequest): Promise<Wordtiles
     return { id: request.id, ok: true, kind: 'evaluateGuess', result: parsed.states };
   }
 
+  if (request.kind === 'validateHardMode') {
+    const parsed = JSON.parse(
+      api.validateHardMode(
+        JSON.stringify({ history: request.history, candidate: request.candidate }),
+      ),
+    ) as RawHardModeResponse;
+    if (!parsed.ok || typeof parsed.valid !== 'boolean') {
+      throw new Error(parsed.error ?? 'WASM validateHardMode failed.');
+    }
+    return {
+      id: request.id,
+      ok: true,
+      kind: 'validateHardMode',
+      result: {
+        valid: parsed.valid,
+        ...(parsed.violation ? { violation: parsed.violation } : {}),
+      },
+    };
+  }
+
+  if (request.kind === 'validateQuordleHardMode') {
+    const parsed = JSON.parse(
+      api.validateQuordleHardMode(
+        JSON.stringify({ boards: request.boards, candidate: request.candidate }),
+      ),
+    ) as RawHardModeResponse;
+    if (!parsed.ok || typeof parsed.valid !== 'boolean') {
+      throw new Error(parsed.error ?? 'WASM validateQuordleHardMode failed.');
+    }
+    return {
+      id: request.id,
+      ok: true,
+      kind: 'validateQuordleHardMode',
+      result: {
+        valid: parsed.valid,
+        ...(parsed.violation ? { violation: parsed.violation } : {}),
+      },
+    };
+  }
+
   const parsed = JSON.parse(
-    api.validateHardMode(
-      JSON.stringify({ history: request.history, candidate: request.candidate }),
-    ),
-  ) as RawHardModeResponse;
-  if (!parsed.ok || typeof parsed.valid !== 'boolean') {
-    throw new Error(parsed.error ?? 'WASM validateHardMode failed.');
+    api.evaluateQuordle(JSON.stringify({ targets: request.targets, guesses: request.guesses })),
+  ) as RawEvaluateQuordleResponse;
+  if (!parsed.ok || !parsed.state || !Array.isArray(parsed.state.boards)) {
+    throw new Error(parsed.error ?? 'WASM evaluateQuordle failed.');
   }
   return {
     id: request.id,
     ok: true,
-    kind: 'validateHardMode',
-    result: {
-      valid: parsed.valid,
-      ...(parsed.violation ? { violation: parsed.violation } : {}),
-    },
+    kind: 'evaluateQuordle',
+    result: { boards: parsed.state.boards },
   };
 }
 

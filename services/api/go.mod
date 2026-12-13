@@ -6,6 +6,7 @@ require (
 	github.com/coder/websocket v1.8.16
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/gemcdaniel/hearthside/engine/sudoku v0.0.0
+	github.com/gemcdaniel/hearthside/engine/wordtiles v0.0.0
 	github.com/google/uuid v1.6.0
 	golang.org/x/crypto v0.59.0
 	golang.org/x/oauth2 v0.38.0
@@ -25,3 +26,5 @@ require (
 )
 
 replace github.com/gemcdaniel/hearthside/engine/sudoku => ../../engine/sudoku
+
+replace github.com/gemcdaniel/hearthside/engine/wordtiles => ../../engine/wordtiles

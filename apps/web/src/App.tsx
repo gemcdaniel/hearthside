@@ -149,6 +149,7 @@ export function App() {
   });
   const [leaderboardTarget, setLeaderboardTarget] = useState<LeaderboardOpenTarget>(() => ({
     kind: 'daily',
+    gameId: 'sudoku',
     date: todayDateYYYYMMDD,
     difficulty: 'easy',
   }));

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/db"
@@ -466,5 +467,221 @@ func TestLeaderboardsAndNicknameHTTPFlows(t *testing.T) {
 	}
 	if summary.Profiles[1].ProfileID != childA.ID || !summary.Profiles[1].Easy.Solved || !summary.Profiles[1].FriendsVisible || summary.Profiles[1].Medium.Solved {
 		t.Fatalf("unexpected child summary: %+v", summary.Profiles[1])
+	}
+}
+
+func TestWordtilesLeaderboardsHTTPFlows(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "wt-lb-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = database.Close()
+	})
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate failed: %v", err)
+	}
+
+	now := time.Date(2026, 12, 13, 14, 0, 0, 0, time.UTC)
+	nowFn := func() time.Time { return now }
+	cfg := config.Config{
+		Addr:          config.DefaultAddr,
+		PublicBaseURL: testPublicBaseURL,
+		CookieSecure:  false,
+	}
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Config: cfg,
+		Now:    nowFn,
+	})
+	env := &testAPIEnv{
+		handler: handler,
+		now:     &now,
+	}
+
+	// Bootstrap Household A + Child A.
+	bootA := env.doJSON(t, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
+		"householdName": "Cedar Home",
+		"displayName":   "Robin",
+		"email":         "robin@example.com",
+		"password":      "cedar-pass-123",
+	}, nil, nil)
+	if bootA.Code != http.StatusCreated {
+		t.Fatalf("bootstrap A = %d", bootA.Code)
+	}
+	var resA auth.Result
+	_ = json.NewDecoder(bootA.Body).Decode(&resA)
+	cookieA := extractSessionCookie(t, bootA)
+	adultA := resA.Profiles[0]
+
+	childRec := env.doJSON(t, http.MethodPost, "/api/v1/household/profiles", map[string]string{
+		"name": "pip",
+	}, cookieA, nil)
+	if childRec.Code != http.StatusCreated {
+		t.Fatalf("create child = %d", childRec.Code)
+	}
+	var childResp struct {
+		Profile auth.Profile `json:"profile"`
+	}
+	_ = json.NewDecoder(childRec.Body).Decode(&childResp)
+	childA := childResp.Profile
+
+	// Invite & bootstrap Household B.
+	inviteRec := env.doJSON(t, http.MethodPost, "/api/v1/invites", map[string]string{
+		"mode": "new_household",
+	}, cookieA, nil)
+	if inviteRec.Code != http.StatusCreated {
+		t.Fatalf("create invite = %d", inviteRec.Code)
+	}
+	var inviteResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(inviteRec.Body).Decode(&inviteResp)
+
+	bootB := env.doJSON(t, http.MethodPost, "/api/v1/auth/register", map[string]string{
+		"inviteToken":   inviteResp.Token,
+		"householdName": "Birch Home",
+		"displayName":   "Jordan",
+		"email":         "jordan@example.com",
+		"password":      "birch-pass-123",
+	}, nil, nil)
+	if bootB.Code != http.StatusCreated {
+		t.Fatalf("register B = %d", bootB.Code)
+	}
+	var resB auth.Result
+	_ = json.NewDecoder(bootB.Body).Decode(&resB)
+	cookieB := extractSessionCookie(t, bootB)
+	adultB := resB.Profiles[0]
+
+	dailyDate := "2026-12-13"
+	wt5, err := wordtiles.DailyPuzzle(dailyDate, wordtiles.Mode5Letter)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(5-letter) failed: %v", err)
+	}
+	wtQ, err := wordtiles.DailyPuzzle(dailyDate, wordtiles.ModeQuordle)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(quordle) failed: %v", err)
+	}
+
+	// Tampered non-dictionary guess rejects with 422.
+	badSub := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultA.ID,
+		"gameId":     "wordtiles",
+		"puzzleId":   wt5.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "5-letter",
+		"guesses":    []string{"ZZZZZ"},
+		"elapsedMs":  15_000,
+	}, cookieA, nil)
+	if badSub.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for tampered wordtiles submission, got %d (%s)", badSub.Code, badSub.Body.String())
+	}
+
+	// Adult A solves 5-letter in 2 guesses (20s, non-Hard).
+	firstGuess := "CRANE"
+	if wt5.Targets[0] == "CRANE" {
+		firstGuess = "SLATE"
+	}
+	subA := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultA.ID,
+		"gameId":     "wordtiles",
+		"puzzleId":   wt5.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "5-letter",
+		"guesses":    []string{firstGuess, wt5.Targets[0]},
+		"hardMode":   false,
+		"elapsedMs":  20_000,
+	}, cookieA, nil)
+	if subA.Code != http.StatusCreated {
+		t.Fatalf("submit A = %d (%s)", subA.Code, subA.Body.String())
+	}
+
+	// Child A solves 5-letter in 1 guess (35s, Hard Mode ON) -> friendsVisible=false initially.
+	subChild := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  childA.ID,
+		"gameId":     "wordtiles",
+		"puzzleId":   wt5.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "5-letter",
+		"guesses":    []string{wt5.Targets[0]},
+		"hardMode":   true,
+		"elapsedMs":  35_000,
+	}, cookieA, nil)
+	if subChild.Code != http.StatusCreated {
+		t.Fatalf("submit child = %d (%s)", subChild.Code, subChild.Body.String())
+	}
+
+	// Adult B solves 5-letter in 2 guesses (12s, Hard Mode ON) -> beats Adult A on tiebreak time, ties behind Child A's 1 guess.
+	subB := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultB.ID,
+		"gameId":     "wordtiles",
+		"puzzleId":   wt5.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "5-letter",
+		"guesses":    []string{firstGuess, wt5.Targets[0]},
+		"hardMode":   true,
+		"elapsedMs":  12_000,
+	}, cookieB, nil)
+	if subB.Code != http.StatusCreated {
+		t.Fatalf("submit B = %d (%s)", subB.Code, subB.Body.String())
+	}
+
+	// Friends board hides Child A until friendsVisible=true, ranks Adult B (2 guesses, 12s) ahead of Adult A (2 guesses, 20s).
+	friendsRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/daily?gameId=wordtiles&date="+dailyDate+"&difficulty=5-letter&scope=friends", nil, cookieB, nil)
+	if friendsRec.Code != http.StatusOK {
+		t.Fatalf("GET wordtiles friends = %d (%s)", friendsRec.Code, friendsRec.Body.String())
+	}
+	var friendsBoard leaderboards.DailyLeaderboardResponse
+	_ = json.NewDecoder(friendsRec.Body).Decode(&friendsBoard)
+	if len(friendsBoard.Entries) != 2 || friendsBoard.Entries[0].ProfileID != adultB.ID || friendsBoard.Entries[1].ProfileID != adultA.ID {
+		t.Fatalf("unexpected wordtiles friends ranking: %+v", friendsBoard.Entries)
+	}
+	if strings.Contains(friendsRec.Body.String(), "robin@example.com") || strings.Contains(friendsRec.Body.String(), "jordan@example.com") {
+		t.Fatalf("leaderboard response leaked email PII")
+	}
+
+	// hardModeOnly=true filters out Adult A on Friends board.
+	hmFriendsRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/daily?gameId=wordtiles&date="+dailyDate+"&difficulty=5-letter&scope=friends&hardModeOnly=true", nil, cookieB, nil)
+	if hmFriendsRec.Code != http.StatusOK {
+		t.Fatalf("GET wordtiles friends hardModeOnly = %d", hmFriendsRec.Code)
+	}
+	var hmFriends leaderboards.DailyLeaderboardResponse
+	_ = json.NewDecoder(hmFriendsRec.Body).Decode(&hmFriends)
+	if len(hmFriends.Entries) != 1 || hmFriends.Entries[0].ProfileID != adultB.ID {
+		t.Fatalf("expected only Adult B in hardModeOnly friends board, got %+v", hmFriends.Entries)
+	}
+
+	// Quordle submission & Household daily summary.
+	subQ := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultA.ID,
+		"gameId":     "wordtiles",
+		"puzzleId":   wtQ.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "quordle",
+		"guesses":    wtQ.Targets,
+		"hardMode":   false,
+		"elapsedMs":  44_000,
+	}, cookieA, nil)
+	if subQ.Code != http.StatusCreated {
+		t.Fatalf("submit quordle = %d (%s)", subQ.Code, subQ.Body.String())
+	}
+
+	summaryRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/household/daily-summary?gameId=wordtiles&date="+dailyDate, nil, cookieA, nil)
+	if summaryRec.Code != http.StatusOK {
+		t.Fatalf("GET wordtiles daily summary = %d (%s)", summaryRec.Code, summaryRec.Body.String())
+	}
+	var summary leaderboards.HouseholdDailySummaryResponse
+	_ = json.NewDecoder(summaryRec.Body).Decode(&summary)
+	if summary.GameID != "wordtiles" || len(summary.Profiles) != 2 {
+		t.Fatalf("unexpected wordtiles summary: %+v", summary)
+	}
+	if !summary.Profiles[0].Tiers["quordle"].Solved || *summary.Profiles[0].Tiers["quordle"].MaxGuesses != 9 {
+		t.Fatalf("expected adult quordle tier solved, got %+v", summary.Profiles[0].Tiers["quordle"])
 	}
 }

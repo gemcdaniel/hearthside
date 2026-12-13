@@ -92,6 +92,44 @@ describe('Wordtiles stats & lossless record recomputation', () => {
       '4-letter:not_started',
       '5-letter:solved',
       '6-letter:in_progress',
+      'quordle:not_started',
     ]);
+  });
+
+  it('tracks 9-bucket Quordle distribution and recomputes Quordle records cleanly', () => {
+    let stats = createEmptyWordtilesStats();
+    stats = recordWordtilesGameStarted(stats, 'quordle');
+    const won = recordWordtilesGameWon(stats, {
+      mode: 'quordle',
+      playType: 'daily',
+      dailyDate: '2026-12-13',
+      guessCount: 7,
+      elapsedMs: 92_000,
+      todayDate: '2026-12-13',
+    });
+    expect(won.stats.byMode.quordle.guessDistribution).toEqual([0, 0, 0, 0, 0, 0, 1, 0, 0]);
+
+    const recomputed = recomputeWordtilesStatsFromRecords(
+      [
+        {
+          profileId: 'p1',
+          gameId: 'wordtiles',
+          puzzleId: 'wt-q-1',
+          difficulty: 'quordle',
+          mode: 'daily',
+          dailyDate: '2026-12-13',
+          status: 'completed',
+          elapsedMs: 92_000,
+          hintsUsed: 7,
+          startedAt: '2026-12-13T10:00:00Z',
+          completedAt: '2026-12-13T10:01:32Z',
+          updatedAt: '2026-12-13T10:01:32Z',
+        },
+      ],
+      undefined,
+      '2026-12-13',
+    );
+    expect(recomputed.byMode.quordle.gamesWon).toBe(1);
+    expect(recomputed.byMode.quordle.guessDistribution[6]).toBe(1);
   });
 });

@@ -1,6 +1,7 @@
 export { AUDIO_CUES, isAudioCue, type AudioCue, type AudioService } from './audio';
 export { APP_DISPLAY_NAME, APP_VERSION } from './config';
 export type {
+  AnyLeaderboardDifficulty,
   DailyLeaderboardResponse,
   DailyTierStatus,
   HouseholdDailyProfileSummary,
@@ -16,6 +17,7 @@ export type {
   LeaderboardSubmissionResult,
   LeaderboardSubmitOutcome,
   PuzzleLeaderboardResponse,
+  WordtilesLeaderboardDifficulty,
 } from './leaderboard';
 export {
   MAX_NICKNAME_LENGTH,

@@ -4,6 +4,16 @@ import { formatWordtilesModeLabel } from '../engine/daily';
 import type { WordtilesProfileStats } from '../engine/stats';
 import type { WordtilesGameStatus, WordtilesMode, WordtilesPlayType } from '../engine/types';
 
+export type WordtilesLeaderboardStatus =
+  | { readonly kind: 'submitting' }
+  | {
+      readonly kind: 'ranked';
+      readonly householdRank: number;
+      readonly totalHouseholdEntries: number;
+    }
+  | { readonly kind: 'queued' }
+  | null;
+
 export interface WordtilesSummaryModalProps {
   readonly open: boolean;
   readonly mode: WordtilesMode;
@@ -12,11 +22,14 @@ export interface WordtilesSummaryModalProps {
   readonly hardMode: boolean;
   readonly status: WordtilesGameStatus;
   readonly target: string;
+  readonly targets?: readonly string[];
   readonly guessCount: number;
   readonly maxGuesses: number;
   readonly elapsedMs: number;
   readonly isNewPersonalBest: boolean;
   readonly stats: WordtilesProfileStats;
+  readonly leaderboardStatus?: WordtilesLeaderboardStatus;
+  readonly onOpenLeaderboard?: () => void;
   readonly onPlayAgain?: () => void;
   readonly onClose: () => void;
   readonly onExitToLibrary: () => void;
@@ -37,11 +50,14 @@ export function WordtilesSummaryModal({
   hardMode,
   status,
   target,
+  targets,
   guessCount,
   maxGuesses,
   elapsedMs,
   isNewPersonalBest,
   stats,
+  leaderboardStatus,
+  onOpenLeaderboard,
   onPlayAgain,
   onClose,
   onExitToLibrary,
@@ -108,8 +124,37 @@ export function WordtilesSummaryModal({
 
           {status === 'lost' ? (
             <div className="hs-wt-answer-reveal">
-              <span className="hs-wt-answer-label">The word was</span>
-              <span className="hs-wt-answer-word">{target}</span>
+              <span className="hs-wt-answer-label">
+                {targets && targets.length > 1 ? 'The words were' : 'The word was'}
+              </span>
+              {targets && targets.length > 1 ? (
+                <div className="hs-wt-answer-grid">
+                  {targets.map((word, idx) => (
+                    <span key={`${word}-${idx}`} className="hs-wt-answer-word">
+                      {word}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span className="hs-wt-answer-word">{target}</span>
+              )}
+            </div>
+          ) : null}
+
+          {status === 'won' && leaderboardStatus ? (
+            <div className="hs-wt-lb-snippet" role="status">
+              {leaderboardStatus.kind === 'submitting' ? (
+                <span className="hs-library-caption">Posting result to leaderboard…</span>
+              ) : leaderboardStatus.kind === 'ranked' ? (
+                <span className="hs-badge" data-tone="accent">
+                  #{leaderboardStatus.householdRank} of {leaderboardStatus.totalHouseholdEntries} in
+                  Household
+                </span>
+              ) : (
+                <span className="hs-library-caption">
+                  Saved — will post to leaderboard when online
+                </span>
+              )}
             </div>
           ) : null}
 
@@ -168,8 +213,17 @@ export function WordtilesSummaryModal({
           </div>
 
           <div className="hs-btn-group hs-wt-summary-actions">
+            {onOpenLeaderboard ? (
+              <button type="button" className="hs-btn hs-btn-primary" onClick={onOpenLeaderboard}>
+                View Leaderboard
+              </button>
+            ) : null}
             {onPlayAgain ? (
-              <button type="button" className="hs-btn hs-btn-primary" onClick={onPlayAgain}>
+              <button
+                type="button"
+                className={onOpenLeaderboard ? 'hs-btn hs-btn-secondary' : 'hs-btn hs-btn-primary'}
+                onClick={onPlayAgain}
+              >
                 Play Again
               </button>
             ) : null}

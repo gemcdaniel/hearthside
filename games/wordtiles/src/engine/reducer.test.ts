@@ -111,4 +111,88 @@ describe('Wordtiles reducer & serialization', () => {
     expect(map.I).toBe('absent');
     expect(map.Z).toBeUndefined();
   });
+
+  it('handles 4-board Quordle lifecycle, locking solved boards, 9-guess loss, and 4-quadrant keys', () => {
+    const quordlePuzzle: WordtilesPuzzle = {
+      id: 'wt-quordle-test',
+      mode: 'quordle',
+      wordLength: 5,
+      boardCount: 4,
+      maxGuesses: 9,
+      seed: 99,
+      engineVersion: '1.0.0',
+      targets: ['APPLE', 'CRANE', 'SLATE', 'CLOUD'],
+    };
+    let state = createWordtilesState(quordlePuzzle);
+    expect(state.boardCount).toBe(4);
+    expect(state.maxGuesses).toBe(9);
+
+    // Guess 1 solves board 0 (APPLE)
+    state = reduceWordtiles(
+      state,
+      wordtilesActions.commitQuordleGuess('APPLE', [
+        ['correct', 'correct', 'correct', 'correct', 'correct'],
+        ['present', 'absent', 'absent', 'absent', 'correct'],
+        ['present', 'absent', 'absent', 'present', 'correct'],
+        ['absent', 'absent', 'absent', 'present', 'absent'],
+      ]),
+    );
+    expect(state.boards[0]?.solved).toBe(true);
+    expect(state.boards[0]?.solvedAtGuess).toBe(1);
+    expect(state.boards[0]?.rows).toHaveLength(1);
+    expect(state.status).toBe('playing');
+
+    // Guess 2 solves board 1 (CRANE); board 0 stays locked at 1 row!
+    state = reduceWordtiles(
+      state,
+      wordtilesActions.commitQuordleGuess('CRANE', [
+        null,
+        ['correct', 'correct', 'correct', 'correct', 'correct'],
+        ['absent', 'absent', 'correct', 'absent', 'correct'],
+        ['correct', 'absent', 'absent', 'absent', 'absent'],
+      ]),
+    );
+    expect(state.boards[0]?.rows).toHaveLength(1);
+    expect(state.boards[1]?.solved).toBe(true);
+    expect(state.boards[1]?.solvedAtGuess).toBe(2);
+    expect(state.quordleKeyStates?.C).toEqual(['unused', 'correct', 'absent', 'correct']);
+
+    // Solve remaining boards 2 & 3 -> won!
+    state = reduceWordtiles(
+      state,
+      wordtilesActions.commitQuordleGuess('SLATE', [
+        null,
+        null,
+        ['correct', 'correct', 'correct', 'correct', 'correct'],
+        ['absent', 'correct', 'absent', 'absent', 'absent'],
+      ]),
+    );
+    state = reduceWordtiles(
+      state,
+      wordtilesActions.commitQuordleGuess('CLOUD', [
+        null,
+        null,
+        null,
+        ['correct', 'correct', 'correct', 'correct', 'correct'],
+      ]),
+    );
+    expect(state.status).toBe('won');
+    expect(state.guesses).toHaveLength(4);
+
+    // Verify 9-guess loss
+    let lostState = createWordtilesState(quordlePuzzle);
+    for (let i = 0; i < 9; i += 1) {
+      lostState = reduceWordtiles(
+        lostState,
+        wordtilesActions.commitQuordleGuess('STOMP', [
+          ['absent', 'absent', 'absent', 'absent', 'absent'],
+          ['absent', 'absent', 'absent', 'absent', 'absent'],
+          ['absent', 'absent', 'absent', 'absent', 'absent'],
+          ['absent', 'absent', 'absent', 'absent', 'absent'],
+        ]),
+      );
+    }
+    expect(lostState.status).toBe('lost');
+    expect(lostState.guesses).toHaveLength(9);
+  });
 });

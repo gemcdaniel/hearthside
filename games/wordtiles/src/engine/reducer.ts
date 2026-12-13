@@ -1,7 +1,9 @@
-import { WORDTILES_MAX_GUESSES, wordLengthForMode } from './daily';
+import { boardCountForMode, maxGuessesForMode, wordLengthForMode } from './daily';
 import type {
   EvaluatedGuess,
   KeyboardLetterState,
+  QuordleBoardState,
+  QuordleKeyQuadrants,
   TileState,
   WordtilesEvent,
   WordtilesMode,
@@ -43,6 +45,38 @@ export function deriveKeyboardStates(
   return map;
 }
 
+/**
+ * Computes 4-quadrant per-letter keyboard states across the 4 Quordle boards,
+ * preserving `correct > present > absent > unused` independently for each board.
+ */
+export function deriveQuordleKeyboardStates(
+  boards: readonly QuordleBoardState[],
+): Readonly<Record<string, QuordleKeyQuadrants>> {
+  const perBoard = [
+    deriveKeyboardStates(boards[0]?.rows ?? []),
+    deriveKeyboardStates(boards[1]?.rows ?? []),
+    deriveKeyboardStates(boards[2]?.rows ?? []),
+    deriveKeyboardStates(boards[3]?.rows ?? []),
+  ] as const;
+
+  const combined: Record<string, QuordleKeyQuadrants> = {};
+  const letters = new Set<string>();
+  for (const bm of perBoard) {
+    for (const k of Object.keys(bm)) {
+      letters.add(k);
+    }
+  }
+  for (const ch of letters) {
+    combined[ch] = [
+      perBoard[0][ch] ?? 'unused',
+      perBoard[1][ch] ?? 'unused',
+      perBoard[2][ch] ?? 'unused',
+      perBoard[3][ch] ?? 'unused',
+    ];
+  }
+  return combined;
+}
+
 export interface CreateWordtilesStateOptions {
   readonly playType?: WordtilesPlayType;
   readonly dailyDate?: string;
@@ -55,8 +89,17 @@ export function createWordtilesState(
 ): WordtilesState {
   const mode: WordtilesMode = puzzle.mode;
   const wordLength = puzzle.wordLength || wordLengthForMode(mode);
-  const maxGuesses = puzzle.maxGuesses || WORDTILES_MAX_GUESSES;
-  const target = (puzzle.targets[0] ?? '').toUpperCase();
+  const boardCount = puzzle.boardCount || boardCountForMode(mode);
+  const maxGuesses = puzzle.maxGuesses || maxGuessesForMode(mode);
+  const targets = puzzle.targets.map((t) => t.toUpperCase());
+  const target = targets[0] ?? '';
+  const boards: QuordleBoardState[] = Array.from({ length: boardCount }, (_, index) => ({
+    index,
+    target: targets[index] ?? target,
+    rows: [],
+    solved: false,
+    solvedAtGuess: null,
+  }));
 
   return {
     puzzleId: puzzle.id,
@@ -66,14 +109,18 @@ export function createWordtilesState(
       ? { dailyDate: options.dailyDate ?? puzzle.dailyDate }
       : {}),
     wordLength,
+    boardCount,
     maxGuesses,
     target,
+    targets,
+    boards,
     hardMode: options.hardMode ?? false,
     guesses: [],
     currentInput: '',
     status: 'playing',
     elapsedMs: 0,
     keyboardStates: {},
+    ...(mode === 'quordle' ? { quordleKeyStates: {} } : {}),
     errorMessage: null,
     errorNonce: 0,
     lastCommittedRow: null,
@@ -129,13 +176,74 @@ export function reduceWordtiles(state: WordtilesState, event: WordtilesEvent): W
       const won = committed.states.every((st) => st === 'correct');
       const lost = !won && nextGuesses.length >= state.maxGuesses;
       const nextStatus = won ? 'won' : lost ? 'lost' : 'playing';
+      const nextBoards: QuordleBoardState[] = [
+        {
+          index: 0,
+          target: state.target,
+          rows: nextGuesses,
+          solved: won,
+          solvedAtGuess: won ? nextGuesses.length : null,
+        },
+      ];
 
       return {
         ...state,
+        boards: nextBoards,
         guesses: nextGuesses,
         currentInput: '',
         status: nextStatus,
         keyboardStates: deriveKeyboardStates(nextGuesses),
+        errorMessage: null,
+        lastCommittedRow: nextGuesses.length - 1,
+        ...(nextStatus !== 'playing'
+          ? { completedAt: new Date(event.timestampMs).toISOString() }
+          : {}),
+      };
+    }
+
+    case 'wt/commitQuordleGuess': {
+      if (state.status !== 'playing' || state.mode !== 'quordle') {
+        return state;
+      }
+      const word = event.payload.word.toUpperCase();
+      if (word.length !== state.wordLength) {
+        return state;
+      }
+      const nextGuessIndex = state.guesses.length + 1;
+      const nextBoards = state.boards.map((board, idx) => {
+        if (board.solved) {
+          return board;
+        }
+        const rawStates = event.payload.boardStates[idx];
+        if (!rawStates || rawStates.length !== state.wordLength) {
+          return board;
+        }
+        const states = [...rawStates];
+        const boardSolved = states.every((st) => st === 'correct');
+        return {
+          ...board,
+          rows: [...board.rows, { word, states }],
+          solved: boardSolved,
+          solvedAtGuess: boardSolved ? nextGuessIndex : null,
+        };
+      });
+
+      const summaryStates =
+        event.payload.boardStates.find((st): st is readonly TileState[] => Boolean(st)) ??
+        Array.from({ length: state.wordLength }, () => 'absent' as TileState);
+      const nextGuesses = [...state.guesses, { word, states: [...summaryStates] }];
+      const won = nextBoards.every((b) => b.solved);
+      const lost = !won && nextGuesses.length >= state.maxGuesses;
+      const nextStatus = won ? 'won' : lost ? 'lost' : 'playing';
+
+      return {
+        ...state,
+        boards: nextBoards,
+        guesses: nextGuesses,
+        currentInput: '',
+        status: nextStatus,
+        keyboardStates: deriveKeyboardStates(nextBoards.flatMap((b) => b.rows)),
+        quordleKeyStates: deriveQuordleKeyboardStates(nextBoards),
         errorMessage: null,
         lastCommittedRow: nextGuesses.length - 1,
         ...(nextStatus !== 'playing'
@@ -196,6 +304,13 @@ export const wordtilesActions = {
   },
   commitGuess(guess: EvaluatedGuess, timestampMs = Date.now()): WordtilesEvent {
     return { type: 'wt/commitGuess', payload: guess, timestampMs };
+  },
+  commitQuordleGuess(
+    word: string,
+    boardStates: readonly (readonly TileState[] | null)[],
+    timestampMs = Date.now(),
+  ): WordtilesEvent {
+    return { type: 'wt/commitQuordleGuess', payload: { word, boardStates }, timestampMs };
   },
   rejectGuess(message: string, timestampMs = Date.now()): WordtilesEvent {
     return { type: 'wt/rejectGuess', payload: message, timestampMs };

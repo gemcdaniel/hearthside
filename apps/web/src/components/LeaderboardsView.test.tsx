@@ -262,4 +262,150 @@ describe('LeaderboardsView & FamilyDailyCard', () => {
       await screen.findByText(/Offline — connect to your home server to refresh/i),
     ).toBeInTheDocument();
   });
+
+  it('switches to Wordtiles tab, displays guesses/max and Hard badge, and filters by Hard Mode Only', async () => {
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/household/daily-summary') && url.includes('gameId=wordtiles')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              gameId: 'wordtiles',
+              date: '2026-12-13',
+              householdName: 'Cedar Home',
+              profiles: [
+                {
+                  profileId: 'remote-p1',
+                  profileName: 'Alex',
+                  avatarId: 'hearth',
+                  accentColor: 'cobalt',
+                  isChild: false,
+                  friendsVisible: true,
+                  easy: { solved: false },
+                  medium: { solved: false },
+                  hard: { solved: false },
+                  tiers: {
+                    '4-letter': { solved: false },
+                    '5-letter': {
+                      solved: true,
+                      elapsedMs: 42_000,
+                      guessesUsed: 3,
+                      maxGuesses: 6,
+                      hardMode: true,
+                    },
+                    '6-letter': { solved: false },
+                    quordle: {
+                      solved: true,
+                      elapsedMs: 95_000,
+                      guessesUsed: 7,
+                      maxGuesses: 9,
+                      hardMode: false,
+                    },
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+      if (url.includes('/household/daily-summary')) {
+        return Promise.resolve(
+          new Response(JSON.stringify(FAMILY_SUMMARY), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      if (url.includes('gameId=wordtiles') && url.includes('hardModeOnly=true')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              gameId: 'wordtiles',
+              date: '2026-12-13',
+              difficulty: 'quordle',
+              scope: 'household',
+              noHintsOnly: false,
+              hardModeOnly: true,
+              entries: [
+                {
+                  rank: 1,
+                  profileId: 'remote-p1',
+                  profileName: 'Alex',
+                  avatarId: 'hearth',
+                  accentColor: 'cobalt',
+                  isChild: false,
+                  householdName: 'Cedar Home',
+                  isOwnHousehold: true,
+                  elapsedMs: 95_000,
+                  hintsUsed: 0,
+                  guessesUsed: 7,
+                  maxGuesses: 9,
+                  hardMode: true,
+                  completedAt: '2026-12-13T10:00:00Z',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            gameId: 'wordtiles',
+            date: '2026-12-13',
+            difficulty: '5-letter',
+            scope: 'household',
+            noHintsOnly: false,
+            entries: [
+              {
+                rank: 1,
+                profileId: 'remote-p1',
+                profileName: 'Alex',
+                avatarId: 'hearth',
+                accentColor: 'cobalt',
+                isChild: false,
+                householdName: 'Cedar Home',
+                isOwnHousehold: true,
+                elapsedMs: 42_000,
+                hintsUsed: 0,
+                guessesUsed: 3,
+                maxGuesses: 6,
+                hardMode: true,
+                completedAt: '2026-12-13T10:00:00Z',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('navigator', { onLine: true });
+
+    render(
+      <LeaderboardsView
+        signedIn={true}
+        activeRemoteProfileId="remote-p1"
+        initialTarget={{ kind: 'daily', gameId: 'sudoku', date: '2026-12-13', difficulty: 'easy' }}
+        todayDateYYYYMMDD="2026-12-13"
+      />,
+    );
+
+    const view = screen.getByRole('region', { name: 'Leaderboards' });
+    fireEvent.click(within(view).getByRole('tab', { name: 'Wordtiles' }));
+
+    await within(view).findAllByText('3/6');
+    expect(
+      within(view).getByLabelText('5L: Solved in 3/6 guesses, 00:42, Hard Mode'),
+    ).toBeInTheDocument();
+    expect(
+      within(view).getByLabelText('Quordle: Solved in 7/9 guesses, 01:35'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(view).getByRole('button', { name: 'Quordle' }));
+    fireEvent.click(within(view).getByRole('button', { name: 'Hard Mode Only' }));
+    await within(view).findAllByText('7/9');
+  });
 });

@@ -1,6 +1,7 @@
 import type {
   EvaluatedGuess,
   HardModeViolation,
+  QuordleBoardState,
   TileState,
   WordtilesMode,
   WordtilesPuzzle,
@@ -16,6 +17,14 @@ export interface WordtilesWasmClient {
     history: readonly EvaluatedGuess[],
     candidate: string,
   ): Promise<{ readonly valid: boolean; readonly violation?: HardModeViolation }>;
+  validateQuordleHardMode?(
+    boards: readonly QuordleBoardState[],
+    candidate: string,
+  ): Promise<{ readonly valid: boolean; readonly violation?: HardModeViolation }>;
+  evaluateQuordle?(
+    targets: readonly string[],
+    guesses: readonly string[],
+  ): Promise<{ readonly boards: readonly QuordleBoardState[] }>;
 }
 
 interface PendingCall {
@@ -147,6 +156,44 @@ function createWorkerClient(): WordtilesWasmClient {
       }
       if (response.kind !== 'validateHardMode') {
         throw new Error('Unexpected worker response kind for validateHardMode.');
+      }
+      return response.result;
+    },
+
+    async validateQuordleHardMode(
+      boards: readonly QuordleBoardState[],
+      candidate: string,
+    ): Promise<{ readonly valid: boolean; readonly violation?: HardModeViolation }> {
+      const response = await sendRequest((id) => ({
+        id,
+        kind: 'validateQuordleHardMode',
+        boards,
+        candidate,
+      }));
+      if (!response.ok) {
+        throw new Error(response.error);
+      }
+      if (response.kind !== 'validateQuordleHardMode') {
+        throw new Error('Unexpected worker response kind for validateQuordleHardMode.');
+      }
+      return response.result;
+    },
+
+    async evaluateQuordle(
+      targets: readonly string[],
+      guesses: readonly string[],
+    ): Promise<{ readonly boards: readonly QuordleBoardState[] }> {
+      const response = await sendRequest((id) => ({
+        id,
+        kind: 'evaluateQuordle',
+        targets,
+        guesses,
+      }));
+      if (!response.ok) {
+        throw new Error(response.error);
+      }
+      if (response.kind !== 'evaluateQuordle') {
+        throw new Error('Unexpected worker response kind for evaluateQuordle.');
       }
       return response.result;
     },

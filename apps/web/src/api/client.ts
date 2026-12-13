@@ -1,8 +1,8 @@
 import type {
+  AnyLeaderboardDifficulty,
   CloudSaveRecord,
   DailyLeaderboardResponse,
   HouseholdDailySummary,
-  LeaderboardDifficulty,
   LeaderboardScope,
   LeaderboardSubmissionPayload,
   LeaderboardSubmissionResult,
@@ -605,12 +605,17 @@ export async function submitLeaderboardResult(
 }
 
 export function getDailyLeaderboard(options: {
+  readonly gameId?: string;
   readonly date?: string;
-  readonly difficulty: LeaderboardDifficulty;
+  readonly difficulty: AnyLeaderboardDifficulty;
   readonly scope?: LeaderboardScope;
   readonly noHintsOnly?: boolean;
+  readonly hardModeOnly?: boolean;
 }): Promise<ApiResult<DailyLeaderboardResponse>> {
   const params = new URLSearchParams({ difficulty: options.difficulty });
+  if (options.gameId) {
+    params.set('gameId', options.gameId);
+  }
   if (options.date) {
     params.set('date', options.date);
   }
@@ -620,32 +625,49 @@ export function getDailyLeaderboard(options: {
   if (options.noHintsOnly !== undefined) {
     params.set('noHintsOnly', options.noHintsOnly ? 'true' : 'false');
   }
+  if (options.hardModeOnly !== undefined) {
+    params.set('hardModeOnly', options.hardModeOnly ? 'true' : 'false');
+  }
   return requestJson<DailyLeaderboardResponse>(`/api/v1/leaderboards/daily?${params.toString()}`);
 }
 
 export function getPuzzleLeaderboard(
   puzzleId: string,
   options?: {
+    readonly gameId?: string;
     readonly scope?: LeaderboardScope;
     readonly noHintsOnly?: boolean;
+    readonly hardModeOnly?: boolean;
   },
 ): Promise<ApiResult<PuzzleLeaderboardResponse>> {
   const params = new URLSearchParams();
+  if (options?.gameId) {
+    params.set('gameId', options.gameId);
+  }
   if (options?.scope) {
     params.set('scope', options.scope);
   }
   if (options?.noHintsOnly !== undefined) {
     params.set('noHintsOnly', options.noHintsOnly ? 'true' : 'false');
   }
+  if (options?.hardModeOnly !== undefined) {
+    params.set('hardModeOnly', options.hardModeOnly ? 'true' : 'false');
+  }
   const qs = params.toString();
   const basePath = `/api/v1/leaderboards/puzzles/${encodeURIComponent(puzzleId)}`;
   return requestJson<PuzzleLeaderboardResponse>(qs ? `${basePath}?${qs}` : basePath);
 }
 
-export function getHouseholdDailySummary(date?: string): Promise<ApiResult<HouseholdDailySummary>> {
+export function getHouseholdDailySummary(
+  date?: string,
+  gameId?: string,
+): Promise<ApiResult<HouseholdDailySummary>> {
   const params = new URLSearchParams();
   if (date) {
     params.set('date', date);
+  }
+  if (gameId) {
+    params.set('gameId', gameId);
   }
   const qs = params.toString();
   return requestJson<HouseholdDailySummary>(

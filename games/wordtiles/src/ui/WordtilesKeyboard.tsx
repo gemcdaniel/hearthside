@@ -1,7 +1,8 @@
-import type { KeyboardLetterState } from '../engine/types';
+import type { KeyboardLetterState, QuordleKeyQuadrants } from '../engine/types';
 
 export interface WordtilesKeyboardProps {
   readonly keyStates: Readonly<Record<string, KeyboardLetterState>>;
+  readonly quordleKeyStates?: Readonly<Record<string, QuordleKeyQuadrants>>;
   readonly disabled?: boolean;
   readonly onLetter: (letter: string) => void;
   readonly onBackspace: () => void;
@@ -42,6 +43,7 @@ function keyStateCueGlyph(state: KeyboardLetterState): string | null {
 
 export function WordtilesKeyboard({
   keyStates,
+  quordleKeyStates,
   disabled = false,
   onLetter,
   onBackspace,
@@ -76,6 +78,36 @@ export function WordtilesKeyboard({
                   onClick={onBackspace}
                 >
                   ⌫
+                </button>
+              );
+            }
+
+            const quads = quordleKeyStates?.[key];
+            if (quads) {
+              const boardDescriptions = quads
+                .map((st, idx) => {
+                  const text = keyStateLabel(st);
+                  return text ? `board ${idx + 1} ${text}` : null;
+                })
+                .filter((s): s is string => s !== null);
+              const quadAria =
+                boardDescriptions.length > 0 ? `${key}, ${boardDescriptions.join(', ')}` : key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="hs-wt-key hs-wt-key-quordle"
+                  data-quordle="true"
+                  aria-label={quadAria}
+                  disabled={disabled}
+                  onClick={() => onLetter(key)}
+                >
+                  <span className="hs-wt-key-quads" aria-hidden="true">
+                    {quads.map((qState, idx) => (
+                      <span key={idx} className="hs-wt-key-quad" data-state={qState} />
+                    ))}
+                  </span>
+                  <span className="hs-wt-key-char">{key}</span>
                 </button>
               );
             }

@@ -577,3 +577,253 @@
     transform: translateY(-7px);
   }
 }
+
+/* 4-Board Quordle Layout (100dvh zero-scroll responsive) */
+.hs-wt-quordle-wrap {
+  width: 100%;
+  max-width: 72rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.hs-wt-quordle-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hs-wt-quordle-pill {
+  min-height: 36px;
+  min-width: 40px;
+  padding: 4px 10px;
+  border-radius: var(--hs-radius-full);
+  border: 1.5px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+  color: var(--hs-text);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.hs-wt-quordle-pill[data-active='true'] {
+  background-color: var(--hs-accent);
+  border-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+}
+
+.hs-wt-quordle-pill[data-solved='true']:not([data-active='true']) {
+  border-color: var(--hs-wt-tile-correct-border);
+  color: var(--hs-wt-tile-correct-bg);
+}
+
+.hs-wt-quordle-grid {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hs-wt-quordle-grid[data-has-focus='true'] {
+  grid-template-columns: minmax(0, 22rem);
+  grid-template-rows: minmax(0, 1fr);
+  justify-content: center;
+}
+
+@media (min-width: 1024px) {
+  .hs-wt-quordle-grid:not([data-has-focus='true']) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+.hs-wt-quordle-card {
+  min-height: 0;
+  min-width: 0;
+  padding: 6px;
+  border-radius: var(--hs-radius-md);
+  border: 1.5px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hs-wt-quordle-card[data-solved='true'] {
+  border-color: var(--hs-wt-tile-correct-border);
+}
+
+.hs-wt-quordle-card[data-hidden='true'] {
+  display: none;
+}
+
+.hs-wt-quordle-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hs-wt-quordle-card-btn {
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--hs-radius-sm);
+  background: transparent;
+  color: var(--hs-text-muted);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hs-wt-quordle-card-btn:focus-visible,
+.hs-wt-quordle-pill:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-wt-quordle-solved-tag {
+  color: var(--hs-wt-tile-correct-bg);
+  font-family: var(--hs-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-wt-quordle-zoom-hint {
+  font-size: 0.6875rem;
+  opacity: 0.8;
+}
+
+.hs-wt-quordle-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.hs-wt-quordle-row {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.hs-wt-quordle-tile {
+  min-height: 0;
+  min-width: 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--hs-wt-tile-empty-border);
+  background-color: var(--hs-wt-tile-empty-bg);
+  color: var(--hs-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: clamp(0.625rem, 1.5dvh, 0.9375rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.hs-wt-quordle-card[data-focused='true'] .hs-wt-quordle-tile {
+  font-size: clamp(0.875rem, 2.4dvh, 1.25rem);
+  border-radius: var(--hs-radius-sm);
+}
+
+.hs-wt-quordle-tile[data-state='filled'] {
+  border-color: var(--hs-wt-tile-filled-border);
+}
+
+.hs-wt-quordle-tile[data-state='correct'] {
+  background-color: var(--hs-wt-tile-correct-bg);
+  border-color: var(--hs-wt-tile-correct-border);
+  color: var(--hs-wt-tile-correct-text);
+}
+
+.hs-wt-quordle-tile[data-state='present'] {
+  background-color: var(--hs-wt-tile-present-bg);
+  border-color: var(--hs-wt-tile-present-border);
+  border-style: dashed;
+  color: var(--hs-wt-tile-present-text);
+}
+
+.hs-wt-quordle-tile[data-state='absent'] {
+  background-color: var(--hs-wt-tile-absent-bg);
+  border-color: var(--hs-wt-tile-absent-border);
+  color: var(--hs-wt-tile-absent-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-wt-quordle-row[data-shake='true'] {
+    animation: hs-wt-shake 240ms var(--hs-ease-standard);
+  }
+}
+
+/* 4-Quadrant Split Keyboard Keys for Quordle */
+.hs-wt-key-quordle {
+  overflow: hidden;
+  padding: 0;
+}
+
+.hs-wt-key-quads {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  pointer-events: none;
+}
+
+.hs-wt-key-quad {
+  background-color: var(--hs-wt-key-bg);
+}
+
+.hs-wt-key-quad[data-state='correct'] {
+  background-color: var(--hs-wt-tile-correct-bg);
+}
+
+.hs-wt-key-quad[data-state='present'] {
+  background-color: var(--hs-wt-tile-present-bg);
+}
+
+.hs-wt-key-quad[data-state='absent'] {
+  background-color: var(--hs-wt-key-absent-bg);
+}
+
+.hs-wt-key-char {
+  position: relative;
+  z-index: 1;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--hs-surface-elevated) 78%, transparent);
+  color: var(--hs-text);
+  font-weight: 800;
+}
+
+/* Quordle Multi-Answer & Leaderboard Snippet in Summary Modal */
+.hs-wt-answer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--hs-space-2);
+}
+
+.hs-wt-lb-snippet {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}

@@ -28,9 +28,10 @@ import {
   getDefaultWordtilesWasmClient,
   type WordtilesWasmClient,
 } from '../wasm/wordtilesWasmClient';
+import { QuordleBoard } from './QuordleBoard';
 import { WordtilesBoard } from './WordtilesBoard';
 import { WordtilesKeyboard } from './WordtilesKeyboard';
-import { WordtilesSummaryModal } from './WordtilesSummaryModal';
+import { type WordtilesLeaderboardStatus, WordtilesSummaryModal } from './WordtilesSummaryModal';
 import './wordtiles.css';
 
 export interface WordtilesGameProps {
@@ -59,6 +60,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
   const [submitting, setSubmitting] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [isNewBest, setIsNewBest] = useState(false);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<WordtilesLeaderboardStatus>(null);
 
   const stateRef = useRef<WordtilesState | null>(null);
   stateRef.current = state;
@@ -131,6 +133,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       setState(fresh);
       stateRef.current = fresh;
       setIsNewBest(false);
+      setLeaderboardStatus(null);
       setSummaryOpen(false);
       dirtyRef.current = true;
 
@@ -330,7 +333,12 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       }
 
       if (current.hardMode) {
-        const hardCheck = await clientRef.current.validateHardMode(current.guesses, candidate);
+        const hardCheck =
+          current.mode === 'quordle' && clientRef.current.validateQuordleHardMode
+            ? await clientRef.current.validateQuordleHardMode(current.boards, candidate)
+            : current.mode !== 'quordle'
+              ? await clientRef.current.validateHardMode(current.guesses, candidate)
+              : { valid: true };
         if (!hardCheck.valid) {
           services.audio.playSfx('conflict');
           setState((prev) =>
@@ -347,12 +355,44 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
         }
       }
 
-      const evalStates = await clientRef.current.evaluateGuess(current.target, candidate);
       const nowMs = Date.now();
-      const nextState = reduceWordtiles(
-        current,
-        wordtilesActions.commitGuess({ word: candidate, states: evalStates }, nowMs),
-      );
+      let nextState: WordtilesState;
+      if (current.mode === 'quordle') {
+        const priorWords = current.guesses.map((g) => g.word);
+        let boardStates: readonly (readonly ('absent' | 'present' | 'correct')[] | null)[];
+        if (clientRef.current.evaluateQuordle) {
+          const qRes = await clientRef.current.evaluateQuordle(current.targets, [
+            ...priorWords,
+            candidate,
+          ]);
+          boardStates = current.boards.map((b, idx) => {
+            if (b.solved) {
+              return null;
+            }
+            const updatedBoard = qRes.boards[idx];
+            const lastRow = updatedBoard?.rows[updatedBoard.rows.length - 1];
+            return lastRow ? lastRow.states : null;
+          });
+        } else {
+          boardStates = await Promise.all(
+            current.boards.map((b) =>
+              b.solved
+                ? Promise.resolve(null)
+                : clientRef.current.evaluateGuess(b.target, candidate),
+            ),
+          );
+        }
+        nextState = reduceWordtiles(
+          current,
+          wordtilesActions.commitQuordleGuess(candidate, boardStates, nowMs),
+        );
+      } else {
+        const evalStates = await clientRef.current.evaluateGuess(current.target, candidate);
+        nextState = reduceWordtiles(
+          current,
+          wordtilesActions.commitGuess({ word: candidate, states: evalStates }, nowMs),
+        );
+      }
 
       setState(nextState);
       stateRef.current = nextState;
@@ -411,6 +451,38 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
         await persistState(nextState, 'complete');
         setSummaryOpen(true);
+
+        if (nextState.playType === 'daily' && nextState.dailyDate && services.leaderboards) {
+          setLeaderboardStatus({ kind: 'submitting' });
+          void services.leaderboards
+            .submitResult({
+              puzzleId: nextState.puzzleId,
+              mode: 'daily',
+              dailyDate: nextState.dailyDate,
+              difficulty: nextState.mode,
+              guesses: nextState.guesses.map((g) => g.word),
+              hardMode: nextState.hardMode,
+              elapsedMs: nextState.elapsedMs,
+              hintsUsed: 0,
+              completedAt: wonAtIso,
+            })
+            .then((outcome) => {
+              if (outcome.status === 'submitted') {
+                setLeaderboardStatus({
+                  kind: 'ranked',
+                  householdRank: outcome.result.householdRank,
+                  totalHouseholdEntries: outcome.result.totalHouseholdEntries,
+                });
+              } else if (outcome.status === 'queued') {
+                setLeaderboardStatus({ kind: 'queued' });
+              } else {
+                setLeaderboardStatus(null);
+              }
+            })
+            .catch(() => {
+              setLeaderboardStatus(null);
+            });
+        }
       } else if (nextState.status === 'lost') {
         services.audio.playSfx('conflict');
         await persistState(nextState, 'complete');
@@ -434,7 +506,14 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [persistState, services.activeProfile.id, services.audio, services.storage, services.sync]);
+  }, [
+    persistState,
+    services.activeProfile.id,
+    services.audio,
+    services.leaderboards,
+    services.storage,
+    services.sync,
+  ]);
 
   // Physical keyboard support.
   useEffect(() => {
@@ -517,13 +596,16 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
     (state.status === 'won'
       ? `Solved in ${state.guesses.length}/${state.maxGuesses}!`
       : state.status === 'lost'
-        ? `The word was ${state.target}`
+        ? state.targets.length > 1
+          ? `Words: ${state.targets.join(' · ')}`
+          : `The word was ${state.target}`
         : `Guess ${Math.min(state.guesses.length + 1, state.maxGuesses)} of ${state.maxGuesses}`);
 
   return (
     <section
       className="hs-wt-root"
       aria-label="Wordtiles"
+      data-mode={state.mode}
       data-finished={state.status !== 'playing' ? 'true' : 'false'}
     >
       <header className="hs-wt-hud">
@@ -612,15 +694,26 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
       </header>
 
       <div className="hs-wt-stage">
-        <WordtilesBoard
-          wordLength={state.wordLength}
-          maxGuesses={state.maxGuesses}
-          guesses={state.guesses}
-          currentInput={state.currentInput}
-          status={state.status}
-          shakeNonce={state.errorNonce}
-          lastCommittedRow={state.lastCommittedRow}
-        />
+        {state.mode === 'quordle' ? (
+          <QuordleBoard
+            boards={state.boards}
+            maxGuesses={state.maxGuesses}
+            currentInput={state.currentInput}
+            status={state.status}
+            shakeNonce={state.errorNonce}
+            lastCommittedRow={state.lastCommittedRow}
+          />
+        ) : (
+          <WordtilesBoard
+            wordLength={state.wordLength}
+            maxGuesses={state.maxGuesses}
+            guesses={state.guesses}
+            currentInput={state.currentInput}
+            status={state.status}
+            shakeNonce={state.errorNonce}
+            lastCommittedRow={state.lastCommittedRow}
+          />
+        )}
 
         <div className="hs-wt-status-rail" data-tone={railTone} role="status" aria-live="polite">
           {railText}
@@ -651,6 +744,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
 
       <WordtilesKeyboard
         keyStates={state.keyboardStates}
+        quordleKeyStates={state.quordleKeyStates}
         disabled={state.status !== 'playing' || submitting}
         onLetter={handleLetter}
         onBackspace={handleBackspace}
@@ -665,11 +759,26 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
         hardMode={state.hardMode}
         status={state.status}
         target={state.target}
+        targets={state.targets}
         guessCount={state.guesses.length}
         maxGuesses={state.maxGuesses}
         elapsedMs={state.elapsedMs}
         isNewPersonalBest={isNewBest}
         stats={stats}
+        leaderboardStatus={leaderboardStatus}
+        onOpenLeaderboard={
+          state.playType === 'daily' && state.dailyDate && services.leaderboards
+            ? () => {
+                setSummaryOpen(false);
+                services.leaderboards?.openLeaderboard({
+                  kind: 'daily',
+                  gameId: 'wordtiles',
+                  date: state.dailyDate,
+                  difficulty: state.mode,
+                });
+              }
+            : undefined
+        }
         onPlayAgain={state.playType === 'standard' ? () => void handleNewGame() : undefined}
         onClose={() => setSummaryOpen(false)}
         onExitToLibrary={handleBackToLibrary}

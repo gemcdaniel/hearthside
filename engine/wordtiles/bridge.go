@@ -63,6 +63,11 @@ type validateHardModeRequest struct {
 	Candidate string           `json:"candidate"`
 }
 
+type validateQuordleHardModeRequest struct {
+	Boards    []QuordleBoardState `json:"boards"`
+	Candidate string              `json:"candidate"`
+}
+
 type validateHardModeResponse struct {
 	OK        bool               `json:"ok"`
 	Valid     bool               `json:"valid"`
@@ -142,6 +147,26 @@ func ValidateHardModeJSON(requestJSON string) string {
 		return marshalError("invalid JSON request")
 	}
 	err := ValidateHardMode(req.History, req.Candidate)
+	if err == nil {
+		return marshalResult(validateHardModeResponse{OK: true, Valid: true})
+	}
+	if viol, ok := err.(*HardModeViolation); ok {
+		return marshalResult(validateHardModeResponse{
+			OK:        true,
+			Valid:     false,
+			Violation: viol,
+		})
+	}
+	return marshalError(err.Error())
+}
+
+// ValidateQuordleHardModeJSON wraps ValidateQuordleHardMode for JSON/WASM callers.
+func ValidateQuordleHardModeJSON(requestJSON string) string {
+	var req validateQuordleHardModeRequest
+	if err := json.Unmarshal([]byte(requestJSON), &req); err != nil {
+		return marshalError("invalid JSON request")
+	}
+	err := ValidateQuordleHardMode(req.Boards, req.Candidate)
 	if err == nil {
 		return marshalResult(validateHardModeResponse{OK: true, Valid: true})
 	}

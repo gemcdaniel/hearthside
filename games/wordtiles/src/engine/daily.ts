@@ -2,11 +2,20 @@ import type { WordtilesMode, WordtilesPlayType } from './types';
 
 export const WORDTILES_ENGINE_VERSION = '1.0.0';
 export const WORDTILES_MAX_GUESSES = 6;
+export const WORDTILES_QUORDLE_MAX_GUESSES = 9;
+export const WORDTILES_QUORDLE_BOARDS = 4;
 
-export const WORDTILES_MODES: readonly WordtilesMode[] = ['4-letter', '5-letter', '6-letter'];
+export const WORDTILES_MODES: readonly WordtilesMode[] = [
+  '4-letter',
+  '5-letter',
+  '6-letter',
+  'quordle',
+];
 
 export function isWordtilesMode(value: unknown): value is WordtilesMode {
-  return value === '4-letter' || value === '5-letter' || value === '6-letter';
+  return (
+    value === '4-letter' || value === '5-letter' || value === '6-letter' || value === 'quordle'
+  );
 }
 
 export function wordLengthForMode(mode: WordtilesMode): number {
@@ -14,10 +23,19 @@ export function wordLengthForMode(mode: WordtilesMode): number {
     case '4-letter':
       return 4;
     case '5-letter':
+    case 'quordle':
       return 5;
     case '6-letter':
       return 6;
   }
+}
+
+export function maxGuessesForMode(mode: WordtilesMode): number {
+  return mode === 'quordle' ? WORDTILES_QUORDLE_MAX_GUESSES : WORDTILES_MAX_GUESSES;
+}
+
+export function boardCountForMode(mode: WordtilesMode): number {
+  return mode === 'quordle' ? WORDTILES_QUORDLE_BOARDS : 1;
 }
 
 export function formatWordtilesModeLabel(mode: WordtilesMode): string {
@@ -28,6 +46,8 @@ export function formatWordtilesModeLabel(mode: WordtilesMode): string {
       return '5-Letter';
     case '6-letter':
       return '6-Letter';
+    case 'quordle':
+      return 'Quordle';
   }
 }
 

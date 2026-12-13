@@ -128,4 +128,41 @@ func TestBridgeJSONRoundTrips(t *testing.T) {
 	if err := json.Unmarshal([]byte(errRaw), &errResp); err != nil || errResp.OK || errResp.Error == "" {
 		t.Fatalf("expected JSON error response, got %s", errRaw)
 	}
+
+	qhRaw := ValidateQuordleHardModeJSON(`{"boards":[{"index":0,"rows":[{"word":"CHIME","states":["correct","absent","absent","absent","correct"]}],"solved":false}],"candidate":"CRANE"}`)
+	var qhResp validateHardModeResponse
+	if err := json.Unmarshal([]byte(qhRaw), &qhResp); err != nil || !qhResp.OK || !qhResp.Valid {
+		t.Fatalf("ValidateQuordleHardModeJSON unexpected output=%s err=%v", qhRaw, err)
+	}
+}
+
+func TestVerifySessionQuordleHardMode(t *testing.T) {
+	t.Parallel()
+
+	// Guess 1: CRANE solves board 0; board 1 (SLATE) gets A at 2, E at 4.
+	// Guess 2: STOMP violates board 1's A/E clues when hardMode=true.
+	_, err := VerifySession(VerifySessionRequest{
+		Mode:     ModeQuordle,
+		HardMode: true,
+		Targets:  []string{"CRANE", "SLATE", "HEART", "CLOUD"},
+		Guesses:  []string{"CRANE", "STOMP"},
+	})
+	var viol *HardModeViolation
+	if !errors.As(err, &viol) {
+		t.Fatalf("expected *HardModeViolation in Quordle Hard Mode, got %v", err)
+	}
+
+	// Valid Quordle Hard Mode win.
+	res, err := VerifySession(VerifySessionRequest{
+		Mode:     ModeQuordle,
+		HardMode: true,
+		Targets:  []string{"CRANE", "SLOTH", "BUMPY", "VIVID"},
+		Guesses:  []string{"CRANE", "SLOTH", "BUMPY", "VIVID"},
+	})
+	if err != nil {
+		t.Fatalf("expected valid Quordle Hard Mode session, got %v", err)
+	}
+	if !res.Won || !res.HardMode || res.GuessCount != 4 {
+		t.Fatalf("unexpected Quordle Hard Mode result: %+v", res)
+	}
 }

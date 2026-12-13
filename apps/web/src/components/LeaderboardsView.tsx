@@ -5,6 +5,7 @@ import {
   type LeaderboardEntry,
   type LeaderboardOpenTarget,
   type LeaderboardScope,
+  type WordtilesLeaderboardDifficulty,
 } from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyLeaderboard, getPuzzleLeaderboard, isNavigatorOnline } from '../api/client';
@@ -25,6 +26,26 @@ const DIFFICULTIES: readonly { readonly id: LeaderboardDifficulty; readonly labe
   { id: 'medium', label: 'Medium' },
   { id: 'hard', label: 'Hard' },
 ];
+
+const WORDTILES_MODES: readonly {
+  readonly id: WordtilesLeaderboardDifficulty;
+  readonly label: string;
+}[] = [
+  { id: '4-letter', label: '4-Letter' },
+  { id: '5-letter', label: '5-Letter' },
+  { id: '6-letter', label: '6-Letter' },
+  { id: 'quordle', label: 'Quordle' },
+];
+
+function isSudokuDifficulty(value: unknown): value is LeaderboardDifficulty {
+  return value === 'easy' || value === 'medium' || value === 'hard';
+}
+
+function isWordtilesDifficulty(value: unknown): value is WordtilesLeaderboardDifficulty {
+  return (
+    value === '4-letter' || value === '5-letter' || value === '6-letter' || value === 'quordle'
+  );
+}
 
 function formatMMSS(elapsedMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
@@ -76,12 +97,22 @@ export function LeaderboardsView({
   refreshVersion = 0,
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
+  const [gameId, setGameId] = useState<'sudoku' | 'wordtiles'>(
+    initialTarget.gameId === 'wordtiles' ? 'wordtiles' : 'sudoku',
+  );
   const [modeKind, setModeKind] = useState<'daily' | 'puzzle'>(initialTarget.kind);
   const [dailyDate, setDailyDate] = useState(
     initialTarget.kind === 'daily' && initialTarget.date ? initialTarget.date : todayDateYYYYMMDD,
   );
   const [difficulty, setDifficulty] = useState<LeaderboardDifficulty>(
-    initialTarget.kind === 'daily' && initialTarget.difficulty ? initialTarget.difficulty : 'easy',
+    initialTarget.kind === 'daily' && isSudokuDifficulty(initialTarget.difficulty)
+      ? initialTarget.difficulty
+      : 'easy',
+  );
+  const [wtMode, setWtMode] = useState<WordtilesLeaderboardDifficulty>(
+    initialTarget.kind === 'daily' && isWordtilesDifficulty(initialTarget.difficulty)
+      ? initialTarget.difficulty
+      : '5-letter',
   );
   const [puzzleId, setPuzzleId] = useState(
     initialTarget.kind === 'puzzle' ? initialTarget.puzzleId : '',
@@ -91,6 +122,7 @@ export function LeaderboardsView({
   );
   const [scope, setScope] = useState<LeaderboardScope>('household');
   const [noHintsOnly, setNoHintsOnly] = useState(false);
+  const [hardModeOnly, setHardModeOnly] = useState(false);
 
   const [entries, setEntries] = useState<readonly LeaderboardEntry[]>([]);
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'offline' | 'error'>(
@@ -100,10 +132,17 @@ export function LeaderboardsView({
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
+    setGameId(initialTarget.gameId === 'wordtiles' ? 'wordtiles' : 'sudoku');
     setModeKind(initialTarget.kind);
     if (initialTarget.kind === 'daily') {
       setDailyDate(initialTarget.date ?? todayDateYYYYMMDD);
-      setDifficulty(initialTarget.difficulty ?? 'easy');
+      if (isWordtilesDifficulty(initialTarget.difficulty)) {
+        setWtMode(initialTarget.difficulty);
+      } else if (isSudokuDifficulty(initialTarget.difficulty)) {
+        setDifficulty(initialTarget.difficulty);
+      } else {
+        setDifficulty('easy');
+      }
     } else {
       setPuzzleId(initialTarget.puzzleId);
       setPuzzleLabel(initialTarget.label ?? 'This Puzzle');
@@ -124,14 +163,22 @@ export function LeaderboardsView({
     setErrorMessage(null);
 
     const res =
-      modeKind === 'puzzle' && puzzleId
-        ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
-        : await getDailyLeaderboard({
+      gameId === 'wordtiles'
+        ? await getDailyLeaderboard({
+            gameId: 'wordtiles',
             date: dailyDate,
-            difficulty,
+            difficulty: wtMode,
             scope,
-            noHintsOnly,
-          });
+            hardModeOnly,
+          })
+        : modeKind === 'puzzle' && puzzleId
+          ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
+          : await getDailyLeaderboard({
+              date: dailyDate,
+              difficulty,
+              scope,
+              noHintsOnly,
+            });
 
     if (reqId !== requestSeqRef.current) {
       return;
@@ -150,7 +197,18 @@ export function LeaderboardsView({
       setLoadState('error');
       setErrorMessage(res.message);
     }
-  }, [signedIn, modeKind, puzzleId, dailyDate, difficulty, scope, noHintsOnly]);
+  }, [
+    signedIn,
+    gameId,
+    modeKind,
+    puzzleId,
+    dailyDate,
+    difficulty,
+    wtMode,
+    scope,
+    noHintsOnly,
+    hardModeOnly,
+  ]);
 
   useEffect(() => {
     if (signedIn) {
@@ -168,13 +226,42 @@ export function LeaderboardsView({
         <div>
           <h2 className="hs-section-title">Leaderboards</h2>
           <p className="hs-library-caption">
-            {modeKind === 'puzzle' ? puzzleLabel : `Daily Sudoku · ${dailyDate}`}
+            {gameId === 'wordtiles'
+              ? `Daily Wordtiles · ${dailyDate}`
+              : modeKind === 'puzzle'
+                ? puzzleLabel
+                : `Daily Sudoku · ${dailyDate}`}
           </p>
+        </div>
+
+        <div className="hs-btn-group" role="tablist" aria-label="Leaderboard game">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={gameId === 'sudoku'}
+            className={`hs-btn ${gameId === 'sudoku' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+            onClick={() => setGameId('sudoku')}
+          >
+            Sudoku
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={gameId === 'wordtiles'}
+            className={`hs-btn ${gameId === 'wordtiles' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+            onClick={() => {
+              setGameId('wordtiles');
+              setModeKind('daily');
+            }}
+          >
+            Wordtiles
+          </button>
         </div>
       </div>
 
       {signedIn ? (
         <FamilyDailyCard
+          gameId={gameId}
           signedIn={signedIn}
           activeRemoteProfileId={activeRemoteProfileId}
           dateYYYYMMDD={todayDateYYYYMMDD}
@@ -232,17 +319,72 @@ export function LeaderboardsView({
               </button>
             </div>
 
-            <button
-              type="button"
-              className={`hs-btn ${noHintsOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-              aria-pressed={noHintsOnly}
-              onClick={() => setNoHintsOnly((prev) => !prev)}
-            >
-              No-Hint Only
-            </button>
+            {gameId === 'wordtiles' ? (
+              <button
+                type="button"
+                className={`hs-btn ${hardModeOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                aria-pressed={hardModeOnly}
+                onClick={() => setHardModeOnly((prev) => !prev)}
+              >
+                Hard Mode Only
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`hs-btn ${noHintsOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                aria-pressed={noHintsOnly}
+                onClick={() => setNoHintsOnly((prev) => !prev)}
+              >
+                No-Hint Only
+              </button>
+            )}
           </div>
 
-          {modeKind === 'daily' ? (
+          {gameId === 'wordtiles' ? (
+            <div className="hs-lb-daily-controls">
+              <div className="hs-btn-group" role="group" aria-label="Wordtiles mode">
+                {WORDTILES_MODES.map((tier) => (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    className={`hs-btn ${wtMode === tier.id ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                    aria-pressed={wtMode === tier.id}
+                    onClick={() => setWtMode(tier.id)}
+                  >
+                    {tier.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="hs-btn-group" role="group" aria-label="Daily date">
+                <button
+                  type="button"
+                  className="hs-btn hs-btn-secondary"
+                  onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, -1))}
+                >
+                  Previous Day
+                </button>
+                <span className="hs-lb-date-label">{dailyDate}</span>
+                <button
+                  type="button"
+                  className="hs-btn hs-btn-secondary"
+                  disabled={dailyDate >= todayDateYYYYMMDD}
+                  onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, 1))}
+                >
+                  Next Day
+                </button>
+                {dailyDate !== todayDateYYYYMMDD ? (
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-secondary"
+                    onClick={() => setDailyDate(todayDateYYYYMMDD)}
+                  >
+                    Today
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : modeKind === 'daily' ? (
             <div className="hs-lb-daily-controls">
               <div className="hs-btn-group" role="group" aria-label="Daily difficulty">
                 {DIFFICULTIES.map((tier) => (
@@ -373,15 +515,31 @@ export function LeaderboardsView({
                     </div>
 
                     <div className="hs-lb-row-metrics">
-                      <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
-                      <span
-                        className="hs-badge"
-                        data-tone={entry.hintsUsed === 0 ? 'success' : 'warning'}
-                      >
-                        {entry.hintsUsed === 0
-                          ? 'Clean'
-                          : `${entry.hintsUsed} ${entry.hintsUsed === 1 ? 'hint' : 'hints'}`}
-                      </span>
+                      {gameId === 'wordtiles' && entry.guessesUsed !== undefined ? (
+                        <>
+                          <span className="hs-lb-time">
+                            {`${entry.guessesUsed}/${entry.maxGuesses ?? 6}`}
+                          </span>
+                          <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
+                          {entry.hardMode ? (
+                            <span className="hs-badge" data-tone="accent">
+                              Hard
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
+                          <span
+                            className="hs-badge"
+                            data-tone={entry.hintsUsed === 0 ? 'success' : 'warning'}
+                          >
+                            {entry.hintsUsed === 0
+                              ? 'Clean'
+                              : `${entry.hintsUsed} ${entry.hintsUsed === 1 ? 'hint' : 'hints'}`}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </li>
                 );

@@ -58,12 +58,19 @@ func dailyLeaderboardHandler(svc *leaderboards.Service, logger *slog.Logger) htt
 			WriteError(w, r, http.StatusBadRequest, "invalid_input", "noHintsOnly must be true or false")
 			return
 		}
+		hardModeOnly, ok := parseBoolQueryParam(q.Get("hardModeOnly"))
+		if !ok {
+			WriteError(w, r, http.StatusBadRequest, "invalid_input", "hardModeOnly must be true or false")
+			return
+		}
 
 		resp, err := svc.GetDailyLeaderboard(r.Context(), sc.Household.ID, leaderboards.DailyQueryOptions{
-			Date:        strings.TrimSpace(q.Get("date")),
-			Difficulty:  strings.TrimSpace(q.Get("difficulty")),
-			Scope:       strings.TrimSpace(q.Get("scope")),
-			NoHintsOnly: noHintsOnly,
+			GameID:       strings.TrimSpace(q.Get("gameId")),
+			Date:         strings.TrimSpace(q.Get("date")),
+			Difficulty:   strings.TrimSpace(q.Get("difficulty")),
+			Scope:        strings.TrimSpace(q.Get("scope")),
+			NoHintsOnly:  noHintsOnly,
+			HardModeOnly: hardModeOnly,
 		})
 		if err != nil {
 			writeLeaderboardError(w, r, logger, "get daily leaderboard failed", err)
@@ -92,11 +99,18 @@ func puzzleLeaderboardHandler(svc *leaderboards.Service, logger *slog.Logger) ht
 			WriteError(w, r, http.StatusBadRequest, "invalid_input", "noHintsOnly must be true or false")
 			return
 		}
+		hardModeOnly, ok := parseBoolQueryParam(q.Get("hardModeOnly"))
+		if !ok {
+			WriteError(w, r, http.StatusBadRequest, "invalid_input", "hardModeOnly must be true or false")
+			return
+		}
 
 		puzzleID := r.PathValue("puzzleId")
 		resp, err := svc.GetPuzzleLeaderboard(r.Context(), sc.Household.ID, puzzleID, leaderboards.QueryOptions{
-			Scope:       strings.TrimSpace(q.Get("scope")),
-			NoHintsOnly: noHintsOnly,
+			GameID:       strings.TrimSpace(q.Get("gameId")),
+			Scope:        strings.TrimSpace(q.Get("scope")),
+			NoHintsOnly:  noHintsOnly,
+			HardModeOnly: hardModeOnly,
 		})
 		if err != nil {
 			writeLeaderboardError(w, r, logger, "get puzzle leaderboard failed", err)
@@ -119,8 +133,10 @@ func householdDailySummaryHandler(svc *leaderboards.Service, logger *slog.Logger
 			return
 		}
 
-		dateStr := strings.TrimSpace(r.URL.Query().Get("date"))
-		resp, err := svc.GetHouseholdDailySummary(r.Context(), sc.Household.ID, dateStr)
+		q := r.URL.Query()
+		dateStr := strings.TrimSpace(q.Get("date"))
+		gameID := strings.TrimSpace(q.Get("gameId"))
+		resp, err := svc.GetHouseholdDailySummary(r.Context(), sc.Household.ID, dateStr, gameID)
 		if err != nil {
 			writeLeaderboardError(w, r, logger, "get household daily summary failed", err)
 			return

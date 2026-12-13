@@ -67,13 +67,55 @@ func VerifySession(req VerifySessionRequest) (VerifySessionResult, error) {
 	if cfg.Mode == ModeQuordle {
 		var targets4 [4]string
 		copy(targets4[:], normTargets)
+		if req.HardMode {
+			boards := make([]QuordleBoardState, 4)
+			for i := 0; i < 4; i++ {
+				boards[i] = QuordleBoardState{
+					Index:  i,
+					Target: normTargets[i],
+					Rows:   make([]EvaluatedGuess, 0, len(normGuesses)),
+				}
+			}
+			for gIdx, ng := range normGuesses {
+				allSolved := true
+				for b := 0; b < 4; b++ {
+					if !boards[b].Solved {
+						allSolved = false
+						break
+					}
+				}
+				if allSolved {
+					return VerifySessionResult{}, ErrExtraGuessesAfterWin
+				}
+				if err := ValidateQuordleHardMode(boards, ng); err != nil {
+					return VerifySessionResult{}, err
+				}
+				for b := 0; b < 4; b++ {
+					if boards[b].Solved {
+						continue
+					}
+					states, err := EvaluateGuess(normTargets[b], ng)
+					if err != nil {
+						return VerifySessionResult{}, err
+					}
+					boards[b].Rows = append(boards[b].Rows, EvaluatedGuess{
+						Word:   ng,
+						States: states,
+					})
+					if isAllCorrect(states) {
+						boards[b].Solved = true
+						boards[b].SolvedAtGuess = gIdx + 1
+					}
+				}
+			}
+		}
 		qState, err := EvaluateQuordle(targets4, normGuesses)
 		if err != nil {
 			return VerifySessionResult{}, err
 		}
 		return VerifySessionResult{
 			Mode:       cfg.Mode,
-			HardMode:   false,
+			HardMode:   req.HardMode,
 			Status:     qState.Status,
 			Won:        qState.Won,
 			GuessCount: qState.GuessCount,

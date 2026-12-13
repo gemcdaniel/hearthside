@@ -12,6 +12,7 @@ import {
   getLocalDateString,
   isValidDateKey,
   isWordtilesMode,
+  maxGuessesForMode,
   wordtilesDailySlotKey,
 } from './daily';
 import type { WordtilesMode, WordtilesPlayType } from './types';
@@ -23,8 +24,8 @@ export interface WordtilesModeStats {
   readonly gamesWon: number;
   readonly totalTimeMs: number;
   readonly bestTimeMs: number | null;
-  /** Counts of wins in 1, 2, 3, 4, 5, 6 guesses respectively. */
-  readonly guessDistribution: readonly [number, number, number, number, number, number];
+  /** Counts of wins in 1..6 guesses (or 1..9 for Quordle). */
+  readonly guessDistribution: readonly number[];
 }
 
 export interface WordtilesProfileStats {
@@ -36,6 +37,7 @@ export interface WordtilesProfileStats {
     readonly '4-letter': WordtilesModeStats;
     readonly '5-letter': WordtilesModeStats;
     readonly '6-letter': WordtilesModeStats;
+    readonly quordle: WordtilesModeStats;
   };
   readonly dailyCompletedDates: readonly string[];
   /** Maps `${YYYY-MM-DD}:${mode}` -> best solve elapsedMs for that daily entry. */
@@ -44,13 +46,13 @@ export interface WordtilesProfileStats {
   readonly bestDailyStreak: number;
 }
 
-function emptyModeStats(): WordtilesModeStats {
+function emptyModeStats(bucketCount = WORDTILES_MAX_GUESSES): WordtilesModeStats {
   return {
     gamesStarted: 0,
     gamesWon: 0,
     totalTimeMs: 0,
     bestTimeMs: null,
-    guessDistribution: [0, 0, 0, 0, 0, 0],
+    guessDistribution: Array.from({ length: bucketCount }, () => 0),
   };
 }
 
@@ -61,9 +63,10 @@ export function createEmptyWordtilesStats(): WordtilesProfileStats {
     gamesWon: 0,
     totalPlayMs: 0,
     byMode: {
-      '4-letter': emptyModeStats(),
-      '5-letter': emptyModeStats(),
-      '6-letter': emptyModeStats(),
+      '4-letter': emptyModeStats(maxGuessesForMode('4-letter')),
+      '5-letter': emptyModeStats(maxGuessesForMode('5-letter')),
+      '6-letter': emptyModeStats(maxGuessesForMode('6-letter')),
+      quordle: emptyModeStats(maxGuessesForMode('quordle')),
     },
     dailyCompletedDates: [],
     dailySolvedKeys: {},
@@ -72,14 +75,12 @@ export function createEmptyWordtilesStats(): WordtilesProfileStats {
   };
 }
 
-function normalizeDistribution(
-  raw: unknown,
-): readonly [number, number, number, number, number, number] {
+function normalizeDistribution(raw: unknown, bucketCount: number): readonly number[] {
+  const vals = Array.from({ length: bucketCount }, () => 0);
   if (!Array.isArray(raw)) {
-    return [0, 0, 0, 0, 0, 0];
+    return vals;
   }
-  const vals = [0, 0, 0, 0, 0, 0] as [number, number, number, number, number, number];
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < bucketCount; i += 1) {
     const v = raw[i];
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
       vals[i] = Math.floor(v);
@@ -88,9 +89,9 @@ function normalizeDistribution(
   return vals;
 }
 
-function normalizeModeStats(raw: unknown): WordtilesModeStats {
+function normalizeModeStats(raw: unknown, bucketCount: number): WordtilesModeStats {
   if (typeof raw !== 'object' || raw === null) {
-    return emptyModeStats();
+    return emptyModeStats(bucketCount);
   }
   const r = raw as Record<string, unknown>;
   return {
@@ -110,7 +111,7 @@ function normalizeModeStats(raw: unknown): WordtilesModeStats {
       typeof r.bestTimeMs === 'number' && Number.isFinite(r.bestTimeMs) && r.bestTimeMs >= 0
         ? r.bestTimeMs
         : null,
-    guessDistribution: normalizeDistribution(r.guessDistribution),
+    guessDistribution: normalizeDistribution(r.guessDistribution, bucketCount),
   };
 }
 
@@ -234,9 +235,10 @@ export function normalizeWordtilesStats(
         ? r.totalPlayMs
         : 0,
     byMode: {
-      '4-letter': normalizeModeStats(byModeRaw['4-letter']),
-      '5-letter': normalizeModeStats(byModeRaw['5-letter']),
-      '6-letter': normalizeModeStats(byModeRaw['6-letter']),
+      '4-letter': normalizeModeStats(byModeRaw['4-letter'], maxGuessesForMode('4-letter')),
+      '5-letter': normalizeModeStats(byModeRaw['5-letter'], maxGuessesForMode('5-letter')),
+      '6-letter': normalizeModeStats(byModeRaw['6-letter'], maxGuessesForMode('6-letter')),
+      quordle: normalizeModeStats(byModeRaw.quordle, maxGuessesForMode('quordle')),
     },
     dailyCompletedDates,
     dailySolvedKeys,
@@ -282,19 +284,13 @@ export function recordWordtilesGameWon(
   input: RecordWordtilesWinInput,
 ): { readonly stats: WordtilesProfileStats; readonly isNewPersonalBest: boolean } {
   const safeElapsed = Math.max(0, Math.floor(input.elapsedMs));
-  const clampedGuesses = Math.max(1, Math.min(WORDTILES_MAX_GUESSES, Math.floor(input.guessCount)));
+  const modeMax = maxGuessesForMode(input.mode);
+  const clampedGuesses = Math.max(1, Math.min(modeMax, Math.floor(input.guessCount)));
   const prevMode = stats.byMode[input.mode];
   const isNewPersonalBest = prevMode.bestTimeMs === null || safeElapsed < prevMode.bestTimeMs;
   const nextBestTimeMs = isNewPersonalBest ? safeElapsed : prevMode.bestTimeMs;
 
-  const dist = [...prevMode.guessDistribution] as [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-  ];
+  const dist = normalizeDistribution(prevMode.guessDistribution, modeMax).slice();
   dist[clampedGuesses - 1] = (dist[clampedGuesses - 1] ?? 0) + 1;
 
   let nextDates = stats.dailyCompletedDates;
@@ -359,7 +355,7 @@ export function recomputeWordtilesStatsFromRecords(
       won: number;
       totalTimeMs: number;
       bestTimeMs: number | null;
-      dist: [number, number, number, number, number, number];
+      dist: number[];
     }
   > = {
     '4-letter': {
@@ -367,21 +363,28 @@ export function recomputeWordtilesStatsFromRecords(
       won: 0,
       totalTimeMs: 0,
       bestTimeMs: null,
-      dist: [0, 0, 0, 0, 0, 0],
+      dist: Array.from({ length: maxGuessesForMode('4-letter') }, () => 0),
     },
     '5-letter': {
       started: 0,
       won: 0,
       totalTimeMs: 0,
       bestTimeMs: null,
-      dist: [0, 0, 0, 0, 0, 0],
+      dist: Array.from({ length: maxGuessesForMode('5-letter') }, () => 0),
     },
     '6-letter': {
       started: 0,
       won: 0,
       totalTimeMs: 0,
       bestTimeMs: null,
-      dist: [0, 0, 0, 0, 0, 0],
+      dist: Array.from({ length: maxGuessesForMode('6-letter') }, () => 0),
+    },
+    quordle: {
+      started: 0,
+      won: 0,
+      totalTimeMs: 0,
+      bestTimeMs: null,
+      dist: Array.from({ length: maxGuessesForMode('quordle') }, () => 0),
     },
   };
 
@@ -403,7 +406,8 @@ export function recomputeWordtilesStatsFromRecords(
         bucket.bestTimeMs === null ? safeElapsed : Math.min(bucket.bestTimeMs, safeElapsed);
       totalPlayMs += safeElapsed;
 
-      if (entry.hintsUsed >= 1 && entry.hintsUsed <= WORDTILES_MAX_GUESSES) {
+      const modeMax = maxGuessesForMode(entry.difficulty);
+      if (entry.hintsUsed >= 1 && entry.hintsUsed <= modeMax) {
         const idx = Math.floor(entry.hintsUsed) - 1;
         bucket.dist[idx] = (bucket.dist[idx] ?? 0) + 1;
       }
@@ -450,25 +454,30 @@ export function recomputeWordtilesStatsFromRecords(
   const m4 = finalizeMode('4-letter');
   const m5 = finalizeMode('5-letter');
   const m6 = finalizeMode('6-letter');
+  const mq = finalizeMode('quordle');
 
   const dailyCompletedDates = Array.from(dailyDateSet).filter(isValidDateKey).sort();
   const streaks = computeDailyStreaks(dailyCompletedDates, todayDate);
 
   const gamesStarted = Math.max(
-    m4.gamesStarted + m5.gamesStarted + m6.gamesStarted,
+    m4.gamesStarted + m5.gamesStarted + m6.gamesStarted + mq.gamesStarted,
     legacyBaseline?.gamesStarted ?? 0,
   );
-  const gamesWon = m4.gamesWon + m5.gamesWon + m6.gamesWon;
+  const gamesWon = m4.gamesWon + m5.gamesWon + m6.gamesWon + mq.gamesWon;
 
   return {
     schemaVersion: WORDTILES_STATS_SCHEMA_VERSION,
     gamesStarted,
     gamesWon,
-    totalPlayMs: Math.max(totalPlayMs, m4.totalTimeMs + m5.totalTimeMs + m6.totalTimeMs),
+    totalPlayMs: Math.max(
+      totalPlayMs,
+      m4.totalTimeMs + m5.totalTimeMs + m6.totalTimeMs + mq.totalTimeMs,
+    ),
     byMode: {
       '4-letter': m4,
       '5-letter': m5,
       '6-letter': m6,
+      quordle: mq,
     },
     dailyCompletedDates,
     dailySolvedKeys,

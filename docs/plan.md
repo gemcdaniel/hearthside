@@ -751,13 +751,17 @@ Done when: `engine/wordtiles` passes `-race` unit & fuzz tests, `golangci-lint`,
 
 Done when: Multi-game shell and core 4/5/6-letter Wordtiles pass Vitest, typecheck, lint, and Vite production build cleanly.
 
-### 21.3 Run 3: Quordle UI, Wordtiles API, leaderboards, and Family Word Challenge (Next)
+### 21.3 Run 3: Quordle 4-board mode, authoritative Wordtiles leaderboards & multi-game UI (Completed)
 
-1. Add the Quordle 2×2 overview + tap-to-focus quadrant UI (`games/wordtiles`) and wire server-side Wordtiles Daily generation & authoritative leaderboard verification (`engine/wordtiles.VerifySession`) plus SQLite migration & endpoints for **Family Word Challenge** (`D56`).
+1. Extended `engine/wordtiles` with deadlock-free `ValidateQuordleHardMode` (wired into `VerifySession` + `wordtiles-go.wasm`), and added SQLite migration `0006_wordtiles_leaderboards.sql` + authoritative `gameId=wordtiles` Daily/Quordle verification, `guesses_used ASC` ranking, `hardModeOnly=true` filtering, and `daily-summary?gameId=wordtiles` in `services/api`.
+2. Implemented 4-board Quordle mode (`games/wordtiles`: 9-guess reducer, solved-board locking, 4-quadrant split keyboard keys, `100dvh` 2×2/4-column responsive layout with mobile tap-to-focus, 9-bucket stats) and wired offline-queued Daily leaderboard submissions + Victory rank snippet (`D39`, `D54`, `D58`).
+3. Upgraded `LeaderboardsView` and `FamilyDailyCard` (`apps/web`) with a **Sudoku | Wordtiles** selector, `4-Letter` / `5-Letter` / `6-Letter` / `Quordle` tabs, **Hard Mode Only** filter, and `guesses/max` + `Hard` badges.
 
-### 21.4 Run 4: Generalized Head-to-Head Wordtiles races
+Done when: Quordle 4-board mode, authoritative Wordtiles leaderboards, and multi-game Leaderboards UI pass Go `-race`, linter, Vitest, typecheck, lint, and Vite production build cleanly.
 
-1. Generalize `services/api/internal/rooms` with `gameId` (`sudoku` | `wordtiles`) so 2–4 players race on shared Daily/Practice words with spoiler-free color-pip opponent strips and fewest-guesses / solve-time tiebreaker podium rankings (`D57`).
+### 21.4 Run 4: Family Word Challenge & Generalized Head-to-Head Wordtiles races (Next)
+
+1. Add SQLite migration & endpoints/UI for **Family Word Challenge** (`D56`) and generalize `services/api/internal/rooms` with `gameId` (`sudoku` | `wordtiles`) so 2–4 players race on shared Daily/Practice words with spoiler-free color-pip opponent strips and fewest-guesses / solve-time tiebreaker podium rankings (`D57`).
 
 ### 21.5 Run 5: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off
 
@@ -767,10 +771,10 @@ Done when: Multi-game shell and core 4/5/6-letter Wordtiles pass Vitest, typeche
 
 - [x] Run 1: ADRs D53–D58, `engine/wordtiles` pure-Go engine, tiered 4/5/6-letter dictionaries, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit + fuzz tests complete.
 - [x] Run 2: Multi-game shell generalization, `games/wordtiles` plugin, 4/5/6-letter tactile ceramic UI, Hard Mode, cover art, and local/synced stats complete.
-- [ ] Run 3: Quordle 2×2 UI, Wordtiles backend leaderboards, and Family Word Challenge API/UI complete.
-- [ ] Run 4: Generalized H2H `gameId` rooms and spoiler-free Wordtiles race UI complete.
+- [x] Run 3: Quordle 4-board mode, authoritative Wordtiles Daily/Quordle leaderboards, and multi-game Leaderboards UI complete.
+- [ ] Run 4: Family Word Challenge (`D56`) and generalized H2H `gameId` rooms / spoiler-free Wordtiles race UI (`D57`) complete.
 - [ ] Run 5: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off complete.
 
 ## 22. Next step
 
-**Phase 10, Run 2 complete.** Proceed next to **Phase 10, Run 3** (Quordle 2×2 zoom UI, Wordtiles backend leaderboards, and Family Word Challenge).
+**Phase 10, Run 3 complete.** Proceed next to **Phase 10, Run 4** (Family Word Challenge & generalized Head-to-Head Wordtiles races).

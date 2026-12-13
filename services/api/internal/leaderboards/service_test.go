@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/db"
@@ -264,5 +265,194 @@ func TestSubmitValidationSourcesClampingAndRanking(t *testing.T) {
 	})
 	if err != nil || !subPostDaily.Created || subPostDaily.Entry.ProfileName != "Sam" {
 		t.Fatalf("SubmitResult(post-cutover daily) failed: sub=%+v err=%v", subPostDaily, err)
+	}
+}
+
+func TestWordtilesDailyValidationRankingAndSummary(t *testing.T) {
+	ctx := context.Background()
+	_, authStore, _, lbSvc, _ := openTestEnv(t)
+
+	boot, err := authStore.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Maple Home",
+		DisplayName:   "Alex",
+		Email:         "alex@example.com",
+		Password:      "maple-pass-1234",
+	}, "")
+	if err != nil {
+		t.Fatalf("BootstrapWithPassword failed: %v", err)
+	}
+	adultID := boot.Profiles[0].ID
+
+	child, err := authStore.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name: "Pip",
+	})
+	if err != nil {
+		t.Fatalf("CreateChildProfile failed: %v", err)
+	}
+
+	dailyDate := "2026-12-13"
+	wt5, err := wordtiles.DailyPuzzle(dailyDate, wordtiles.Mode5Letter)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(5-letter) failed: %v", err)
+	}
+	wt4, err := wordtiles.DailyPuzzle(dailyDate, wordtiles.Mode4Letter)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(4-letter) failed: %v", err)
+	}
+	wt6, err := wordtiles.DailyPuzzle(dailyDate, wordtiles.Mode6Letter)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(6-letter) failed: %v", err)
+	}
+	wtQ, err := wordtiles.DailyPuzzle(dailyDate, wordtiles.ModeQuordle)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(quordle) failed: %v", err)
+	}
+
+	// Non-dictionary word rejects with ErrInvalidSolution.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wt5.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.Mode5Letter),
+		Guesses:    []string{"ZZZZZ", wt5.Targets[0]},
+		ElapsedMs:  15_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for invalid word, got %v", err)
+	}
+
+	// Unsolved guess list rejects with ErrInvalidSolution.
+	nonTarget := "CRANE"
+	if wt5.Targets[0] == "CRANE" {
+		nonTarget = "SLATE"
+	}
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wt5.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.Mode5Letter),
+		Guesses:    []string{nonTarget},
+		ElapsedMs:  15_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for unsolved guesses, got %v", err)
+	}
+
+	// Adult solves 5-letter in 2 guesses (30s, Hard Mode OFF).
+	subAdult, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wt5.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.Mode5Letter),
+		Guesses:    []string{nonTarget, wt5.Targets[0]},
+		HardMode:   false,
+		ElapsedMs:  30_000,
+	})
+	if err != nil || !subAdult.Created || subAdult.Entry.GuessesUsed == nil || *subAdult.Entry.GuessesUsed != 2 {
+		t.Fatalf("SubmitResult(adult 5-letter) failed: sub=%+v err=%v", subAdult, err)
+	}
+
+	// Child solves 5-letter in 1 guess (50s, Hard Mode ON) -> ranks #1 ahead of Adult despite slower time.
+	subChild, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  child.ID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wt5.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.Mode5Letter),
+		Guesses:    []string{wt5.Targets[0]},
+		HardMode:   true,
+		ElapsedMs:  50_000,
+	})
+	if err != nil || !subChild.Created || subChild.HouseholdRank != 1 {
+		t.Fatalf("SubmitResult(child 5-letter) failed: sub=%+v err=%v", subChild, err)
+	}
+
+	// Duplicate submission locks first completion.
+	dupChild, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  child.ID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wt5.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.Mode5Letter),
+		Guesses:    []string{nonTarget, wt5.Targets[0]},
+		HardMode:   false,
+		ElapsedMs:  10_000,
+	})
+	if err != nil || dupChild.Created || *dupChild.Entry.GuessesUsed != 1 {
+		t.Fatalf("expected locked duplicate submission, got sub=%+v err=%v", dupChild, err)
+	}
+
+	// 4-letter, 6-letter, and Quordle submissions succeed.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wt4.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.Mode4Letter),
+		Guesses:    []string{wt4.Targets[0]},
+		ElapsedMs:  12_000,
+	}); err != nil {
+		t.Fatalf("SubmitResult(4-letter) failed: %v", err)
+	}
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wt6.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.Mode6Letter),
+		Guesses:    []string{wt6.Targets[0]},
+		ElapsedMs:  22_000,
+	}); err != nil {
+		t.Fatalf("SubmitResult(6-letter) failed: %v", err)
+	}
+	subQ, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameWordtiles,
+		PuzzleID:   wtQ.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(wordtiles.ModeQuordle),
+		Guesses:    append([]string(nil), wtQ.Targets...),
+		HardMode:   false,
+		ElapsedMs:  65_000,
+	})
+	if err != nil || !subQ.Created || subQ.Entry.MaxGuesses == nil || *subQ.Entry.MaxGuesses != 9 || *subQ.Entry.GuessesUsed != 4 {
+		t.Fatalf("SubmitResult(quordle) failed: sub=%+v err=%v", subQ, err)
+	}
+
+	// Daily leaderboard hardModeOnly=true returns only Child.
+	hmBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:       GameWordtiles,
+		Date:         dailyDate,
+		Difficulty:   string(wordtiles.Mode5Letter),
+		Scope:        ScopeHousehold,
+		HardModeOnly: true,
+	})
+	if err != nil || len(hmBoard.Entries) != 1 || hmBoard.Entries[0].ProfileID != child.ID {
+		t.Fatalf("unexpected hardModeOnly board: %+v err=%v", hmBoard, err)
+	}
+
+	// Household daily summary for Wordtiles returns all 4 tiers.
+	summary, err := lbSvc.GetHouseholdDailySummary(ctx, boot.Household.ID, dailyDate, GameWordtiles)
+	if err != nil {
+		t.Fatalf("GetHouseholdDailySummary(wordtiles) failed: %v", err)
+	}
+	if summary.GameID != GameWordtiles || len(summary.Profiles) != 2 {
+		t.Fatalf("unexpected wordtiles summary: %+v", summary)
+	}
+	adultTiers := summary.Profiles[0].Tiers
+	if !adultTiers["4-letter"].Solved || !adultTiers["5-letter"].Solved || !adultTiers["6-letter"].Solved || !adultTiers["quordle"].Solved {
+		t.Fatalf("expected all 4 wordtiles tiers solved for adult, got %+v", adultTiers)
+	}
+	if *adultTiers["quordle"].GuessesUsed != 4 || *adultTiers["quordle"].MaxGuesses != 9 {
+		t.Fatalf("unexpected quordle tier metrics: %+v", adultTiers["quordle"])
 	}
 }

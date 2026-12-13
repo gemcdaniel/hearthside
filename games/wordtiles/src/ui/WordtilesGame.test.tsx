@@ -258,4 +258,114 @@ describe('WordtilesGame component', () => {
       expect(screen.getByRole('gridcell', { name: 'Row 1, letter 1: empty' })).toBeInTheDocument();
     });
   });
+
+  it('supports Quordle 4-board overview + tap-to-focus and submits Daily wins to leaderboards', async () => {
+    const submitResult = vi.fn().mockResolvedValue({
+      status: 'submitted',
+      result: {
+        created: true,
+        householdRank: 1,
+        totalHouseholdEntries: 2,
+        entry: {
+          rank: 1,
+          profileId: 'p1',
+          profileName: 'Alex',
+          avatarId: 'hearth',
+          accentColor: 'cobalt',
+          isChild: false,
+          householdName: 'Home',
+          isOwnHousehold: true,
+          elapsedMs: 12_000,
+          hintsUsed: 0,
+          guessesUsed: 4,
+          maxGuesses: 9,
+          hardMode: false,
+          completedAt: '2026-12-13T12:00:00Z',
+        },
+      },
+    });
+    const openLeaderboard = vi.fn();
+
+    const { services: baseServices } = createServices();
+    const services: ShellServices = {
+      ...baseServices,
+      leaderboards: {
+        submitResult,
+        openLeaderboard,
+      },
+    };
+
+    const targets = ['APPLE', 'CRANE', 'SLATE', 'CLOUD'];
+    const wasm: WordtilesWasmClient = {
+      dailyPuzzle: vi.fn().mockResolvedValue({
+        id: 'wt-daily-quordle-2026-12-13',
+        mode: 'quordle',
+        wordLength: 5,
+        boardCount: 4,
+        maxGuesses: 9,
+        dailyDate: '2026-12-13',
+        seed: 7,
+        engineVersion: '1.0.0',
+        targets,
+      }),
+      practicePuzzle: vi.fn(),
+      isValidGuess: vi.fn().mockResolvedValue(true),
+      evaluateGuess: vi.fn().mockImplementation(async (target: string, guess: string) => {
+        return guess.split('').map((ch, idx) => (target[idx] === ch ? 'correct' : 'absent'));
+      }),
+      validateHardMode: vi.fn().mockResolvedValue({ valid: true }),
+    };
+
+    render(
+      <WordtilesGame
+        services={services}
+        initialMode="daily:2026-12-13:quordle"
+        wasmClient={wasm}
+      />,
+    );
+    await screen.findByRole('grid', { name: 'Board 1' });
+    expect(screen.getByRole('grid', { name: 'Board 4' })).toBeInTheDocument();
+
+    // Tap Board 2 to focus it, then return to All 4
+    fireEvent.click(screen.getByRole('button', { name: /Focus Board 2/i }));
+    expect(screen.getByRole('button', { name: 'All 4' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Board 2' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'All 4' }));
+    expect(screen.getByRole('button', { name: 'All 4' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Solve all 4 boards
+    for (const word of targets) {
+      for (const ch of word) {
+        fireEvent.keyDown(window, { key: ch });
+      }
+      fireEvent.keyDown(window, { key: 'Enter' });
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', {
+            name: new RegExp(`^Board ${targets.indexOf(word) + 1} \\(solved\\)$`),
+          }),
+        ).toBeInTheDocument();
+      });
+    }
+
+    expect(await screen.findByRole('heading', { name: 'Word Solved!' })).toBeInTheDocument();
+    expect(await screen.findByText('#1 of 2 in Household')).toBeInTheDocument();
+    expect(submitResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        puzzleId: 'wt-daily-quordle-2026-12-13',
+        mode: 'daily',
+        dailyDate: '2026-12-13',
+        difficulty: 'quordle',
+        guesses: targets,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'View Leaderboard' }));
+    expect(openLeaderboard).toHaveBeenCalledWith({
+      kind: 'daily',
+      gameId: 'wordtiles',
+      date: '2026-12-13',
+      difficulty: 'quordle',
+    });
+  });
 });
