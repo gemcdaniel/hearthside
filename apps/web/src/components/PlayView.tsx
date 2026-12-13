@@ -12,6 +12,7 @@ import {
   type RoomWordtilesMode,
   type SaveSlotSummary,
 } from '@hearthside/game-core';
+import { WORDSEARCH_THEMES } from '@hearthside/game-wordsearch';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { listRooms } from '../api/client';
 import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
@@ -39,6 +40,7 @@ export interface HostRoomOptions {
   readonly hintsAllowed: boolean;
   readonly wordtilesMode: RoomWordtilesMode;
   readonly hardMode: boolean;
+  readonly wordsearchTheme?: string;
 }
 
 export interface PlayHeadToHeadProps {
@@ -180,6 +182,7 @@ export function PlayView({
   const [hostHintsAllowed, setHostHintsAllowed] = useState(false);
   const [hostWordtilesMode, setHostWordtilesMode] = useState<RoomWordtilesMode>('5-letter');
   const [hostHardMode, setHostHardMode] = useState(false);
+  const [hostWordsearchTheme, setHostWordsearchTheme] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [h2hBusy, setH2hBusy] = useState(false);
   const [h2hError, setH2hError] = useState<string | null>(null);
@@ -206,6 +209,7 @@ export function PlayView({
       hintsAllowed: hostHintsAllowed,
       wordtilesMode: hostWordtilesMode,
       hardMode: hostHardMode,
+      ...(hostGameId === 'wordsearch' ? { wordsearchTheme: hostWordsearchTheme } : {}),
     });
     setH2hBusy(false);
     if (errMsg) {
@@ -644,7 +648,7 @@ export function PlayView({
                     <div className="hs-h2h-rule-group">
                       <span className="hs-field-label">Game</span>
                       <div className="hs-btn-group" role="group" aria-label="Host race game">
-                        {(['sudoku', 'wordtiles'] as const).map((gid) => (
+                        {(['sudoku', 'wordtiles', 'wordsearch'] as const).map((gid) => (
                           <button
                             key={gid}
                             type="button"
@@ -657,7 +661,11 @@ export function PlayView({
                             disabled={h2hBusy}
                             onClick={() => setHostGameId(gid)}
                           >
-                            {gid === 'sudoku' ? 'Sudoku' : 'Wordtiles'}
+                            {gid === 'sudoku'
+                              ? 'Sudoku'
+                              : gid === 'wordtiles'
+                                ? 'Wordtiles'
+                                : 'Word Search'}
                           </button>
                         ))}
                       </div>
@@ -703,6 +711,63 @@ export function PlayView({
                           >
                             {hostHintsAllowed ? 'Hints Allowed: ON' : 'Hints Allowed: OFF'}
                           </button>
+
+                          <button
+                            type="button"
+                            className="hs-btn hs-btn-primary"
+                            disabled={h2hBusy}
+                            onClick={() => void handleHostSubmit()}
+                          >
+                            {h2hBusy ? 'Creating…' : 'Create Room'}
+                          </button>
+                        </div>
+                      </>
+                    ) : hostGameId === 'wordsearch' ? (
+                      <>
+                        <div className="hs-h2h-rule-group">
+                          <span className="hs-field-label">Difficulty</span>
+                          <div
+                            className="hs-btn-group"
+                            role="group"
+                            aria-label="Host race difficulty"
+                          >
+                            {(['easy', 'medium', 'hard'] as const).map((diff) => (
+                              <button
+                                key={diff}
+                                type="button"
+                                className={
+                                  hostDifficulty === diff
+                                    ? 'hs-btn hs-btn-primary'
+                                    : 'hs-btn hs-btn-secondary'
+                                }
+                                aria-pressed={hostDifficulty === diff}
+                                disabled={h2hBusy}
+                                onClick={() => setHostDifficulty(diff)}
+                              >
+                                {diff.slice(0, 1).toUpperCase() + diff.slice(1)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="hs-h2h-host-footer">
+                          <label className="hs-h2h-rule-group">
+                            <span className="hs-field-label">Theme</span>
+                            <select
+                              aria-label="Word Search race theme"
+                              className="hs-select"
+                              value={hostWordsearchTheme}
+                              disabled={h2hBusy}
+                              onChange={(event) => setHostWordsearchTheme(event.target.value)}
+                            >
+                              <option value="">Any / Random</option>
+                              {WORDSEARCH_THEMES.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
 
                           <button
                             type="button"
@@ -795,7 +860,9 @@ export function PlayView({
                       const gameLabel =
                         room.gameId === 'wordtiles'
                           ? `Wordtiles · ${room.wordtilesMode === 'quordle' ? 'Quordle' : (room.wordtilesMode ?? '5-letter')}`
-                          : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
+                          : room.gameId === 'wordsearch'
+                            ? `Word Search · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}${room.wordsearchTheme ? ` (${WORDSEARCH_THEMES.find((t) => t.id === room.wordsearchTheme)?.name ?? room.wordsearchTheme})` : ''}`
+                            : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
                       return (
                         <li key={room.code} className="hs-h2h-open-row">
                           <div className="hs-h2h-open-info">

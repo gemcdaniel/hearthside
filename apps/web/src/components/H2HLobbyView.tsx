@@ -8,6 +8,7 @@ import {
   type RoomSnapshot,
   type RoomWordtilesMode,
 } from '@hearthside/game-core';
+import { WORDSEARCH_THEMES } from '@hearthside/game-wordsearch';
 import { useEffect, useState } from 'react';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -24,6 +25,7 @@ export interface H2HLobbyViewProps {
     readonly hintsAllowed?: boolean;
     readonly wordtilesMode?: RoomWordtilesMode;
     readonly hardMode?: boolean;
+    readonly wordsearchTheme?: string;
   }) => void;
   readonly onStartMatch: () => void;
   readonly onLeave: () => void;
@@ -159,7 +161,11 @@ export function H2HLobbyView({
         <div>
           <p className="hs-eyebrow">Head-to-Head Lobby</p>
           <h2 className="hs-section-title">
-            {room?.gameId === 'wordtiles' ? 'Wordtiles Race Room' : 'Sudoku Race Room'}
+            {room?.gameId === 'wordtiles'
+              ? 'Wordtiles Race Room'
+              : room?.gameId === 'wordsearch'
+                ? 'Word Search Race Room'
+                : 'Sudoku Race Room'}
           </h2>
         </div>
         <span className="hs-badge" data-tone={statusTone} role="status">
@@ -211,6 +217,16 @@ export function H2HLobbyView({
                       </span>
                       <span className="hs-badge" data-tone={room.hardMode ? 'accent' : 'neutral'}>
                         {room.hardMode ? 'Hard Mode' : 'Standard'}
+                      </span>
+                    </>
+                  ) : room.gameId === 'wordsearch' ? (
+                    <>
+                      <span className="hs-badge">{formatDifficultyLabel(room.difficulty)}</span>
+                      <span className="hs-badge" data-tone="neutral">
+                        {room.wordsearchTheme
+                          ? (WORDSEARCH_THEMES.find((t) => t.id === room.wordsearchTheme)?.name ??
+                            room.wordsearchTheme)
+                          : 'Random Theme'}
                       </span>
                     </>
                   ) : (
@@ -267,6 +283,50 @@ export function H2HLobbyView({
                       {room.hardMode ? 'Hard Mode: ON' : 'Hard Mode: OFF'}
                     </button>
                   </div>
+                </div>
+              ) : room.gameId === 'wordsearch' ? (
+                <div className="hs-h2h-host-rules">
+                  <div className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Difficulty</span>
+                    <div className="hs-btn-group" role="group" aria-label="Race difficulty">
+                      {DIFFICULTIES.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          className={
+                            room.difficulty === d.id
+                              ? 'hs-btn hs-btn-primary'
+                              : 'hs-btn hs-btn-secondary'
+                          }
+                          aria-pressed={room.difficulty === d.id}
+                          disabled={connectionStatus !== 'connected'}
+                          onClick={() => onUpdateSettings({ difficulty: d.id })}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Theme</span>
+                    <select
+                      aria-label="Word Search race theme"
+                      className="hs-select"
+                      value={room.wordsearchTheme ?? ''}
+                      disabled={connectionStatus !== 'connected'}
+                      onChange={(event) =>
+                        onUpdateSettings({ wordsearchTheme: event.target.value })
+                      }
+                    >
+                      <option value="">Any / Random</option>
+                      {WORDSEARCH_THEMES.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
               ) : (
                 <div className="hs-h2h-host-rules">

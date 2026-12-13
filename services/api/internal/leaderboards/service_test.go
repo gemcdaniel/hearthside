@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
@@ -454,5 +455,151 @@ func TestWordtilesDailyValidationRankingAndSummary(t *testing.T) {
 	}
 	if *adultTiers["quordle"].GuessesUsed != 4 || *adultTiers["quordle"].MaxGuesses != 9 {
 		t.Fatalf("unexpected quordle tier metrics: %+v", adultTiers["quordle"])
+	}
+}
+
+func TestWordsearchLeaderboardsVerificationAndRanking(t *testing.T) {
+	ctx := context.Background()
+	_, store, _, lbSvc, _ := openTestEnv(t)
+
+	boot, err := store.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Searchers",
+		DisplayName:   "Sam",
+		Email:         "ws@example.com",
+		Password:      "CorrectHorseBattery9!",
+	}, "")
+	if err != nil {
+		t.Fatalf("BootstrapWithPassword failed: %v", err)
+	}
+	adultID := boot.Profiles[0].ID
+
+	child, err := store.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name:        "Riley",
+		AvatarID:    "pup",
+		AccentColor: "teal",
+	})
+	if err != nil {
+		t.Fatalf("CreateChildProfile failed: %v", err)
+	}
+
+	dailyDate := "2026-12-13"
+	wsEasy, err := wordsearch.DailyPuzzle(dailyDate, wordsearch.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("wordsearch.DailyPuzzle failed: %v", err)
+	}
+	selections := make([]FoundSelection, len(wsEasy.Placements))
+	for i, pl := range wsEasy.Placements {
+		selections[i] = FoundSelection{
+			StartRow: pl.Start.Row,
+			StartCol: pl.Start.Col,
+			EndRow:   pl.End.Row,
+			EndCol:   pl.End.Col,
+		}
+	}
+
+	// Incomplete selections rejected with ErrInvalidSolution.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:       adultID,
+		GameID:          GameWordsearch,
+		PuzzleID:        wsEasy.ID,
+		Mode:            ModeDaily,
+		DailyDate:       dailyDate,
+		Difficulty:      string(wordsearch.DifficultyEasy),
+		FoundSelections: selections[:len(selections)-1],
+		ElapsedMs:       25_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for incomplete selections, got %v", err)
+	}
+
+	// Out-of-bounds / tampered selection rejected.
+	tampered := append([]FoundSelection(nil), selections...)
+	tampered[0] = FoundSelection{StartRow: 0, StartCol: 0, EndRow: 99, EndCol: 99}
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:       adultID,
+		GameID:          GameWordsearch,
+		PuzzleID:        wsEasy.ID,
+		Mode:            ModeDaily,
+		DailyDate:       dailyDate,
+		Difficulty:      string(wordsearch.DifficultyEasy),
+		FoundSelections: tampered,
+		ElapsedMs:       25_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for out-of-bounds selection, got %v", err)
+	}
+
+	// Adult finishes in 42s; Child finishes faster in 29s.
+	subAdult, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:       adultID,
+		GameID:          GameWordsearch,
+		PuzzleID:        wsEasy.ID,
+		Mode:            ModeDaily,
+		DailyDate:       dailyDate,
+		Difficulty:      string(wordsearch.DifficultyEasy),
+		FoundSelections: selections,
+		ElapsedMs:       42_000,
+		CompletedAt:     "2026-12-13T10:00:00Z",
+	})
+	if err != nil || !subAdult.Created {
+		t.Fatalf("SubmitResult(adult) failed: sub=%+v err=%v", subAdult, err)
+	}
+
+	subChild, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:       child.ID,
+		GameID:          GameWordsearch,
+		PuzzleID:        wsEasy.ID,
+		Mode:            ModeDaily,
+		DailyDate:       dailyDate,
+		Difficulty:      string(wordsearch.DifficultyEasy),
+		FoundSelections: selections,
+		ElapsedMs:       29_000,
+		CompletedAt:     "2026-12-13T10:05:00Z",
+	})
+	if err != nil || !subChild.Created || subChild.HouseholdRank != 1 {
+		t.Fatalf("SubmitResult(child) failed: sub=%+v err=%v", subChild, err)
+	}
+
+	// Re-submit ignores second solve and locks canonical first completion.
+	resub, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:       adultID,
+		GameID:          GameWordsearch,
+		PuzzleID:        wsEasy.ID,
+		Mode:            ModeDaily,
+		DailyDate:       dailyDate,
+		Difficulty:      string(wordsearch.DifficultyEasy),
+		FoundSelections: selections,
+		ElapsedMs:       15_000,
+	})
+	if err != nil || resub.Created || resub.Entry.ElapsedMs != 42_000 {
+		t.Fatalf("expected canonical lock on resubmit, got sub=%+v err=%v", resub, err)
+	}
+
+	// Household board ranks Child #1 (29s), Adult #2 (42s); Friends board excludes Child while friendsVisible=false.
+	hhBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameWordsearch,
+		Date:       dailyDate,
+		Difficulty: string(wordsearch.DifficultyEasy),
+		Scope:      ScopeHousehold,
+	})
+	if err != nil || len(hhBoard.Entries) != 2 || hhBoard.Entries[0].ProfileID != child.ID || hhBoard.Entries[1].ProfileID != adultID {
+		t.Fatalf("unexpected household board: %+v err=%v", hhBoard, err)
+	}
+
+	friendsBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameWordsearch,
+		Date:       dailyDate,
+		Difficulty: string(wordsearch.DifficultyEasy),
+		Scope:      ScopeFriends,
+	})
+	if err != nil || len(friendsBoard.Entries) != 1 || friendsBoard.Entries[0].ProfileID != adultID {
+		t.Fatalf("unexpected friends board (child gated): %+v err=%v", friendsBoard, err)
+	}
+
+	// Household daily summary for wordsearch populates Easy/Medium/Hard cleanly.
+	summary, err := lbSvc.GetHouseholdDailySummary(ctx, boot.Household.ID, dailyDate, GameWordsearch)
+	if err != nil {
+		t.Fatalf("GetHouseholdDailySummary(wordsearch) failed: %v", err)
+	}
+	if summary.GameID != GameWordsearch || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || *summary.Profiles[0].Easy.ElapsedMs != 42_000 {
+		t.Fatalf("unexpected wordsearch summary: %+v", summary)
 	}
 }

@@ -12,8 +12,9 @@ var (
 
 // Leaderboard constraints, scopes, and game modes (D35–D37).
 const (
-	GameSudoku    = "sudoku"
-	GameWordtiles = "wordtiles"
+	GameSudoku     = "sudoku"
+	GameWordtiles  = "wordtiles"
+	GameWordsearch = "wordsearch"
 
 	ModeStandard = "standard"
 	ModeDaily    = "daily"
@@ -25,20 +26,29 @@ const (
 	MaxElapsedMs int64 = 86_400_000
 )
 
+// FoundSelection identifies a straight-line start/end coordinate pair for a Word Search word.
+type FoundSelection struct {
+	StartRow int `json:"startRow"`
+	StartCol int `json:"startCol"`
+	EndRow   int `json:"endRow"`
+	EndCol   int `json:"endCol"`
+}
+
 // SubmitResultInput describes a completed puzzle submission to verify and record.
 type SubmitResultInput struct {
-	ProfileID    string   `json:"profileId"`
-	GameID       string   `json:"gameId"`
-	PuzzleID     string   `json:"puzzleId"`
-	Mode         string   `json:"mode"`
-	DailyDate    string   `json:"dailyDate,omitempty"`
-	Difficulty   string   `json:"difficulty,omitempty"`
-	SolutionGrid string   `json:"solutionGrid,omitempty"`
-	Guesses      []string `json:"guesses,omitempty"`
-	HardMode     bool     `json:"hardMode,omitempty"`
-	ElapsedMs    int64    `json:"elapsedMs"`
-	HintsUsed    int      `json:"hintsUsed"`
-	CompletedAt  string   `json:"completedAt,omitempty"`
+	ProfileID       string           `json:"profileId"`
+	GameID          string           `json:"gameId"`
+	PuzzleID        string           `json:"puzzleId"`
+	Mode            string           `json:"mode"`
+	DailyDate       string           `json:"dailyDate,omitempty"`
+	Difficulty      string           `json:"difficulty,omitempty"`
+	SolutionGrid    string           `json:"solutionGrid,omitempty"`
+	Guesses         []string         `json:"guesses,omitempty"`
+	HardMode        bool             `json:"hardMode,omitempty"`
+	FoundSelections []FoundSelection `json:"foundSelections,omitempty"`
+	ElapsedMs       int64            `json:"elapsedMs"`
+	HintsUsed       int              `json:"hintsUsed"`
+	CompletedAt     string           `json:"completedAt,omitempty"`
 }
 
 // LeaderboardEntry is a zero-PII ranked entry row (never exposing emails or user IDs).

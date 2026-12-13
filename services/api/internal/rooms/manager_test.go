@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 )
 
@@ -660,5 +661,164 @@ func TestListVisibleRoomsPrivacyAndSeated(t *testing.T) {
 	visBSeated := mgr.ListVisibleRooms("hh-b", outsiderB.ProfileID)
 	if len(visBSeated) != 1 || !visBSeated[0].Seated || !visBSeated[0].Joinable {
 		t.Fatalf("expected seated outsiderB to see playing roomA for rejoin, got %+v", visBSeated)
+	}
+}
+
+func TestWordsearchRoomLifecycleSpoilerFreeProgressReconnectAndRematch(t *testing.T) {
+	var seq uint64 = 10
+	mgr := NewManager(ManagerOptions{
+		CountdownDuration: 50 * time.Millisecond,
+		ReconnectGrace:    2 * time.Second,
+		WordsearchGenerator: func(diff wordsearch.Difficulty, theme string) (wordsearch.Puzzle, error) {
+			seq++
+			return wordsearch.PracticePuzzle(seq, diff, theme)
+		},
+	})
+	defer mgr.Close()
+
+	host := PlayerIdentity{ProfileID: "p-ws-1", HouseholdID: "hh-1", Nickname: "Alex", AvatarID: "fox", AccentColor: "terracotta"}
+	guest := PlayerIdentity{ProfileID: "p-ws-2", HouseholdID: "hh-1", Nickname: "Sam", AvatarID: "otter", AccentColor: "cobalt"}
+
+	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
+		GameID:          GameWordsearch,
+		Difficulty:      "easy",
+		WordsearchTheme: "animals",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoomWithOptions(wordsearch): %v", err)
+	}
+	if created.GameID != GameWordsearch || created.WordsearchTheme != "animals" {
+		t.Fatalf("unexpected created wordsearch room: %+v", created)
+	}
+
+	sub1, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("join host: %v", err)
+	}
+	sub2, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("join guest: %v", err)
+	}
+
+	// Host updates theme to space in lobby; guest readies up and host starts.
+	spaceTheme := "space"
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:            MsgTypeUpdateSettings,
+		Difficulty:      "easy",
+		WordsearchTheme: &spaceTheme,
+	}); err != nil {
+		t.Fatalf("update_settings: %v", err)
+	}
+	ready := true
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{
+		Type:  MsgTypeReady,
+		Ready: &ready,
+	}); err != nil {
+		t.Fatalf("ready: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeStartMatch,
+	}); err != nil {
+		t.Fatalf("start_match: %v", err)
+	}
+
+	playSnap, playRaw := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StatePlaying
+	})
+	if playSnap.WordsearchPuzzle == nil || len(playSnap.WordsearchPuzzle.Words) == 0 {
+		t.Fatalf("expected wordsearchPuzzle on playing snapshot, got %+v", playSnap)
+	}
+	if strings.Contains(string(playRaw), `"placements"`) {
+		t.Fatalf("broadcast leaked canonical placements: %s", string(playRaw))
+	}
+
+	// Look up canonical puzzle placements from manager for test verification.
+	mgr.mu.RLock()
+	r := mgr.rooms[created.Code]
+	mgr.mu.RUnlock()
+	r.mu.Lock()
+	canonicalPuzzle := r.wsPuzzle.puzzle
+	r.mu.Unlock()
+
+	totalWords := len(canonicalPuzzle.Words)
+	selections := make([]FoundSelection, len(canonicalPuzzle.Placements))
+	for i, pl := range canonicalPuzzle.Placements {
+		selections[i] = FoundSelection{
+			StartRow: pl.Start.Row,
+			StartCol: pl.Start.Col,
+			EndRow:   pl.End.Row,
+			EndCol:   pl.End.Col,
+		}
+	}
+
+	// Host reports foundCount=2 -> spoiler-free broadcast updates guest without leaking words or coordinates.
+	two := 2
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:        MsgTypeProgress,
+		FilledCount: &two,
+	}); err != nil {
+		t.Fatalf("progress: %v", err)
+	}
+	guestProgSnap, guestProgRaw := waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[0].FoundCount == 2
+	})
+	if guestProgSnap.Players[0].TotalWords != totalWords || guestProgSnap.Players[0].Progress <= 0 {
+		t.Fatalf("unexpected spoiler-free progress snapshot: %+v", guestProgSnap.Players[0])
+	}
+	if strings.Contains(string(guestProgRaw), `"startRow"`) || strings.Contains(string(guestProgRaw), `"placements"`) {
+		t.Fatalf("progress broadcast leaked coordinates: %s", string(guestProgRaw))
+	}
+
+	// Tampered/incomplete submit_solution rejected with ErrInvalidSolution.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:            MsgTypeSubmitSolution,
+		FoundSelections: selections[:1],
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for incomplete submission, got %v", err)
+	}
+
+	// Guest disconnects and reconnects within grace window -> restores WordsearchPuzzle.
+	mgr.Disconnect(created.Code, guest.ProfileID, sub2.ConnID)
+	sub2Re, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("reconnect guest: %v", err)
+	}
+	reSnap, _ := readLatestRoomSnapshot(t, sub2Re, time.Second)
+	if reSnap.WordsearchPuzzle == nil || reSnap.WordsearchPuzzle.PuzzleID != canonicalPuzzle.ID {
+		t.Fatalf("expected restored wordsearch puzzle on reconnect, got %+v", reSnap.WordsearchPuzzle)
+	}
+
+	// Host and Guest both submit valid selections -> Host #1, Guest #2, state=finished.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:            MsgTypeSubmitSolution,
+		FoundSelections: selections,
+	}); err != nil {
+		t.Fatalf("host submit_solution: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2Re.ConnID, ClientMessage{
+		Type:            MsgTypeSubmitSolution,
+		FoundSelections: selections,
+	}); err != nil {
+		t.Fatalf("guest submit_solution: %v", err)
+	}
+
+	finSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateFinished
+	})
+	if *finSnap.Players[0].Rank != 1 || *finSnap.Players[1].Rank != 2 || finSnap.Players[0].FoundCount != totalWords {
+		t.Fatalf("unexpected finished standings: %+v", finSnap.Players)
+	}
+
+	// Rematch resets to lobby.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeRematch,
+	}); err != nil {
+		t.Fatalf("rematch: %v", err)
+	}
+	rematchSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateLobby
+	})
+	if rematchSnap.State != StateLobby || rematchSnap.WordsearchPuzzle != nil {
+		t.Fatalf("expected clean lobby after rematch, got %+v", rematchSnap)
 	}
 }

@@ -10,7 +10,7 @@ import { getHouseholdDailySummary, isNavigatorOnline } from '../api/client';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export interface FamilyDailyCardProps {
-  readonly gameId?: 'sudoku' | 'wordtiles';
+  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch';
   readonly signedIn: boolean;
   readonly activeRemoteProfileId?: string;
   readonly dateYYYYMMDD: string;
@@ -40,7 +40,7 @@ function TierPill({
 }: {
   readonly label: string;
   readonly status: DailyTierStatus;
-  readonly gameId?: 'sudoku' | 'wordtiles';
+  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch';
 }) {
   if (!status.solved || status.elapsedMs === undefined) {
     return (
@@ -81,6 +81,34 @@ function TierPill({
         {guessesText ? <span className="hs-family-tier-time">{guessesText}</span> : null}
         <span className="hs-family-tier-time">{formatMMSS(status.elapsedMs)}</span>
         {status.hardMode ? <span className="hs-family-tier-hints">Hard</span> : null}
+      </span>
+    );
+  }
+
+  if (gameId === 'wordsearch') {
+    return (
+      <span
+        className="hs-family-tier-pill"
+        data-solved="true"
+        aria-label={`${label}: Solved in ${formatMMSS(status.elapsedMs)}`}
+      >
+        <svg
+          viewBox="0 0 16 16"
+          className="hs-family-tier-check"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M3.2 8.4 6.5 11.7 13 4.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="hs-family-tier-name">{label}</span>
+        <span className="hs-family-tier-time">{formatMMSS(status.elapsedMs)}</span>
       </span>
     );
   }
@@ -138,7 +166,9 @@ export function FamilyDailyCard({
     const res =
       gameId === 'wordtiles'
         ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordtiles')
-        : await getHouseholdDailySummary(dateYYYYMMDD);
+        : gameId === 'wordsearch'
+          ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordsearch')
+          : await getHouseholdDailySummary(dateYYYYMMDD);
     if (res.status === 'ok') {
       setSummary(res.data);
       setStatus('ready');

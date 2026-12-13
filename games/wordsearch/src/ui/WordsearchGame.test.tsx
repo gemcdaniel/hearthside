@@ -140,4 +140,209 @@ describe('WordsearchGame component', () => {
       }),
     );
   });
+
+  it('submits Daily leaderboard foundSelections on win and displays Household rank snippet', async () => {
+    const { services } = createMockServices();
+    const submitResult = vi.fn().mockResolvedValue({
+      status: 'submitted',
+      result: {
+        created: true,
+        entry: {
+          rank: 1,
+          profileId: 'remote-1',
+          profileName: 'Tester',
+          avatarId: 'owl',
+          accentColor: 'cobalt',
+          isChild: false,
+          householdName: 'Home',
+          isOwnHousehold: true,
+          elapsedMs: 1200,
+          hintsUsed: 0,
+          completedAt: '2026-12-13T00:00:00Z',
+        },
+        householdRank: 1,
+        totalHouseholdEntries: 2,
+      },
+    });
+    const openLeaderboard = vi.fn();
+    const dailyServices: ShellServices = {
+      ...services,
+      leaderboards: { submitResult, openLeaderboard },
+    };
+    const wasmClient = createMockWasmClient();
+
+    render(
+      <WordsearchGame
+        services={dailyServices}
+        initialMode="daily:2026-12-13:easy"
+        wasmClient={wasmClient}
+      />,
+    );
+
+    await screen.findByRole('grid', { name: '4 by 4 Word Search grid' });
+
+    // Select CAT and DOG via keyboard
+    const cell00 = screen.getByRole('gridcell', { name: 'Row 1 column 1, C' });
+    cell00.focus();
+    fireEvent.keyDown(cell00, { key: 'Enter' });
+    fireEvent.keyDown(cell00, { key: 'ArrowRight' });
+    const cell01 = screen.getByRole('gridcell', { name: 'Row 1 column 2, A' });
+    fireEvent.keyDown(cell01, { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: 'Row 1 column 3, T' }), {
+      key: 'Enter',
+    });
+    await screen.findByRole('listitem', { name: 'CAT, found' });
+
+    const cell10 = screen.getByRole('gridcell', { name: 'Row 2 column 1, D' });
+    cell10.focus();
+    fireEvent.keyDown(cell10, { key: 'Enter' });
+    fireEvent.keyDown(cell10, { key: 'ArrowRight' });
+    const cell11 = screen.getByRole('gridcell', { name: 'Row 2 column 2, O' });
+    fireEvent.keyDown(cell11, { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: 'Row 2 column 3, G' }), {
+      key: 'Enter',
+    });
+
+    expect(await screen.findByRole('dialog', { name: 'All Words Found!' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(submitResult).toHaveBeenCalledWith(
+        expect.objectContaining({
+          puzzleId: TEST_PUZZLE.id,
+          mode: 'daily',
+          dailyDate: '2026-12-13',
+          difficulty: 'easy',
+          foundSelections: [
+            { startRow: 0, startCol: 0, endRow: 0, endCol: 2 },
+            { startRow: 1, startCol: 0, endRow: 1, endCol: 2 },
+          ],
+        }),
+      );
+    });
+    expect(await screen.findByText('#1 of 2 in Household')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View Leaderboard' }));
+    expect(openLeaderboard).toHaveBeenCalledWith({
+      kind: 'daily',
+      gameId: 'wordsearch',
+      date: '2026-12-13',
+      difficulty: 'easy',
+    });
+  });
+
+  it('supports Head-to-Head countdown, progress reporting, and submitFoundSelections on solve', async () => {
+    const { services } = createMockServices();
+    const reportProgress = vi.fn();
+    const submitFoundSelections = vi.fn();
+    const wasmClient = createMockWasmClient();
+
+    const makeH2HServices = (roomState: 'countdown' | 'playing'): ShellServices => ({
+      ...services,
+      headToHead: {
+        roomCode: 'WSROOM',
+        localRemoteProfileId: 'remote-1',
+        connectionStatus: 'connected',
+        lastError: null,
+        reportProgress,
+        submitSolution: vi.fn(),
+        submitFoundSelections,
+        requestRematch: vi.fn(),
+        leaveMatch: vi.fn(),
+        room: {
+          code: 'WSROOM',
+          gameId: 'wordsearch',
+          state: roomState,
+          difficulty: 'easy',
+          hintsAllowed: false,
+          wordsearchTheme: 'animals',
+          hostProfileId: 'remote-1',
+          minPlayers: 2,
+          maxPlayers: 4,
+          matchNumber: 1,
+          createdAt: '2026-12-13T00:00:00.000Z',
+          serverTime: '2026-12-13T00:00:00.000Z',
+          startAt: '2026-12-13T00:00:03.000Z',
+          wordsearchPuzzle: {
+            puzzleId: TEST_PUZZLE.id,
+            difficulty: 'easy',
+            theme: 'animals',
+            themeName: 'Animals',
+            rows: 4,
+            cols: 4,
+            grid: [...TEST_PUZZLE.grid],
+            words: [...TEST_PUZZLE.words],
+          },
+          players: [
+            {
+              profileId: 'remote-1',
+              nickname: 'Tester',
+              avatarId: 'owl',
+              accentColor: 'cobalt',
+              isChild: false,
+              isHost: true,
+              ready: true,
+              connected: true,
+              status: 'active',
+              progress: 0,
+              foundCount: 0,
+              totalWords: 2,
+            },
+          ],
+        },
+      },
+    });
+
+    const { rerender } = render(
+      <WordsearchGame
+        services={makeH2HServices('countdown')}
+        initialMode="easy"
+        wasmClient={wasmClient}
+      />,
+    );
+
+    expect(await screen.findByText('Race starting in')).toBeInTheDocument();
+
+    rerender(
+      <WordsearchGame
+        services={makeH2HServices('playing')}
+        initialMode="easy"
+        wasmClient={wasmClient}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Race starting in')).not.toBeInTheDocument();
+    });
+
+    const cell00 = screen.getByRole('gridcell', { name: 'Row 1 column 1, C' });
+    cell00.focus();
+    fireEvent.keyDown(cell00, { key: 'Enter' });
+    fireEvent.keyDown(cell00, { key: 'ArrowRight' });
+    const cell01 = screen.getByRole('gridcell', { name: 'Row 1 column 2, A' });
+    fireEvent.keyDown(cell01, { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: 'Row 1 column 3, T' }), {
+      key: 'Enter',
+    });
+
+    await waitFor(() => {
+      expect(reportProgress).toHaveBeenCalledWith(1);
+    });
+
+    const cell10 = screen.getByRole('gridcell', { name: 'Row 2 column 1, D' });
+    cell10.focus();
+    fireEvent.keyDown(cell10, { key: 'Enter' });
+    fireEvent.keyDown(cell10, { key: 'ArrowRight' });
+    const cell11 = screen.getByRole('gridcell', { name: 'Row 2 column 2, O' });
+    fireEvent.keyDown(cell11, { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: 'Row 2 column 3, G' }), {
+      key: 'Enter',
+    });
+
+    await waitFor(() => {
+      expect(reportProgress).toHaveBeenCalledWith(2);
+      expect(submitFoundSelections).toHaveBeenCalledWith([
+        { startRow: 0, startCol: 0, endRow: 0, endCol: 2 },
+        { startRow: 1, startCol: 0, endRow: 1, endCol: 2 },
+      ]);
+    });
+    expect(screen.queryByRole('dialog', { name: 'All Words Found!' })).not.toBeInTheDocument();
+  });
 });

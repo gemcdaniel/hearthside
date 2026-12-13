@@ -64,8 +64,11 @@ export function H2HOpponentStrip({
             : 'terracotta';
           const pct = Math.max(0, Math.min(100, opponent.progress));
           const isWordtiles = room.gameId === 'wordtiles';
+          const isWordsearch = room.gameId === 'wordsearch';
           const maxG = opponent.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6;
           const usedG = opponent.guessesUsed ?? 0;
+          const totalWords = opponent.totalWords ?? room.wordsearchPuzzle?.words.length ?? 0;
+          const foundWords = opponent.foundCount ?? 0;
 
           let statText = `${pct}%`;
           if (opponent.status === 'finished' && opponent.rank !== undefined) {
@@ -80,6 +83,8 @@ export function H2HOpponentStrip({
             statText = 'Offline';
           } else if (isWordtiles) {
             statText = `${usedG}/${maxG}`;
+          } else if (isWordsearch && totalWords > 0) {
+            statText = `${foundWords}/${totalWords} words`;
           }
 
           return (

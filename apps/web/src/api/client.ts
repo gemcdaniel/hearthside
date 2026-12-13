@@ -690,6 +690,7 @@ export async function createRoom(input: CreateRoomRequest): Promise<ApiResult<Ro
       ...(input.hintsAllowed !== undefined ? { hintsAllowed: input.hintsAllowed } : {}),
       ...(input.wordtilesMode ? { wordtilesMode: input.wordtilesMode } : {}),
       ...(input.hardMode !== undefined ? { hardMode: input.hardMode } : {}),
+      ...(input.wordsearchTheme !== undefined ? { wordsearchTheme: input.wordsearchTheme } : {}),
     },
   });
   if (res.status !== 'ok') {

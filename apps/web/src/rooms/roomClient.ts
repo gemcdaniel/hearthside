@@ -7,6 +7,7 @@ import {
   type RoomServerMessage,
   type RoomSnapshot,
   type RoomWordtilesMode,
+  type WordsearchFoundSelection,
 } from '@hearthside/game-core';
 
 const DEFAULT_GRACE_MS = 60_000;
@@ -143,6 +144,7 @@ export class RoomClient {
   private lastSentFilledCount: number | null = null;
   private pendingProgressCount: number | null = null;
   private pendingSolutionGrid: string | null = null;
+  private pendingFoundSelections: readonly WordsearchFoundSelection[] | null = null;
   private lifecycleListenersAttached = false;
   private wasHidden = false;
 
@@ -234,6 +236,11 @@ export class RoomClient {
         this.pendingSolutionGrid = null;
         this.sendRaw({ type: 'submit_solution', solutionGrid: grid });
       }
+      if (this.pendingFoundSelections !== null) {
+        const selections = this.pendingFoundSelections;
+        this.pendingFoundSelections = null;
+        this.sendRaw({ type: 'submit_solution', foundSelections: selections });
+      }
     };
 
     sock.onmessage = (event) => {
@@ -252,6 +259,7 @@ export class RoomClient {
           this.lastSentFilledCount = null;
           this.pendingProgressCount = null;
           this.pendingSolutionGrid = null;
+          this.pendingFoundSelections = null;
           this.clearProgressTimer();
         }
         const localPlayer = parsed.room.players.find((p) => p.profileId === this.profileId);
@@ -517,6 +525,7 @@ export class RoomClient {
     readonly hintsAllowed?: boolean;
     readonly wordtilesMode?: RoomWordtilesMode;
     readonly hardMode?: boolean;
+    readonly wordsearchTheme?: string;
   }): void {
     this.sendRaw({
       type: 'update_settings',
@@ -524,6 +533,9 @@ export class RoomClient {
       ...(updates.hintsAllowed !== undefined ? { hintsAllowed: updates.hintsAllowed } : {}),
       ...(updates.wordtilesMode !== undefined ? { wordtilesMode: updates.wordtilesMode } : {}),
       ...(updates.hardMode !== undefined ? { hardMode: updates.hardMode } : {}),
+      ...(updates.wordsearchTheme !== undefined
+        ? { wordsearchTheme: updates.wordsearchTheme }
+        : {}),
     });
   }
 
@@ -580,6 +592,14 @@ export class RoomClient {
     this.pendingProgressCount = null;
     if (!this.sendRaw({ type: 'submit_solution', solutionGrid })) {
       this.pendingSolutionGrid = solutionGrid;
+    }
+  }
+
+  submitFoundSelections(foundSelections: readonly WordsearchFoundSelection[]): void {
+    this.clearProgressTimer();
+    this.pendingProgressCount = null;
+    if (!this.sendRaw({ type: 'submit_solution', foundSelections })) {
+      this.pendingFoundSelections = foundSelections;
     }
   }
 

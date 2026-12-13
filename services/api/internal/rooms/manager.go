@@ -15,20 +15,23 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordsearch"
+	"github.com/gemcdaniel/hearthside/engine/wordsearch/packs"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 )
 
 // ManagerOptions configures timing, puzzle generation, and logging for a Manager.
 type ManagerOptions struct {
-	Logger             *slog.Logger
-	Now                func() time.Time
-	CountdownDuration  time.Duration
-	ReconnectGrace     time.Duration
-	IdleRoomTTL        time.Duration
-	EmptyRoomTTL       time.Duration
-	SweepInterval      time.Duration
-	PuzzleGenerator    func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
-	WordtilesGenerator func(wordtiles.Mode) (wordtiles.Puzzle, error)
+	Logger              *slog.Logger
+	Now                 func() time.Time
+	CountdownDuration   time.Duration
+	ReconnectGrace      time.Duration
+	IdleRoomTTL         time.Duration
+	EmptyRoomTTL        time.Duration
+	SweepInterval       time.Duration
+	PuzzleGenerator     func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
+	WordtilesGenerator  func(wordtiles.Mode) (wordtiles.Puzzle, error)
+	WordsearchGenerator func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
 }
 
 type matchPuzzle struct {
@@ -39,6 +42,11 @@ type matchPuzzle struct {
 type wordtilesMatchPuzzle struct {
 	snapshot WordtilesPuzzleSnapshot
 	targets  []string
+}
+
+type wordsearchMatchPuzzle struct {
+	snapshot WordsearchPuzzleSnapshot
+	puzzle   wordsearch.Puzzle
 }
 
 type playerSeat struct {
@@ -55,6 +63,7 @@ type playerSeat struct {
 	wtRows            []wordtiles.EvaluatedGuess
 	wtBoards          []wordtiles.QuordleBoardState
 	wtPips            [][]wordtiles.TileState
+	wsFoundCount      int
 	connID            uint64
 	sub               *Subscription
 	graceTimer        *time.Timer
@@ -71,6 +80,7 @@ type room struct {
 	hintsAllowed    bool
 	wordtilesMode   wordtiles.Mode
 	hardMode        bool
+	wsTheme         string
 	matchNumber     int
 	createdAt       time.Time
 	lastActiveAt    time.Time
@@ -82,6 +92,8 @@ type room struct {
 	pendingPuzzle   *matchPuzzle
 	wtPuzzle        *wordtilesMatchPuzzle
 	wtPendingPuzzle *wordtilesMatchPuzzle
+	wsPuzzle        *wordsearchMatchPuzzle
+	wsPendingPuzzle *wordsearchMatchPuzzle
 	countdownTimer  *time.Timer
 	players         []*playerSeat
 	closed          bool
@@ -90,19 +102,20 @@ type room struct {
 // Manager coordinates in-memory real-time head-to-head rooms and their lifecycles.
 // Lock ordering invariant: never acquire Manager.mu while holding room.mu.
 type Manager struct {
-	mu                sync.RWMutex
-	rooms             map[string]*room
-	closed            bool
-	reaperRunning     bool
-	logger            *slog.Logger
-	now               func() time.Time
-	countdownDuration time.Duration
-	reconnectGrace    time.Duration
-	idleRoomTTL       time.Duration
-	emptyRoomTTL      time.Duration
-	sweepInterval     time.Duration
-	generatePuzzle    func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
-	generateWordtiles func(wordtiles.Mode) (wordtiles.Puzzle, error)
+	mu                 sync.RWMutex
+	rooms              map[string]*room
+	closed             bool
+	reaperRunning      bool
+	logger             *slog.Logger
+	now                func() time.Time
+	countdownDuration  time.Duration
+	reconnectGrace     time.Duration
+	idleRoomTTL        time.Duration
+	emptyRoomTTL       time.Duration
+	sweepInterval      time.Duration
+	generatePuzzle     func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
+	generateWordtiles  func(wordtiles.Mode) (wordtiles.Puzzle, error)
+	generateWordsearch func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
 
 	stopCh   chan struct{}
 	stopOnce sync.Once
@@ -147,19 +160,24 @@ func NewManager(opts ManagerOptions) *Manager {
 	if wtGenFn == nil {
 		wtGenFn = defaultGenerateWordtilesPuzzle
 	}
+	wsGenFn := opts.WordsearchGenerator
+	if wsGenFn == nil {
+		wsGenFn = defaultGenerateWordsearchPuzzle
+	}
 
 	m := &Manager{
-		rooms:             make(map[string]*room),
-		logger:            logger,
-		now:               nowFn,
-		countdownDuration: countdown,
-		reconnectGrace:    grace,
-		idleRoomTTL:       idleTTL,
-		emptyRoomTTL:      emptyTTL,
-		sweepInterval:     sweepInterval,
-		generatePuzzle:    genFn,
-		generateWordtiles: wtGenFn,
-		stopCh:            make(chan struct{}),
+		rooms:              make(map[string]*room),
+		logger:             logger,
+		now:                nowFn,
+		countdownDuration:  countdown,
+		reconnectGrace:     grace,
+		idleRoomTTL:        idleTTL,
+		emptyRoomTTL:       emptyTTL,
+		sweepInterval:      sweepInterval,
+		generatePuzzle:     genFn,
+		generateWordtiles:  wtGenFn,
+		generateWordsearch: wsGenFn,
+		stopCh:             make(chan struct{}),
 	}
 
 	return m
@@ -209,13 +227,26 @@ func (m *Manager) CreateRoomWithOptions(host PlayerIdentity, opts CreateRoomOpti
 
 	diff := sudoku.DifficultyMedium
 	wtMode := wordtiles.Mode5Letter
-	if gameID == GameSudoku {
+	var wsTheme string
+	switch gameID {
+	case GameSudoku:
 		parsedDiff, parseErr := parseDifficultyOrDefault(opts.Difficulty)
 		if parseErr != nil {
 			return RoomSnapshot{}, parseErr
 		}
 		diff = parsedDiff
-	} else {
+	case GameWordsearch:
+		parsedDiff, parseErr := parseDifficultyOrDefault(opts.Difficulty)
+		if parseErr != nil {
+			return RoomSnapshot{}, parseErr
+		}
+		parsedTheme, themeErr := parseWordsearchThemeOrDefault(opts.WordsearchTheme)
+		if themeErr != nil {
+			return RoomSnapshot{}, themeErr
+		}
+		diff = parsedDiff
+		wsTheme = parsedTheme
+	default:
 		parsedMode, _, parseErr := parseWordtilesModeOrDefault(opts.WordtilesMode)
 		if parseErr != nil {
 			return RoomSnapshot{}, parseErr
@@ -262,6 +293,7 @@ func (m *Manager) CreateRoomWithOptions(host PlayerIdentity, opts CreateRoomOpti
 		hintsAllowed:    opts.HintsAllowed,
 		wordtilesMode:   wtMode,
 		hardMode:        opts.HardMode,
+		wsTheme:         wsTheme,
 		createdAt:       now,
 		lastActiveAt:    now,
 		emptySince:      &emptySince,
@@ -371,6 +403,7 @@ func (r *room) summaryLocked(profileID string) RoomSummary {
 		HintsAllowed:    r.hintsAllowed,
 		WordtilesMode:   r.wordtilesMode,
 		HardMode:        r.hardMode,
+		WordsearchTheme: r.wsTheme,
 		PlayerCount:     len(r.players),
 		MaxPlayers:      MaxPlayers,
 		Joinable:        joinable,
@@ -623,7 +656,7 @@ func (m *Manager) HandleMessage(rawCode, profileID string, connID uint64, msg Cl
 		}
 		return m.handleProgress(code, profileID, connID, *msg.FilledCount)
 	case MsgTypeSubmitSolution:
-		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid)
+		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid, msg.FoundSelections)
 	case MsgTypeSubmitGuess:
 		return m.handleSubmitGuess(code, profileID, connID, msg.Word)
 	case MsgTypeRematch:
@@ -672,7 +705,8 @@ func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, ms
 	}
 
 	changed := false
-	if r.gameID == GameWordtiles {
+	switch r.gameID {
+	case GameWordtiles:
 		newMode := r.wordtilesMode
 		if strings.TrimSpace(msg.WordtilesMode) != "" {
 			parsedMode, _, parseErr := parseWordtilesModeOrDefault(msg.WordtilesMode)
@@ -694,7 +728,32 @@ func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, ms
 		}
 		r.wordtilesMode = newMode
 		r.hardMode = newHard
-	} else {
+	case GameWordsearch:
+		newDiff := r.difficulty
+		if strings.TrimSpace(msg.Difficulty) != "" {
+			parsed, parseErr := parseDifficultyOrDefault(msg.Difficulty)
+			if parseErr != nil {
+				r.mu.Unlock()
+				return parseErr
+			}
+			newDiff = parsed
+		}
+		newTheme := r.wsTheme
+		if msg.WordsearchTheme != nil {
+			parsedTheme, themeErr := parseWordsearchThemeOrDefault(*msg.WordsearchTheme)
+			if themeErr != nil {
+				r.mu.Unlock()
+				return themeErr
+			}
+			newTheme = parsedTheme
+		}
+		changed = newDiff != r.difficulty || newTheme != r.wsTheme
+		if changed {
+			r.wsPendingPuzzle = nil
+		}
+		r.difficulty = newDiff
+		r.wsTheme = newTheme
+	default:
 		newDiff := r.difficulty
 		if strings.TrimSpace(msg.Difficulty) != "" {
 			parsed, parseErr := parseDifficultyOrDefault(msg.Difficulty)
@@ -771,29 +830,47 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	hintsAllowed := r.hintsAllowed
 	wtMode := r.wordtilesMode
 	wtHard := r.hardMode
+	wsTheme := r.wsTheme
 
 	var prepared *matchPuzzle
 	var wtPrepared *wordtilesMatchPuzzle
-	if gameID == GameWordtiles {
+	var wsPrepared *wordsearchMatchPuzzle
+	switch gameID {
+	case GameWordtiles:
 		if r.wtPendingPuzzle != nil && r.wtPendingPuzzle.snapshot.Mode == wtMode {
 			wtPrepared = r.wtPendingPuzzle
 			wtPrepared.snapshot.HardMode = wtHard
 			r.wtPendingPuzzle = nil
 		}
-	} else if r.pendingPuzzle != nil && r.pendingPuzzle.snapshot.Difficulty == difficulty {
-		prepared = r.pendingPuzzle
-		prepared.snapshot.HintsAllowed = hintsAllowed
-		r.pendingPuzzle = nil
+	case GameWordsearch:
+		if r.wsPendingPuzzle != nil &&
+			r.wsPendingPuzzle.snapshot.Difficulty == wordsearch.Difficulty(difficulty) &&
+			(wsTheme == "" || r.wsPendingPuzzle.snapshot.Theme == wsTheme) {
+			wsPrepared = r.wsPendingPuzzle
+			r.wsPendingPuzzle = nil
+		}
+	default:
+		if r.pendingPuzzle != nil && r.pendingPuzzle.snapshot.Difficulty == difficulty {
+			prepared = r.pendingPuzzle
+			prepared.snapshot.HintsAllowed = hintsAllowed
+			r.pendingPuzzle = nil
+		}
 	}
 
-	if (gameID == GameWordtiles && wtPrepared == nil) || (gameID == GameSudoku && prepared == nil) {
+	if (gameID == GameWordtiles && wtPrepared == nil) ||
+		(gameID == GameWordsearch && wsPrepared == nil) ||
+		(gameID == GameSudoku && prepared == nil) {
 		r.mu.Unlock()
 		var generated *matchPuzzle
 		var wtGenerated *wordtilesMatchPuzzle
+		var wsGenerated *wordsearchMatchPuzzle
 		var genErr error
-		if gameID == GameWordtiles {
+		switch gameID {
+		case GameWordtiles:
 			wtGenerated, genErr = m.buildWordtilesMatchPuzzle(wtMode, wtHard)
-		} else {
+		case GameWordsearch:
+			wsGenerated, genErr = m.buildWordsearchMatchPuzzle(wordsearch.Difficulty(difficulty), wsTheme)
+		default:
 			generated, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 		}
 		if genErr != nil {
@@ -828,14 +905,21 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 			r.mu.Unlock()
 			return ErrNotEnoughPlayers
 		}
-		if gameID == GameWordtiles {
+		switch gameID {
+		case GameWordtiles:
 			if r.wordtilesMode != wtMode {
 				r.mu.Unlock()
 				return ErrInvalidState
 			}
 			wtPrepared = wtGenerated
 			wtPrepared.snapshot.HardMode = r.hardMode
-		} else {
+		case GameWordsearch:
+			if r.difficulty != difficulty || r.wsTheme != wsTheme {
+				r.mu.Unlock()
+				return ErrInvalidState
+			}
+			wsPrepared = wsGenerated
+		default:
 			if r.difficulty != difficulty {
 				r.mu.Unlock()
 				return ErrInvalidState
@@ -866,6 +950,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 		p.wtRows = nil
 		p.wtBoards = nil
 		p.wtPips = nil
+		p.wsFoundCount = 0
 		if gameID == GameWordtiles && wtPrepared.snapshot.Mode == wordtiles.ModeQuordle {
 			p.wtBoards = newEmptyQuordleBoards(wtPrepared.targets)
 		}
@@ -884,6 +969,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	r.nextRank = 1
 	r.puzzle = prepared
 	r.wtPuzzle = wtPrepared
+	r.wsPuzzle = wsPrepared
 	r.lastActiveAt = now
 
 	if r.countdownTimer != nil {
@@ -955,6 +1041,28 @@ func (m *Manager) handleProgress(code, profileID string, connID uint64, filledCo
 	}
 	if seat.status != PlayerActive {
 		r.mu.Unlock()
+		return nil
+	}
+
+	if r.gameID == GameWordsearch {
+		if r.wsPuzzle == nil || len(r.wsPuzzle.snapshot.Words) == 0 {
+			r.mu.Unlock()
+			return ErrInvalidState
+		}
+		totalWords := len(r.wsPuzzle.snapshot.Words)
+		clamped := max(0, min(filledCount, totalWords))
+		pct := int(math.Round(float64(clamped) * 100.0 / float64(totalWords)))
+		if clamped == seat.wsFoundCount && pct == seat.progress {
+			r.mu.Unlock()
+			return nil
+		}
+		seat.wsFoundCount = clamped
+		seat.progress = pct
+		r.lastActiveAt = now
+		msgs := r.preparePersonalBroadcastLocked(now)
+		r.mu.Unlock()
+
+		fanOutPersonal(msgs)
 		return nil
 	}
 
@@ -1162,7 +1270,7 @@ func (m *Manager) handleSubmitGuess(code, profileID string, connID uint64, rawWo
 	return nil
 }
 
-func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, grid string) error {
+func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, grid string, foundSelections []FoundSelection) error {
 	r, seat, err := m.lockRoomForSeat(code, profileID, connID)
 	if err != nil {
 		return err
@@ -1184,14 +1292,34 @@ func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, gr
 		r.mu.Unlock()
 		return nil
 	}
-	if r.puzzle == nil {
-		r.mu.Unlock()
-		return ErrInvalidState
-	}
 
-	if !isValidSolutionGrid(grid) || grid != r.puzzle.solution {
-		r.mu.Unlock()
-		return ErrInvalidSolution
+	if r.gameID == GameWordsearch {
+		if r.wsPuzzle == nil {
+			r.mu.Unlock()
+			return ErrInvalidState
+		}
+		selections := make([]wordsearch.Selection, len(foundSelections))
+		for i, sel := range foundSelections {
+			selections[i] = wordsearch.Selection{
+				Start: wordsearch.Coord{Row: sel.StartRow, Col: sel.StartCol},
+				End:   wordsearch.Coord{Row: sel.EndRow, Col: sel.EndCol},
+			}
+		}
+		verifyRes, verifyErr := wordsearch.VerifySession(r.wsPuzzle.puzzle, selections)
+		if verifyErr != nil || !verifyRes.Valid {
+			r.mu.Unlock()
+			return ErrInvalidSolution
+		}
+		seat.wsFoundCount = len(r.wsPuzzle.snapshot.Words)
+	} else {
+		if r.puzzle == nil {
+			r.mu.Unlock()
+			return ErrInvalidState
+		}
+		if !isValidSolutionGrid(grid) || grid != r.puzzle.solution {
+			r.mu.Unlock()
+			return ErrInvalidSolution
+		}
 	}
 
 	rank := r.nextRank
@@ -1248,15 +1376,20 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 	hintsAllowed := r.hintsAllowed
 	wtMode := r.wordtilesMode
 	wtHard := r.hardMode
+	wsTheme := r.wsTheme
 	matchNo := r.matchNumber
 	r.mu.Unlock()
 
 	var nextPuzzle *matchPuzzle
 	var nextWTPuzzle *wordtilesMatchPuzzle
+	var nextWSPuzzle *wordsearchMatchPuzzle
 	var genErr error
-	if gameID == GameWordtiles {
+	switch gameID {
+	case GameWordtiles:
 		nextWTPuzzle, genErr = m.buildWordtilesMatchPuzzle(wtMode, wtHard)
-	} else {
+	case GameWordsearch:
+		nextWSPuzzle, genErr = m.buildWordsearchMatchPuzzle(wordsearch.Difficulty(difficulty), wsTheme)
+	default:
 		nextPuzzle, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 	}
 	if genErr != nil {
@@ -1302,13 +1435,15 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 		p.wtRows = nil
 		p.wtBoards = nil
 		p.wtPips = nil
+		p.wsFoundCount = 0
 		kept = append(kept, p)
 	}
 	r.players = kept
 	r.promoteHostLocked()
 
 	now := m.now().UTC()
-	if gameID == GameWordtiles {
+	switch gameID {
+	case GameWordtiles:
 		nextWTPuzzle.snapshot.HardMode = r.hardMode
 		if r.wordtilesMode == nextWTPuzzle.snapshot.Mode {
 			r.wtPendingPuzzle = nextWTPuzzle
@@ -1316,7 +1451,14 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 			r.wtPendingPuzzle = nil
 		}
 		r.wtPuzzle = nil
-	} else {
+	case GameWordsearch:
+		if r.difficulty == sudoku.Difficulty(nextWSPuzzle.snapshot.Difficulty) && r.wsTheme == wsTheme {
+			r.wsPendingPuzzle = nextWSPuzzle
+		} else {
+			r.wsPendingPuzzle = nil
+		}
+		r.wsPuzzle = nil
+	default:
 		nextPuzzle.snapshot.HintsAllowed = r.hintsAllowed
 		if r.difficulty == nextPuzzle.snapshot.Difficulty {
 			r.pendingPuzzle = nextPuzzle
@@ -1754,6 +1896,10 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 	if r.wtPuzzle != nil {
 		maxGuesses = r.wtPuzzle.snapshot.MaxGuesses
 	}
+	var totalWords int
+	if r.wsPuzzle != nil {
+		totalWords = len(r.wsPuzzle.snapshot.Words)
+	}
 
 	for _, p := range r.players {
 		var finishedStr *string
@@ -1787,6 +1933,8 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 			GuessesUsed:       len(p.wtGuesses),
 			MaxGuesses:        maxGuesses,
 			Pips:              pipsCopy,
+			FoundCount:        p.wsFoundCount,
+			TotalWords:        totalWords,
 			Status:            p.status,
 			Rank:              copyIntPtr(p.rank),
 			ElapsedMs:         copyInt64Ptr(p.elapsedMs),
@@ -1852,27 +2000,34 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 		snap := r.wtPuzzle.snapshot
 		wtPuzzleCopy = &snap
 	}
+	var wsPuzzleCopy *WordsearchPuzzleSnapshot
+	if r.wsPuzzle != nil && r.state != StateLobby {
+		snap := r.wsPuzzle.snapshot
+		wsPuzzleCopy = &snap
+	}
 
 	return RoomSnapshot{
-		Code:            r.code,
-		GameID:          r.gameID,
-		State:           r.state,
-		HostProfileID:   r.hostProfileID,
-		Difficulty:      r.difficulty,
-		HintsAllowed:    r.hintsAllowed,
-		WordtilesMode:   r.wordtilesMode,
-		HardMode:        r.hardMode,
-		MaxPlayers:      MaxPlayers,
-		MinPlayers:      MinPlayersToStart,
-		MatchNumber:     r.matchNumber,
-		CreatedAt:       r.createdAt.UTC().Format(canonicalTimestampLayout),
-		StartAt:         startAtStr,
-		FinishedAt:      finishedAtStr,
-		ServerTime:      now.UTC().Format(canonicalTimestampLayout),
-		Puzzle:          puzzleCopy,
-		WordtilesPuzzle: wtPuzzleCopy,
-		MyWordtiles:     myWordtiles,
-		Players:         players,
+		Code:             r.code,
+		GameID:           r.gameID,
+		State:            r.state,
+		HostProfileID:    r.hostProfileID,
+		Difficulty:       r.difficulty,
+		HintsAllowed:     r.hintsAllowed,
+		WordtilesMode:    r.wordtilesMode,
+		HardMode:         r.hardMode,
+		WordsearchTheme:  r.wsTheme,
+		MaxPlayers:       MaxPlayers,
+		MinPlayers:       MinPlayersToStart,
+		MatchNumber:      r.matchNumber,
+		CreatedAt:        r.createdAt.UTC().Format(canonicalTimestampLayout),
+		StartAt:          startAtStr,
+		FinishedAt:       finishedAtStr,
+		ServerTime:       now.UTC().Format(canonicalTimestampLayout),
+		Puzzle:           puzzleCopy,
+		WordtilesPuzzle:  wtPuzzleCopy,
+		WordsearchPuzzle: wsPuzzleCopy,
+		MyWordtiles:      myWordtiles,
+		Players:          players,
 	}
 }
 
@@ -1939,9 +2094,52 @@ func parseGameIDOrDefault(raw string) (string, error) {
 		return GameSudoku, nil
 	case GameWordtiles:
 		return GameWordtiles, nil
+	case GameWordsearch:
+		return GameWordsearch, nil
 	default:
-		return "", fmt.Errorf("%w: gameId must be sudoku or wordtiles", ErrInvalidInput)
+		return "", fmt.Errorf("%w: gameId must be sudoku, wordtiles, or wordsearch", ErrInvalidInput)
 	}
+}
+
+func parseWordsearchThemeOrDefault(raw string) (string, error) {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	if trimmed == "" {
+		return "", nil
+	}
+	if _, ok := packs.ThemeByID(trimmed); !ok {
+		return "", fmt.Errorf("%w: unknown wordsearch theme %q", ErrInvalidInput, raw)
+	}
+	return trimmed, nil
+}
+
+func (m *Manager) buildWordsearchMatchPuzzle(diff wordsearch.Difficulty, theme string) (*wordsearchMatchPuzzle, error) {
+	p, err := m.generateWordsearch(diff, theme)
+	if err != nil {
+		return nil, fmt.Errorf("generate wordsearch room puzzle: %w", err)
+	}
+	pub := p.PublicCopy()
+	return &wordsearchMatchPuzzle{
+		snapshot: WordsearchPuzzleSnapshot{
+			PuzzleID:   pub.ID,
+			Difficulty: pub.Difficulty,
+			Theme:      pub.Theme,
+			ThemeName:  pub.ThemeName,
+			Rows:       pub.Rows,
+			Cols:       pub.Cols,
+			Grid:       pub.Grid,
+			Words:      pub.Words,
+		},
+		puzzle: p,
+	}, nil
+}
+
+func defaultGenerateWordsearchPuzzle(diff wordsearch.Difficulty, theme string) (wordsearch.Puzzle, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return wordsearch.Puzzle{}, fmt.Errorf("random seed: %w", err)
+	}
+	seed := binary.BigEndian.Uint64(buf[:])
+	return wordsearch.PracticePuzzle(seed, diff, theme)
 }
 
 func parseWordtilesModeOrDefault(raw string) (wordtiles.Mode, wordtiles.ModeConfig, error) {

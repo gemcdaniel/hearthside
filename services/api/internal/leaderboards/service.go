@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/puzzles"
@@ -124,7 +125,8 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		hardModeInt        int
 	)
 
-	if gameID == GameWordtiles {
+	switch gameID {
+	case GameWordtiles:
 		if mode != ModeDaily {
 			return nil, fmt.Errorf("%w: wordtiles leaderboards support daily mode only", ErrInvalidInput)
 		}
@@ -155,7 +157,36 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		if in.HardMode {
 			hardModeInt = 1
 		}
-	} else {
+	case GameWordsearch:
+		if mode != ModeDaily {
+			return nil, fmt.Errorf("%w: wordsearch leaderboards support daily mode only", ErrInvalidInput)
+		}
+		wsDiff, err := wordsearch.ParseDifficulty(in.Difficulty)
+		if err != nil {
+			return nil, fmt.Errorf("%w: difficulty must be easy, medium, or hard", ErrInvalidInput)
+		}
+		authPuzzle, err := wordsearch.DailyPuzzle(dailyDate, wsDiff)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+		}
+		if puzzleID != authPuzzle.ID {
+			return nil, fmt.Errorf("%w: puzzleId does not match daily puzzle", ErrInvalidSolution)
+		}
+		selections := make([]wordsearch.Selection, len(in.FoundSelections))
+		for i, sel := range in.FoundSelections {
+			selections[i] = wordsearch.Selection{
+				Start: wordsearch.Coord{Row: sel.StartRow, Col: sel.StartCol},
+				End:   wordsearch.Coord{Row: sel.EndRow, Col: sel.EndCol},
+			}
+		}
+		verifyRes, err := wordsearch.VerifySession(authPuzzle, selections)
+		if err != nil || !verifyRes.Valid {
+			return nil, fmt.Errorf("%w: invalid or incomplete wordsearch solution", ErrInvalidSolution)
+		}
+		resolvedPuzzleID = authPuzzle.ID
+		resolvedDifficulty = string(wsDiff)
+		hintsUsedVal = 0
+	default:
 		authPuzzle, err := s.resolveAuthoritativePuzzle(ctx, puzzleID, mode, dailyDate)
 		if err != nil {
 			return nil, err
@@ -252,13 +283,14 @@ func (s *Service) GetDailyLeaderboard(ctx context.Context, householdID string, o
 	}
 
 	var diffStr string
-	if gameID == GameWordtiles {
+	switch gameID {
+	case GameWordtiles:
 		wtMode, _, err := validateWordtilesMode(opts.Difficulty)
 		if err != nil {
 			return nil, err
 		}
 		diffStr = string(wtMode)
-	} else {
+	default:
 		diff, err := validateDifficulty(opts.Difficulty)
 		if err != nil {
 			return nil, err
@@ -391,7 +423,8 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 		}
 		p.IsChild = isChildInt == 1
 		p.FriendsVisible = friendsVisibleInt == 1
-		if gameID == GameWordtiles {
+		switch gameID {
+		case GameWordtiles:
 			p.Tiers = make(map[string]DailyTierStatus, len(allWordtilesModes))
 			for _, m := range allWordtilesModes {
 				p.Tiers[string(m)] = DailyTierStatus{}
@@ -436,7 +469,8 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 			HintsUsed:   &hintsCopy,
 			CompletedAt: completedAt,
 		}
-		if gameID == GameWordtiles {
+		switch gameID {
+		case GameWordtiles:
 			if guessesUsed.Valid {
 				gVal := int(guessesUsed.Int64)
 				status.GuessesUsed = &gVal
@@ -624,7 +658,8 @@ func buildScopedWhere(baseWhere string, baseArgs []any, householdID, scope strin
 
 func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, gameID, whereClause string, args ...any) ([]LeaderboardEntry, error) {
 	orderBy := `le.elapsed_ms ASC, le.hints_used ASC, le.completed_at ASC, le.submitted_at ASC, le.id ASC`
-	if gameID == GameWordtiles {
+	switch gameID {
+	case GameWordtiles:
 		orderBy = `COALESCE(le.guesses_used, 99) ASC, le.elapsed_ms ASC, le.completed_at ASC, le.submitted_at ASC, le.id ASC`
 	}
 
@@ -673,7 +708,8 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 		entry.Rank = rank
 		entry.IsChild = isChildInt == 1
 		entry.IsOwnHousehold = entryHouseholdID == callerHouseholdID
-		if gameID == GameWordtiles {
+		switch gameID {
+		case GameWordtiles:
 			if guessesUsed.Valid {
 				gVal := int(guessesUsed.Int64)
 				entry.GuessesUsed = &gVal
@@ -700,7 +736,7 @@ func normalizeGameID(raw string) (string, error) {
 	if trimmed == "" {
 		return GameSudoku, nil
 	}
-	if trimmed == GameSudoku || trimmed == GameWordtiles {
+	if trimmed == GameSudoku || trimmed == GameWordtiles || trimmed == GameWordsearch {
 		return trimmed, nil
 	}
 	return "", fmt.Errorf("%w: unsupported gameId %q", ErrInvalidInput, trimmed)

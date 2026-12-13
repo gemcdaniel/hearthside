@@ -97,8 +97,12 @@ export function LeaderboardsView({
   refreshVersion = 0,
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
-  const [gameId, setGameId] = useState<'sudoku' | 'wordtiles'>(
-    initialTarget.gameId === 'wordtiles' ? 'wordtiles' : 'sudoku',
+  const [gameId, setGameId] = useState<'sudoku' | 'wordtiles' | 'wordsearch'>(
+    initialTarget.gameId === 'wordtiles'
+      ? 'wordtiles'
+      : initialTarget.gameId === 'wordsearch'
+        ? 'wordsearch'
+        : 'sudoku',
   );
   const [modeKind, setModeKind] = useState<'daily' | 'puzzle'>(initialTarget.kind);
   const [dailyDate, setDailyDate] = useState(
@@ -133,7 +137,13 @@ export function LeaderboardsView({
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
-    setGameId(initialTarget.gameId === 'wordtiles' ? 'wordtiles' : 'sudoku');
+    setGameId(
+      initialTarget.gameId === 'wordtiles'
+        ? 'wordtiles'
+        : initialTarget.gameId === 'wordsearch'
+          ? 'wordsearch'
+          : 'sudoku',
+    );
     setModeKind(initialTarget.kind);
     if (initialTarget.kind === 'daily') {
       setDailyDate(initialTarget.date ?? todayDateYYYYMMDD);
@@ -172,14 +182,21 @@ export function LeaderboardsView({
             scope,
             hardModeOnly,
           })
-        : modeKind === 'puzzle' && puzzleId
-          ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
-          : await getDailyLeaderboard({
+        : gameId === 'wordsearch'
+          ? await getDailyLeaderboard({
+              gameId: 'wordsearch',
               date: dailyDate,
               difficulty,
               scope,
-              noHintsOnly,
-            });
+            })
+          : modeKind === 'puzzle' && puzzleId
+            ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
+            : await getDailyLeaderboard({
+                date: dailyDate,
+                difficulty,
+                scope,
+                noHintsOnly,
+              });
 
     if (reqId !== requestSeqRef.current) {
       return;
@@ -229,16 +246,19 @@ export function LeaderboardsView({
           <p className="hs-library-caption">
             {gameId === 'wordtiles'
               ? `Daily Wordtiles · ${dailyDate}`
-              : modeKind === 'puzzle'
-                ? puzzleLabel
-                : `Daily Sudoku · ${dailyDate}`}
+              : gameId === 'wordsearch'
+                ? `Daily Word Search · ${dailyDate}`
+                : modeKind === 'puzzle'
+                  ? puzzleLabel
+                  : `Daily Sudoku · ${dailyDate}`}
           </p>
         </div>
 
         <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
-          {(['sudoku', 'wordtiles'] as const).map((gid, idx, arr) => {
+          {(['sudoku', 'wordtiles', 'wordsearch'] as const).map((gid, idx, arr) => {
             const selected = gameId === gid;
-            const label = gid === 'sudoku' ? 'Sudoku' : 'Wordtiles';
+            const label =
+              gid === 'sudoku' ? 'Sudoku' : gid === 'wordtiles' ? 'Wordtiles' : 'Word Search';
             return (
               <button
                 key={gid}
@@ -252,7 +272,7 @@ export function LeaderboardsView({
                 className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
                 onClick={() => {
                   setGameId(gid);
-                  if (gid === 'wordtiles') {
+                  if (gid !== 'sudoku') {
                     setModeKind('daily');
                   }
                 }}
@@ -276,7 +296,7 @@ export function LeaderboardsView({
                     return;
                   }
                   setGameId(nextGid);
-                  if (nextGid === 'wordtiles') {
+                  if (nextGid !== 'sudoku') {
                     setModeKind('daily');
                   }
                   gameTabRefs.current[nextIdx]?.focus();
@@ -358,7 +378,7 @@ export function LeaderboardsView({
               >
                 Hard Mode Only
               </button>
-            ) : (
+            ) : gameId === 'sudoku' ? (
               <button
                 type="button"
                 className={`hs-btn ${noHintsOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
@@ -367,7 +387,7 @@ export function LeaderboardsView({
               >
                 No-Hint Only
               </button>
-            )}
+            ) : null}
           </div>
 
           {gameId === 'wordtiles' ? (
@@ -557,6 +577,8 @@ export function LeaderboardsView({
                             </span>
                           ) : null}
                         </>
+                      ) : gameId === 'wordsearch' ? (
+                        <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
                       ) : (
                         <>
                           <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>

@@ -271,3 +271,65 @@ func countOccurrencesInGrid(p Puzzle, word string) int {
 	}
 	return count
 }
+
+func TestGenerateBalancedDirections(t *testing.T) {
+	themes := []string{"animals", "space", "music", "ocean", "general"}
+
+	for idx, theme := range themes {
+		seed := uint64(5000 + idx*97)
+
+		// Easy (2 dirs): both L->R and T->B present with balanced spread.
+		easy, err := Generate(seed, DifficultyEasy, theme)
+		if err != nil {
+			t.Fatalf("Generate easy (%s): %v", theme, err)
+		}
+		easyCounts := countPlacementDirections(easy)
+		if easyCounts[Direction{DRow: 0, DCol: 1}] == 0 || easyCounts[Direction{DRow: 1, DCol: 0}] == 0 {
+			t.Fatalf("easy (%s) missing horizontal or vertical direction: %+v", theme, easyCounts)
+		}
+		diffSpread := easyCounts[Direction{DRow: 0, DCol: 1}] - easyCounts[Direction{DRow: 1, DCol: 0}]
+		if diffSpread < -3 || diffSpread > 3 {
+			t.Fatalf("easy (%s) unbalanced direction spread %d: %+v", theme, diffSpread, easyCounts)
+		}
+
+		// Medium (4 dirs): all 4 forward directions used, including >= 2 diagonals.
+		med, err := Generate(seed, DifficultyMedium, theme)
+		if err != nil {
+			t.Fatalf("Generate medium (%s): %v", theme, err)
+		}
+		medCounts := countPlacementDirections(med)
+		for _, dir := range mediumDirections {
+			if medCounts[dir] == 0 {
+				t.Fatalf("medium (%s) missing direction %+v: %+v", theme, dir, medCounts)
+			}
+		}
+		diagCount := medCounts[Direction{DRow: 1, DCol: 1}] + medCounts[Direction{DRow: -1, DCol: 1}]
+		if diagCount < 2 {
+			t.Fatalf("medium (%s) expected >= 2 diagonal words, got %d: %+v", theme, diagCount, medCounts)
+		}
+
+		// Hard (8 dirs): all 8 directions used (including backwards, upwards, and reverse diagonals).
+		hard, err := Generate(seed, DifficultyHard, theme)
+		if err != nil {
+			t.Fatalf("Generate hard (%s): %v", theme, err)
+		}
+		hardCounts := countPlacementDirections(hard)
+		for _, dir := range hardDirections {
+			if hardCounts[dir] == 0 {
+				t.Fatalf("hard (%s) missing direction %+v: %+v", theme, dir, hardCounts)
+			}
+		}
+	}
+}
+
+func countPlacementDirections(p Puzzle) map[Direction]int {
+	counts := make(map[Direction]int)
+	for _, pl := range p.Placements {
+		dir := Direction{
+			DRow: signInt(pl.End.Row - pl.Start.Row),
+			DCol: signInt(pl.End.Col - pl.Start.Col),
+		}
+		counts[dir]++
+	}
+	return counts
+}

@@ -72,6 +72,13 @@ export interface HouseholdDailySummary {
   readonly profiles: readonly HouseholdDailyProfileSummary[];
 }
 
+export interface WordsearchFoundSelection {
+  readonly startRow: number;
+  readonly startCol: number;
+  readonly endRow: number;
+  readonly endCol: number;
+}
+
 export interface LeaderboardSubmissionPayload {
   readonly profileId: string;
   readonly gameId: string;
@@ -82,6 +89,7 @@ export interface LeaderboardSubmissionPayload {
   readonly solutionGrid?: string;
   readonly guesses?: readonly string[];
   readonly hardMode?: boolean;
+  readonly foundSelections?: readonly WordsearchFoundSelection[];
   readonly elapsedMs: number;
   readonly hintsUsed: number;
   readonly completedAt: string;

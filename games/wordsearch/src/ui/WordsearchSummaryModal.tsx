@@ -7,6 +7,16 @@ import {
 import type { WordsearchProfileStats } from '../engine/stats';
 import type { WordsearchDifficulty, WordsearchGameStatus } from '../engine/types';
 
+export type WordsearchLeaderboardStatus =
+  | null
+  | { readonly kind: 'submitting' }
+  | {
+      readonly kind: 'ranked';
+      readonly householdRank: number;
+      readonly totalHouseholdEntries: number;
+    }
+  | { readonly kind: 'queued' };
+
 export interface WordsearchSummaryModalProps {
   readonly open: boolean;
   readonly difficulty: WordsearchDifficulty;
@@ -19,6 +29,8 @@ export interface WordsearchSummaryModalProps {
   readonly elapsedMs: number;
   readonly isNewPersonalBest: boolean;
   readonly stats: WordsearchProfileStats;
+  readonly leaderboardStatus?: WordsearchLeaderboardStatus;
+  readonly onOpenLeaderboard?: () => void;
   readonly onPlayAgain?: () => void;
   readonly onClose: () => void;
   readonly onExitToLibrary: () => void;
@@ -43,6 +55,8 @@ export function WordsearchSummaryModal({
   elapsedMs,
   isNewPersonalBest,
   stats,
+  leaderboardStatus = null,
+  onOpenLeaderboard,
   onPlayAgain,
   onClose,
   onExitToLibrary,
@@ -125,6 +139,21 @@ export function WordsearchSummaryModal({
           </p>
         )}
 
+        {isWon && isDaily && leaderboardStatus ? (
+          <div className="hs-ws-lb-snippet" role="status" aria-live="polite">
+            {leaderboardStatus.kind === 'submitting' ? (
+              <span>Posting to Household leaderboard…</span>
+            ) : leaderboardStatus.kind === 'ranked' ? (
+              <span>
+                #{leaderboardStatus.householdRank} of {leaderboardStatus.totalHouseholdEntries} in
+                Household
+              </span>
+            ) : (
+              <span>Saved — will post to leaderboard when online</span>
+            )}
+          </div>
+        ) : null}
+
         <dl className="hs-ws-stat-grid">
           <div className="hs-ws-stat-card">
             <dt>Played</dt>
@@ -168,6 +197,11 @@ export function WordsearchSummaryModal({
         </div>
 
         <div className="hs-ws-summary-actions">
+          {isDaily && isWon && onOpenLeaderboard ? (
+            <button type="button" className="hs-btn hs-btn-primary" onClick={onOpenLeaderboard}>
+              View Leaderboard
+            </button>
+          ) : null}
           {!isDaily && onPlayAgain ? (
             <button type="button" className="hs-btn hs-btn-primary" onClick={onPlayAgain}>
               Play Again
@@ -176,7 +210,9 @@ export function WordsearchSummaryModal({
           <button
             type="button"
             className={
-              !isDaily && onPlayAgain ? 'hs-btn hs-btn-secondary' : 'hs-btn hs-btn-primary'
+              (!isDaily && onPlayAgain) || (isDaily && isWon && onOpenLeaderboard)
+                ? 'hs-btn hs-btn-secondary'
+                : 'hs-btn hs-btn-primary'
             }
             onClick={onExitToLibrary}
           >

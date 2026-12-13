@@ -210,6 +210,7 @@ export interface CreateRoomRequest {
   readonly hintsAllowed?: boolean;
   readonly wordtilesMode?: RoomWordtilesMode;
   readonly hardMode?: boolean;
+  readonly wordsearchTheme?: string;
 }
 
 export interface RoomEnvelopeResponse {

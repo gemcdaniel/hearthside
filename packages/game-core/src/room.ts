@@ -1,3 +1,5 @@
+import type { WordsearchFoundSelection } from './leaderboard';
+
 export const ROOM_CODE_LENGTH = 6;
 
 /**
@@ -6,7 +8,7 @@ export const ROOM_CODE_LENGTH = 6;
  */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-export type RoomGameId = 'sudoku' | 'wordtiles';
+export type RoomGameId = 'sudoku' | 'wordtiles' | 'wordsearch';
 export type RoomState = 'lobby' | 'countdown' | 'playing' | 'finished';
 export type RoomPlayerStatus = 'active' | 'finished' | 'dnf' | 'forfeited';
 export type RoomDifficulty = 'easy' | 'medium' | 'hard';
@@ -28,6 +30,17 @@ export interface RoomWordtilesPuzzleSnapshot {
   readonly boardCount: number;
   readonly maxGuesses: number;
   readonly hardMode: boolean;
+}
+
+export interface RoomWordsearchPuzzleSnapshot {
+  readonly puzzleId: string;
+  readonly difficulty: RoomDifficulty;
+  readonly theme: string;
+  readonly themeName: string;
+  readonly rows: number;
+  readonly cols: number;
+  readonly grid: readonly string[];
+  readonly words: readonly string[];
 }
 
 export interface RoomWordtilesEvaluatedRow {
@@ -62,6 +75,8 @@ export interface RoomPlayerSnapshot {
   readonly guessesUsed?: number;
   readonly maxGuesses?: number;
   readonly pips?: readonly (readonly RoomTileState[])[];
+  readonly foundCount?: number;
+  readonly totalWords?: number;
   readonly status: RoomPlayerStatus;
   readonly rank?: number;
   readonly elapsedMs?: number;
@@ -78,6 +93,7 @@ export interface RoomSnapshot {
   readonly hintsAllowed: boolean;
   readonly wordtilesMode?: RoomWordtilesMode;
   readonly hardMode?: boolean;
+  readonly wordsearchTheme?: string;
   readonly maxPlayers: number;
   readonly minPlayers: number;
   readonly matchNumber: number;
@@ -87,6 +103,7 @@ export interface RoomSnapshot {
   readonly serverTime: string;
   readonly puzzle?: RoomPuzzleSnapshot;
   readonly wordtilesPuzzle?: RoomWordtilesPuzzleSnapshot;
+  readonly wordsearchPuzzle?: RoomWordsearchPuzzleSnapshot;
   readonly myWordtiles?: RoomWordtilesPlayerView;
   readonly players: readonly RoomPlayerSnapshot[];
 }
@@ -99,6 +116,7 @@ export interface RoomSummary {
   readonly hintsAllowed: boolean;
   readonly wordtilesMode?: RoomWordtilesMode;
   readonly hardMode?: boolean;
+  readonly wordsearchTheme?: string;
   readonly playerCount: number;
   readonly maxPlayers: number;
   readonly joinable: boolean;
@@ -122,10 +140,15 @@ export type RoomClientMessage =
       readonly hintsAllowed?: boolean;
       readonly wordtilesMode?: RoomWordtilesMode;
       readonly hardMode?: boolean;
+      readonly wordsearchTheme?: string;
     }
   | { readonly type: 'start_match'; readonly force?: boolean }
   | { readonly type: 'progress'; readonly filledCount: number }
-  | { readonly type: 'submit_solution'; readonly solutionGrid: string }
+  | {
+      readonly type: 'submit_solution';
+      readonly solutionGrid?: string;
+      readonly foundSelections?: readonly WordsearchFoundSelection[];
+    }
   | { readonly type: 'submit_guess'; readonly word: string }
   | { readonly type: 'rematch' }
   | { readonly type: 'leave' };
@@ -142,6 +165,7 @@ export interface HeadToHeadMatchService {
   readonly lastError: RoomErrorPayload | null;
   readonly reportProgress: (filledCount: number) => void;
   readonly submitSolution: (solutionGrid: string) => void;
+  readonly submitFoundSelections?: (selections: readonly WordsearchFoundSelection[]) => void;
   readonly submitGuess?: (word: string) => void;
   readonly requestRematch: () => void;
   readonly leaveMatch: () => void;

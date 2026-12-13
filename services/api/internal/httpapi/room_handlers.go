@@ -22,12 +22,13 @@ const (
 )
 
 type createRoomRequest struct {
-	ProfileID     string `json:"profileId"`
-	GameID        string `json:"gameId,omitempty"`
-	Difficulty    string `json:"difficulty,omitempty"`
-	HintsAllowed  bool   `json:"hintsAllowed,omitempty"`
-	WordtilesMode string `json:"wordtilesMode,omitempty"`
-	HardMode      bool   `json:"hardMode,omitempty"`
+	ProfileID       string `json:"profileId"`
+	GameID          string `json:"gameId,omitempty"`
+	Difficulty      string `json:"difficulty,omitempty"`
+	HintsAllowed    bool   `json:"hintsAllowed,omitempty"`
+	WordtilesMode   string `json:"wordtilesMode,omitempty"`
+	HardMode        bool   `json:"hardMode,omitempty"`
+	WordsearchTheme string `json:"wordsearchTheme,omitempty"`
 }
 
 type roomEnvelopeResponse struct {
@@ -107,11 +108,12 @@ func createRoomHandler(store *auth.Store, roomMgr *rooms.Manager, logger *slog.L
 		}
 
 		snap, err := roomMgr.CreateRoomWithOptions(playerIdentityFromProfile(profile), rooms.CreateRoomOptions{
-			GameID:        req.GameID,
-			Difficulty:    req.Difficulty,
-			HintsAllowed:  req.HintsAllowed,
-			WordtilesMode: req.WordtilesMode,
-			HardMode:      req.HardMode,
+			GameID:          req.GameID,
+			Difficulty:      req.Difficulty,
+			HintsAllowed:    req.HintsAllowed,
+			WordtilesMode:   req.WordtilesMode,
+			HardMode:        req.HardMode,
+			WordsearchTheme: req.WordsearchTheme,
 		})
 		if err != nil {
 			writeRoomHTTPError(w, r, logger, "create room failed", err)

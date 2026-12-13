@@ -29,6 +29,7 @@ export type {
   LeaderboardSubmissionResult,
   LeaderboardSubmitOutcome,
   PuzzleLeaderboardResponse,
+  WordsearchFoundSelection,
   WordtilesLeaderboardDifficulty,
 } from './leaderboard';
 export {
@@ -99,6 +100,7 @@ export {
   type RoomState,
   type RoomSummary,
   type RoomTileState,
+  type RoomWordsearchPuzzleSnapshot,
   type RoomWordtilesBoardState,
   type RoomWordtilesEvaluatedRow,
   type RoomWordtilesMode,

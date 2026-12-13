@@ -263,12 +263,14 @@ func placeAllWords(rng *rand.Rand, cfg DifficultyConfig, words []string) ([][]by
 	}
 
 	placements := make([]Placement, 0, len(ordered))
+	dirCounts := make(map[Direction]int, len(cfg.Directions))
 	for _, word := range ordered {
 		options := findPlacementOptions(grid, cfg, word)
 		if len(options) == 0 {
 			return nil, nil, false
 		}
-		chosen := pickPlacementOption(rng, options)
+		chosen := pickBalancedPlacementOption(rng, cfg.Directions, options, dirCounts)
+		dirCounts[chosen.dir]++
 		for i := range len(word) {
 			r := chosen.start.Row + i*chosen.dir.DRow
 			c := chosen.start.Col + i*chosen.dir.DCol
@@ -327,6 +329,59 @@ func checkWordFit(grid [][]byte, word string, startR, startC int, dir Direction)
 		}
 	}
 	return overlaps, true
+}
+
+func pickBalancedPlacementOption(
+	rng *rand.Rand,
+	allowedDirs []Direction,
+	options []placementOption,
+	dirCounts map[Direction]int,
+) placementOption {
+	byDir := make(map[Direction][]placementOption, len(allowedDirs))
+	for _, opt := range options {
+		byDir[opt.dir] = append(byDir[opt.dir], opt)
+	}
+
+	minCount := -1
+	for _, dir := range allowedDirs {
+		if len(byDir[dir]) == 0 {
+			continue
+		}
+		if minCount < 0 || dirCounts[dir] < minCount {
+			minCount = dirCounts[dir]
+		}
+	}
+
+	leastUsedDirs := make([]Direction, 0, len(allowedDirs))
+	for _, dir := range allowedDirs {
+		if len(byDir[dir]) > 0 && dirCounts[dir] == minCount {
+			leastUsedDirs = append(leastUsedDirs, dir)
+		}
+	}
+
+	candidateDirs := leastUsedDirs
+	// Preserve organic letter intersections ~60% of the time among least-used directions.
+	if rng.IntN(10) < 6 {
+		overlappingDirs := make([]Direction, 0, len(leastUsedDirs))
+		for _, dir := range leastUsedDirs {
+			hasOverlap := false
+			for _, opt := range byDir[dir] {
+				if opt.overlaps > 0 {
+					hasOverlap = true
+					break
+				}
+			}
+			if hasOverlap {
+				overlappingDirs = append(overlappingDirs, dir)
+			}
+		}
+		if len(overlappingDirs) > 0 {
+			candidateDirs = overlappingDirs
+		}
+	}
+
+	chosenDir := candidateDirs[rng.IntN(len(candidateDirs))]
+	return pickPlacementOption(rng, byDir[chosenDir])
 }
 
 func pickPlacementOption(rng *rand.Rand, options []placementOption) placementOption {

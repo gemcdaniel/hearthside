@@ -16,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
@@ -619,6 +620,133 @@ func TestWordtilesRoomsHTTPAndWebSocketFlow(t *testing.T) {
 
 	finA, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StateFinished })
 	if *finA.Players[0].Rank != 1 || finA.Players[1].Status != rooms.PlayerDNF || finA.Players[1].Rank != nil {
+		t.Fatalf("unexpected final standings: %+v", finA.Players)
+	}
+}
+
+func TestWordsearchRoomsHTTPAndWebSocketFlow(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "ws-rooms-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer func() {
+		_ = database.Close()
+	}()
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate: %v", err)
+	}
+
+	fixedPuzzle, err := wordsearch.PracticePuzzle(777, wordsearch.DifficultyEasy, "animals")
+	if err != nil {
+		t.Fatalf("wordsearch.PracticePuzzle: %v", err)
+	}
+
+	roomMgr := rooms.NewManager(rooms.ManagerOptions{
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    2 * time.Second,
+		WordsearchGenerator: func(_ wordsearch.Difficulty, _ string) (wordsearch.Puzzle, error) {
+			return fixedPuzzle, nil
+		},
+	})
+	defer roomMgr.Close()
+
+	authStore := auth.NewStore(database, nil)
+	bootA, err := authStore.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Search Home",
+		DisplayName:   "Alex",
+		Email:         "ws-h2h@example.com",
+		Password:      "search-pass-1234",
+	}, "")
+	if err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+	host := bootA.Profiles[0]
+	guest, err := authStore.CreateChildProfile(ctx, bootA.Household.ID, auth.CreateProfileInput{Name: "Riley"})
+	if err != nil {
+		t.Fatalf("create guest: %v", err)
+	}
+
+	handler := NewHandler(Dependencies{
+		DB: database,
+		Config: config.Config{
+			DBPath:        ":memory:",
+			Addr:          config.DefaultAddr,
+			PublicBaseURL: testPublicBaseURL,
+			CookieSecure:  false,
+		},
+		Rooms: roomMgr,
+	})
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+
+	env := &testAPIEnv{handler: handler}
+	loginRec := env.doJSONWithOrigin(t, testPublicBaseURL, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"email":    "ws-h2h@example.com",
+		"password": "search-pass-1234",
+	}, nil)
+	if loginRec.Code != http.StatusOK {
+		t.Fatalf("login = %d", loginRec.Code)
+	}
+	cookieA := extractSessionCookie(t, loginRec)
+
+	createRec := env.doJSONWithOrigin(t, testPublicBaseURL, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"profileId":       host.ID,
+		"gameId":          "wordsearch",
+		"difficulty":      "easy",
+		"wordsearchTheme": "animals",
+	}, cookieA)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create wordsearch room = %d (%s)", createRec.Code, createRec.Body.String())
+	}
+	var createPayload struct {
+		Room rooms.RoomSnapshot `json:"room"`
+	}
+	_ = json.NewDecoder(createRec.Body).Decode(&createPayload)
+	code := createPayload.Room.Code
+
+	cookieHeaderA := cookieA.Name + "=" + cookieA.Value
+	wsA, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, host.ID)
+	if err != nil {
+		t.Fatalf("dial host ws: %v", err)
+	}
+	defer func() { _ = wsA.CloseNow() }()
+
+	wsB, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, guest.ID)
+	if err != nil {
+		t.Fatalf("dial guest ws: %v", err)
+	}
+	defer func() { _ = wsB.CloseNow() }()
+
+	readyTrue := true
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeReady, Ready: &readyTrue})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return len(s.Players) == 2 && s.Players[1].Ready
+	})
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeStartMatch})
+
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+
+	selections := make([]rooms.FoundSelection, len(fixedPuzzle.Placements))
+	for i, pl := range fixedPuzzle.Placements {
+		selections[i] = rooms.FoundSelection{
+			StartRow: pl.Start.Row,
+			StartCol: pl.Start.Col,
+			EndRow:   pl.End.Row,
+			EndCol:   pl.End.Col,
+		}
+	}
+
+	// Host submits valid selections; Guest submits valid selections -> Host #1, Guest #2.
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeSubmitSolution, FoundSelections: selections})
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.Players[0].Status == rooms.PlayerFinished
+	})
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeSubmitSolution, FoundSelections: selections})
+
+	finA, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StateFinished })
+	if *finA.Players[0].Rank != 1 || *finA.Players[1].Rank != 2 || finA.Players[0].FoundCount != len(fixedPuzzle.Words) {
 		t.Fatalf("unexpected final standings: %+v", finA.Players)
 	}
 }

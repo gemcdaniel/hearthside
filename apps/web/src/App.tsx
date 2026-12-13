@@ -1013,11 +1013,12 @@ export function App() {
 
   const handleCreateRoom = useCallback(
     async (options: {
-      readonly gameId?: 'sudoku' | 'wordtiles';
+      readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch';
       readonly difficulty: RoomDifficulty;
       readonly hintsAllowed: boolean;
       readonly wordtilesMode?: '4-letter' | '5-letter' | '6-letter' | 'quordle';
       readonly hardMode?: boolean;
+      readonly wordsearchTheme?: string;
     }): Promise<string | null> => {
       const remoteProfileId = activeProfile.remoteProfileId;
       if (!sessionRef.current || !remoteProfileId) {
@@ -1033,6 +1034,9 @@ export function App() {
         hintsAllowed: options.hintsAllowed,
         ...(options.wordtilesMode ? { wordtilesMode: options.wordtilesMode } : {}),
         ...(options.hardMode !== undefined ? { hardMode: options.hardMode } : {}),
+        ...(options.gameId === 'wordsearch' && options.wordsearchTheme
+          ? { wordsearchTheme: options.wordsearchTheme }
+          : {}),
       });
       if (res.status === 'unauthorized') {
         return 'Session expired. Please sign in again.';
@@ -1182,6 +1186,7 @@ export function App() {
       reportProgress: (filledCount) => client.sendProgress(filledCount),
       submitSolution: (solutionGrid) => client.submitSolution(solutionGrid),
       submitGuess: (word) => client.submitGuess(word),
+      submitFoundSelections: (selections) => client.submitFoundSelections(selections),
       requestRematch: () => client.requestRematch(),
       leaveMatch: handleLeaveRoom,
     };

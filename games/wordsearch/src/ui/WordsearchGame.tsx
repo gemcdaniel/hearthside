@@ -1,4 +1,8 @@
-import type { ShellServices, SyncSaveTriggerReason } from '@hearthside/game-core';
+import type {
+  RoomWordsearchPuzzleSnapshot,
+  ShellServices,
+  SyncSaveTriggerReason,
+} from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   WORDSEARCH_ENGINE_VERSION,
@@ -35,7 +39,7 @@ import {
   type WordsearchWasmClient,
 } from '../wasm/wordsearchWasmClient';
 import { WordsearchBoard } from './WordsearchBoard';
-import { WordsearchSummaryModal } from './WordsearchSummaryModal';
+import { WordsearchSummaryModal, type WordsearchLeaderboardStatus } from './WordsearchSummaryModal';
 import './wordsearch.css';
 
 export interface WordsearchGameProps {
@@ -67,18 +71,41 @@ function toPuzzleInput(state: WordsearchState): WordsearchPuzzle {
   };
 }
 
+function toPuzzleFromH2HSnapshot(snapshot: RoomWordsearchPuzzleSnapshot): WordsearchPuzzle {
+  return {
+    id: snapshot.puzzleId,
+    difficulty: snapshot.difficulty,
+    theme: snapshot.theme,
+    themeName: snapshot.themeName,
+    rows: snapshot.rows,
+    cols: snapshot.cols,
+    grid: [...snapshot.grid],
+    words: [...snapshot.words],
+    seed: 0,
+    engineVersion: WORDSEARCH_ENGINE_VERSION,
+  };
+}
+
 export function WordsearchGame({ services, initialMode, wasmClient }: WordsearchGameProps) {
+  const h2h = services.headToHead?.room.gameId === 'wordsearch' ? services.headToHead : undefined;
+  const isH2H = Boolean(h2h);
+  const isH2HCountdown = isH2H && h2h?.room.state === 'countdown';
+  const h2hPuzzle = h2h?.room.wordsearchPuzzle;
+
   const launch = parseWordsearchLaunchMode(initialMode);
+  const activeSlot = h2h ? `h2h:${h2h.roomCode}` : launch.slot;
   const clientRef = useRef<WordsearchWasmClient>(wasmClient ?? getDefaultWordsearchWasmClient());
   clientRef.current = wasmClient ?? clientRef.current;
 
   const [state, setState] = useState<WordsearchState | null>(null);
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(3);
   const [stats, setStats] = useState<WordsearchProfileStats>(createEmptyWordsearchStats);
   const [themes, setThemes] = useState<readonly WordsearchThemeInfo[]>(WORDSEARCH_THEMES);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [isNewBest, setIsNewBest] = useState(false);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<WordsearchLeaderboardStatus>(null);
   const [previewWord, setPreviewWord] = useState<string | null>(null);
 
   const stateRef = useRef<WordsearchState | null>(null);
@@ -86,6 +113,10 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
   const statsRef = useRef<WordsearchProfileStats>(stats);
   statsRef.current = stats;
   const startedAtRef = useRef<string>(new Date().toISOString());
+  const lastTickAtRef = useRef<number>(Date.now());
+  const serverOffsetMsRef = useRef<number>(0);
+  const h2hRef = useRef(h2h);
+  h2hRef.current = h2h;
   const dirtyRef = useRef(false);
   const validatingRef = useRef(false);
 
@@ -97,11 +128,11 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
           schemaVersion: WORDSEARCH_STATE_SCHEMA_VERSION,
           profileId: services.activeProfile.id,
           gameId: 'wordsearch',
-          slot: launch.slot,
+          slot: activeSlot,
           updatedAt: new Date().toISOString(),
           summary: {
             elapsedMs: summary.elapsedMs,
-            label: formatWordsearchSlotLabel(launch.slot),
+            label: isH2H ? `Race ${h2h?.roomCode ?? ''}` : formatWordsearchSlotLabel(launch.slot),
             puzzleId: summary.puzzleId,
             completed: summary.completed,
             filledCells: summary.filledCells,
@@ -110,12 +141,22 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
           payload: serializeWordsearchState(nextState),
         });
         dirtyRef.current = false;
-        void services.sync?.notifyGameSaved(launch.slot, reason);
+        if (!isH2H) {
+          void services.sync?.notifyGameSaved(activeSlot, reason);
+        }
       } catch {
         // Ignore transient IndexedDB failures during gameplay.
       }
     },
-    [launch.slot, services.activeProfile.id, services.storage, services.sync],
+    [
+      activeSlot,
+      h2h?.roomCode,
+      isH2H,
+      launch.slot,
+      services.activeProfile.id,
+      services.storage,
+      services.sync,
+    ],
   );
 
   const startFreshPuzzle = useCallback(
@@ -152,6 +193,7 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
       });
       const nowIso = new Date().toISOString();
       startedAtRef.current = nowIso;
+      lastTickAtRef.current = Date.now();
 
       const updatedStats = recordWordsearchGameStarted(existingStats, launch.difficulty);
       setStats(updatedStats);
@@ -159,6 +201,7 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
       setState(fresh);
       stateRef.current = fresh;
       setIsNewBest(false);
+      setLeaderboardStatus(null);
       setSummaryOpen(false);
       setPreviewWord(null);
       dirtyRef.current = true;
@@ -202,11 +245,96 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
     ],
   );
 
-  // Load theme list + saved game or start fresh puzzle.
+  // Track server clock offset and countdown timer for H2H Word Search races.
+  useEffect(() => {
+    if (!h2h?.room.serverTime) {
+      return;
+    }
+    const parsedServer = Date.parse(h2h.room.serverTime);
+    if (Number.isFinite(parsedServer)) {
+      serverOffsetMsRef.current = parsedServer - Date.now();
+    }
+  }, [h2h?.room.serverTime]);
+
+  useEffect(() => {
+    if (!isH2HCountdown || !h2h?.room.startAt) {
+      return undefined;
+    }
+    const startMs = Date.parse(h2h.room.startAt);
+    if (!Number.isFinite(startMs)) {
+      return undefined;
+    }
+    const updateCountdown = () => {
+      const remainingMs = startMs - (Date.now() + serverOffsetMsRef.current);
+      setCountdownSeconds(Math.max(1, Math.ceil(remainingMs / 1000)));
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 100);
+    return () => window.clearInterval(timer);
+  }, [h2h?.room.startAt, isH2HCountdown]);
+
+  // Load theme list + saved game or start fresh puzzle (solo or H2H).
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
+    setLeaderboardStatus(null);
+
+    if (isH2H) {
+      async function initH2H() {
+        const currentH2H = h2hRef.current;
+        const currentPuzzle = currentH2H?.room.wordsearchPuzzle;
+        if (!currentH2H || !currentPuzzle) {
+          if (!cancelled) {
+            setLoadError('Waiting for race puzzle from server…');
+            setLoading(false);
+          }
+          return;
+        }
+        try {
+          const savedRecord = await services.storage.loadSave(activeSlot);
+          if (savedRecord) {
+            const restored = tryDeserializeWordsearchState(savedRecord.payload);
+            if (restored && restored.puzzleId === currentPuzzle.puzzleId) {
+              if (!cancelled) {
+                lastTickAtRef.current = Date.now();
+                setState(restored);
+                stateRef.current = restored;
+                setSummaryOpen(false);
+                setPreviewWord(null);
+                setLoading(false);
+                currentH2H.reportProgress(restored.foundWords.length);
+              }
+              return;
+            }
+          }
+
+          const fresh = createWordsearchState(toPuzzleFromH2HSnapshot(currentPuzzle), {
+            isDaily: false,
+          });
+          if (!cancelled) {
+            lastTickAtRef.current = Date.now();
+            setState(fresh);
+            stateRef.current = fresh;
+            setSummaryOpen(false);
+            setPreviewWord(null);
+            setLoading(false);
+            dirtyRef.current = true;
+            void persistState(fresh, 'move');
+          }
+        } catch (err: unknown) {
+          if (!cancelled) {
+            setLoadError(err instanceof Error ? err.message : 'Unable to start race puzzle.');
+            setLoading(false);
+          }
+        }
+      }
+
+      void initH2H();
+      return () => {
+        cancelled = true;
+      };
+    }
 
     void clientRef.current
       .listThemes()
@@ -239,6 +367,7 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
             if (restored && (restored.status === 'playing' || restored.isDaily)) {
               if (!cancelled) {
                 startedAtRef.current = savedRecord.updatedAt || new Date().toISOString();
+                lastTickAtRef.current = Date.now();
                 setState(restored);
                 stateRef.current = restored;
                 setLoading(false);
@@ -266,8 +395,12 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
       cancelled = true;
     };
   }, [
+    activeSlot,
+    h2hPuzzle?.puzzleId,
+    isH2H,
     launch.requestedTheme,
     launch.slot,
+    persistState,
     services.activeProfile.id,
     services.storage,
     startFreshPuzzle,
@@ -275,25 +408,30 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
 
   // Elapsed timer tick while actively playing.
   useEffect(() => {
-    if (!state || state.status !== 'playing' || summaryOpen) {
+    if (!state || state.status !== 'playing' || summaryOpen || isH2HCountdown) {
       return undefined;
     }
+    lastTickAtRef.current = Date.now();
     const timerId = window.setInterval(() => {
       if (document.hidden) {
+        lastTickAtRef.current = Date.now();
         return;
       }
+      const now = Date.now();
+      const delta = Math.max(0, Math.min(2000, now - lastTickAtRef.current));
+      lastTickAtRef.current = now;
       setState((prev) => {
         if (!prev || prev.status !== 'playing') {
           return prev;
         }
-        const next = reduceWordsearch(prev, wordsearchActions.tick(1000));
+        const next = reduceWordsearch(prev, wordsearchActions.tick(delta));
         dirtyRef.current = true;
         return next;
       });
     }, 1000);
 
     return () => window.clearInterval(timerId);
-  }, [state?.status, summaryOpen]);
+  }, [isH2HCountdown, state?.status, summaryOpen]);
 
   // Persist dirty progress on visibilitychange / unmount.
   useEffect(() => {
@@ -340,13 +478,39 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
             return;
           }
 
-          const nextState = reduceWordsearch(
+          const recorded = reduceWordsearch(
             latest,
             wordsearchActions.recordFoundWord(upper, selection.start, selection.end),
           );
+          const flushDelta =
+            recorded.status === 'won'
+              ? Math.max(0, Math.min(1500, Date.now() - lastTickAtRef.current))
+              : 0;
+          const nextState =
+            flushDelta > 0 ? { ...recorded, elapsedMs: recorded.elapsedMs + flushDelta } : recorded;
           setState(nextState);
           stateRef.current = nextState;
           dirtyRef.current = true;
+
+          if (isH2H && h2h) {
+            h2h.reportProgress(nextState.foundWords.length);
+            if (nextState.status === 'won') {
+              services.audio.playSfx('win');
+              await persistState(nextState, 'complete');
+              h2h.submitFoundSelections?.(
+                nextState.foundWords.map((f) => ({
+                  startRow: f.startRow,
+                  startCol: f.startCol,
+                  endRow: f.endRow,
+                  endCol: f.endCol,
+                })),
+              );
+            } else {
+              services.audio.playSfx('tap');
+              await persistState(nextState, 'move');
+            }
+            return;
+          }
 
           if (nextState.status === 'won') {
             services.audio.playSfx('win');
@@ -390,6 +554,36 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
               .catch(() => {});
 
             await persistState(nextState, 'complete');
+
+            if (nextState.isDaily && nextState.dailyDate && services.leaderboards) {
+              setLeaderboardStatus({ kind: 'submitting' });
+              const outcome = await services.leaderboards.submitResult({
+                puzzleId: nextState.puzzleId,
+                mode: 'daily',
+                dailyDate: nextState.dailyDate,
+                difficulty: nextState.difficulty,
+                foundSelections: nextState.foundWords.map((f) => ({
+                  startRow: f.startRow,
+                  startCol: f.startCol,
+                  endRow: f.endRow,
+                  endCol: f.endCol,
+                })),
+                elapsedMs: Math.max(1, Math.round(nextState.elapsedMs)),
+                hintsUsed: 0,
+                completedAt: nowIso,
+              });
+              if (outcome.status === 'submitted') {
+                setLeaderboardStatus({
+                  kind: 'ranked',
+                  householdRank: outcome.result.householdRank,
+                  totalHouseholdEntries: outcome.result.totalHouseholdEntries,
+                });
+              } else if (outcome.status === 'queued') {
+                setLeaderboardStatus({ kind: 'queued' });
+              } else {
+                setLeaderboardStatus(null);
+              }
+            }
           } else {
             services.audio.playSfx('tap');
             await persistState(nextState, 'move');
@@ -409,7 +603,16 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
         validatingRef.current = false;
       }
     },
-    [persistState, services.activeProfile.id, services.audio, services.storage, services.sync],
+    [
+      h2h,
+      isH2H,
+      persistState,
+      services.activeProfile.id,
+      services.audio,
+      services.leaderboards,
+      services.storage,
+      services.sync,
+    ],
   );
 
   const handlePlayAgain = useCallback(
@@ -437,8 +640,12 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
     if (dirtyRef.current && stateRef.current) {
       void persistState(stateRef.current, 'pause');
     }
+    if (h2h) {
+      h2h.leaveMatch();
+      return;
+    }
     services.onExitToLibrary();
-  }, [persistState, services]);
+  }, [h2h, persistState, services]);
 
   if (loading && !state) {
     return (
@@ -467,9 +674,11 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
   }
 
   const foundWordSet = new Set(state.foundWords.map((f) => f.word));
-  const modeLabel = state.isDaily
-    ? `Daily ${formatWordsearchShortDifficultyLabel(state.difficulty)}`
-    : formatWordsearchShortDifficultyLabel(state.difficulty);
+  const modeLabel = isH2H
+    ? `Race · ${formatWordsearchShortDifficultyLabel(state.difficulty)}`
+    : state.isDaily
+      ? `Daily ${formatWordsearchShortDifficultyLabel(state.difficulty)}`
+      : formatWordsearchShortDifficultyLabel(state.difficulty);
 
   return (
     <section className="hs-ws-page" aria-label="Word Search">
@@ -480,12 +689,12 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
             className="hs-btn hs-btn-secondary hs-ws-back-btn"
             onClick={handleExit}
           >
-            Back to Play
+            {isH2H ? 'Leave Race' : 'Back to Play'}
           </button>
           <span className="hs-ws-mode-pill">
-            {state.isDaily ? `${modeLabel} · ${state.themeName}` : modeLabel}
+            {isH2H || state.isDaily ? `${modeLabel} · ${state.themeName}` : modeLabel}
           </span>
-          {!state.isDaily ? (
+          {!isH2H && !state.isDaily ? (
             <select
               aria-label="Change Word Search theme"
               className="hs-select hs-ws-hud-theme-select"
@@ -513,13 +722,15 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
           <span className="hs-ws-timer hs-tabular" aria-label="Elapsed time">
             {formatMMSS(state.elapsedMs)}
           </span>
-          <button
-            type="button"
-            className="hs-btn hs-btn-secondary hs-ws-stats-btn"
-            onClick={() => setSummaryOpen(true)}
-          >
-            Stats
-          </button>
+          {!isH2H ? (
+            <button
+              type="button"
+              className="hs-btn hs-btn-secondary hs-ws-stats-btn"
+              onClick={() => setSummaryOpen(true)}
+            >
+              Stats
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -530,10 +741,16 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
             cols={state.cols}
             grid={state.grid}
             foundWords={state.foundWords}
-            disabled={state.status !== 'playing' || summaryOpen}
+            disabled={isH2HCountdown || state.status !== 'playing' || summaryOpen}
             onSubmitSelection={(sel) => void handleSubmitSelection(sel)}
             onPreviewWordChange={setPreviewWord}
           />
+          {isH2HCountdown ? (
+            <div className="hs-ws-countdown-overlay" role="status" aria-live="assertive">
+              <span className="hs-ws-countdown-label">Race starting in</span>
+              <span className="hs-ws-countdown-number hs-tabular">{countdownSeconds}</span>
+            </div>
+          ) : null}
         </div>
 
         <aside className="hs-ws-word-bank-panel" aria-label="Word bank">
@@ -541,7 +758,7 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
             <span className="hs-eyebrow">
               Words ({state.foundWords.length}/{state.words.length})
             </span>
-            {state.status === 'won' ? (
+            {!isH2H && state.status === 'won' ? (
               <button
                 type="button"
                 className="hs-btn hs-btn-primary hs-ws-summary-btn"
@@ -586,22 +803,36 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
         </aside>
       </div>
 
-      <WordsearchSummaryModal
-        open={summaryOpen}
-        difficulty={state.difficulty}
-        themeName={state.themeName}
-        isDaily={state.isDaily}
-        dailyDate={state.dailyDate}
-        status={state.status}
-        foundCount={state.foundWords.length}
-        totalWords={state.words.length}
-        elapsedMs={state.elapsedMs}
-        isNewPersonalBest={isNewBest}
-        stats={stats}
-        onPlayAgain={!state.isDaily ? () => void handlePlayAgain(state.theme) : undefined}
-        onClose={() => setSummaryOpen(false)}
-        onExitToLibrary={handleExit}
-      />
+      {!isH2H ? (
+        <WordsearchSummaryModal
+          open={summaryOpen}
+          difficulty={state.difficulty}
+          themeName={state.themeName}
+          isDaily={state.isDaily}
+          dailyDate={state.dailyDate}
+          status={state.status}
+          foundCount={state.foundWords.length}
+          totalWords={state.words.length}
+          elapsedMs={state.elapsedMs}
+          isNewPersonalBest={isNewBest}
+          stats={stats}
+          leaderboardStatus={leaderboardStatus}
+          onOpenLeaderboard={
+            state.isDaily && state.dailyDate && services.leaderboards
+              ? () =>
+                  services.leaderboards?.openLeaderboard({
+                    kind: 'daily',
+                    gameId: 'wordsearch',
+                    date: state.dailyDate ?? '',
+                    difficulty: state.difficulty,
+                  })
+              : undefined
+          }
+          onPlayAgain={!state.isDaily ? () => void handlePlayAgain(state.theme) : undefined}
+          onClose={() => setSummaryOpen(false)}
+          onExitToLibrary={handleExit}
+        />
+      ) : null}
     </section>
   );
 }

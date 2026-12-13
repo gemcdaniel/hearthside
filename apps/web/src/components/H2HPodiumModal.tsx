@@ -72,7 +72,9 @@ export function H2HPodiumModal({
   const localPlayer = room.players.find((p) => p.profileId === localRemoteProfileId);
   const matchFinished = room.state === 'finished';
   const isWordtiles = room.gameId === 'wordtiles';
+  const isWordsearch = room.gameId === 'wordsearch';
   const revealedTargets = room.myWordtiles?.targets ?? [];
+  const totalWords = room.wordsearchPuzzle?.words.length ?? 0;
 
   return (
     <div className="hs-modal-backdrop" role="presentation">
@@ -98,7 +100,9 @@ export function H2HPodiumModal({
           <p className="hs-card-desc">
             {isWordtiles
               ? `${room.wordtilesMode ?? '5-letter'} · ${room.hardMode ? 'Hard Mode' : 'Standard'}`
-              : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
+              : isWordsearch
+                ? `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}${room.wordsearchPuzzle?.themeName ? ` · ${room.wordsearchPuzzle.themeName}` : ''}`
+                : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
           </p>
 
           {isWordtiles && revealedTargets.length > 0 ? (
@@ -153,7 +157,9 @@ export function H2HPodiumModal({
                           ? 'Left race'
                           : isWordtiles
                             ? `Racing… (${player.guessesUsed ?? 0}/${player.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6})`
-                            : `Racing… (${player.progress}%)`}
+                            : isWordsearch && totalWords > 0
+                              ? `Racing… (${player.foundCount ?? 0}/${player.totalWords ?? totalWords})`
+                              : `Racing… (${player.progress}%)`}
                   </span>
                 </li>
               );

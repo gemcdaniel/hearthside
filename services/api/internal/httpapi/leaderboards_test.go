@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
@@ -683,5 +684,159 @@ func TestWordtilesLeaderboardsHTTPFlows(t *testing.T) {
 	}
 	if !summary.Profiles[0].Tiers["quordle"].Solved || *summary.Profiles[0].Tiers["quordle"].MaxGuesses != 9 {
 		t.Fatalf("expected adult quordle tier solved, got %+v", summary.Profiles[0].Tiers["quordle"])
+	}
+}
+
+func TestWordsearchLeaderboardsHTTPEndToEnd(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "ws-lb-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = database.Close()
+	})
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate failed: %v", err)
+	}
+
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	nowFn := func() time.Time { return now }
+	cfg := config.Config{
+		DBPath:        ":memory:",
+		Addr:          config.DefaultAddr,
+		PublicBaseURL: testPublicBaseURL,
+		CookieSecure:  false,
+	}
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Config: cfg,
+		Now:    nowFn,
+	})
+	env := &testAPIEnv{
+		handler: handler,
+		now:     &now,
+	}
+
+	bootA := env.doJSON(t, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
+		"householdName": "House A",
+		"displayName":   "Alex",
+		"email":         "ws-a@example.com",
+		"password":      "CorrectHorseBattery9!",
+	}, nil, nil)
+	if bootA.Code != http.StatusCreated {
+		t.Fatalf("bootstrap A = %d (%s)", bootA.Code, bootA.Body.String())
+	}
+	var resA auth.Result
+	_ = json.NewDecoder(bootA.Body).Decode(&resA)
+	cookieA := extractSessionCookie(t, bootA)
+	adultA := resA.Profiles[0]
+
+	invRec := env.doJSON(t, http.MethodPost, "/api/v1/invites", map[string]any{
+		"mode": "new_household",
+	}, cookieA, nil)
+	if invRec.Code != http.StatusCreated {
+		t.Fatalf("create invite = %d (%s)", invRec.Code, invRec.Body.String())
+	}
+	var invResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(invRec.Body).Decode(&invResp)
+
+	regB := env.doJSON(t, http.MethodPost, "/api/v1/auth/register", map[string]any{
+		"inviteToken":   invResp.Token,
+		"email":         "ws-b@example.com",
+		"password":      "CorrectHorseBattery9!",
+		"householdName": "House B",
+		"displayName":   "Blair",
+	}, nil, nil)
+	if regB.Code != http.StatusCreated {
+		t.Fatalf("register B = %d (%s)", regB.Code, regB.Body.String())
+	}
+	cookieB := extractSessionCookie(t, regB)
+	var resB auth.Result
+	_ = json.NewDecoder(regB.Body).Decode(&resB)
+	adultB := resB.Profiles[0]
+
+	dailyDate := "2026-12-13"
+	wsDaily, err := wordsearch.DailyPuzzle(dailyDate, wordsearch.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("wordsearch.DailyPuzzle failed: %v", err)
+	}
+	foundSelections := make([]map[string]any, len(wsDaily.Placements))
+	for i, pl := range wsDaily.Placements {
+		foundSelections[i] = map[string]any{
+			"startRow": pl.Start.Row,
+			"startCol": pl.Start.Col,
+			"endRow":   pl.End.Row,
+			"endCol":   pl.End.Col,
+		}
+	}
+
+	// Tampered submission returns 422.
+	tamperRec := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":       adultA.ID,
+		"gameId":          "wordsearch",
+		"puzzleId":        wsDaily.ID,
+		"mode":            "daily",
+		"dailyDate":       dailyDate,
+		"difficulty":      "easy",
+		"foundSelections": foundSelections[:1],
+		"elapsedMs":       18_000,
+	}, cookieA, nil)
+	if tamperRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for incomplete wordsearch selections, got %d (%s)", tamperRec.Code, tamperRec.Body.String())
+	}
+
+	// Adult A solves in 48s; Adult B solves faster in 33s.
+	subA := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":       adultA.ID,
+		"gameId":          "wordsearch",
+		"puzzleId":        wsDaily.ID,
+		"mode":            "daily",
+		"dailyDate":       dailyDate,
+		"difficulty":      "easy",
+		"foundSelections": foundSelections,
+		"elapsedMs":       48_000,
+	}, cookieA, nil)
+	if subA.Code != http.StatusCreated {
+		t.Fatalf("submit A = %d (%s)", subA.Code, subA.Body.String())
+	}
+
+	subB := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":       adultB.ID,
+		"gameId":          "wordsearch",
+		"puzzleId":        wsDaily.ID,
+		"mode":            "daily",
+		"dailyDate":       dailyDate,
+		"difficulty":      "easy",
+		"foundSelections": foundSelections,
+		"elapsedMs":       33_000,
+	}, cookieB, nil)
+	if subB.Code != http.StatusCreated {
+		t.Fatalf("submit B = %d (%s)", subB.Code, subB.Body.String())
+	}
+
+	friendsRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/daily?gameId=wordsearch&date="+dailyDate+"&difficulty=easy&scope=friends", nil, cookieA, nil)
+	if friendsRec.Code != http.StatusOK {
+		t.Fatalf("GET wordsearch friends = %d", friendsRec.Code)
+	}
+	var friendsBoard leaderboards.DailyLeaderboardResponse
+	_ = json.NewDecoder(friendsRec.Body).Decode(&friendsBoard)
+	if len(friendsBoard.Entries) != 2 || friendsBoard.Entries[0].ProfileID != adultB.ID || friendsBoard.Entries[1].ProfileID != adultA.ID {
+		t.Fatalf("expected [Blair (33s), Alex (48s)], got %+v", friendsBoard.Entries)
+	}
+	if strings.Contains(friendsRec.Body.String(), "ws-a@example.com") || strings.Contains(friendsRec.Body.String(), "ws-b@example.com") {
+		t.Fatalf("leaderboard response leaked email PII")
+	}
+
+	summaryRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/household/daily-summary?gameId=wordsearch&date="+dailyDate, nil, cookieA, nil)
+	if summaryRec.Code != http.StatusOK {
+		t.Fatalf("GET wordsearch daily summary = %d (%s)", summaryRec.Code, summaryRec.Body.String())
+	}
+	var summary leaderboards.HouseholdDailySummaryResponse
+	_ = json.NewDecoder(summaryRec.Body).Decode(&summary)
+	if summary.GameID != "wordsearch" || len(summary.Profiles) != 1 || !summary.Profiles[0].Easy.Solved || *summary.Profiles[0].Easy.ElapsedMs != 48_000 {
+		t.Fatalf("unexpected wordsearch summary: %+v", summary)
 	}
 }
