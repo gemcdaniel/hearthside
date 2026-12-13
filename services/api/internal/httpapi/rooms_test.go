@@ -603,6 +603,9 @@ func TestWordtilesRoomsHTTPAndWebSocketFlow(t *testing.T) {
 
 	readyTrue := true
 	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeReady, Ready: &readyTrue})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return len(s.Players) == 2 && s.Players[1].Ready
+	})
 	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeStartMatch})
 
 	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
