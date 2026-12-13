@@ -19,7 +19,6 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       includeAssets: [
-        'icons/icon.svg',
         'icons/icon-192.png',
         'icons/icon-512.png',
         'icons/icon-maskable-512.png',
@@ -35,12 +34,6 @@ export default defineConfig({
         background_color: '#f8f6f2',
         theme_color: '#1f2937',
         icons: [
-          {
-            src: '/icons/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any',
-          },
           {
             src: '/icons/icon-192.png',
             sizes: '192x192',
