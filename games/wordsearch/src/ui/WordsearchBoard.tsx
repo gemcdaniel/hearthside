@@ -45,9 +45,14 @@ export function WordsearchBoard({
   const [focusedCell, setFocusedCell] = useState<GridCoord>({ row: 0, col: 0 });
   const [anchorCell, setAnchorCell] = useState<GridCoord | null>(null);
   const [activeSelection, setActiveSelection] = useState<WordsearchSelection | null>(null);
+  const prevGridRef = useRef(grid);
 
-  // Reset transient selection when board dimensions/grid change.
+  // Reset transient selection only when the board grid actually changes.
   useEffect(() => {
+    if (prevGridRef.current === grid) {
+      return;
+    }
+    prevGridRef.current = grid;
     setFocusedCell({ row: 0, col: 0 });
     setAnchorCell(null);
     setActiveSelection(null);

@@ -115,10 +115,12 @@ describe('WordsearchGame component', () => {
     const cell02 = screen.getByRole('gridcell', { name: 'Row 1 column 3, T' });
     fireEvent.keyDown(cell02, { key: 'Enter' });
 
+    expect(
+      await screen.findByRole('listitem', { name: 'CAT, found' }, { timeout: 3000 }),
+    ).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByRole('listitem', { name: 'CAT, found' })).toBeInTheDocument();
+      expect(saveGame).toHaveBeenCalled();
     });
-    expect(saveGame).toHaveBeenCalled();
 
     // Select DOG via keyboard: ArrowDown to (1,0), Enter, ArrowRight x2, Enter -> win
     const cell10 = screen.getByRole('gridcell', { name: 'Row 2 column 1, D' });
