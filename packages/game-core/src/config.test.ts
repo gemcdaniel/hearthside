@@ -4,7 +4,7 @@ import { APP_DISPLAY_NAME, APP_VERSION, type GameEvent, type GameReducer } from 
 describe('game-core config & plugin contract', () => {
   it('exposes the centralized Hearthside display name and version', () => {
     expect(APP_DISPLAY_NAME).toBe('Hearthside');
-    expect(APP_VERSION).toBe('2.1.0');
+    expect(APP_VERSION).toBe('2.2.0');
   });
 
   it('supports deterministic pure event reducers', () => {

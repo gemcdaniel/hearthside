@@ -292,7 +292,7 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     // Data & Diagnostics accordion is collapsed by default; opening shows versions
     const dataCard = screen.getByRole('region', { name: 'Data and Diagnostics' });
     fireEvent.click(within(dataCard).getByText('Data & Diagnostics'));
-    expect(within(dataCard).getByText('Hearthside v2.1.0')).toBeInTheDocument();
+    expect(within(dataCard).getByText('Hearthside v2.2.0')).toBeInTheDocument();
     expect(within(dataCard).getByText('Go Engine v0.1.0-dev')).toBeInTheDocument();
   });
 

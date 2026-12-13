@@ -2,6 +2,17 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [2.2.0] - 2026-12-13
+
+Wordtiles & multi-game release (`v2.2.0`) bringing a pure-Go/WASM Wordtiles engine, 4-, 5-, and 6-letter games plus Quordle, a multi-game Play and Leaderboards shell, Family Word Challenges, and Head-to-Head Word Races.
+
+### Added & Changed
+
+- **Wordtiles Engine & Modes:** Pure-Go standard-library engine compiled to WebAssembly for offline play, with 4-, 5-, and 6-letter modes, tiered dictionaries, duplicate-letter evaluation, Hard Mode, Daily and Practice play, and Quordle.
+- **Multi-Game Shell:** Added multi-game Play and Leaderboards destinations while preserving the plugin boundary between the shell and game-specific rules.
+- **Family Word Challenges:** Household members can create validated 4-, 5-, or 6-letter challenges using the mode dictionaries.
+- **Head-to-Head Word Races:** Added private 2–4 player Wordtiles races with spoiler-free progress and verified podium rankings.
+
 ## [2.1.0] - 2026-12-12
 
 Multiplayer & puzzle-variety release (`v2.1.0`) introducing real-time Head-to-Head Sudoku races over WebSockets, mixed symmetric and asymmetric (`SymmetryMixed`) puzzle generation across Go and WebAssembly, tuned Easy gameplay, and first-run onboarding + sync polish.

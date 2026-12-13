@@ -32,7 +32,7 @@
     },
     "apps/web": {
       "name": "@hearthside/web",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "dependencies": {
         "@fontsource-variable/fraunces": "^5.3.0",
         "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
@@ -47,7 +47,7 @@
     },
     "games/sudoku": {
       "name": "@hearthside/game-sudoku",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -58,7 +58,7 @@
     },
     "games/wordtiles": {
       "name": "@hearthside/game-wordtiles",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -69,11 +69,11 @@
     },
     "packages/game-core": {
       "name": "@hearthside/game-core",
-      "version": "2.1.0",
+      "version": "2.2.0",
     },
     "packages/ui": {
       "name": "@hearthside/ui",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "peerDependencies": {
         "react": "^19.0.0",
       },
