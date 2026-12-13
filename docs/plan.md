@@ -185,6 +185,8 @@ D1 to D58 are confirmed unless noted as Proposed.
 
 **D58. Tactile ceramic word board and 100dvh fit (confirmed).** Sculpted matte-ceramic letter tiles, `>= 44×44px` on-screen QWERTY keyboard + physical keyboard support, non-color-only state cues, reduced-motion-safe tile flips, and `100dvh` zero-scroll fit (2×2 overview + tap-to-focus quadrant for Quordle on narrow screens).
 
+**D59. Word Search rules and themed packs (confirmed).** `engine/wordsearch` is a pure-Go standard-library module shared by `services/api` and Standard Go WASM (`wordsearch-go.wasm`). Three difficulty tiers: **Easy (8×8)** with 6–8 words in horizontal left-to-right and vertical top-to-bottom directions only (kid-friendly); **Medium (10×10)** with 10–12 words adding forward diagonals; **Hard (12×12)** with 12–15 words across all 8 directions including backwards and reverse diagonals. Uses curated family-safe themed word packs (*Animals*, *Kitchen*, *Space*, *Nature*, *Sports*, *Ocean*, *Music*, *Seasons*, *Home*, *Travel*) plus a *General* pack, with deterministic Daily `(YYYY-MM-DD, difficulty, engineVersion)` parity across Go API and WASM. Ranked by **solve time (`elapsedMs ASC`)**; H2H Opponent Strip broadcasts spoiler-free words-found progress (`foundCount / totalWords`, never word coordinates).
+
 ## 4. Architecture
 
 ### 4.1 Client: PWA first
@@ -365,6 +367,30 @@ Exit met: 2–4 family members on different devices can race head-to-head on the
 5. Run 5 (Completed): Generalized Head-to-Head `gameId` (`sudoku` | `wordtiles`) WebSocket rooms, spoiler-free color-pip Opponent Strip, fewest-guesses / solve-time tiebreaker podium ranking (D57), multi-device Playwright E2E suite (`apps/web/e2e/wordtiles.spec.ts`), 4-theme/mode WCAG 2.1 AA audits, and Phase 10 sign-off.
 
 Exit met: complete offline-capable and multiplayer Wordtiles (4/5/6-letter + Quordle) shipped as a cleanly isolated plugin alongside Sudoku, with verified Family Word Challenges, Head-to-Head races, zero severe Axe violations, and green Go/WASM/Web/E2E CI gates (Section 21).
+
+### Phase 11: Word Search (`v2.3.0` Game 1)
+
+1. Run 1 (Completed): `engine/wordsearch` pure-Go engine (`CGO_ENABLED=0`), embedded curated family-safe themed word packs + `General` pack, Easy (8×8)/Medium (10×10)/Hard (12×12) deterministic grid generator, line-selection validator, authoritative session verifier, `wordsearch-go.wasm` build integration, ADR D59, and `-race` unit tests.
+2. Run 2 (Next): `games/wordsearch` plugin + offline WASM worker, drag/tap-to-select letter grid inside `100dvh` zero-scroll fit, themed pack picker, cover art, and local/cloud save + stats sync.
+3. Run 3: Authoritative Word Search Daily/Practice leaderboards (`elapsedMs ASC`), spoiler-free H2H Word Search races (`foundCount / totalWords`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 11 sign-off.
+
+Exit: offline-capable and multiplayer Word Search (Easy/Medium/Hard + themed packs) shipped cleanly via `packages/game-core`.
+
+### Phase 12: Lettergrid (`v2.3.0` Game 2)
+
+4×4 / 5×5 Boggle-style word hunt with pure-Go trie/dictionary solver, path-selection UI, Daily & H2H score/word-count races.
+
+### Phase 13: Nonograms (`v2.3.0` Game 3)
+
+Pure-Go line-logic solver & generator (5×5, 10×10, 15×15), tap/drag fill + X-mark controls, Daily & H2H solve-time races.
+
+### Phase 14: Clearings (`v2.3.0` Game 4)
+
+Classic Minesweeper logic with pure-Go zero-guess opening & deterministic board generator, flag/chord controls, Daily & H2H races.
+
+### Phase 15: Crowns (`v2.3.0` Game 5)
+
+Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/crown placement UI, Daily & H2H races.
 
 ## 9. Testing and quality
 
@@ -780,6 +806,30 @@ Done when: all Go `-race`, linter, WASM, Vitest, Vite production build, and Play
 - [x] Run 4: Custom Family Word Challenge (`D56`) SQLite schema, API, Play screen card/modal, and Household Results complete.
 - [x] Run 5: Generalized H2H `gameId` rooms, spoiler-free Wordtiles race UI (`D57`), multi-device Playwright E2E suite, WCAG 2.1 AA audit, and Phase 10 sign-off complete.
 
-## 22. Next step
+## 22. Phase 11 in detail (Word Search)
 
-**Phase 10 complete.** Wordtiles (4/5/6-letter, Quordle, Hard Mode, Family Word Challenges, Leaderboards, and Head-to-Head races) is shipped and verified alongside Sudoku. Ready for release tagging (`v2.2.0` when desired), future game plugins, or Phase 8 packaging if needed.
+### 22.1 Run 1: Pure-Go Word Search engine, themed packs, and WASM build (Completed)
+
+1. Created the standalone pure-Go `engine/wordsearch` module joined into `go.work`, with embedded curated family-safe themed word packs (`animals`, `kitchen`, `space`, `nature`, `sports`, `ocean`, `music`, `seasons`, `home`, `travel`, and `general` under `engine/wordsearch/packs/data`) and explicit provenance in `engine/wordsearch/packs/README.md` (D59).
+2. Implemented `Generate(seed, difficulty, theme)`, `DailyPuzzle(date, difficulty)`, and `PracticePuzzle(seed, difficulty, theme)` supporting Easy (8×8, 6–8 words, 2 directions), Medium (10×10, 10–12 words, 4 directions), and Hard (12×12, 12–15 words, 8 directions) with controlled overlaps, zero accidental duplicate occurrences of target words in filler cells, and weighted English letter fill.
+3. Implemented `ValidateSelection`, authoritative `VerifySession`, JSON bridge helpers, `engine/wordsearch/cmd/wasm` compiled alongside `sudoku` and `wordtiles` in `scripts/build-wasm.sh`, `deploy/Dockerfile` & CI wiring, ADR D59, and `-race` unit tests.
+
+Done when: `engine/wordsearch` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
+
+### 22.2 Run 2: Word Search plugin, drag-to-select board, cover art & sync (Next)
+
+1. Create `games/wordsearch` plugin + WASM worker (`/wasm/wordsearch-go.wasm`), tactile drag/tap-to-select ceramic letter grid (`100dvh` zero-scroll), theme selector, word list chips, cover artwork, and local/cloud save + stats sync.
+
+### 22.3 Run 3: Leaderboards, H2H Word Search races & Phase 11 sign-off
+
+1. Wire authoritative Word Search Daily/Practice leaderboards (`elapsedMs ASC`) and spoiler-free H2H Word Search races (`foundCount / totalWords`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 11.
+
+### 22.4 Phase 11 exit checklist (In progress)
+
+- [x] Run 1: ADR D59, `engine/wordsearch` pure-Go engine, 11 curated family-safe packs, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
+- [ ] Run 2: `games/wordsearch` plugin, drag-to-select ceramic grid, theme selector, cover art, and local/cloud sync complete.
+- [ ] Run 3: Word Search leaderboards, H2H races (`foundCount / totalWords`), Playwright E2E, WCAG 2.1 AA audit, and Phase 11 sign-off complete.
+
+## 23. Next step
+
+**Phase 11, Run 1 complete.** Proceed next to **Phase 11, Run 2** (`games/wordsearch` plugin, drag-to-select UI, cover art, and offline/cloud sync).
