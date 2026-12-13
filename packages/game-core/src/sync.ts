@@ -245,6 +245,34 @@ export function mergePuzzleRecordLists(
 }
 
 /**
+ * Strips any device-local audio keys defensively from generic game-scoped settings (D32).
+ */
+function sanitizeGameSettingsSection(
+  raw: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const normalized = key.toLowerCase().replaceAll(/[_-]/g, '');
+    if (
+      normalized === 'audio' ||
+      normalized === 'sound' ||
+      normalized === 'volume' ||
+      normalized.startsWith('audio') ||
+      normalized.startsWith('sfx') ||
+      normalized.startsWith('music')
+    ) {
+      continue;
+    }
+    if (isRecordObject(value)) {
+      out[key] = sanitizeGameSettingsSection(value);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/**
  * Extracts only cross-device synced theme and gameplay preferences from full ProfileSettings,
  * intentionally excluding device-local audio settings (D32).
  */
@@ -252,10 +280,24 @@ export function extractSyncedPreferences(
   settings: ProfileSettings,
   updatedAt: string,
 ): SyncedProfilePreferences {
+  const extraGameplay: Record<string, unknown> = {};
+  if (settings.gameSettings) {
+    for (const [gameId, section] of Object.entries(settings.gameSettings)) {
+      if (gameId === 'sudoku' || !isRecordObject(section)) {
+        continue;
+      }
+      const cleaned = sanitizeGameSettingsSection(section);
+      if (Object.keys(cleaned).length > 0) {
+        extraGameplay[gameId] = cleaned;
+      }
+    }
+  }
+
   return {
     theme: settings.theme,
     mode: settings.mode,
     gameplay: {
+      ...extraGameplay,
       sudoku: {
         flagDuplicateConflicts: settings.sudoku.flagDuplicateConflicts,
         flagWrongValues: settings.sudoku.flagWrongValues,
@@ -305,23 +347,44 @@ export function mergePreferencesLWW(
   const nextMode = isColorMode(remotePrefs.mode) ? remotePrefs.mode : localSettings.mode;
 
   let nextSudoku = localSettings.sudoku;
-  if (isRecordObject(remotePrefs.gameplay) && isRecordObject(remotePrefs.gameplay.sudoku)) {
-    const rawSudoku = remotePrefs.gameplay.sudoku;
-    nextSudoku = {
-      flagDuplicateConflicts:
-        typeof rawSudoku.flagDuplicateConflicts === 'boolean'
-          ? rawSudoku.flagDuplicateConflicts
-          : localSettings.sudoku.flagDuplicateConflicts,
-      flagWrongValues:
-        typeof rawSudoku.flagWrongValues === 'boolean'
-          ? rawSudoku.flagWrongValues
-          : localSettings.sudoku.flagWrongValues,
-      highlightMatchingNotes:
-        typeof rawSudoku.highlightMatchingNotes === 'boolean'
-          ? rawSudoku.highlightMatchingNotes
-          : localSettings.sudoku.highlightMatchingNotes,
-    };
+  const nextGameSettings: Record<string, Readonly<Record<string, unknown>>> = {
+    ...(localSettings.gameSettings ?? {}),
+  };
+
+  if (isRecordObject(remotePrefs.gameplay)) {
+    if (isRecordObject(remotePrefs.gameplay.sudoku)) {
+      const rawSudoku = remotePrefs.gameplay.sudoku;
+      nextSudoku = {
+        flagDuplicateConflicts:
+          typeof rawSudoku.flagDuplicateConflicts === 'boolean'
+            ? rawSudoku.flagDuplicateConflicts
+            : localSettings.sudoku.flagDuplicateConflicts,
+        flagWrongValues:
+          typeof rawSudoku.flagWrongValues === 'boolean'
+            ? rawSudoku.flagWrongValues
+            : localSettings.sudoku.flagWrongValues,
+        highlightMatchingNotes:
+          typeof rawSudoku.highlightMatchingNotes === 'boolean'
+            ? rawSudoku.highlightMatchingNotes
+            : localSettings.sudoku.highlightMatchingNotes,
+      };
+    }
+
+    for (const [gameId, section] of Object.entries(remotePrefs.gameplay)) {
+      if (gameId === 'sudoku' || !isRecordObject(section)) {
+        continue;
+      }
+      const cleaned = sanitizeGameSettingsSection(section);
+      if (Object.keys(cleaned).length > 0) {
+        nextGameSettings[gameId] = {
+          ...(nextGameSettings[gameId] ?? {}),
+          ...cleaned,
+        };
+      }
+    }
   }
+
+  const hasGameSettings = Object.keys(nextGameSettings).length > 0;
 
   return {
     settings: {
@@ -332,8 +395,50 @@ export function mergePreferencesLWW(
       musicEnabled: localSettings.musicEnabled,
       musicVolume: localSettings.musicVolume,
       sudoku: nextSudoku,
+      ...(hasGameSettings ? { gameSettings: nextGameSettings } : {}),
     },
     updatedAt: remotePrefs.updatedAt,
     appliedRemote: true,
   };
+}
+
+function stableStringifyRecord(value: Readonly<Record<string, unknown>> | undefined): string {
+  if (!value) {
+    return '{}';
+  }
+  const sorted: Record<string, unknown> = {};
+  for (const key of Object.keys(value).sort()) {
+    const entry = value[key];
+    if (isRecordObject(entry)) {
+      const nested: Record<string, unknown> = {};
+      for (const nestedKey of Object.keys(entry).sort()) {
+        nested[nestedKey] = entry[nestedKey];
+      }
+      sorted[key] = nested;
+    } else {
+      sorted[key] = entry;
+    }
+  }
+  return JSON.stringify(sorted);
+}
+
+/**
+ * Reports whether any cross-device synced preference (`theme`, `mode`, `sudoku`, or `gameSettings`)
+ * changed between `prev` and `next`, ignoring device-local audio settings (D32).
+ */
+export function haveSyncedProfilePreferencesChanged(
+  prev: ProfileSettings | null,
+  next: ProfileSettings,
+): boolean {
+  if (!prev) {
+    return true;
+  }
+  return (
+    prev.theme !== next.theme ||
+    prev.mode !== next.mode ||
+    prev.sudoku.flagDuplicateConflicts !== next.sudoku.flagDuplicateConflicts ||
+    prev.sudoku.flagWrongValues !== next.sudoku.flagWrongValues ||
+    prev.sudoku.highlightMatchingNotes !== next.sudoku.highlightMatchingNotes ||
+    stableStringifyRecord(prev.gameSettings) !== stableStringifyRecord(next.gameSettings)
+  );
 }

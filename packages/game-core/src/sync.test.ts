@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   createDefaultProfileSettings,
   extractSyncedPreferences,
+  getGameSettingsSection,
+  haveSyncedProfilePreferencesChanged,
   mergePreferencesLWW,
   mergePuzzleRecord,
   mergePuzzleRecordLists,
+  updateGameSettings,
   type PuzzleRecordLogEntry,
 } from './index';
 
@@ -193,6 +196,45 @@ describe('packages/game-core pure sync merge helpers', () => {
         flagWrongValues: true,
         highlightMatchingNotes: false,
       },
+    });
+  });
+
+  it('syncs generic per-game settings via gameSettings LWW while stripping audio keys and preserving local audio', () => {
+    const base = {
+      ...createDefaultProfileSettings('light'),
+      sfxEnabled: false,
+      sfxVolume: 0.3,
+    };
+    const updated = updateGameSettings(base, 'wordtiles', {
+      hardMode: true,
+      sfxVolume: 0.99,
+    });
+
+    expect(getGameSettingsSection(updated, 'wordtiles')).toEqual({
+      hardMode: true,
+      sfxVolume: 0.99,
+    });
+    expect(haveSyncedProfilePreferencesChanged(base, updated)).toBe(true);
+    expect(haveSyncedProfilePreferencesChanged(updated, updated)).toBe(false);
+
+    const payload = extractSyncedPreferences(updated, '2026-12-13T12:00:00.000Z');
+    expect(payload.gameplay.wordtiles).toEqual({ hardMode: true });
+
+    const merged = mergePreferencesLWW(base, '2026-12-13T11:00:00.000Z', {
+      theme: 'clean-minimal',
+      mode: 'light',
+      gameplay: {
+        sudoku: base.sudoku,
+        wordtiles: { hardMode: true, musicEnabled: true },
+      },
+      updatedAt: '2026-12-13T12:00:00.000Z',
+    });
+
+    expect(merged.appliedRemote).toBe(true);
+    expect(merged.settings.sfxEnabled).toBe(false);
+    expect(merged.settings.sfxVolume).toBe(0.3);
+    expect(merged.settings.gameSettings).toEqual({
+      wordtiles: { hardMode: true },
     });
   });
 });

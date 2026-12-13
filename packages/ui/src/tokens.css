@@ -91,6 +91,30 @@
   --hs-kbd-text: #334155;
   --hs-kbd-border: #cbd5e1;
 
+  /* Wordtiles Matte Ceramic & Painted Wood tokens (Clean Minimal Light) */
+  --hs-wt-tile-empty-bg: #ffffff;
+  --hs-wt-tile-empty-border: #cbd5e1;
+  --hs-wt-tile-filled-bg: #f8fafc;
+  --hs-wt-tile-filled-border: #64748b;
+  --hs-wt-tile-filled-text: #0f172a;
+  --hs-wt-tile-correct-bg: #166534;
+  --hs-wt-tile-correct-border: #14532d;
+  --hs-wt-tile-correct-text: #ffffff;
+  --hs-wt-tile-present-bg: #b45309;
+  --hs-wt-tile-present-border: #92400e;
+  --hs-wt-tile-present-text: #ffffff;
+  --hs-wt-tile-absent-bg: #475569;
+  --hs-wt-tile-absent-border: #334155;
+  --hs-wt-tile-absent-text: #ffffff;
+  --hs-wt-tile-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 0 rgba(15, 23, 42, 0.14);
+  --hs-wt-key-bg: #e2e8f0;
+  --hs-wt-key-hover: #cbd5e1;
+  --hs-wt-key-border: #94a3b8;
+  --hs-wt-key-text: #0f172a;
+  --hs-wt-key-absent-bg: #475569;
+  --hs-wt-key-absent-border: #334155;
+  --hs-wt-key-absent-text: #e2e8f0;
+
   /* Interactive & status tokens */
   --hs-accent: #1d4ed8;
   --hs-accent-hover: #1e40af;
@@ -235,6 +259,30 @@
   --hs-kbd-text: #cbd5e1;
   --hs-kbd-border: #475569;
 
+  /* Wordtiles Matte Ceramic & Painted Wood tokens (Clean Minimal Dark) */
+  --hs-wt-tile-empty-bg: #111827;
+  --hs-wt-tile-empty-border: #334155;
+  --hs-wt-tile-filled-bg: #1e293b;
+  --hs-wt-tile-filled-border: #94a3b8;
+  --hs-wt-tile-filled-text: #f8fafc;
+  --hs-wt-tile-correct-bg: #15803d;
+  --hs-wt-tile-correct-border: #22c55e;
+  --hs-wt-tile-correct-text: #ffffff;
+  --hs-wt-tile-present-bg: #b45309;
+  --hs-wt-tile-present-border: #f59e0b;
+  --hs-wt-tile-present-text: #ffffff;
+  --hs-wt-tile-absent-bg: #1e293b;
+  --hs-wt-tile-absent-border: #334155;
+  --hs-wt-tile-absent-text: #cbd5e1;
+  --hs-wt-tile-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 0 rgba(2, 6, 23, 0.55);
+  --hs-wt-key-bg: #475569;
+  --hs-wt-key-hover: #5b6b82;
+  --hs-wt-key-border: #64748b;
+  --hs-wt-key-text: #ffffff;
+  --hs-wt-key-absent-bg: #0f172a;
+  --hs-wt-key-absent-border: #1e293b;
+  --hs-wt-key-absent-text: #94a3b8;
+
   --hs-accent: #60a5fa;
   --hs-accent-hover: #93c5fd;
   --hs-accent-contrast: #0f172a;
@@ -339,6 +387,30 @@
   --hs-kbd-bg: #efe8dc;
   --hs-kbd-text: #5c554e;
   --hs-kbd-border: #ddd4c6;
+
+  /* Wordtiles Matte Ceramic & Painted Wood tokens (Warm Hearthside Light) */
+  --hs-wt-tile-empty-bg: #fffdf9;
+  --hs-wt-tile-empty-border: #d5cbbd;
+  --hs-wt-tile-filled-bg: #f5f0e8;
+  --hs-wt-tile-filled-border: #756556;
+  --hs-wt-tile-filled-text: #24211e;
+  --hs-wt-tile-correct-bg: #236b3e;
+  --hs-wt-tile-correct-border: #19512e;
+  --hs-wt-tile-correct-text: #ffffff;
+  --hs-wt-tile-present-bg: #b45309;
+  --hs-wt-tile-present-border: #8a3f06;
+  --hs-wt-tile-present-text: #ffffff;
+  --hs-wt-tile-absent-bg: #5c554e;
+  --hs-wt-tile-absent-border: #453f39;
+  --hs-wt-tile-absent-text: #fffdf9;
+  --hs-wt-tile-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 0 rgba(36, 33, 30, 0.16);
+  --hs-wt-key-bg: #efe8dc;
+  --hs-wt-key-hover: #e5dccb;
+  --hs-wt-key-border: #b8ab9a;
+  --hs-wt-key-text: #24211e;
+  --hs-wt-key-absent-bg: #5c554e;
+  --hs-wt-key-absent-border: #453f39;
+  --hs-wt-key-absent-text: #ede6dc;
 
   /* Warm terracotta accent */
   --hs-accent: #b84a27;
@@ -451,6 +523,30 @@
   --hs-kbd-bg: #1c1917;
   --hs-kbd-text: #c9bfb4;
   --hs-kbd-border: #4a423b;
+
+  /* Wordtiles Matte Ceramic & Painted Wood tokens (Warm Hearthside Dark) */
+  --hs-wt-tile-empty-bg: #24201d;
+  --hs-wt-tile-empty-border: #4a423b;
+  --hs-wt-tile-filled-bg: #312b26;
+  --hs-wt-tile-filled-border: #968c81;
+  --hs-wt-tile-filled-text: #f5f0e8;
+  --hs-wt-tile-correct-bg: #1f6e3d;
+  --hs-wt-tile-correct-border: #4ade80;
+  --hs-wt-tile-correct-text: #ffffff;
+  --hs-wt-tile-present-bg: #b45309;
+  --hs-wt-tile-present-border: #f59e0b;
+  --hs-wt-tile-present-text: #ffffff;
+  --hs-wt-tile-absent-bg: #2c2622;
+  --hs-wt-tile-absent-border: #3f3832;
+  --hs-wt-tile-absent-text: #c9bfb4;
+  --hs-wt-tile-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 rgba(0, 0, 0, 0.55);
+  --hs-wt-key-bg: #52483f;
+  --hs-wt-key-hover: #64584e;
+  --hs-wt-key-border: #7a6d61;
+  --hs-wt-key-text: #faf7f2;
+  --hs-wt-key-absent-bg: #1c1917;
+  --hs-wt-key-absent-border: #2e2925;
+  --hs-wt-key-absent-text: #a89f96;
 
   --hs-accent: #f29d80;
   --hs-accent-hover: #f7b8a2;

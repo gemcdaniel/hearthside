@@ -17,6 +17,7 @@ COPY apps/web/package.json ./apps/web/
 COPY packages/game-core/package.json ./packages/game-core/
 COPY packages/ui/package.json ./packages/ui/
 COPY games/sudoku/package.json ./games/sudoku/
+COPY games/wordtiles/package.json ./games/wordtiles/
 
 RUN bun install --frozen-lockfile
 

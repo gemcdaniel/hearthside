@@ -4,6 +4,7 @@ export interface SaveSlotSummary {
   readonly puzzleId?: string;
   readonly completed?: boolean;
   readonly filledCells?: number;
+  readonly progressLabel?: string;
 }
 
 export interface SaveEnvelope<TPayload = unknown> {

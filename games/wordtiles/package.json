@@ -1,0 +1,23 @@
+{
+  "name": "@hearthside/game-wordtiles",
+  "version": "2.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@hearthside/game-core": "workspace:*",
+    "@hearthside/ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --config ../../eslint.config.js .",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  }
+}

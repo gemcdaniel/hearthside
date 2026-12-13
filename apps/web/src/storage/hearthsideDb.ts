@@ -1,6 +1,7 @@
 import {
   APP_DISPLAY_NAME,
   createDefaultProfileSettings,
+  haveSyncedProfilePreferencesChanged,
   isAvatarId,
   isColorMode,
   isProfileAccentId,
@@ -305,7 +306,8 @@ function isProfileSettings(value: unknown): value is ProfileSettings {
     typeof value.sudoku.flagDuplicateConflicts === 'boolean' &&
     typeof value.sudoku.flagWrongValues === 'boolean' &&
     (value.sudoku.highlightMatchingNotes === undefined ||
-      typeof value.sudoku.highlightMatchingNotes === 'boolean')
+      typeof value.sudoku.highlightMatchingNotes === 'boolean') &&
+    (value.gameSettings === undefined || isRecord(value.gameSettings))
   );
 }
 
@@ -317,6 +319,9 @@ function normalizeProfileSettings(settings: ProfileSettings): ProfileSettings {
       flagWrongValues: settings.sudoku.flagWrongValues,
       highlightMatchingNotes: settings.sudoku.highlightMatchingNotes ?? true,
     },
+    ...(settings.gameSettings && Object.keys(settings.gameSettings).length > 0
+      ? { gameSettings: settings.gameSettings }
+      : {}),
   };
 }
 
@@ -345,7 +350,8 @@ function isSaveSlotSummary(value: unknown): boolean {
     (value.filledCells === undefined ||
       (typeof value.filledCells === 'number' &&
         Number.isFinite(value.filledCells) &&
-        value.filledCells >= 0))
+        value.filledCells >= 0)) &&
+    (value.progressLabel === undefined || typeof value.progressLabel === 'string')
   );
 }
 
@@ -537,21 +543,7 @@ export interface SaveProfileSettingsOptions {
   readonly preferencesUpdatedAt?: string;
 }
 
-function haveSyncedPreferencesChanged(
-  prev: ProfileSettings | null,
-  next: ProfileSettings,
-): boolean {
-  if (!prev) {
-    return true;
-  }
-  return (
-    prev.theme !== next.theme ||
-    prev.mode !== next.mode ||
-    prev.sudoku.flagDuplicateConflicts !== next.sudoku.flagDuplicateConflicts ||
-    prev.sudoku.flagWrongValues !== next.sudoku.flagWrongValues ||
-    prev.sudoku.highlightMatchingNotes !== next.sudoku.highlightMatchingNotes
-  );
-}
+// Synced-preference diffing lives in @hearthside/game-core (haveSyncedProfilePreferencesChanged).
 
 export async function saveProfileSettings(
   profileId: string,
@@ -589,7 +581,7 @@ export async function saveProfileSettings(
         ]);
 
         const prevSettings = isStoredProfileSettingsRecord(prevRaw) ? prevRaw.settings : null;
-        const syncedChanged = haveSyncedPreferencesChanged(prevSettings, settings);
+        const syncedChanged = haveSyncedProfilePreferencesChanged(prevSettings, settings);
         const record: StoredProfileSettingsRecord = { profileId, settings };
         settingsStore.put(record);
 

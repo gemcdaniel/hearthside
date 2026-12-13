@@ -1067,7 +1067,8 @@ export function AccountHouseholdSection({
         >
           <h4 className="hs-settings-subheading">Set Up Household</h4>
           <p className="hs-account-meta">
-            Create the founding household account. Existing local profiles and saves stay intact.
+            No household exists on this server yet. Create the founding household account below.
+            Existing local profiles and saves stay intact.
           </p>
           <div className="hs-form-grid">
             <div className="hs-form-row">
@@ -1178,6 +1179,14 @@ export function AccountHouseholdSection({
             <button type="submit" className="hs-btn hs-btn-primary" disabled={authBusy}>
               {authBusy ? 'Creating...' : 'Set Up Household'}
             </button>
+            <button
+              type="button"
+              className="hs-btn hs-btn-secondary"
+              disabled={authBusy}
+              onClick={() => void onRefreshStatus()}
+            >
+              Check Server Again
+            </button>
             {providers.oidcEnabled ? (
               <a
                 className="hs-btn hs-btn-secondary"
@@ -1248,41 +1257,6 @@ export function AccountHouseholdSection({
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                   />
-                </div>
-              </div>
-              <div className="hs-picker-row">
-                <span className="hs-field-label">Your profile picture</span>
-                <div className="hs-btn-group" role="group" aria-label="Choose invite avatar">
-                  {CHARACTER_AVATAR_IDS.map((avatarId) => (
-                    <button
-                      key={avatarId}
-                      type="button"
-                      className="hs-picker-btn"
-                      aria-label={`Invite avatar ${avatarId}`}
-                      aria-pressed={regAvatar === avatarId}
-                      onClick={() => setRegAvatar(avatarId)}
-                    >
-                      <ProfileAvatar avatarId={avatarId} accentColor={regAccent} size="sm" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="hs-picker-row">
-                <span className="hs-field-label">Your accent color</span>
-                <div className="hs-btn-group" role="group" aria-label="Choose invite accent">
-                  {PROFILE_ACCENT_IDS.map((accentId) => (
-                    <button
-                      key={accentId}
-                      type="button"
-                      className="hs-btn hs-btn-secondary"
-                      aria-label={`Invite accent ${accentId}`}
-                      aria-pressed={regAccent === accentId}
-                      onClick={() => setRegAccent(accentId)}
-                    >
-                      {accentId}
-                    </button>
-                  ))}
                 </div>
               </div>
 

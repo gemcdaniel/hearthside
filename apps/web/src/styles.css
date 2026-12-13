@@ -694,6 +694,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.hs-mode-done {
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  padding: 0.125rem 0.45rem;
+  border-radius: 999px;
+  background-color: var(--hs-success-bg);
+  color: var(--hs-success-text);
+  font-variant-numeric: tabular-nums;
+}
+
 .hs-game-view {
   display: flex;
   flex-direction: column;
@@ -1049,6 +1059,31 @@ body {
   outline: 3px solid var(--hs-focus-ring);
   outline-offset: 2px;
   border-radius: var(--hs-radius-sm);
+}
+
+.hs-gameplay-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-4);
+}
+
+.hs-gameplay-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+  padding-top: var(--hs-space-3);
+  border-top: 1px solid var(--hs-border);
+}
+
+.hs-gameplay-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hs-gameplay-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
 }
 
 .hs-settings-subheading {
@@ -1907,6 +1942,39 @@ body {
   gap: var(--hs-space-2);
 }
 
+.hs-daily-game-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+}
+
+.hs-daily-game-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-1);
+}
+
+.hs-daily-game-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-2);
+}
+
+.hs-daily-game-name {
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  color: var(--hs-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hs-daily-game-streak {
+  font-size: var(--hs-text-xs);
+  font-weight: 600;
+  color: var(--hs-text-muted);
+}
+
 .hs-daily-tier-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
@@ -1954,6 +2022,25 @@ body {
 }
 
 .hs-daily-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hs-space-2);
+}
+
+.hs-continue-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+}
+
+.hs-continue-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+}
+
+.hs-continue-badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

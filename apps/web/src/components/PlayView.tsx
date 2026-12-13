@@ -1,5 +1,6 @@
 import {
   normalizeRoomCode,
+  type GameDailyTierStatus,
   type GameMetadata,
   type GamePlayerSummary,
   type Profile,
@@ -20,6 +21,7 @@ export interface RecentSaveCardInfo {
   readonly elapsedMs: number;
   readonly filledCells?: number;
   readonly totalCells?: number;
+  readonly progressLabel?: string;
   readonly updatedAt: string;
 }
 
@@ -40,7 +42,7 @@ export interface PlayViewProps {
   readonly games: readonly GameMetadata[];
   readonly activeProfile: Profile;
   readonly savedSlotsByGame: SavedSlotsByGame;
-  readonly recentSave: RecentSaveCardInfo | null;
+  readonly recentSaves: readonly RecentSaveCardInfo[];
   readonly playerSummaryByGame: Readonly<Record<string, GamePlayerSummary>>;
   readonly todayDateYYYYMMDD: string;
   readonly headToHead?: PlayHeadToHeadProps;
@@ -74,7 +76,7 @@ function formatReadableDate(dateYYYYMMDD: string): string {
   }).format(dt);
 }
 
-function renderSudokuCoverMotif() {
+function renderFallbackCoverMotif() {
   return (
     <svg viewBox="0 0 120 90" className="hs-cover-motif" aria-hidden="true" focusable="false">
       <rect
@@ -98,46 +100,54 @@ function renderSudokuCoverMotif() {
   );
 }
 
+interface DailyGameGroup {
+  readonly game: GameMetadata;
+  readonly tiers: readonly GameDailyTierStatus[];
+  readonly currentStreak: number;
+}
+
 export function PlayView({
   games,
   activeProfile,
   savedSlotsByGame,
-  recentSave,
+  recentSaves,
   playerSummaryByGame,
   todayDateYYYYMMDD,
   headToHead,
   onLaunchGame,
 }: PlayViewProps) {
-  const featuredGame = games[0];
-  const featuredSummary = featuredGame ? playerSummaryByGame[featuredGame.id] : undefined;
-  const dailyTiers = featuredSummary?.dailyTiers ?? [
-    {
-      id: 'easy',
-      label: 'Easy',
-      slot: `daily:${todayDateYYYYMMDD}:easy`,
-      status: 'not_started' as const,
-    },
-    {
-      id: 'medium',
-      label: 'Medium',
-      slot: `daily:${todayDateYYYYMMDD}:medium`,
-      status: 'not_started' as const,
-    },
-    {
-      id: 'hard',
-      label: 'Hard',
-      slot: `daily:${todayDateYYYYMMDD}:hard`,
-      status: 'not_started' as const,
-    },
-  ];
+  const dailyGroups: DailyGameGroup[] = games
+    .map((game) => {
+      const summary = playerSummaryByGame[game.id];
+      const fallbackTiers: GameDailyTierStatus[] = game.supportedModes.map((mode) => ({
+        id: mode.id,
+        label: mode.label,
+        slot: `daily:${todayDateYYYYMMDD}:${mode.id}`,
+        status: 'not_started',
+      }));
+      const tiers = summary?.dailyTiers ?? fallbackTiers;
+      return {
+        game,
+        tiers,
+        currentStreak: summary?.currentDailyStreak ?? 0,
+      };
+    })
+    .filter((group) => group.tiers.length > 0);
 
-  const defaultSelectedTierId =
-    dailyTiers.find((t) => t.status === 'in_progress')?.id ??
-    dailyTiers.find((t) => t.status === 'not_started')?.id ??
-    dailyTiers[0]?.id ??
-    'easy';
+  const primaryGroup = dailyGroups[0];
+  const defaultTier =
+    primaryGroup?.tiers.find((t) => t.status === 'in_progress') ??
+    primaryGroup?.tiers.find((t) => t.status === 'not_started') ??
+    primaryGroup?.tiers[0];
 
-  const [selectedDailyTierId, setSelectedDailyTierId] = useState<string>(defaultSelectedTierId);
+  const [selectedDaily, setSelectedDaily] = useState<{
+    readonly gameId: string;
+    readonly tierId: string;
+  }>(() => ({
+    gameId: primaryGroup?.game.id ?? 'sudoku',
+    tierId: defaultTier?.id ?? 'easy',
+  }));
+
   const [hostSetupOpen, setHostSetupOpen] = useState(false);
   const [hostDifficulty, setHostDifficulty] = useState<RoomDifficulty>('medium');
   const [hostHintsAllowed, setHostHintsAllowed] = useState(false);
@@ -145,8 +155,15 @@ export function PlayView({
   const [h2hBusy, setH2hBusy] = useState(false);
   const [h2hError, setH2hError] = useState<string | null>(null);
   const joinCodeInputId = useId();
-  const activeTier = dailyTiers.find((t) => t.id === selectedDailyTierId) ?? dailyTiers[0] ?? null;
-  const dailyStreak = featuredSummary?.currentDailyStreak ?? 0;
+
+  const selectedGroup =
+    dailyGroups.find((g) => g.game.id === selectedDaily.gameId) ?? primaryGroup ?? null;
+  const activeTier =
+    selectedGroup?.tiers.find((t) => t.id === selectedDaily.tierId) ??
+    selectedGroup?.tiers[0] ??
+    null;
+
+  const maxDailyStreak = Math.max(0, ...dailyGroups.map((g) => g.currentStreak));
 
   async function handleHostSubmit() {
     if (!headToHead || h2hBusy) {
@@ -198,7 +215,7 @@ export function PlayView({
         </div>
       </div>
 
-      {featuredGame ? (
+      {dailyGroups.length > 0 ? (
         <section className="hs-daily-hero" aria-label="Daily Puzzle">
           <div
             className="hs-art-slot hs-art-slot-daily"
@@ -219,63 +236,82 @@ export function PlayView({
                 <p className="hs-eyebrow">
                   Featured Daily · {formatReadableDate(todayDateYYYYMMDD)}
                 </p>
-                <h3 className="hs-hero-title">Daily {featuredGame.name}</h3>
+                <h3 className="hs-hero-title">Daily Puzzles</h3>
               </div>
-              <span className="hs-badge" data-tone={dailyStreak > 0 ? 'success' : 'warning'}>
-                {dailyStreak} day streak
+              <span className="hs-badge" data-tone={maxDailyStreak > 0 ? 'success' : 'warning'}>
+                {maxDailyStreak} day streak
               </span>
             </div>
 
-            <div className="hs-daily-tier-grid" role="group" aria-label="Daily difficulty tiers">
-              {dailyTiers.map((tier) => {
-                const isSelected = activeTier?.id === tier.id;
-                let statusText = 'Not started';
-                if (tier.status === 'in_progress') {
-                  statusText = `Resume · ${formatMMSS(tier.elapsedMs)}`;
-                } else if (tier.status === 'solved') {
-                  statusText = `Solved · ${formatMMSS(tier.elapsedMs)}`;
-                }
-                return (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    className="hs-daily-tier-btn"
-                    data-status={tier.status}
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedDailyTierId(tier.id)}
+            <div className="hs-daily-game-groups">
+              {dailyGroups.map((group) => (
+                <div key={group.game.id} className="hs-daily-game-row">
+                  <div className="hs-daily-game-label-row">
+                    <span className="hs-daily-game-name">{group.game.name}</span>
+                    {group.currentStreak > 0 ? (
+                      <span className="hs-daily-game-streak">{group.currentStreak}d streak</span>
+                    ) : null}
+                  </div>
+                  <div
+                    className="hs-daily-tier-grid"
+                    role="group"
+                    aria-label={`${group.game.name} daily tiers`}
                   >
-                    <span className="hs-daily-tier-label">{tier.label}</span>
-                    <span className="hs-daily-tier-status">
-                      {tier.status === 'solved' ? (
-                        <svg
-                          viewBox="0 0 16 16"
-                          className="hs-family-tier-check"
-                          aria-hidden="true"
-                          focusable="false"
+                    {group.tiers.map((tier) => {
+                      const isSelected =
+                        selectedGroup?.game.id === group.game.id && activeTier?.id === tier.id;
+                      let statusText = 'Not started';
+                      if (tier.status === 'in_progress') {
+                        statusText = `Resume · ${formatMMSS(tier.elapsedMs)}`;
+                      } else if (tier.status === 'solved') {
+                        statusText = `Solved · ${formatMMSS(tier.elapsedMs)}`;
+                      }
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          className="hs-daily-tier-btn"
+                          data-status={tier.status}
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            setSelectedDaily({ gameId: group.game.id, tierId: tier.id })
+                          }
                         >
-                          <path
-                            d="M3.5 8.5 6.5 11.5 12.5 5"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      ) : null}
-                      <span>{statusText}</span>
-                    </span>
-                  </button>
-                );
-              })}
+                          <span className="hs-daily-tier-label">{tier.label}</span>
+                          <span className="hs-daily-tier-status">
+                            {tier.status === 'solved' ? (
+                              <svg
+                                viewBox="0 0 16 16"
+                                className="hs-family-tier-check"
+                                aria-hidden="true"
+                                focusable="false"
+                              >
+                                <path
+                                  d="M3.5 8.5 6.5 11.5 12.5 5"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            ) : null}
+                            <span>{statusText}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
 
-            {activeTier ? (
+            {selectedGroup && activeTier ? (
               <div className="hs-daily-hero-actions">
                 <button
                   type="button"
                   className="hs-btn hs-btn-primary hs-daily-cta"
-                  onClick={() => onLaunchGame(featuredGame.id, activeTier.slot)}
+                  onClick={() => onLaunchGame(selectedGroup.game.id, activeTier.slot)}
                 >
                   {activeTier.status === 'in_progress'
                     ? `Resume Daily (${activeTier.label})`
@@ -289,27 +325,41 @@ export function PlayView({
         </section>
       ) : null}
 
-      {recentSave ? (
-        <section className="hs-continue-card" aria-label="Continue Playing">
-          <div className="hs-continue-info">
-            <p className="hs-eyebrow">Continue Playing</p>
-            <h3 className="hs-continue-title">
-              {recentSave.gameName} · {recentSave.modeLabel}
-            </h3>
-            <p className="hs-continue-meta">
-              {recentSave.filledCells !== undefined && recentSave.totalCells !== undefined
-                ? `${recentSave.filledCells}/${recentSave.totalCells} cells · `
-                : ''}
-              <span className="hs-tabular">{formatMMSS(recentSave.elapsedMs)}</span>
-            </p>
+      {recentSaves.length > 0 ? (
+        <section className="hs-continue-section" aria-label="Continue Playing">
+          <div className="hs-continue-list">
+            {recentSaves.map((save) => {
+              const progressText =
+                save.progressLabel ??
+                (save.filledCells !== undefined && save.totalCells !== undefined
+                  ? `${save.filledCells}/${save.totalCells} cells`
+                  : null);
+              return (
+                <article key={`${save.gameId}:${save.slot}`} className="hs-continue-card">
+                  <div className="hs-continue-info">
+                    <div className="hs-continue-badges">
+                      <p className="hs-eyebrow">Continue Playing</p>
+                      <span className="hs-badge">{save.gameName}</span>
+                    </div>
+                    <h3 className="hs-continue-title">
+                      {save.gameName} · {save.modeLabel}
+                    </h3>
+                    <p className="hs-continue-meta">
+                      {progressText ? `${progressText} · ` : ''}
+                      <span className="hs-tabular">{formatMMSS(save.elapsedMs)}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-primary"
+                    onClick={() => onLaunchGame(save.gameId, save.slot)}
+                  >
+                    Resume
+                  </button>
+                </article>
+              );
+            })}
           </div>
-          <button
-            type="button"
-            className="hs-btn hs-btn-primary"
-            onClick={() => onLaunchGame(recentSave.gameId, recentSave.slot)}
-          >
-            Resume
-          </button>
         </section>
       ) : null}
 
@@ -333,7 +383,7 @@ export function PlayView({
                       decoding="async"
                     />
                   ) : (
-                    renderSudokuCoverMotif()
+                    renderFallbackCoverMotif()
                   )}
                 </div>
 
@@ -351,21 +401,28 @@ export function PlayView({
                   <div className="hs-btn-group">
                     {game.supportedModes.map((mode, index) => {
                       const saveSummary = gameSaves[mode.id];
-                      const resumeTime = saveSummary ? formatMMSS(saveSummary.elapsedMs) : '';
+                      const isInProgress = Boolean(saveSummary && !saveSummary.completed);
+                      const isCompleted = Boolean(saveSummary && saveSummary.completed);
+                      const savedTime = saveSummary ? formatMMSS(saveSummary.elapsedMs) : '';
+                      const completedLabel = saveSummary?.progressLabel?.includes('(Finished)')
+                        ? `Done · ${savedTime}`
+                        : `Solved · ${savedTime}`;
                       return (
                         <button
                           key={mode.id}
                           type="button"
                           className={
-                            index === 0 || saveSummary
+                            index === 0 || isInProgress
                               ? 'hs-btn hs-btn-primary hs-mode-btn'
                               : 'hs-btn hs-btn-secondary hs-mode-btn'
                           }
                           onClick={() => onLaunchGame(game.id, mode.id)}
                         >
                           <span>{mode.label}</span>
-                          {saveSummary ? (
-                            <span className="hs-mode-resume">Resume · {resumeTime}</span>
+                          {isInProgress ? (
+                            <span className="hs-mode-resume">Resume · {savedTime}</span>
+                          ) : isCompleted ? (
+                            <span className="hs-mode-done">{completedLabel}</span>
                           ) : null}
                         </button>
                       );

@@ -69,6 +69,11 @@ export interface ShellServices {
   readonly onExitToLibrary: () => void;
 }
 
+export interface GameGameplaySettingsProps {
+  readonly settings: ProfileSettings;
+  readonly onUpdateSettings: (next: ProfileSettings) => void;
+}
+
 export interface GameLibraryExtrasProps {
   readonly activeProfile: Profile;
   readonly storage: GameStorageService;

@@ -87,6 +87,32 @@ export interface ProfileSettings {
   readonly musicEnabled: boolean;
   readonly musicVolume: number;
   readonly sudoku: SudokuProfileSettings;
+  /** Optional per-game non-audio settings keyed by gameId (D55). */
+  readonly gameSettings?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+}
+
+export function getGameSettingsSection(
+  settings: ProfileSettings,
+  gameId: string,
+): Readonly<Record<string, unknown>> {
+  const section = settings.gameSettings?.[gameId];
+  return section ?? {};
+}
+
+export function updateGameSettings(
+  settings: ProfileSettings,
+  gameId: string,
+  patch: Readonly<Record<string, unknown>>,
+): ProfileSettings {
+  const prevSection = settings.gameSettings?.[gameId] ?? {};
+  const nextSection: Record<string, unknown> = { ...prevSection, ...patch };
+  return {
+    ...settings,
+    gameSettings: {
+      ...(settings.gameSettings ?? {}),
+      [gameId]: nextSection,
+    },
+  };
 }
 
 export const DEFAULT_SUDOKU_SETTINGS: SudokuProfileSettings = {

@@ -711,4 +711,66 @@ describe('AccountHouseholdSection', () => {
     expect(screen.getByText('Household Invites')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Cloud Sync Status' })).not.toBeInTheDocument();
   });
+
+  it('renders clean Sign In form without avatar pickers when bootstrapRequired is false, and offers Check Server Again during bootstrap', () => {
+    const onRefreshStatus = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
+      <AccountHouseholdSection
+        variant="onboarding"
+        session={null}
+        providers={{
+          bootstrapRequired: false,
+          emailEnabled: true,
+          oidcEnabled: false,
+          oidcProviderName: '',
+        }}
+        backendState="ready"
+        cachedBankCount={0}
+        localProfiles={[]}
+        onRefreshStatus={onRefreshStatus}
+        onSessionChanged={vi.fn().mockResolvedValue(undefined)}
+        onLinkLocalProfile={vi.fn()}
+        onUnlinkLocalProfile={vi.fn()}
+        onAddRemoteProfileToDevice={vi.fn()}
+        onSyncNow={vi.fn()}
+        onClearPendingInvite={vi.fn()}
+      />,
+    );
+
+    const signInForm = screen.getByRole('form', { name: 'Sign In' });
+    expect(within(signInForm).getByLabelText('Email address')).toBeInTheDocument();
+    expect(within(signInForm).getByLabelText('Password')).toBeInTheDocument();
+    expect(
+      within(signInForm).queryByRole('group', { name: 'Choose invite avatar' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(signInForm).queryByRole('group', { name: 'Choose invite accent' }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <AccountHouseholdSection
+        variant="onboarding"
+        session={null}
+        providers={{
+          bootstrapRequired: true,
+          emailEnabled: true,
+          oidcEnabled: false,
+          oidcProviderName: '',
+        }}
+        backendState="ready"
+        cachedBankCount={0}
+        localProfiles={[]}
+        onRefreshStatus={onRefreshStatus}
+        onSessionChanged={vi.fn().mockResolvedValue(undefined)}
+        onLinkLocalProfile={vi.fn()}
+        onUnlinkLocalProfile={vi.fn()}
+        onAddRemoteProfileToDevice={vi.fn()}
+        onSyncNow={vi.fn()}
+        onClearPendingInvite={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check Server Again' }));
+    expect(onRefreshStatus).toHaveBeenCalledTimes(1);
+  });
 });

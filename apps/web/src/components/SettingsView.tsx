@@ -172,7 +172,7 @@ export function SettingsView({
         <div>
           <h2 className="hs-section-title">Settings</h2>
           <p className="hs-library-caption">
-            Appearance, sound, Sudoku defaults, and home-server sync for {activeProfile.name}.
+            Appearance, sound, gameplay defaults, and home-server sync for {activeProfile.name}.
           </p>
         </div>
       </div>
@@ -268,56 +268,20 @@ export function SettingsView({
 
       <section className="hs-card hs-settings-card" aria-label="Gameplay">
         <h3 className="hs-settings-heading">Gameplay ({activeProfile.name})</h3>
-        <label className="hs-checkbox-label">
-          <input
-            type="checkbox"
-            checked={settings.sudoku.flagDuplicateConflicts}
-            onChange={(event) =>
-              onUpdateSettings({
-                ...settings,
-                sudoku: {
-                  ...settings.sudoku,
-                  flagDuplicateConflicts: event.target.checked,
-                },
-              })
+        <div className="hs-gameplay-groups">
+          {shellGameRegistry.list().map((entry) => {
+            const GameplayPanel = entry.GameplaySettings;
+            if (!GameplayPanel) {
+              return null;
             }
-          />
-          <span>Flag duplicate conflicts in row, column, or box</span>
-        </label>
-
-        <label className="hs-checkbox-label">
-          <input
-            type="checkbox"
-            checked={settings.sudoku.flagWrongValues}
-            onChange={(event) =>
-              onUpdateSettings({
-                ...settings,
-                sudoku: {
-                  ...settings.sudoku,
-                  flagWrongValues: event.target.checked,
-                },
-              })
-            }
-          />
-          <span>Flag wrong values live (kid-friendly)</span>
-        </label>
-
-        <label className="hs-checkbox-label">
-          <input
-            type="checkbox"
-            checked={settings.sudoku.highlightMatchingNotes}
-            onChange={(event) =>
-              onUpdateSettings({
-                ...settings,
-                sudoku: {
-                  ...settings.sudoku,
-                  highlightMatchingNotes: event.target.checked,
-                },
-              })
-            }
-          />
-          <span>Highlight matching notes for selected number</span>
-        </label>
+            return (
+              <div key={entry.metadata.id} className="hs-gameplay-section">
+                <h4 className="hs-settings-subheading">{entry.metadata.name}</h4>
+                <GameplayPanel settings={settings} onUpdateSettings={onUpdateSettings} />
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <section className="hs-card hs-settings-card" aria-label="Account and Sync">

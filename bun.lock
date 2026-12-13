@@ -32,11 +32,13 @@
     },
     "apps/web": {
       "name": "@hearthside/web",
+      "version": "2.1.0",
       "dependencies": {
         "@fontsource-variable/fraunces": "^5.3.0",
         "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
+        "@hearthside/game-wordtiles": "workspace:*",
         "@hearthside/ui": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -45,6 +47,18 @@
     },
     "games/sudoku": {
       "name": "@hearthside/game-sudoku",
+      "version": "2.1.0",
+      "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+      },
+    },
+    "games/wordtiles": {
+      "name": "@hearthside/game-wordtiles",
+      "version": "2.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -55,9 +69,11 @@
     },
     "packages/game-core": {
       "name": "@hearthside/game-core",
+      "version": "2.1.0",
     },
     "packages/ui": {
       "name": "@hearthside/ui",
+      "version": "2.1.0",
       "peerDependencies": {
         "react": "^19.0.0",
       },
@@ -277,6 +293,8 @@
     "@hearthside/game-core": ["@hearthside/game-core@workspace:packages/game-core"],
 
     "@hearthside/game-sudoku": ["@hearthside/game-sudoku@workspace:games/sudoku"],
+
+    "@hearthside/game-wordtiles": ["@hearthside/game-wordtiles@workspace:games/wordtiles"],
 
     "@hearthside/ui": ["@hearthside/ui@workspace:packages/ui"],
 

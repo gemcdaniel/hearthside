@@ -147,5 +147,6 @@ export type {
 export { SudokuBoard, type SudokuBoardProps } from './ui/SudokuBoard';
 export { SudokuControls, type SudokuControlsProps } from './ui/SudokuControls';
 export { SudokuGame, type SudokuGameProps } from './ui/SudokuGame';
+export { SudokuGameplaySettings } from './ui/SudokuGameplaySettings';
 export { SudokuLibraryExtras } from './ui/SudokuLibraryExtras';
 export { formatElapsedTime } from './ui/formatTime';

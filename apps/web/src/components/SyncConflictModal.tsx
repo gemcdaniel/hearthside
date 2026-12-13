@@ -39,14 +39,26 @@ function formatTimestamp(iso: string | undefined): string {
 }
 
 function formatConflictTitle(conflict: SaveSyncConflict): string {
-  const gameName = shellGameRegistry.get(conflict.gameId)?.metadata.name ?? conflict.gameId;
+  const entry = shellGameRegistry.get(conflict.gameId);
+  const gameName = entry?.metadata.name ?? conflict.gameId;
   const slot = conflict.slot;
   if (slot.startsWith('daily:')) {
     const [, dateKey = '', diff = ''] = slot.split(':');
-    const diffLabel = capitalize(diff);
+    const diffLabel = entry?.formatSlotLabel ? entry.formatSlotLabel(diff) : capitalize(diff);
     return `${gameName} — Daily ${diffLabel}${dateKey ? ` (${dateKey})` : ''}`;
   }
+  if (entry?.formatSlotLabel) {
+    return `${gameName} — ${entry.formatSlotLabel(slot)}`;
+  }
   return `${gameName} — ${capitalize(slot)}`;
+}
+
+function formatConflictProgress(gameId: string, filledCells: number, completed: boolean): string {
+  const formatter = shellGameRegistry.get(gameId)?.formatProgressLabel;
+  if (formatter) {
+    return formatter(filledCells, completed);
+  }
+  return `${filledCells} / 81 cells${completed ? ' (Solved)' : ''}`;
 }
 
 function resolveLocalSummary(conflict: SaveSyncConflict): SaveSummaryMetadata {
@@ -265,7 +277,11 @@ export function SyncConflictModal({
                   <dd>
                     {localDeleted
                       ? 'Cleared / Abandoned'
-                      : `${localSummary.filledCells} / 81 cells${localSummary.completed ? ' (Solved)' : ''}`}
+                      : formatConflictProgress(
+                          conflict.gameId,
+                          localSummary.filledCells,
+                          localSummary.completed,
+                        )}
                   </dd>
                 </div>
                 <div className="hs-conflict-dl-row">
@@ -300,7 +316,11 @@ export function SyncConflictModal({
                   <dd>
                     {remoteDeleted
                       ? 'Cleared / Abandoned'
-                      : `${conflict.serverSave.filledCells} / 81 cells${conflict.serverSave.completed ? ' (Solved)' : ''}`}
+                      : formatConflictProgress(
+                          conflict.gameId,
+                          conflict.serverSave.filledCells,
+                          conflict.serverSave.completed,
+                        )}
                   </dd>
                 </div>
                 <div className="hs-conflict-dl-row">

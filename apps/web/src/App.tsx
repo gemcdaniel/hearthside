@@ -2,6 +2,7 @@ import {
   APP_DISPLAY_NAME,
   createDefaultProfileSettings,
   formatRoomCodeDisplay,
+  haveSyncedProfilePreferencesChanged,
   normalizeRoomCode,
   type AvatarId,
   type GamePlayerSummary,
@@ -138,7 +139,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ShellDestination>('play');
   const [activeLaunch, setActiveLaunch] = useState<ActiveGameLaunch | null>(null);
   const [savedSlotsByGame, setSavedSlotsByGame] = useState<SavedSlotsByGame>({});
-  const [recentSave, setRecentSave] = useState<RecentSaveCardInfo | null>(null);
+  const [recentSaves, setRecentSaves] = useState<readonly RecentSaveCardInfo[]>([]);
   const [playerSummaryByGame, setPlayerSummaryByGame] = useState<
     Readonly<Record<string, GamePlayerSummary>>
   >({});
@@ -208,12 +209,11 @@ export function App() {
       const entries = shellGameRegistry.listMetadata();
       const slotMapByGame: Record<string, Record<string, SaveSlotSummary>> = {};
       const summaryMap: Record<string, GamePlayerSummary> = {};
-      let latestSaveCandidate: {
+      const activeCandidates: Array<{
         readonly envelope: SaveEnvelope;
         readonly gameName: string;
         readonly modeLabel: string;
-        readonly totalCells?: number;
-      } | null = null;
+      }> = [];
 
       await Promise.all(
         entries.map(async (game) => {
@@ -229,28 +229,19 @@ export function App() {
             rawStats = statsRecord?.stats ?? null;
 
             for (const save of saves) {
-              if (isDeviceLocalSlot(save.slot)) {
+              if (isDeviceLocalSlot(save.slot) || save.deleted === true) {
                 continue;
               }
               const summary = save.summary ?? {};
               gameSlotMap[save.slot] = summary;
 
-              if (save.deleted !== true && summary.completed !== true) {
-                const candidateTime = Date.parse(save.updatedAt);
-                const latestTime = latestSaveCandidate
-                  ? Date.parse(latestSaveCandidate.envelope.updatedAt)
-                  : -1;
-                if (
-                  !latestSaveCandidate ||
-                  (Number.isFinite(candidateTime) && candidateTime > latestTime)
-                ) {
-                  latestSaveCandidate = {
-                    envelope: save,
-                    gameName: game.name,
-                    modeLabel:
-                      summary.label ?? pluginEntry?.formatSlotLabel?.(save.slot) ?? save.slot,
-                  };
-                }
+              if (summary.completed !== true) {
+                activeCandidates.push({
+                  envelope: save,
+                  gameName: game.name,
+                  modeLabel:
+                    summary.label ?? pluginEntry?.formatSlotLabel?.(save.slot) ?? save.slot,
+                });
               }
             }
           } catch {
@@ -273,27 +264,29 @@ export function App() {
       setSavedSlotsByGame(slotMapByGame);
       setPlayerSummaryByGame(summaryMap);
 
-      if (latestSaveCandidate) {
-        const picked: {
-          readonly envelope: SaveEnvelope;
-          readonly gameName: string;
-          readonly modeLabel: string;
-        } = latestSaveCandidate;
-        const summary = picked.envelope.summary;
-        const gameSummary = summaryMap[picked.envelope.gameId];
-        setRecentSave({
-          gameId: picked.envelope.gameId,
-          gameName: picked.gameName,
-          slot: picked.envelope.slot,
-          modeLabel: picked.modeLabel,
-          elapsedMs: summary?.elapsedMs ?? 0,
-          filledCells: summary?.filledCells,
-          totalCells: gameSummary?.totalCells,
-          updatedAt: picked.envelope.updatedAt,
-        });
-      } else {
-        setRecentSave(null);
-      }
+      activeCandidates.sort((a, b) => {
+        const aTime = Date.parse(a.envelope.updatedAt);
+        const bTime = Date.parse(b.envelope.updatedAt);
+        return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
+      });
+
+      setRecentSaves(
+        activeCandidates.map((picked) => {
+          const summary = picked.envelope.summary;
+          const gameSummary = summaryMap[picked.envelope.gameId];
+          return {
+            gameId: picked.envelope.gameId,
+            gameName: picked.gameName,
+            slot: picked.envelope.slot,
+            modeLabel: picked.modeLabel,
+            elapsedMs: summary?.elapsedMs ?? 0,
+            filledCells: summary?.filledCells,
+            totalCells: gameSummary?.totalCells,
+            progressLabel: summary?.progressLabel,
+            updatedAt: picked.envelope.updatedAt,
+          };
+        }),
+      );
     },
     [todayDateYYYYMMDD],
   );
@@ -646,9 +639,10 @@ export function App() {
       const needsRefresh =
         backendStateRef.current !== 'ready' ||
         providersRef.current === null ||
+        (!sessionRef.current && Boolean(providersRef.current?.bootstrapRequired)) ||
         (hasSessionHint() && sessionRef.current === null);
       if (needsRefresh) {
-        void refreshAccountStatus();
+        void refreshAccountStatus({ forceProviders: true });
       } else if (activeTab === 'family' && sessionRef.current !== null && isNavigatorOnline()) {
         let active = true;
         void listHouseholdProfiles().then(async (res) => {
@@ -818,12 +812,7 @@ export function App() {
 
   function handleUpdateSettings(next: ProfileSettings) {
     const prev = settings;
-    const syncedChanged =
-      prev.theme !== next.theme ||
-      prev.mode !== next.mode ||
-      prev.sudoku.flagDuplicateConflicts !== next.sudoku.flagDuplicateConflicts ||
-      prev.sudoku.flagWrongValues !== next.sudoku.flagWrongValues ||
-      prev.sudoku.highlightMatchingNotes !== next.sudoku.highlightMatchingNotes;
+    const syncedChanged = haveSyncedProfilePreferencesChanged(prev, next);
     setSettings(next);
     const themePref = { theme: next.theme, mode: next.mode };
     applyThemeToDocument(themePref);
@@ -1198,7 +1187,10 @@ export function App() {
 
   const showHeaderSyncStatus = session !== null && Boolean(activeProfile.remoteProfileId);
   const primaryGameSummary = playerSummaryByGame[games[0]?.id ?? 'sudoku'];
-  const primaryDailyStreak = primaryGameSummary?.currentDailyStreak ?? 0;
+  const primaryDailyStreak = Math.max(
+    0,
+    ...Object.values(playerSummaryByGame).map((summary) => summary.currentDailyStreak),
+  );
 
   const navigateToDestination = useCallback(
     (destination: ShellDestination) => {
@@ -1325,7 +1317,7 @@ export function App() {
             games={games}
             activeProfile={activeProfile}
             savedSlotsByGame={savedSlotsByGame}
-            recentSave={recentSave}
+            recentSaves={recentSaves}
             playerSummaryByGame={playerSummaryByGame}
             todayDateYYYYMMDD={todayDateYYYYMMDD}
             headToHead={{
@@ -1363,7 +1355,7 @@ export function App() {
             cachedBankCount={cachedBankCount}
             syncState={syncState}
             pendingInviteToken={pendingInviteToken}
-            onRefreshAccountStatus={() => refreshAccountStatus()}
+            onRefreshAccountStatus={() => refreshAccountStatus({ forceProviders: true })}
             onSessionChanged={handleSessionChanged}
             onLinkLocalProfile={handleLinkLocalProfile}
             onUnlinkLocalProfile={handleUnlinkLocalProfile}
@@ -1392,7 +1384,7 @@ export function App() {
             cachedBankCount={cachedBankCount}
             syncState={syncState}
             pendingInviteToken={pendingInviteToken}
-            onRefreshAccountStatus={() => refreshAccountStatus()}
+            onRefreshAccountStatus={() => refreshAccountStatus({ forceProviders: true })}
             onSessionChanged={handleSessionChanged}
             onLinkLocalProfile={handleLinkLocalProfile}
             onUnlinkLocalProfile={handleUnlinkLocalProfile}

@@ -3,7 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { audioService } from './audio/audioService';
-import { ensureInitialized, resetHearthsideDbForTests } from './storage/hearthsideDb';
+import {
+  DEFAULT_PROFILE_ID,
+  createGameStorageService,
+  ensureInitialized,
+  resetHearthsideDbForTests,
+} from './storage/hearthsideDb';
 import { clearThemePreference } from './storage/themeStorage';
 
 describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
@@ -69,13 +74,26 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Quick Start Offline' }));
     expect(await screen.findByText('Welcome, Player 1')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wordtiles' })).toBeInTheDocument();
     expect(
       container.querySelector('[data-art-slot="daily-banner"] img.hs-art-img-daily'),
     ).toBeInTheDocument();
     expect(
       container.querySelector('[data-art-slot="sudoku-cover"] img.hs-art-img-cover'),
     ).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-art-slot="wordtiles-cover"] img.hs-art-img-cover'),
+    ).toBeInTheDocument();
     expect(container.querySelector('.hs-emblem-img')).toBeInTheDocument();
+
+    const dailyRegion = screen.getByRole('region', { name: 'Daily Puzzle' });
+    expect(
+      within(dailyRegion).getByRole('group', { name: 'Sudoku daily tiers' }),
+    ).toBeInTheDocument();
+    expect(
+      within(dailyRegion).getByRole('group', { name: 'Wordtiles daily tiers' }),
+    ).toBeInTheDocument();
+    expect(within(dailyRegion).getByRole('button', { name: /^4-Letter/ })).toBeInTheDocument();
 
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(nav).getByRole('button', { name: 'Play' })).toHaveAttribute(
@@ -195,6 +213,13 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     fireEvent.click(noteHighlightToggle);
     expect(noteHighlightToggle).not.toBeChecked();
 
+    const hardModeToggle = within(gameplay).getByLabelText(
+      'Hard Mode (revealed hints must be used in subsequent guesses)',
+    );
+    expect(hardModeToggle).not.toBeChecked();
+    fireEvent.click(hardModeToggle);
+    expect(hardModeToggle).toBeChecked();
+
     await waitFor(() => {
       expect(document.documentElement.dataset.theme).toBe('warm-hearthside');
       expect(document.documentElement.dataset.mode).toBe('dark');
@@ -221,6 +246,11 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(
       within(p1Gameplay).getByLabelText('Highlight matching notes for selected number'),
     ).toBeChecked();
+    expect(
+      within(p1Gameplay).getByLabelText(
+        'Hard Mode (revealed hints must be used in subsequent guesses)',
+      ),
+    ).not.toBeChecked();
   });
 
   it('enables Background music & SFX sliders and keeps Data & Diagnostics accordion collapsed until opened', async () => {
@@ -312,5 +342,50 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
       'page',
     );
     expect(await screen.findByLabelText('Invite code')).toHaveValue('tok-family-456');
+  });
+
+  it('shows Solved instead of Resume on completed mode buttons and hides completed saves from Continue Playing', async () => {
+    await ensureInitialized();
+    const storage = createGameStorageService(DEFAULT_PROFILE_ID, 'wordtiles');
+    await storage.saveGame({
+      schemaVersion: 1,
+      profileId: DEFAULT_PROFILE_ID,
+      gameId: 'wordtiles',
+      slot: '5-letter',
+      updatedAt: '2026-12-13T10:00:00.000Z',
+      summary: {
+        elapsedMs: 65_000,
+        label: '5-Letter',
+        puzzleId: 'wordtiles:practice:5-letter:1:1.0.0',
+        completed: true,
+        filledCells: 3,
+        progressLabel: '3/6 guesses (Solved)',
+      },
+      payload: JSON.stringify({
+        schemaVersion: 1,
+        puzzleId: 'wordtiles:practice:5-letter:1:1.0.0',
+        mode: '5-letter',
+        playType: 'standard',
+        wordLength: 5,
+        maxGuesses: 6,
+        target: 'APPLE',
+        hardMode: false,
+        guesses: [
+          { word: 'APPLE', states: ['correct', 'correct', 'correct', 'correct', 'correct'] },
+        ],
+        currentInput: '',
+        status: 'won',
+        elapsedMs: 65_000,
+      }),
+    });
+
+    render(<App />);
+    await screen.findByText('Welcome, Player 1');
+
+    const gamesRegion = screen.getByRole('region', { name: 'Games' });
+    const fiveLetterBtn = within(gamesRegion).getByRole('button', { name: /^5-Letter/ });
+    expect(within(fiveLetterBtn).getByText('Solved · 01:05')).toBeInTheDocument();
+    expect(within(fiveLetterBtn).queryByText(/Resume/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Continue Playing' })).not.toBeInTheDocument();
   });
 });

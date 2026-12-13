@@ -743,14 +743,17 @@ Done when: two browser tabs/devices can host, join by code, race, see live spoil
 
 Done when: `engine/wordtiles` passes `-race` unit & fuzz tests, `golangci-lint`, and `wordtiles-go.wasm` builds under budget cleanly via `scripts/build-wasm.sh`.
 
-### 21.2 Run 2: Wordtiles plugin, tactile tile UI, Quordle layout, and local stats (Next)
+### 21.2 Run 2: Multi-game shell & core Wordtiles 4/5/6-letter UI (Completed)
 
-1. Extend `packages/game-core` only with generic multi-game capabilities (`D55`) and implement `games/wordtiles` with its own WASM worker, pure reducer, `4-letter` / `5-letter` / `6-letter` / `quordle` modes, Hard Mode toggle, local streak/guess-distribution stats, and Play/Continue card integration.
-2. Build the matte-ceramic board (`>= 44×44px` on-screen + physical keyboard, non-color-only state cues, reduced-motion flips) and responsive `100dvh` zero-scroll fit including 2×2 overview + tap-to-focus quadrant for Quordle (`D58`).
+1. Extended `packages/game-core` strictly with generic multi-game capabilities (`D55`: generic `gameSettings` on `ProfileSettings`, `GameGameplaySettingsProps`, `progressLabel` on `SaveSlotSummary`, and `haveSyncedProfilePreferencesChanged`) and added Wordtiles matte-ceramic tokens (`packages/ui/src/tokens.css`) plus `assets/games/wordtiles-cover.webp` (`assets/manifest.json`).
+2. Created `games/wordtiles` with its own WASM worker (`/wasm/wordtiles-go.wasm`), pure reducer, `4-letter` / `5-letter` / `6-letter` Daily & Unlimited modes, per-profile Hard Mode toggle, local streak & guess-distribution stats synced losslessly via D31 `PuzzleRecordLogEntry`, tactile ceramic tile grid + keyboard, and focus-trapped summary modal (`D58`).
+3. Generalized `apps/web` (`PlayView`, `SettingsView`, `SyncConflictModal`, `shellRegistry.ts`) to render both Sudoku and Wordtiles side-by-side with multi-game Daily pips, Continue Playing cards, and grouped Gameplay settings.
 
-### 21.3 Run 3: Wordtiles API, leaderboards, and Family Word Challenge
+Done when: Multi-game shell and core 4/5/6-letter Wordtiles pass Vitest, typecheck, lint, and Vite production build cleanly.
 
-1. Wire server-side Wordtiles Daily generation & authoritative leaderboard verification (`engine/wordtiles.VerifySession`) plus SQLite migration & endpoints for **Family Word Challenge** (`D56`).
+### 21.3 Run 3: Quordle UI, Wordtiles API, leaderboards, and Family Word Challenge (Next)
+
+1. Add the Quordle 2×2 overview + tap-to-focus quadrant UI (`games/wordtiles`) and wire server-side Wordtiles Daily generation & authoritative leaderboard verification (`engine/wordtiles.VerifySession`) plus SQLite migration & endpoints for **Family Word Challenge** (`D56`).
 
 ### 21.4 Run 4: Generalized Head-to-Head Wordtiles races
 
@@ -763,11 +766,11 @@ Done when: `engine/wordtiles` passes `-race` unit & fuzz tests, `golangci-lint`,
 ### 21.6 Phase 10 exit checklist (In progress)
 
 - [x] Run 1: ADRs D53–D58, `engine/wordtiles` pure-Go engine, tiered 4/5/6-letter dictionaries, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit + fuzz tests complete.
-- [ ] Run 2: `games/wordtiles` plugin, tactile ceramic UI, Quordle 2×2 zoom, Hard Mode, and local stats complete.
-- [ ] Run 3: Wordtiles backend leaderboards and Family Word Challenge API/UI complete.
+- [x] Run 2: Multi-game shell generalization, `games/wordtiles` plugin, 4/5/6-letter tactile ceramic UI, Hard Mode, cover art, and local/synced stats complete.
+- [ ] Run 3: Quordle 2×2 UI, Wordtiles backend leaderboards, and Family Word Challenge API/UI complete.
 - [ ] Run 4: Generalized H2H `gameId` rooms and spoiler-free Wordtiles race UI complete.
 - [ ] Run 5: Multi-device Playwright E2E, WCAG 2.1 AA audit, and Phase 10 sign-off complete.
 
 ## 22. Next step
 
-**Phase 10, Run 1 complete.** Proceed next to **Phase 10, Run 2** (`games/wordtiles` plugin, WASM worker, matte-ceramic board & Quordle `100dvh` UI, and Vitest suite).
+**Phase 10, Run 2 complete.** Proceed next to **Phase 10, Run 3** (Quordle 2×2 zoom UI, Wordtiles backend leaderboards, and Family Word Challenge).
