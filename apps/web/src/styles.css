@@ -737,7 +737,11 @@ body {
 .hs-modal-backdrop {
   position: fixed;
   inset: 0;
-  padding: var(--hs-space-4);
+  box-sizing: border-box;
+  padding: max(var(--hs-space-4), env(safe-area-inset-top))
+    max(var(--hs-space-4), env(safe-area-inset-right))
+    max(var(--hs-space-4), env(safe-area-inset-bottom))
+    max(var(--hs-space-4), env(safe-area-inset-left));
   background-color: var(--hs-backdrop);
   display: flex;
   align-items: center;
@@ -746,9 +750,10 @@ body {
 }
 
 .hs-modal {
+  box-sizing: border-box;
   width: 100%;
   max-width: 44rem;
-  max-height: 90vh;
+  max-height: min(90vh, 90dvh);
   background-color: var(--hs-surface);
   border: 1px solid var(--hs-border);
   border-radius: var(--hs-radius-lg);
@@ -756,6 +761,14 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.hs-modal-title {
+  margin: 0;
+  font-family: var(--hs-font-display);
+  font-size: var(--hs-text-xl);
+  line-height: 1.2;
+  color: var(--hs-text);
 }
 
 .hs-modal-header {
@@ -2837,12 +2850,15 @@ body {
 }
 
 .hs-h2h-podium-body {
+  box-sizing: border-box;
   padding: var(--hs-space-5);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: var(--hs-space-3);
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .hs-h2h-podium-list {
@@ -2946,10 +2962,13 @@ body {
 }
 
 .hs-challenge-modal-body {
+  box-sizing: border-box;
   padding: var(--hs-space-5);
   display: flex;
   flex-direction: column;
   gap: var(--hs-space-4);
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .hs-challenge-field {

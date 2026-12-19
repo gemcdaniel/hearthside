@@ -188,6 +188,9 @@ export function H2HPodiumModal({
               aria-label="Unique and Shared Words Breakdown"
               tabIndex={0}
               style={{
+                boxSizing: 'border-box',
+                width: '100%',
+                textAlign: 'left',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.6rem',
