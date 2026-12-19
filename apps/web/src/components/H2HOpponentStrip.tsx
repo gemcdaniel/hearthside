@@ -67,6 +67,7 @@ export function H2HOpponentStrip({
           const isWordsearch = room.gameId === 'wordsearch';
           const isLettergrid = room.gameId === 'lettergrid';
           const isClearings = room.gameId === 'clearings';
+          const isCrowns = room.gameId === 'crowns';
           const maxG = opponent.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6;
           const usedG = opponent.guessesUsed ?? 0;
           const totalWords = opponent.totalWords ?? room.wordsearchPuzzle?.words.length ?? 0;
@@ -93,6 +94,8 @@ export function H2HOpponentStrip({
             statText = `${foundWords}/${totalWords} words`;
           } else if (isLettergrid) {
             statText = `${lgScore} pts · ${lgWords}w`;
+          } else if (isCrowns && (room.crownsPuzzle?.size ?? 0) > 0) {
+            statText = `${foundWords}/${room.crownsPuzzle!.size} crowns`;
           }
 
           return (

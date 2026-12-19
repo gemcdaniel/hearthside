@@ -2,6 +2,15 @@ import { useEffect, useRef } from 'react';
 import { formatCrownsDifficultyLabel } from '../engine/daily';
 import type { CrownsDifficulty } from '../engine/types';
 
+export type CrownsLeaderboardStatus =
+  | { readonly kind: 'submitting' }
+  | {
+      readonly kind: 'ranked';
+      readonly householdRank: number;
+      readonly totalHouseholdEntries: number;
+    }
+  | { readonly kind: 'queued' };
+
 export interface CrownsVictoryModalProps {
   readonly open: boolean;
   readonly difficulty: CrownsDifficulty;
@@ -9,6 +18,8 @@ export interface CrownsVictoryModalProps {
   readonly elapsedMs: number;
   readonly currentDailyStreak: number;
   readonly bestDailyStreak: number;
+  readonly leaderboardStatus?: CrownsLeaderboardStatus | null;
+  readonly onViewLeaderboard?: () => void;
   readonly onPlayAgain: () => void;
   readonly onBackToPlay: () => void;
   readonly onClose: () => void;
@@ -28,6 +39,8 @@ export function CrownsVictoryModal({
   elapsedMs,
   currentDailyStreak,
   bestDailyStreak,
+  leaderboardStatus,
+  onViewLeaderboard,
   onPlayAgain,
   onBackToPlay,
   onClose,
@@ -114,6 +127,20 @@ export function CrownsVictoryModal({
         </div>
 
         <div className="hs-cr-modal-actions">
+          {isDaily && leaderboardStatus ? (
+            <p className="hs-cr-modal-subtitle" role="status" aria-live="polite">
+              {leaderboardStatus.kind === 'submitting'
+                ? 'Submitting to Household leaderboard…'
+                : leaderboardStatus.kind === 'queued'
+                  ? 'Saved offline — will rank when back online.'
+                  : `#${leaderboardStatus.householdRank} of ${leaderboardStatus.totalHouseholdEntries} in Household`}
+            </p>
+          ) : null}
+          {isDaily && onViewLeaderboard ? (
+            <button type="button" className="hs-cr-btn-secondary" onClick={onViewLeaderboard}>
+              View Leaderboard
+            </button>
+          ) : null}
           <button
             ref={primaryBtnRef}
             type="button"

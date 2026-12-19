@@ -18,6 +18,7 @@ const (
 	GameLettergrid = "lettergrid"
 	GameNonograms  = "nonograms"
 	GameClearings  = "clearings"
+	GameCrowns     = "crowns"
 
 	ModeStandard = "standard"
 	ModeDaily    = "daily"
@@ -64,6 +65,7 @@ type SubmitResultInput struct {
 	Submissions     []LettergridSubmission `json:"submissions,omitempty"`
 	Grid            []bool                 `json:"grid,omitempty"`
 	Revealed        []bool                 `json:"revealed,omitempty"`
+	Crowns          []bool                 `json:"crowns,omitempty"`
 	ElapsedMs       int64                  `json:"elapsedMs"`
 	HintsUsed       int                    `json:"hintsUsed"`
 	CompletedAt     string                 `json:"completedAt,omitempty"`

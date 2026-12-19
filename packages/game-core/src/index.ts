@@ -91,6 +91,7 @@ export {
   type HeadToHeadMatchService,
   type RoomClearingsPlayerView,
   type RoomClearingsPuzzleSnapshot,
+  type RoomCrownsPuzzleSnapshot,
   type RoomClientMessage,
   type RoomConnectionStatus,
   type RoomDifficulty,

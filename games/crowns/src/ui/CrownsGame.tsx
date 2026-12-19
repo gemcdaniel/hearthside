@@ -26,7 +26,7 @@ import {
 import type { CrownsCell, CrownsDifficulty, CrownsPuzzle, CrownsState } from '../engine/types';
 import { getDefaultCrownsWasmClient, type CrownsWasmClient } from '../wasm/crownsWasmClient';
 import { CrownsBoard } from './CrownsBoard';
-import { CrownsVictoryModal } from './CrownsVictoryModal';
+import { CrownsVictoryModal, type CrownsLeaderboardStatus } from './CrownsVictoryModal';
 import './crowns.css';
 
 export interface CrownsGameProps {
@@ -43,14 +43,22 @@ function formatMMSS(elapsedMs: number): string {
 }
 
 export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProps) {
+  const h2h = services.headToHead?.room.gameId === 'crowns' ? services.headToHead : undefined;
+  const isH2H = Boolean(h2h);
+  const isH2HCountdown = isH2H && h2h?.room.state === 'countdown';
+  const h2hPuzzle = h2h?.room.crownsPuzzle;
+
   const clientRef = useRef<CrownsWasmClient>(wasmClient ?? getDefaultCrownsWasmClient());
   clientRef.current = wasmClient ?? clientRef.current;
 
   const crSettings = getCrownsSettings(services.settings);
   const launch = parseCrownsLaunchMode(initialMode);
-  const [slotKey, setSlotKey] = useState<string>(launch.slot);
-  const [difficulty, setDifficulty] = useState<CrownsDifficulty>(launch.difficulty);
-  const [isDaily, setIsDaily] = useState<boolean>(launch.isDaily);
+  const h2hSlotKey = h2h ? `h2h:${h2h.roomCode}` : '';
+  const [slotKey, setSlotKey] = useState<string>(h2h ? h2hSlotKey : launch.slot);
+  const [difficulty, setDifficulty] = useState<CrownsDifficulty>(
+    h2h ? (h2h.room.difficulty ?? 'easy') : launch.difficulty,
+  );
+  const [isDaily, setIsDaily] = useState<boolean>(!h2h && launch.isDaily);
 
   const [state, setState] = useState<CrownsState | null>(null);
   const stateRef = useRef<CrownsState | null>(null);
@@ -63,9 +71,12 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [victoryOpen, setVictoryOpen] = useState(false);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<CrownsLeaderboardStatus | null>(null);
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(3);
 
   const startedAtRef = useRef<string>(new Date().toISOString());
   const recordedWinRef = useRef<string | null>(null);
+  const serverOffsetMsRef = useRef<number>(0);
 
   const persistSave = useCallback(
     async (next: CrownsState, targetSlot: string, reason: SyncSaveTriggerReason = 'move') => {
@@ -100,6 +111,14 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
     async (wonState: CrownsState, targetSlot: string) => {
       if (recordedWinRef.current === wonState.puzzleId) return;
       recordedWinRef.current = wonState.puzzleId;
+
+      if (isH2H && h2h) {
+        services.audio.playSfx('win');
+        h2h.reportProgress(wonState.size);
+        await persistSave(wonState, targetSlot, 'complete');
+        h2h.submitCrownsGrid?.(wonState.cells.map((c) => c === 'crown'));
+        return;
+      }
 
       services.audio.playSfx('win');
       setVictoryOpen(true);
@@ -142,8 +161,42 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
         .catch(() => {});
 
       await persistSave(wonState, targetSlot, 'complete');
+
+      if (wonState.isDaily && wonState.dailyDate && services.leaderboards) {
+        setLeaderboardStatus({ kind: 'submitting' });
+        const lbOutcome = await services.leaderboards.submitResult({
+          puzzleId: wonState.puzzleId,
+          mode: 'daily',
+          dailyDate: wonState.dailyDate,
+          difficulty: wonState.difficulty,
+          crowns: wonState.cells.map((c) => c === 'crown'),
+          elapsedMs: Math.max(1, Math.round(wonState.elapsedMs)),
+          hintsUsed: 0,
+          completedAt: nowIso,
+        });
+        if (lbOutcome.status === 'submitted') {
+          setLeaderboardStatus({
+            kind: 'ranked',
+            householdRank: lbOutcome.result.householdRank,
+            totalHouseholdEntries: lbOutcome.result.totalHouseholdEntries,
+          });
+        } else if (lbOutcome.status === 'queued') {
+          setLeaderboardStatus({ kind: 'queued' });
+        } else {
+          setLeaderboardStatus(null);
+        }
+      }
     },
-    [persistSave, services.activeProfile.id, services.audio, services.storage, services.sync],
+    [
+      h2h,
+      isH2H,
+      persistSave,
+      services.activeProfile.id,
+      services.audio,
+      services.leaderboards,
+      services.storage,
+      services.sync,
+    ],
   );
 
   const commitState = useCallback(
@@ -161,9 +214,13 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
       } else {
         services.audio.playSfx('tap');
       }
+      if (isH2H && h2h) {
+        const validCount = Math.max(0, countCrownsPlaced(next.cells) - next.conflicts.length);
+        h2h.reportProgress(validCount);
+      }
       void persistSave(next, targetSlot, 'move');
     },
-    [persistSave, recordWin, services.audio, slotKey],
+    [h2h, isH2H, persistSave, recordWin, services.audio, slotKey],
   );
 
   const loadDailyPuzzle = useCallback(
@@ -224,7 +281,82 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
     [loadDailyPuzzle, persistSave, services.activeProfile.id, services.storage],
   );
 
+  // Track server clock offset and 3-2-1 countdown timer for H2H Crowns races.
   useEffect(() => {
+    if (!h2h?.room.serverTime) return;
+    const parsedServer = Date.parse(h2h.room.serverTime);
+    if (Number.isFinite(parsedServer)) {
+      serverOffsetMsRef.current = parsedServer - Date.now();
+    }
+  }, [h2h?.room.serverTime]);
+
+  useEffect(() => {
+    if (!isH2HCountdown || !h2h?.room.startAt) return undefined;
+    const startMs = Date.parse(h2h.room.startAt);
+    if (!Number.isFinite(startMs)) return undefined;
+    const updateCountdown = () => {
+      const remainingMs = startMs - (Date.now() + serverOffsetMsRef.current);
+      setCountdownSeconds(Math.max(1, Math.ceil(remainingMs / 1000)));
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 100);
+    return () => window.clearInterval(timer);
+  }, [h2h?.room.startAt, isH2HCountdown]);
+
+  // Hydrate H2H Crowns puzzle & restore local board state on reconnect.
+  useEffect(() => {
+    if (!isH2H || !h2hPuzzle) return;
+    let cancelled = false;
+    setSlotKey(h2hSlotKey);
+    setDifficulty(h2hPuzzle.difficulty);
+    setIsDaily(false);
+    setVictoryOpen(false);
+    void (async () => {
+      try {
+        const saved = await services.storage.loadSave(h2hSlotKey);
+        if (saved && typeof saved.payload === 'string') {
+          const restored = tryDeserializeCrownsState(saved.payload);
+          if (restored && restored.puzzleId === h2hPuzzle.puzzleId) {
+            if (!cancelled) {
+              stateRef.current = restored;
+              setState(restored);
+              setLoading(false);
+              h2h?.reportProgress(
+                Math.max(0, countCrownsPlaced(restored.cells) - restored.conflicts.length),
+              );
+            }
+            return;
+          }
+        }
+        const fresh = createCrownsState({
+          id: h2hPuzzle.puzzleId,
+          difficulty: h2hPuzzle.difficulty,
+          size: h2hPuzzle.size,
+          regions: [...h2hPuzzle.regions],
+          seed: 0,
+          engineVersion: '1.0.0',
+        });
+        if (!cancelled) {
+          recordedWinRef.current = null;
+          stateRef.current = fresh;
+          setState(fresh);
+          setLoading(false);
+          void persistSave(fresh, h2hSlotKey, 'move');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Unable to start Crowns race.');
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isH2H, h2hPuzzle?.puzzleId, h2hSlotKey]);
+
+  useEffect(() => {
+    if (isH2H) return;
     let cancelled = false;
     const target = parseCrownsLaunchMode(initialMode);
     setDifficulty(target.difficulty);
@@ -295,7 +427,7 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
     return () => {
       cancelled = true;
     };
-  }, [initialMode, services.activeProfile.id]);
+  }, [initialMode, isH2H, services.activeProfile.id]);
 
   // Elapsed timer ticks while playing.
   useEffect(() => {
@@ -395,18 +527,24 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
           </div>
         </div>
         <div className="hs-cr-header-right">
-          <button
-            type="button"
-            className="hs-cr-icon-btn"
-            onClick={() => void startFreshPuzzle(difficulty, false)}
-            aria-label={`New ${formatCrownsDifficultyLabel(difficulty)} puzzle`}
-          >
-            New
-          </button>
+          {!isH2H ? (
+            <button
+              type="button"
+              className="hs-cr-icon-btn"
+              onClick={() => void startFreshPuzzle(difficulty, false)}
+              aria-label={`New ${formatCrownsDifficultyLabel(difficulty)} puzzle`}
+            >
+              New
+            </button>
+          ) : null}
         </div>
       </header>
 
-      {loading ? (
+      {isH2HCountdown ? (
+        <div className="hs-cr-loading" role="status" aria-live="polite">
+          Starting Crowns race in {countdownSeconds}…
+        </div>
+      ) : loading ? (
         <div className="hs-cr-loading" role="status" aria-live="polite">
           Preparing a unique-solution board…
         </div>
@@ -485,12 +623,24 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
           </footer>
 
           <CrownsVictoryModal
-            open={victoryOpen}
+            open={!isH2H && victoryOpen}
             difficulty={state.difficulty}
             isDaily={state.isDaily}
             elapsedMs={state.elapsedMs}
             currentDailyStreak={stats.currentDailyStreak}
             bestDailyStreak={stats.bestDailyStreak}
+            leaderboardStatus={leaderboardStatus}
+            onViewLeaderboard={
+              state.isDaily && state.dailyDate && services.leaderboards
+                ? () =>
+                    services.leaderboards?.openLeaderboard({
+                      kind: 'daily',
+                      gameId: 'crowns',
+                      date: state.dailyDate,
+                      difficulty: state.difficulty,
+                    })
+                : undefined
+            }
             onPlayAgain={() => void startFreshPuzzle(state.difficulty, false)}
             onBackToPlay={() => services.onExitToLibrary()}
             onClose={() => setVictoryOpen(false)}

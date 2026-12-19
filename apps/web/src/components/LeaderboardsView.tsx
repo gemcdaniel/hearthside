@@ -115,15 +115,25 @@ const CLEARINGS_DIFFICULTIES: readonly {
   { id: 'hard', label: 'Hard 16×16' },
 ];
 
+const CROWNS_DIFFICULTIES: readonly {
+  readonly id: LeaderboardDifficulty;
+  readonly label: string;
+}[] = [
+  { id: 'easy', label: 'Easy 6×6' },
+  { id: 'medium', label: 'Medium 8×8' },
+  { id: 'hard', label: 'Hard 10×10' },
+];
+
 function normalizeLeaderboardGameId(
   raw?: string,
-): 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' {
+): 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns' {
   if (
     raw === 'wordtiles' ||
     raw === 'wordsearch' ||
     raw === 'lettergrid' ||
     raw === 'nonograms' ||
-    raw === 'clearings'
+    raw === 'clearings' ||
+    raw === 'crowns'
   ) {
     return raw;
   }
@@ -139,7 +149,7 @@ export function LeaderboardsView({
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
   const [gameId, setGameId] = useState<
-    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings'
+    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns'
   >(normalizeLeaderboardGameId(initialTarget.gameId));
   const [modeKind, setModeKind] = useState<'daily' | 'puzzle'>(initialTarget.kind);
   const [dailyDate, setDailyDate] = useState(
@@ -241,14 +251,21 @@ export function LeaderboardsView({
                     difficulty,
                     scope,
                   })
-                : modeKind === 'puzzle' && puzzleId
-                  ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
-                  : await getDailyLeaderboard({
+                : gameId === 'crowns'
+                  ? await getDailyLeaderboard({
+                      gameId: 'crowns',
                       date: dailyDate,
                       difficulty,
                       scope,
-                      noHintsOnly,
-                    });
+                    })
+                  : modeKind === 'puzzle' && puzzleId
+                    ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
+                    : await getDailyLeaderboard({
+                        date: dailyDate,
+                        difficulty,
+                        scope,
+                        noHintsOnly,
+                      });
 
     if (reqId !== requestSeqRef.current) {
       return;
@@ -306,15 +323,25 @@ export function LeaderboardsView({
                     ? `Daily Nonograms · ${dailyDate}`
                     : gameId === 'clearings'
                       ? `Daily Clearings · ${dailyDate}`
-                      : modeKind === 'puzzle'
-                        ? puzzleLabel
-                        : `Daily Sudoku · ${dailyDate}`}
+                      : gameId === 'crowns'
+                        ? `Daily Crowns · ${dailyDate}`
+                        : modeKind === 'puzzle'
+                          ? puzzleLabel
+                          : `Daily Sudoku · ${dailyDate}`}
           </p>
         </div>
 
         <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
           {(
-            ['sudoku', 'wordtiles', 'wordsearch', 'lettergrid', 'nonograms', 'clearings'] as const
+            [
+              'sudoku',
+              'wordtiles',
+              'wordsearch',
+              'lettergrid',
+              'nonograms',
+              'clearings',
+              'crowns',
+            ] as const
           ).map((gid, idx, arr) => {
             const selected = gameId === gid;
             const label =
@@ -328,7 +355,9 @@ export function LeaderboardsView({
                       ? 'Lettergrid'
                       : gid === 'nonograms'
                         ? 'Nonograms'
-                        : 'Clearings';
+                        : gid === 'clearings'
+                          ? 'Clearings'
+                          : 'Crowns';
             return (
               <button
                 key={gid}
@@ -513,7 +542,9 @@ export function LeaderboardsView({
                     ? NONOGRAMS_DIFFICULTIES
                     : gameId === 'clearings'
                       ? CLEARINGS_DIFFICULTIES
-                      : DIFFICULTIES
+                      : gameId === 'crowns'
+                        ? CROWNS_DIFFICULTIES
+                        : DIFFICULTIES
                 ).map((tier) => (
                   <button
                     key={tier.id}
@@ -656,7 +687,8 @@ export function LeaderboardsView({
                         </>
                       ) : gameId === 'wordsearch' ||
                         gameId === 'nonograms' ||
-                        gameId === 'clearings' ? (
+                        gameId === 'clearings' ||
+                        gameId === 'crowns' ? (
                         <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
                       ) : gameId === 'lettergrid' ? (
                         <>

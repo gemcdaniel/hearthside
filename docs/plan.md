@@ -404,13 +404,13 @@ Exit met: offline-capable and multiplayer Nonograms (5×5 Easy / 10×10 Medium /
 2. Run 2 (Next): `games/clearings` plugin + offline WASM worker, tactile ceramic 8×8 / 12×12 / 16×16 board with reveal/flag/chord controls inside `100dvh` zero-scroll fit, cover art, and local/cloud save + stats sync.
 3. Run 3 (Completed): Authoritative Clearings Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Clearings races (`revealedSafe / totalSafe`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 14 sign-off.
 
-### Phase 15: Crowns (`v2.3.0` Game 5)
+### Phase 15: Crowns (`v2.3.0` Game 5) — Completed
 
 Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/crown placement UI, Daily & H2H races (D63).
 
 1. Run 1 (Completed): ADR D63, `engine/crowns` pure-Go engine (Easy 6×6, Medium 8×8, Hard 10×10), 4-connected contiguous region generator with guaranteed unique solutions (`CountSolutions == 1`), `FindConflicts`/`VerifySolution`, WASM build, and `-race` unit tests.
 2. Run 2 (Completed): `games/crowns` plugin, tactile ceramic board, X/Crown toggle, optional Auto-Cross & Highlight Conflicts assists, cover art, and local/cloud sync.
-3. Run 3 (Planned): Authoritative Crowns Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Crowns races (`validCrownsPlaced / size`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 15 sign-off.
+3. Run 3 (Completed): Authoritative Crowns Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Crowns races (`validCrownsPlaced / size`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, Phase 15 sign-off, and `v2.3.0` release preparation.
 
 ## 9. Testing and quality
 
@@ -954,16 +954,20 @@ Done when: `engine/crowns` passes `go vet`, `-race` unit tests, `golangci-lint`,
 
 Done when: `bun run format:check && bun run typecheck && bun run lint && bun run test && bun run build` pass cleanly.
 
-### 26.3 Run 3: Leaderboards, H2H Crowns races & Phase 15 sign-off (Next)
+### 26.3 Run 3: Leaderboards, H2H Crowns races, Phase 15 sign-off & `v2.3.0` prep (Completed)
 
-1. Wire authoritative Crowns Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`validCrownsPlaced / size`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 15.
+1. Extended `services/api/internal/leaderboards` with `GameCrowns` authoritative Daily verification (`engine/crowns.DailyPuzzle` + `VerifySolution`), `elapsed_ms ASC` ranking, `friendsVisible` gating, and `daily-summary?gameId=crowns`.
+2. Extended `services/api/internal/rooms` with `GameCrowns` WebSocket races (`crownsPuzzle` omitting `solution`, spoiler-free `validCrownsCount / size` progress, authoritative `submit_solution`, 60s reconnect grace, and Rematch).
+3. Extended `packages/game-core`, `games/crowns`, and `apps/web` with Crowns Daily leaderboard submit + rank snippet, Crowns Leaderboards tab, Host Race picker, Lobby/Opponent Strip/Podium support, and IndexedDB H2H persistence (`h2h:<roomCode>`).
+4. Added `apps/web/e2e/crowns.spec.ts` covering solo gameplay, conflict detection, undo, `100dvh` zero-scroll, reload persistence, Leaderboards, two-player H2H races, and 4-theme/mode WCAG 2.1 AA Axe audits.
+5. Bumped monorepo and API version to `2.3.0` and updated `CHANGELOG.md` for the 7-game `v2.3.0` release.
 
-### 26.4 Phase 15 exit checklist (In progress)
+### 26.4 Phase 15 exit checklist (Completed)
 
 - [x] Run 1: ADR D63, `engine/crowns` pure-Go engine, unique-solution solver/generator, `FindConflicts`/`VerifySolution`, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
 - [x] Run 2: `games/crowns` plugin, ceramic X/crown board, assists, cover art, and local/cloud sync complete.
-- [ ] Run 3: Crowns leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 15 sign-off complete.
+- [x] Run 3: Crowns leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, Phase 15 sign-off, and `v2.3.0` prep complete.
 
 ## 27. Next step
 
-**Phase 15, Run 2 complete.** Proceed next to **Phase 15, Run 3: Crowns leaderboards, H2H races & Phase 15 sign-off** (authoritative Daily leaderboards, spoiler-free H2H races, Playwright E2E, and 4-theme/mode WCAG 2.1 AA audits).
+**Phase 15 & `v2.3.0` 7-game roadmap complete!** Ready to tag and release `v2.3.0` once CI is green on `main`.

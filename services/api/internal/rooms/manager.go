@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/clearings"
+	"github.com/gemcdaniel/hearthside/engine/crowns"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -38,6 +39,7 @@ type ManagerOptions struct {
 	LettergridGenerator        func(lettergrid.Difficulty) (lettergrid.Puzzle, error)
 	NonogramsGenerator         func(nonograms.Difficulty) (nonograms.Puzzle, error)
 	ClearingsGenerator         func(clearings.Difficulty) (clearings.Puzzle, error)
+	CrownsGenerator            func(crowns.Difficulty) (crowns.Puzzle, error)
 	LettergridDurationOverride time.Duration
 }
 
@@ -74,6 +76,11 @@ type clearingsMatchPuzzle struct {
 	pub    ClearingsPuzzleSnapshot
 	puzzle clearings.Puzzle
 	counts []int
+}
+
+type crownsMatchPuzzle struct {
+	pub    CrownsPuzzleSnapshot
+	puzzle crowns.Puzzle
 }
 
 type playerSeat struct {
@@ -134,6 +141,8 @@ type room struct {
 	ngPendingPuzzle *nonogramsMatchPuzzle
 	clPuzzle        *clearingsMatchPuzzle
 	clPendingPuzzle *clearingsMatchPuzzle
+	crPuzzle        *crownsMatchPuzzle
+	crPendingPuzzle *crownsMatchPuzzle
 	countdownTimer  *time.Timer
 	endTimer        *time.Timer
 	players         []*playerSeat
@@ -160,6 +169,7 @@ type Manager struct {
 	generateLettergrid         func(lettergrid.Difficulty) (lettergrid.Puzzle, error)
 	generateNonograms          func(nonograms.Difficulty) (nonograms.Puzzle, error)
 	generateClearings          func(clearings.Difficulty) (clearings.Puzzle, error)
+	generateCrowns             func(crowns.Difficulty) (crowns.Puzzle, error)
 	lettergridDurationOverride time.Duration
 
 	stopCh   chan struct{}
@@ -221,6 +231,10 @@ func NewManager(opts ManagerOptions) *Manager {
 	if clGenFn == nil {
 		clGenFn = defaultGenerateClearingsPuzzle
 	}
+	crGenFn := opts.CrownsGenerator
+	if crGenFn == nil {
+		crGenFn = defaultGenerateCrownsPuzzle
+	}
 
 	m := &Manager{
 		rooms:                      make(map[string]*room),
@@ -237,6 +251,7 @@ func NewManager(opts ManagerOptions) *Manager {
 		generateLettergrid:         lgGenFn,
 		generateNonograms:          ngGenFn,
 		generateClearings:          clGenFn,
+		generateCrowns:             crGenFn,
 		lettergridDurationOverride: opts.LettergridDurationOverride,
 		stopCh:                     make(chan struct{}),
 	}
@@ -290,7 +305,7 @@ func (m *Manager) CreateRoomWithOptions(host PlayerIdentity, opts CreateRoomOpti
 	wtMode := wordtiles.Mode5Letter
 	var wsTheme string
 	switch gameID {
-	case GameSudoku, GameNonograms, GameClearings:
+	case GameSudoku, GameNonograms, GameClearings, GameCrowns:
 		parsedDiff, parseErr := parseDifficultyOrDefault(opts.Difficulty)
 		if parseErr != nil {
 			return RoomSnapshot{}, parseErr
@@ -727,7 +742,7 @@ func (m *Manager) HandleMessage(rawCode, profileID string, connID uint64, msg Cl
 		}
 		return m.handleProgress(code, profileID, connID, *msg.FilledCount)
 	case MsgTypeSubmitSolution:
-		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid, msg.FoundSelections, msg.Grid)
+		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid, msg.FoundSelections, msg.Grid, msg.Crowns)
 	case MsgTypeSubmitGuess:
 		return m.handleSubmitGuess(code, profileID, connID, msg.Word)
 	case MsgTypeSubmitWord:
@@ -883,6 +898,21 @@ func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, ms
 			r.clPendingPuzzle = nil
 		}
 		r.difficulty = newDiff
+	case GameCrowns:
+		newDiff := r.difficulty
+		if strings.TrimSpace(msg.Difficulty) != "" {
+			parsed, parseErr := parseDifficultyOrDefault(msg.Difficulty)
+			if parseErr != nil {
+				r.mu.Unlock()
+				return parseErr
+			}
+			newDiff = parsed
+		}
+		changed = newDiff != r.difficulty
+		if changed {
+			r.crPendingPuzzle = nil
+		}
+		r.difficulty = newDiff
 	default:
 		newDiff := r.difficulty
 		if strings.TrimSpace(msg.Difficulty) != "" {
@@ -968,6 +998,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	var lgPrepared *lettergridMatchPuzzle
 	var ngPrepared *nonogramsMatchPuzzle
 	var clPrepared *clearingsMatchPuzzle
+	var crPrepared *crownsMatchPuzzle
 	switch gameID {
 	case GameWordtiles:
 		if r.wtPendingPuzzle != nil && r.wtPendingPuzzle.snapshot.Mode == wtMode {
@@ -997,6 +1028,11 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 			clPrepared = r.clPendingPuzzle
 			r.clPendingPuzzle = nil
 		}
+	case GameCrowns:
+		if r.crPendingPuzzle != nil && r.crPendingPuzzle.pub.Difficulty == crowns.Difficulty(difficulty) {
+			crPrepared = r.crPendingPuzzle
+			r.crPendingPuzzle = nil
+		}
 	default:
 		if r.pendingPuzzle != nil && r.pendingPuzzle.snapshot.Difficulty == difficulty {
 			prepared = r.pendingPuzzle
@@ -1010,6 +1046,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 		(gameID == GameLettergrid && lgPrepared == nil) ||
 		(gameID == GameNonograms && ngPrepared == nil) ||
 		(gameID == GameClearings && clPrepared == nil) ||
+		(gameID == GameCrowns && crPrepared == nil) ||
 		(gameID == GameSudoku && prepared == nil) {
 		r.mu.Unlock()
 		var generated *matchPuzzle
@@ -1018,6 +1055,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 		var lgGenerated *lettergridMatchPuzzle
 		var ngGenerated *nonogramsMatchPuzzle
 		var clGenerated *clearingsMatchPuzzle
+		var crGenerated *crownsMatchPuzzle
 		var genErr error
 		switch gameID {
 		case GameWordtiles:
@@ -1030,6 +1068,8 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 			ngGenerated, genErr = m.buildNonogramsMatchPuzzle(nonograms.Difficulty(difficulty))
 		case GameClearings:
 			clGenerated, genErr = m.buildClearingsMatchPuzzle(clearings.Difficulty(difficulty))
+		case GameCrowns:
+			crGenerated, genErr = m.buildCrownsMatchPuzzle(crowns.Difficulty(difficulty))
 		default:
 			generated, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 		}
@@ -1097,6 +1137,12 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 				return ErrInvalidState
 			}
 			clPrepared = clGenerated
+		case GameCrowns:
+			if r.difficulty != difficulty {
+				r.mu.Unlock()
+				return ErrInvalidState
+			}
+			crPrepared = crGenerated
 		default:
 			if r.difficulty != difficulty {
 				r.mu.Unlock()
@@ -1161,6 +1207,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	r.lgBreakdown = nil
 	r.ngPuzzle = ngPrepared
 	r.clPuzzle = clPrepared
+	r.crPuzzle = crPrepared
 	r.lastActiveAt = now
 
 	if r.endTimer != nil {
@@ -1249,6 +1296,28 @@ func (m *Manager) handleProgress(code, profileID string, connID uint64, filledCo
 	}
 	if seat.status != PlayerActive {
 		r.mu.Unlock()
+		return nil
+	}
+
+	if r.gameID == GameCrowns {
+		if r.crPuzzle == nil || r.crPuzzle.pub.Size <= 0 {
+			r.mu.Unlock()
+			return ErrInvalidState
+		}
+		total := r.crPuzzle.pub.Size
+		clamped := max(0, min(filledCount, total))
+		pct := int(math.Round(float64(clamped) * 100.0 / float64(total)))
+		if clamped == seat.wsFoundCount && pct == seat.progress {
+			r.mu.Unlock()
+			return nil
+		}
+		seat.wsFoundCount = clamped
+		seat.progress = pct
+		r.lastActiveAt = now
+		msgs := r.preparePersonalBroadcastLocked(now)
+		r.mu.Unlock()
+
+		fanOutPersonal(msgs)
 		return nil
 	}
 
@@ -1499,7 +1568,7 @@ func (m *Manager) handleSubmitGuess(code, profileID string, connID uint64, rawWo
 	return nil
 }
 
-func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, grid string, foundSelections []FoundSelection, nonogramsGrid []bool) error {
+func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, grid string, foundSelections []FoundSelection, nonogramsGrid []bool, crownsGrid []bool) error {
 	r, seat, err := m.lockRoomForSeat(code, profileID, connID)
 	if err != nil {
 		return err
@@ -1550,6 +1619,16 @@ func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, gr
 			r.mu.Unlock()
 			return ErrInvalidSolution
 		}
+	case GameCrowns:
+		if r.crPuzzle == nil {
+			r.mu.Unlock()
+			return ErrInvalidState
+		}
+		if !crowns.VerifySolution(r.crPuzzle.pub.Size, r.crPuzzle.pub.Regions, crownsGrid) {
+			r.mu.Unlock()
+			return ErrInvalidSolution
+		}
+		seat.wsFoundCount = r.crPuzzle.pub.Size
 	default:
 		if r.puzzle == nil {
 			r.mu.Unlock()
@@ -1625,6 +1704,7 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 	var nextLGPuzzle *lettergridMatchPuzzle
 	var nextNGPuzzle *nonogramsMatchPuzzle
 	var nextCLPuzzle *clearingsMatchPuzzle
+	var nextCRPuzzle *crownsMatchPuzzle
 	var genErr error
 	switch gameID {
 	case GameWordtiles:
@@ -1637,6 +1717,8 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 		nextNGPuzzle, genErr = m.buildNonogramsMatchPuzzle(nonograms.Difficulty(difficulty))
 	case GameClearings:
 		nextCLPuzzle, genErr = m.buildClearingsMatchPuzzle(clearings.Difficulty(difficulty))
+	case GameCrowns:
+		nextCRPuzzle, genErr = m.buildCrownsMatchPuzzle(crowns.Difficulty(difficulty))
 	default:
 		nextPuzzle, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 	}
@@ -1733,6 +1815,13 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 			r.clPendingPuzzle = nil
 		}
 		r.clPuzzle = nil
+	case GameCrowns:
+		if r.difficulty == sudoku.Difficulty(nextCRPuzzle.pub.Difficulty) {
+			r.crPendingPuzzle = nextCRPuzzle
+		} else {
+			r.crPendingPuzzle = nil
+		}
+		r.crPuzzle = nil
 	default:
 		nextPuzzle.snapshot.HintsAllowed = r.hintsAllowed
 		if r.difficulty == nextPuzzle.snapshot.Difficulty {
@@ -2386,6 +2475,13 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 		}
 	}
 
+	var crPuzzleCopy *CrownsPuzzleSnapshot
+	if r.gameID == GameCrowns && r.crPuzzle != nil && r.state != StateLobby {
+		pub := r.crPuzzle.pub
+		pub.Regions = append([]int(nil), pub.Regions...)
+		crPuzzleCopy = &pub
+	}
+
 	return RoomSnapshot{
 		Code:                r.code,
 		GameID:              r.gameID,
@@ -2410,6 +2506,7 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 		LettergridPuzzle:    lgPuzzleCopy,
 		NonogramsPuzzle:     ngPuzzleCopy,
 		ClearingsPuzzle:     clPuzzleCopy,
+		CrownsPuzzle:        crPuzzleCopy,
 		MyWordtiles:         myWordtiles,
 		MyLettergrid:        myLettergrid,
 		MyClearings:         myClearings,
@@ -2489,8 +2586,10 @@ func parseGameIDOrDefault(raw string) (string, error) {
 		return GameNonograms, nil
 	case GameClearings:
 		return GameClearings, nil
+	case GameCrowns:
+		return GameCrowns, nil
 	default:
-		return "", fmt.Errorf("%w: gameId must be sudoku, wordtiles, wordsearch, lettergrid, nonograms, or clearings", ErrInvalidInput)
+		return "", fmt.Errorf("%w: gameId must be sudoku, wordtiles, wordsearch, lettergrid, nonograms, clearings, or crowns", ErrInvalidInput)
 	}
 }
 
@@ -2583,6 +2682,32 @@ func defaultGenerateClearingsPuzzle(diff clearings.Difficulty) (clearings.Puzzle
 	}
 	seed := binary.BigEndian.Uint64(buf[:])
 	return clearings.PracticePuzzle(seed, diff)
+}
+
+func (m *Manager) buildCrownsMatchPuzzle(diff crowns.Difficulty) (*crownsMatchPuzzle, error) {
+	p, err := m.generateCrowns(diff)
+	if err != nil {
+		return nil, fmt.Errorf("generate crowns room puzzle: %w", err)
+	}
+	pub := p.PublicCopy()
+	return &crownsMatchPuzzle{
+		pub: CrownsPuzzleSnapshot{
+			PuzzleID:   pub.ID,
+			Difficulty: pub.Difficulty,
+			Size:       pub.Size,
+			Regions:    append([]int(nil), pub.Regions...),
+		},
+		puzzle: p,
+	}, nil
+}
+
+func defaultGenerateCrownsPuzzle(diff crowns.Difficulty) (crowns.Puzzle, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return crowns.Puzzle{}, fmt.Errorf("random crowns seed: %w", err)
+	}
+	seed := binary.BigEndian.Uint64(buf[:])
+	return crowns.PracticePuzzle(seed, diff)
 }
 
 func (m *Manager) handleClearingsAction(code, profileID string, connID uint64, isChord bool, row, col int, flaggedIndices []int) error {

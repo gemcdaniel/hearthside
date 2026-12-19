@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/clearings"
+	"github.com/gemcdaniel/hearthside/engine/crowns"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -1040,5 +1041,124 @@ func TestClearingsDailyLeaderboardVerificationAndRanking(t *testing.T) {
 	}
 	if summary.GameID != GameClearings || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || !summary.Profiles[1].Easy.Solved {
 		t.Fatalf("unexpected clearings summary: %+v", summary)
+	}
+}
+
+func TestCrownsDailyLeaderboardVerificationAndRanking(t *testing.T) {
+	ctx := context.Background()
+	_, authStore, _, lbSvc, _ := openTestEnv(t)
+
+	boot, err := authStore.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Crown Home",
+		DisplayName:   "Parent",
+		Email:         "cr-parent@example.com",
+		Password:      "CorrectHorseBattery9!",
+	}, "")
+	if err != nil {
+		t.Fatalf("BootstrapWithPassword failed: %v", err)
+	}
+	adultID := boot.Profiles[0].ID
+	child, err := authStore.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name: "Kiddo",
+	})
+	if err != nil {
+		t.Fatalf("CreateChildProfile failed: %v", err)
+	}
+
+	dailyDate := "2026-12-19"
+	crDaily, err := crowns.DailyPuzzle(dailyDate, crowns.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(crowns) failed: %v", err)
+	}
+	validCrowns := make([]bool, crDaily.Size*crDaily.Size)
+	for r, c := range crDaily.Solution {
+		validCrowns[r*crDaily.Size+c] = true
+	}
+
+	// Wrong-length crowns -> ErrInvalidSolution.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameCrowns,
+		PuzzleID:   crDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(crowns.DifficultyEasy),
+		Crowns:     []bool{true, false},
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for short crowns, got %v", err)
+	}
+
+	// Conflicting/incomplete crowns -> ErrInvalidSolution.
+	badCrowns := make([]bool, crDaily.Size*crDaily.Size)
+	badCrowns[0] = true
+	badCrowns[1] = true
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameCrowns,
+		PuzzleID:   crDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(crowns.DifficultyEasy),
+		Crowns:     badCrowns,
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for conflicting crowns, got %v", err)
+	}
+
+	subAdult, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameCrowns,
+		PuzzleID:   crDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(crowns.DifficultyEasy),
+		Crowns:     validCrowns,
+		ElapsedMs:  52_000,
+	})
+	if err != nil || !subAdult.Created || subAdult.HouseholdRank != 1 {
+		t.Fatalf("unexpected adult submit: %+v err=%v", subAdult, err)
+	}
+
+	subChild, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  child.ID,
+		GameID:     GameCrowns,
+		PuzzleID:   crDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(crowns.DifficultyEasy),
+		Crowns:     validCrowns,
+		ElapsedMs:  28_000,
+	})
+	if err != nil || !subChild.Created || subChild.HouseholdRank != 1 {
+		t.Fatalf("unexpected child submit: %+v err=%v", subChild, err)
+	}
+
+	hhBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameCrowns,
+		Date:       dailyDate,
+		Difficulty: string(crowns.DifficultyEasy),
+		Scope:      ScopeHousehold,
+	})
+	if err != nil || len(hhBoard.Entries) != 2 || hhBoard.Entries[0].ProfileID != child.ID || hhBoard.Entries[1].ProfileID != adultID {
+		t.Fatalf("unexpected household board: %+v err=%v", hhBoard, err)
+	}
+
+	friendsBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameCrowns,
+		Date:       dailyDate,
+		Difficulty: string(crowns.DifficultyEasy),
+		Scope:      ScopeFriends,
+	})
+	if err != nil || len(friendsBoard.Entries) != 1 || friendsBoard.Entries[0].ProfileID != adultID {
+		t.Fatalf("unexpected friends board (child gated): %+v err=%v", friendsBoard, err)
+	}
+
+	summary, err := lbSvc.GetHouseholdDailySummary(ctx, boot.Household.ID, dailyDate, GameCrowns)
+	if err != nil {
+		t.Fatalf("GetHouseholdDailySummary(crowns) failed: %v", err)
+	}
+	if summary.GameID != GameCrowns || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || !summary.Profiles[1].Easy.Solved {
+		t.Fatalf("unexpected crowns summary: %+v", summary)
 	}
 }

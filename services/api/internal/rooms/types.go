@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/clearings"
+	"github.com/gemcdaniel/hearthside/engine/crowns"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -22,6 +23,7 @@ const (
 	GameLettergrid = "lettergrid"
 	GameNonograms  = "nonograms"
 	GameClearings  = "clearings"
+	GameCrowns     = "crowns"
 )
 
 // Room configuration defaults and capacity limits.
@@ -218,6 +220,14 @@ type ClearingsPlayerView struct {
 	Mines          []bool `json:"mines,omitempty"`
 }
 
+// CrownsPuzzleSnapshot contains public Crowns board metadata (strictly omitting Solution, D63).
+type CrownsPuzzleSnapshot struct {
+	PuzzleID   string            `json:"puzzleId"`
+	Difficulty crowns.Difficulty `json:"difficulty"`
+	Size       int               `json:"size"`
+	Regions    []int             `json:"regions"`
+}
+
 // WordsearchPuzzleSnapshot contains public Word Search race grid and words (never canonical placements).
 type WordsearchPuzzleSnapshot struct {
 	PuzzleID   string                `json:"puzzleId"`
@@ -317,6 +327,7 @@ type RoomSnapshot struct {
 	LettergridPuzzle    *LettergridPuzzleSnapshot `json:"lettergridPuzzle,omitempty"`
 	NonogramsPuzzle     *NonogramsPuzzleSnapshot  `json:"nonogramsPuzzle,omitempty"`
 	ClearingsPuzzle     *ClearingsPuzzleSnapshot  `json:"clearingsPuzzle,omitempty"`
+	CrownsPuzzle        *CrownsPuzzleSnapshot     `json:"crownsPuzzle,omitempty"`
 	MyWordtiles         *WordtilesPlayerView      `json:"myWordtiles,omitempty"`
 	MyLettergrid        *LettergridPlayerView     `json:"myLettergrid,omitempty"`
 	MyClearings         *ClearingsPlayerView      `json:"myClearings,omitempty"`
@@ -357,6 +368,7 @@ type ClientMessage struct {
 	FilledCount     *int                  `json:"filledCount,omitempty"`
 	SolutionGrid    string                `json:"solutionGrid,omitempty"`
 	Grid            []bool                `json:"grid,omitempty"`
+	Crowns          []bool                `json:"crowns,omitempty"`
 	FoundSelections []FoundSelection      `json:"foundSelections,omitempty"`
 	Path            []LettergridCellCoord `json:"path,omitempty"`
 	Word            string                `json:"word,omitempty"`

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/clearings"
+	"github.com/gemcdaniel/hearthside/engine/crowns"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -1288,5 +1289,136 @@ func TestClearingsH2HRoomLifecycleSpoilerFreeDNFAndReconnect(t *testing.T) {
 	})
 	if rematchSnap.ClearingsPuzzle != nil {
 		t.Fatalf("expected clearingsPuzzle cleared in rematch lobby, got %+v", rematchSnap.ClearingsPuzzle)
+	}
+}
+
+func TestCrownsH2HRoomLifecycleSpoilerFreeAndRematch(t *testing.T) {
+	var mu sync.Mutex
+	var genSeq uint64 = 900
+	var lastPuzzle crowns.Puzzle
+
+	mgr := NewManager(ManagerOptions{
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    2 * time.Second,
+		CrownsGenerator: func(diff crowns.Difficulty) (crowns.Puzzle, error) {
+			mu.Lock()
+			genSeq++
+			seed := genSeq
+			mu.Unlock()
+			p, err := crowns.PracticePuzzle(seed, diff)
+			if err == nil {
+				mu.Lock()
+				lastPuzzle = p
+				mu.Unlock()
+			}
+			return p, err
+		},
+	})
+	defer mgr.Close()
+
+	host := PlayerIdentity{ProfileID: "cr-h", HouseholdID: "hh-1", Nickname: "Host"}
+	guest := PlayerIdentity{ProfileID: "cr-g", HouseholdID: "hh-2", Nickname: "Guest"}
+
+	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
+		GameID:     GameCrowns,
+		Difficulty: "easy",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoomWithOptions(crowns): %v", err)
+	}
+	sub1, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("host join: %v", err)
+	}
+	sub2, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest join: %v", err)
+	}
+
+	ready := true
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{Type: MsgTypeReady, Ready: &ready}); err != nil {
+		t.Fatalf("guest ready: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeStartMatch}); err != nil {
+		t.Fatalf("start_match: %v", err)
+	}
+
+	playSnap, rawPlay := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StatePlaying
+	})
+	if playSnap.CrownsPuzzle == nil {
+		t.Fatalf("expected crownsPuzzle on playing snapshot")
+	}
+	if strings.Contains(string(rawPlay), `"solution"`) {
+		t.Fatalf("playing snapshot leaked solution: %s", string(rawPlay))
+	}
+
+	// Spoiler-free progress update.
+	filled := 3
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:        MsgTypeProgress,
+		FilledCount: &filled,
+	}); err != nil {
+		t.Fatalf("progress: %v", err)
+	}
+	waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[0].Progress == 50
+	})
+
+	// Tampered submission rejected.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:   MsgTypeSubmitSolution,
+		Crowns: make([]bool, 36),
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for empty crowns submit, got %v", err)
+	}
+
+	// Guest disconnects & reconnects -> restores CrownsPuzzle.
+	mgr.Disconnect(created.Code, guest.ProfileID, sub2.ConnID)
+	sub2Re, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest reconnect: %v", err)
+	}
+	reSnap, _ := readLatestRoomSnapshot(t, sub2Re, time.Second)
+	if reSnap.CrownsPuzzle == nil || reSnap.CrownsPuzzle.Size != 6 {
+		t.Fatalf("expected restored crownsPuzzle on reconnect, got %+v", reSnap.CrownsPuzzle)
+	}
+
+	mu.Lock()
+	canonical := lastPuzzle
+	mu.Unlock()
+	valid := make([]bool, canonical.Size*canonical.Size)
+	for r, c := range canonical.Solution {
+		valid[r*canonical.Size+c] = true
+	}
+
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:   MsgTypeSubmitSolution,
+		Crowns: valid,
+	}); err != nil {
+		t.Fatalf("host submit valid crowns: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2Re.ConnID, ClientMessage{
+		Type:   MsgTypeSubmitSolution,
+		Crowns: valid,
+	}); err != nil {
+		t.Fatalf("guest submit valid crowns: %v", err)
+	}
+
+	finSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateFinished
+	})
+	if finSnap.Players[0].Rank == nil || *finSnap.Players[0].Rank != 1 || finSnap.Players[1].Rank == nil || *finSnap.Players[1].Rank != 2 {
+		t.Fatalf("unexpected crowns podium ranks: %+v", finSnap.Players)
+	}
+
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeRematch}); err != nil {
+		t.Fatalf("rematch: %v", err)
+	}
+	rematchSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateLobby
+	})
+	if rematchSnap.CrownsPuzzle != nil {
+		t.Fatalf("expected crownsPuzzle cleared in rematch lobby")
 	}
 }

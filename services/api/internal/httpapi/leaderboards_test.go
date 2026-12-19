@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/clearings"
+	"github.com/gemcdaniel/hearthside/engine/crowns"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -1291,5 +1292,150 @@ func TestClearingsLeaderboardsHTTPFlows(t *testing.T) {
 	_ = json.NewDecoder(summaryRec.Body).Decode(&summary)
 	if summary.GameID != "clearings" || len(summary.Profiles) != 1 || !summary.Profiles[0].Easy.Solved {
 		t.Fatalf("unexpected clearings summary: %+v", summary)
+	}
+}
+
+func TestCrownsLeaderboardsHTTPFlows(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "cr-lb-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	defer func() {
+		_ = database.Close()
+	}()
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate failed: %v", err)
+	}
+
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	nowFn := func() time.Time { return now }
+	cfg := config.Config{
+		DBPath:        ":memory:",
+		Addr:          config.DefaultAddr,
+		PublicBaseURL: testPublicBaseURL,
+		CookieSecure:  false,
+	}
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Config: cfg,
+		Now:    nowFn,
+	})
+	env := &testAPIEnv{
+		handler: handler,
+		now:     &now,
+	}
+
+	bootA := env.doJSON(t, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
+		"householdName": "House A",
+		"displayName":   "Alex",
+		"email":         "cr-a@example.com",
+		"password":      "CorrectHorseBattery9!",
+	}, nil, nil)
+	if bootA.Code != http.StatusCreated {
+		t.Fatalf("bootstrap A = %d (%s)", bootA.Code, bootA.Body.String())
+	}
+	var resA auth.Result
+	_ = json.NewDecoder(bootA.Body).Decode(&resA)
+	cookieA := extractSessionCookie(t, bootA)
+	adultA := resA.Profiles[0]
+
+	invRec := env.doJSON(t, http.MethodPost, "/api/v1/invites", map[string]any{
+		"mode": "new_household",
+	}, cookieA, nil)
+	if invRec.Code != http.StatusCreated {
+		t.Fatalf("create invite = %d (%s)", invRec.Code, invRec.Body.String())
+	}
+	var invResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(invRec.Body).Decode(&invResp)
+
+	regB := env.doJSON(t, http.MethodPost, "/api/v1/auth/register", map[string]any{
+		"inviteToken":   invResp.Token,
+		"householdName": "House B",
+		"email":         "cr-b@example.com",
+		"password":      "CorrectHorseBattery9!",
+		"displayName":   "Blair",
+	}, nil, nil)
+	if regB.Code != http.StatusCreated {
+		t.Fatalf("register B = %d (%s)", regB.Code, regB.Body.String())
+	}
+	cookieB := extractSessionCookie(t, regB)
+	var resB auth.Result
+	_ = json.NewDecoder(regB.Body).Decode(&resB)
+	adultB := resB.Profiles[0]
+
+	dailyDate := "2026-12-19"
+	crDaily, err := crowns.DailyPuzzle(dailyDate, crowns.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("DailyPuzzle failed: %v", err)
+	}
+	validCrowns := make([]bool, crDaily.Size*crDaily.Size)
+	for r, c := range crDaily.Solution {
+		validCrowns[r*crDaily.Size+c] = true
+	}
+
+	// Incomplete crowns -> 422.
+	badRec := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultA.ID,
+		"gameId":     "crowns",
+		"puzzleId":   crDaily.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "easy",
+		"crowns":     make([]bool, len(validCrowns)),
+		"elapsedMs":  30_000,
+	}, cookieA, nil)
+	if badRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for incomplete crowns submission, got %d (%s)", badRec.Code, badRec.Body.String())
+	}
+
+	subA := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultA.ID,
+		"gameId":     "crowns",
+		"puzzleId":   crDaily.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "easy",
+		"crowns":     validCrowns,
+		"elapsedMs":  55_000,
+	}, cookieA, nil)
+	if subA.Code != http.StatusCreated {
+		t.Fatalf("submit A = %d (%s)", subA.Code, subA.Body.String())
+	}
+
+	subB := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultB.ID,
+		"gameId":     "crowns",
+		"puzzleId":   crDaily.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "easy",
+		"crowns":     validCrowns,
+		"elapsedMs":  32_000,
+	}, cookieB, nil)
+	if subB.Code != http.StatusCreated {
+		t.Fatalf("submit B = %d (%s)", subB.Code, subB.Body.String())
+	}
+
+	friendsRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/daily?gameId=crowns&date="+dailyDate+"&difficulty=easy&scope=friends", nil, cookieA, nil)
+	if friendsRec.Code != http.StatusOK {
+		t.Fatalf("GET crowns friends = %d", friendsRec.Code)
+	}
+	var friendsBoard leaderboards.DailyLeaderboardResponse
+	_ = json.NewDecoder(friendsRec.Body).Decode(&friendsBoard)
+	if len(friendsBoard.Entries) != 2 || friendsBoard.Entries[0].ProfileID != adultB.ID || friendsBoard.Entries[1].ProfileID != adultA.ID {
+		t.Fatalf("expected [Blair (32s), Alex (55s)], got %+v", friendsBoard.Entries)
+	}
+
+	summaryRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/household/daily-summary?gameId=crowns&date="+dailyDate, nil, cookieA, nil)
+	if summaryRec.Code != http.StatusOK {
+		t.Fatalf("GET crowns daily summary = %d (%s)", summaryRec.Code, summaryRec.Body.String())
+	}
+	var summary leaderboards.HouseholdDailySummaryResponse
+	_ = json.NewDecoder(summaryRec.Body).Decode(&summary)
+	if summary.GameID != "crowns" || len(summary.Profiles) != 1 || !summary.Profiles[0].Easy.Solved {
+		t.Fatalf("unexpected crowns summary: %+v", summary)
 	}
 }

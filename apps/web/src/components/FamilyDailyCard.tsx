@@ -11,7 +11,7 @@ import { ProfileAvatar } from './ProfileAvatar';
 
 export interface FamilyDailyCardProps {
   readonly gameId?:
-    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings';
+    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns';
   readonly signedIn: boolean;
   readonly activeRemoteProfileId?: string;
   readonly dateYYYYMMDD: string;
@@ -42,7 +42,7 @@ function TierPill({
   readonly label: string;
   readonly status: DailyTierStatus;
   readonly gameId?:
-    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings';
+    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns';
 }) {
   if (!status.solved || status.elapsedMs === undefined) {
     return (

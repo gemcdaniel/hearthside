@@ -2,6 +2,19 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [2.3.0] - 2026-12-19
+
+Seven-game family suite release (`v2.3.0`) adding five new pure-Go/WASM games (**Word Search**, **Lettergrid**, **Nonograms**, **Clearings**, **Crowns**) alongside **Sudoku** and **Wordtiles**, with horizontally scrollable **Play** and **Leaderboards** navigation, authoritative Daily leaderboards, and real-time spoiler-free Head-to-Head races across all seven games.
+
+### Added & Changed
+
+- **Word Search (Phase 11):** Pure-Go/WASM engine with family-safe themed word packs, Easy (`8×8`), Medium (`10×10`), and Hard (`12×12`) grids, smooth straight-line drag selection, Daily leaderboards (`elapsedMs ASC`), and spoiler-free H2H races.
+- **Lettergrid (Phase 12):** Pure-Go/WASM Boggle-style engine with `Qu` tiles, prefix-trie DFS solver, Easy (`4×4 · 2m`) and Hard (`5×5 · 3m`) modes, post-game word breakdown, Daily leaderboards (`score DESC`), and timed H2H matches with unique/shared/missed breakdowns.
+- **Nonograms (Phase 13):** Pure-Go/WASM picture-logic engine combining curated cozy pixel art and line-solvable procedural boards across Easy (`5×5`), Medium (`10×10`), and Hard (`15×15`), optional **Flag Wrong Cell** assist, picture-reveal Victory modal, Daily leaderboards, and spoiler-free H2H races.
+- **Clearings (Phase 14):** Pure-Go/WASM no-guess Minesweeper engine with guaranteed safe 3×3 opening clearings across Easy (`8×8`), Medium (`12×12`), and Hard (`16×16`), Dig/Flag/Chord controls, Daily leaderboards, and server-authoritative H2H races with mine secrecy and `DNF` standings.
+- **Crowns (Phase 15):** Pure-Go/WASM Queens / Star Battle engine generating 4-connected contiguous colored regions with guaranteed unique solutions (`CountSolutions == 1`) across Easy (`6×6`), Medium (`8×8`), and Hard (`10×10`), tap-to-cycle and drag-to-cross controls, optional **Auto-Cross** and **Highlight Conflicts** assists, Daily leaderboards, and spoiler-free H2H races.
+- **Scalable 7-Game Shell:** Horizontally scrollable **Daily Puzzles** and **Leaderboards** game selectors, 4:3 Matte Ceramic cover art for every game registered in `assets/manifest.json`, and 4-theme/mode WCAG 2.1 AA Playwright Axe verification across the suite.
+
 ## [2.2.0] - 2026-12-13
 
 Wordtiles & multi-game release (`v2.2.0`) bringing a pure-Go/WASM Wordtiles engine, 4-, 5-, and 6-letter games plus Quordle, a multi-game Play and Leaderboards shell, Family Word Challenges, and Head-to-Head Word Races.

@@ -9,7 +9,7 @@ export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 export type RoomGameId =
-  'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings';
+  'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns';
 export type RoomState = 'lobby' | 'countdown' | 'playing' | 'finished';
 export type RoomPlayerStatus = 'active' | 'finished' | 'dnf' | 'forfeited';
 export type RoomDifficulty = 'easy' | 'medium' | 'hard';
@@ -61,6 +61,13 @@ export interface RoomClearingsPlayerView {
   readonly adjacentCounts: readonly number[];
   readonly hitMineIndex?: number;
   readonly mines?: readonly boolean[];
+}
+
+export interface RoomCrownsPuzzleSnapshot {
+  readonly puzzleId: string;
+  readonly difficulty: RoomDifficulty;
+  readonly size: number;
+  readonly regions: readonly number[];
 }
 
 export interface RoomWordsearchPuzzleSnapshot {
@@ -181,6 +188,7 @@ export interface RoomSnapshot {
   readonly lettergridPuzzle?: RoomLettergridPuzzleSnapshot;
   readonly nonogramsPuzzle?: RoomNonogramsPuzzleSnapshot;
   readonly clearingsPuzzle?: RoomClearingsPuzzleSnapshot;
+  readonly crownsPuzzle?: RoomCrownsPuzzleSnapshot;
   readonly myWordtiles?: RoomWordtilesPlayerView;
   readonly myLettergrid?: RoomLettergridPlayerView;
   readonly myClearings?: RoomClearingsPlayerView;
@@ -229,6 +237,7 @@ export type RoomClientMessage =
       readonly solutionGrid?: string;
       readonly foundSelections?: readonly WordsearchFoundSelection[];
       readonly grid?: readonly boolean[];
+      readonly crowns?: readonly boolean[];
     }
   | { readonly type: 'submit_guess'; readonly word: string }
   | { readonly type: 'submit_word'; readonly path: readonly LettergridCellCoord[] }
@@ -262,6 +271,7 @@ export interface HeadToHeadMatchService {
   readonly submitSolution: (solutionGrid: string) => void;
   readonly submitFoundSelections?: (selections: readonly WordsearchFoundSelection[]) => void;
   readonly submitNonogramsGrid?: (grid: readonly boolean[]) => void;
+  readonly submitCrownsGrid?: (crowns: readonly boolean[]) => void;
   readonly submitGuess?: (word: string) => void;
   readonly submitWord?: (path: readonly LettergridCellCoord[]) => void;
   readonly revealClearingsCell?: (row: number, col: number, flagged?: readonly number[]) => void;

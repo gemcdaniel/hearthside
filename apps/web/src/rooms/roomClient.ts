@@ -581,7 +581,9 @@ export class RoomClient {
         ? Math.max(1, this.room.nonogramsPuzzle?.totalFilled ?? 225)
         : this.room?.gameId === 'wordsearch'
           ? Math.max(1, this.room.wordsearchPuzzle?.words.length ?? 81)
-          : 81;
+          : this.room?.gameId === 'crowns'
+            ? Math.max(1, this.room.crownsPuzzle?.size ?? 10)
+            : 81;
     const clamped = Math.max(0, Math.min(maxCount, Math.floor(filledCount)));
     if (this.lastSentFilledCount === clamped && this.pendingProgressCount === null) {
       return;
@@ -638,6 +640,12 @@ export class RoomClient {
     if (!this.sendRaw({ type: 'submit_solution', grid })) {
       this.pendingNonogramsGrid = grid;
     }
+  }
+
+  submitCrownsGrid(crowns: readonly boolean[]): void {
+    this.clearProgressTimer();
+    this.pendingProgressCount = null;
+    this.sendRaw({ type: 'submit_solution', crowns });
   }
 
   revealClearingsCell(row: number, col: number, flagged?: readonly number[]): void {
