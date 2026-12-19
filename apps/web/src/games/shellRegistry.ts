@@ -65,6 +65,16 @@ import {
   recomputeNonogramsStatsFromRecords,
   summarizeNonogramsPlayerProgress,
 } from '@hearthside/game-nonograms';
+import {
+  CLEARINGS_STATS_SCHEMA_VERSION,
+  ClearingsGame,
+  clearingsPlugin,
+  formatClearingsSlotLabel,
+  normalizeClearingsStats,
+  parseClearingsLaunchMode,
+  recomputeClearingsStatsFromRecords,
+  summarizeClearingsPlayerProgress,
+} from '@hearthside/game-clearings';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -240,6 +250,35 @@ shellGameRegistry.register({
     stats: recomputeNonogramsStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeNonogramsStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: clearingsPlugin.metadata,
+  schemaVersion: clearingsPlugin.schemaVersion,
+  Component: ClearingsGame,
+  resolveSlot: (modeId) => parseClearingsLaunchMode(modeId).slot,
+  formatSlotLabel: formatClearingsSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} safe${completed ? ' (Cleared)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = clearingsPlugin.deserializeState(payload);
+      return clearingsPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  summarizePlayerProgress: summarizeClearingsPlayerProgress,
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: CLEARINGS_STATS_SCHEMA_VERSION,
+    stats: recomputeClearingsStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeClearingsStats(legacyBaseline) : undefined,
     ),
   }),
 });

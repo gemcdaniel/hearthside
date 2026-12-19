@@ -445,4 +445,29 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
       within(gamesRegion).getByRole('button', { name: /^Hard \(5×5 · 3m\)/ }),
     ).toBeInTheDocument();
   });
+
+  it('renders Clearings alongside the other five games on the Play screen', async () => {
+    await ensureInitialized();
+    render(<App />);
+    await screen.findByText('Welcome, Player 1');
+
+    const dailyTablist = screen.getByRole('tablist', { name: 'Daily puzzle game' });
+    expect(within(dailyTablist).getByRole('tab', { name: /Nonograms/ })).toBeInTheDocument();
+    expect(within(dailyTablist).getByRole('tab', { name: /Clearings/ })).toBeInTheDocument();
+
+    const gamesRegion = screen.getByRole('region', { name: 'Games' });
+    expect(within(gamesRegion).getByRole('heading', { name: 'Nonograms' })).toBeInTheDocument();
+    const clearingsHeading = within(gamesRegion).getByRole('heading', { name: 'Clearings' });
+    expect(clearingsHeading).toBeInTheDocument();
+    const clearingsCard = clearingsHeading.closest('article')!;
+    expect(
+      within(clearingsCard).getByRole('button', { name: /^Easy \(8×8\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(clearingsCard).getByRole('button', { name: /^Medium \(12×12\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(clearingsCard).getByRole('button', { name: /^Hard \(16×16\)/ }),
+    ).toBeInTheDocument();
+  });
 });

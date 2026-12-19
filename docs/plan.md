@@ -909,20 +909,25 @@ Done when: `engine/nonograms` passes `go vet`, `-race` unit tests, `golangci-lin
 
 Done when: `engine/clearings` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
 
-### 25.2 Run 2: Clearings plugin, ceramic reveal/flag/chord board, cover art & sync (Next)
+### 25.2 Run 2: Clearings plugin, ceramic reveal/flag/chord board, cover art & sync (Completed)
 
-1. Build `@hearthside/game-clearings` (`games/clearings`) wrapping `/wasm/clearings-go.wasm` in a CSP-safe Web Worker, tactile ceramic 8×8 / 12×12 / 16×16 grid inside `100dvh` zero-scroll fit, reveal/flag/chord controls, cover art, and IndexedDB + Phase 5 cloud save & stats sync.
+1. Optimized `assets/staging/clearings-cover.jpg` to `assets/games/clearings-cover.webp` (`960×720`, quality 88) and registered it in `assets/manifest.json`.
+2. Added `--hs-cl-*` design tokens across all 4 theme×mode variants in `packages/ui/src/tokens.css`.
+3. Created `@hearthside/game-clearings` (`games/clearings`) with pure reducer/serialization/stats, CSP-safe Web Worker wrapping `/wasm/clearings-go.wasm` (`dailyPuzzle`, `practicePuzzle`, `floodReveal`, `chordReveal`, `verifySession`), tactile ceramic `8×8` / `12×12` / `16×16` board inside `100dvh` zero-scroll fit (4-tab shell hidden per D41), safe opening marker, Dig/Flag + long-press & right-click flagging, chording, full keyboard nav, focus-trapped summary modal, and IndexedDB + Phase 5 cloud save & stats sync.
+4. Registered `clearingsPlugin` in `apps/web/src/games/shellRegistry.ts`, added cover art mapping in `apps/web/src/assets/art.ts`, updated `deploy/Dockerfile`, and added unit/component/shell tests.
 
-### 25.3 Run 3: Leaderboards, H2H Clearings races & Phase 14 sign-off (Planned)
+Done when: `bun run format:check && bun run typecheck && bun run lint && bun run test && bun run build` pass cleanly.
+
+### 25.3 Run 3: Leaderboards, H2H Clearings races & Phase 14 sign-off (Next)
 
 1. Wire authoritative Clearings Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`revealedSafe / totalSafe`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 14.
 
 ### 25.4 Phase 14 exit checklist (In progress)
 
 - [x] Run 1: ADR D62, `engine/clearings` pure-Go engine, no-guess logic solver/generator, `FloodReveal`/`ChordReveal`/`VerifySession`, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
-- [ ] Run 2: `games/clearings` plugin, ceramic reveal/flag/chord board, cover art, and local/cloud sync complete.
+- [x] Run 2: `games/clearings` plugin, ceramic reveal/flag/chord board, cover art, and local/cloud sync complete.
 - [ ] Run 3: Clearings leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 14 sign-off complete.
 
 ## 26. Next step
 
-**Phase 14, Run 1 complete.** Proceed next to **Phase 14, Run 2: Clearings plugin UI** (tactile ceramic 8×8 / 12×12 / 16×16 board, reveal/flag/chord controls, cover art, and local/cloud sync).
+**Phase 14, Run 2 complete.** Proceed next to **Phase 14, Run 3: Clearings leaderboards, H2H races & Phase 14 sign-off** (authoritative Daily leaderboards, spoiler-free H2H races, Playwright E2E, and 4-theme/mode WCAG 2.1 AA audits).
