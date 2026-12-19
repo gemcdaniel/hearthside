@@ -9,6 +9,8 @@ import type {
   SolvedWord,
 } from '../engine/types';
 
+export type LettergridLeaderboardStatus = 'idle' | 'submitting' | 'queued' | 'submitted';
+
 export interface LettergridSummaryModalProps {
   readonly open: boolean;
   readonly difficulty: LettergridDifficulty;
@@ -23,6 +25,10 @@ export interface LettergridSummaryModalProps {
   readonly loadingSolvedWords: boolean;
   readonly isNewHighScore: boolean;
   readonly stats: LettergridProfileStats;
+  readonly leaderboardStatus?: LettergridLeaderboardStatus;
+  readonly householdRank?: number;
+  readonly totalHouseholdEntries?: number;
+  readonly onViewLeaderboard?: () => void;
   readonly onPlayAgain?: () => void;
   readonly onClose: () => void;
   readonly onExitToLibrary: () => void;
@@ -42,6 +48,10 @@ export function LettergridSummaryModal({
   loadingSolvedWords,
   isNewHighScore,
   stats,
+  leaderboardStatus = 'idle',
+  householdRank,
+  totalHouseholdEntries,
+  onViewLeaderboard,
   onPlayAgain,
   onClose,
   onExitToLibrary,
@@ -157,6 +167,26 @@ export function LettergridSummaryModal({
           score: <strong className="hs-tabular">{maxScore}</strong>
         </p>
 
+        {isFinished && isDaily && leaderboardStatus !== 'idle' ? (
+          <div className="hs-lg-leaderboard-banner" role="status" data-status={leaderboardStatus}>
+            {leaderboardStatus === 'submitted' &&
+            householdRank !== undefined &&
+            totalHouseholdEntries !== undefined ? (
+              <span>
+                Ranked{' '}
+                <strong className="hs-tabular">
+                  #{householdRank} of {totalHouseholdEntries}
+                </strong>{' '}
+                in Household
+              </span>
+            ) : leaderboardStatus === 'queued' ? (
+              <span>Queued for sync when online</span>
+            ) : (
+              <span>Submitting Daily score…</span>
+            )}
+          </div>
+        ) : null}
+
         {isFinished ? (
           <section className="hs-lg-missed-section" aria-label="Words You Missed">
             <div className="hs-lg-missed-head">
@@ -198,7 +228,14 @@ export function LettergridSummaryModal({
                   : 'Word breakdown is unavailable for this board.'}
               </p>
             ) : (
-              <ul className="hs-lg-breakdown-list" role="list">
+              <ul
+                className="hs-lg-breakdown-list"
+                role="list"
+                tabIndex={0}
+                aria-label={
+                  filterMode === 'missed' ? 'Missed words list' : 'All possible words list'
+                }
+              >
                 {visibleSolved.map((sw) => {
                   const wasFound = foundSet.has(sw.word);
                   return (
@@ -224,6 +261,11 @@ export function LettergridSummaryModal({
         ) : null}
 
         <div className="hs-lg-summary-actions">
+          {isFinished && isDaily && onViewLeaderboard ? (
+            <button type="button" className="hs-btn hs-btn-secondary" onClick={onViewLeaderboard}>
+              View Leaderboard
+            </button>
+          ) : null}
           {!isDaily && onPlayAgain ? (
             <button type="button" className="hs-btn hs-btn-primary" onClick={onPlayAgain}>
               Play Again

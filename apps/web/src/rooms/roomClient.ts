@@ -1,5 +1,6 @@
 import {
   normalizeRoomCode,
+  type LettergridCellCoord,
   type RoomClientMessage,
   type RoomConnectionStatus,
   type RoomDifficulty,
@@ -546,6 +547,21 @@ export class RoomClient {
     if (hadError) {
       this.emit();
     }
+  }
+
+  submitWord(path: readonly LettergridCellCoord[]): void {
+    const hadError = this.lastError !== null;
+    this.lastError = null;
+    this.sendRaw({ type: 'submit_word', path });
+    if (hadError) {
+      this.emit();
+    }
+  }
+
+  finishEarly(): void {
+    this.clearProgressTimer();
+    this.pendingProgressCount = null;
+    this.sendRaw({ type: 'finish_early' });
   }
 
   startMatch(force = false): void {

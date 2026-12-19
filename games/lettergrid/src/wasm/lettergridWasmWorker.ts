@@ -140,15 +140,8 @@ async function ensureGoGlueLoaded(origin: string): Promise<new () => GoWasmRunti
   if (typeof workerScope.Go === 'function') {
     return workerScope.Go;
   }
-  const glueHref = `${origin}${GLUE_URL}`;
-  const response = await fetch(glueHref);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch Go WASM glue (${response.status} ${response.statusText}).`);
-  }
-  const code = await response.text();
-  // Evaluate standard Go wasm_exec-go.js in module-worker global scope.
-  const runGlue = new Function(code) as () => void;
-  runGlue();
+  const glueHref = new URL(GLUE_URL, origin).href;
+  await import(/* @vite-ignore */ glueHref);
   if (typeof workerScope.Go !== 'function') {
     throw new Error('Go WASM runtime did not expose global Go constructor.');
   }

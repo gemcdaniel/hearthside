@@ -170,4 +170,168 @@ describe('LettergridGame component', () => {
       );
     });
   });
+
+  it('submits solo Daily results to leaderboards, displays rank snippet, and opens leaderboard view', async () => {
+    const { services } = createMockServices();
+    const submitResult = vi.fn().mockResolvedValue({
+      status: 'submitted' as const,
+      result: {
+        created: true,
+        householdRank: 1,
+        totalHouseholdEntries: 2,
+        entry: {
+          rank: 1,
+          profileId: 'remote-1',
+          profileName: 'Tester',
+          avatarId: 'fox',
+          accentColor: 'terracotta',
+          isChild: false,
+          householdName: 'Home',
+          isOwnHousehold: true,
+          elapsedMs: 12000,
+          hintsUsed: 0,
+          score: 2,
+          wordsFound: 1,
+          completedAt: '2026-12-19T12:00:00Z',
+        },
+      },
+    });
+    const openLeaderboard = vi.fn();
+    const dailyServices: ShellServices = {
+      ...services,
+      leaderboards: { submitResult, openLeaderboard },
+    };
+    const wasmClient = createMockWasmClient();
+
+    render(
+      <LettergridGame
+        services={dailyServices}
+        initialMode="daily:2026-12-19:easy"
+        wasmClient={wasmClient}
+      />,
+    );
+
+    expect(
+      await screen.findByRole('grid', { name: '4 by 4 Lettergrid board' }),
+    ).toBeInTheDocument();
+
+    for (const ch of 'QUEST') {
+      fireEvent.keyDown(window, { key: ch });
+    }
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(await screen.findByRole('listitem', { name: 'QUEST, 2 points' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Early' }));
+    expect(await screen.findByText(/#1 of 2/)).toBeInTheDocument();
+
+    expect(submitResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        puzzleId: TEST_PUZZLE.id,
+        mode: 'daily',
+        dailyDate: '2026-12-19',
+        difficulty: 'easy',
+        hintsUsed: 0,
+        submissions: [expect.objectContaining({ word: 'QUEST' })],
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'View Leaderboard' }));
+    expect(openLeaderboard).toHaveBeenCalledWith({
+      kind: 'daily',
+      gameId: 'lettergrid',
+      date: '2026-12-19',
+      difficulty: 'easy',
+    });
+  });
+
+  it('handles H2H Lettergrid countdown, playing submitWord, and finishEarly without solo summary modal', async () => {
+    const { services } = createMockServices();
+    const submitWord = vi.fn();
+    const finishEarly = vi.fn();
+    const leaveMatch = vi.fn();
+    const baseRoom = {
+      code: 'K7M4P2',
+      gameId: 'lettergrid' as const,
+      state: 'playing' as const,
+      hostProfileId: 'remote-1',
+      difficulty: 'easy' as const,
+      hintsAllowed: false,
+      maxPlayers: 4,
+      minPlayers: 2,
+      matchNumber: 1,
+      createdAt: '2026-12-19T12:00:00Z',
+      startAt: new Date(Date.now() - 1000).toISOString(),
+      endsAt: new Date(Date.now() + 119_000).toISOString(),
+      serverTime: new Date().toISOString(),
+      lettergridPuzzle: {
+        puzzleId: 'lg-h2h-1',
+        difficulty: 'easy' as const,
+        size: 4,
+        minWordLen: 3,
+        durationSec: 120,
+        cells: TEST_PUZZLE.cells,
+        totalWords: 3,
+        maxScore: 4,
+      },
+      myLettergrid: { foundWords: [], score: 0 },
+      players: [
+        {
+          profileId: 'remote-1',
+          nickname: 'Host',
+          avatarId: 'fox',
+          accentColor: 'terracotta',
+          isChild: false,
+          isHost: true,
+          connected: true,
+          ready: true,
+          progress: 0,
+          score: 0,
+          wordsFound: 0,
+          status: 'active' as const,
+        },
+      ],
+    };
+
+    const h2hServices: ShellServices = {
+      ...services,
+      headToHead: {
+        roomCode: 'K7M4P2',
+        localRemoteProfileId: 'remote-1',
+        room: baseRoom,
+        connectionStatus: 'connected',
+        lastError: null,
+        reportProgress: vi.fn(),
+        submitSolution: vi.fn(),
+        submitWord,
+        finishEarly,
+        requestRematch: vi.fn(),
+        leaveMatch,
+      },
+    };
+
+    render(
+      <LettergridGame
+        services={h2hServices}
+        initialMode="easy"
+        wasmClient={createMockWasmClient()}
+      />,
+    );
+    expect(
+      await screen.findByRole('grid', { name: '4 by 4 Lettergrid board' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+
+    for (const ch of 'QUEST') {
+      fireEvent.keyDown(window, { key: ch });
+    }
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(submitWord).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Early' }));
+    expect(finishEarly).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog', { name: 'Round Complete!' })).not.toBeInTheDocument();
+  });
 });

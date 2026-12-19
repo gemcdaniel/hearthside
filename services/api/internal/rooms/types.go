@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -16,6 +17,7 @@ const (
 	GameSudoku     = "sudoku"
 	GameWordtiles  = "wordtiles"
 	GameWordsearch = "wordsearch"
+	GameLettergrid = "lettergrid"
 )
 
 // Room configuration defaults and capacity limits.
@@ -105,6 +107,8 @@ const (
 	MsgTypeProgress       = "progress"
 	MsgTypeSubmitSolution = "submit_solution"
 	MsgTypeSubmitGuess    = "submit_guess"
+	MsgTypeSubmitWord     = "submit_word"
+	MsgTypeFinishEarly    = "finish_early"
 	MsgTypeRematch        = "rematch"
 	MsgTypeLeave          = "leave"
 )
@@ -125,6 +129,52 @@ type FoundSelection struct {
 	StartCol int `json:"startCol"`
 	EndRow   int `json:"endRow"`
 	EndCol   int `json:"endCol"`
+}
+
+// LettergridCellCoord identifies a zero-based (row, col) cell coordinate on a Lettergrid board.
+type LettergridCellCoord struct {
+	Row int `json:"row"`
+	Col int `json:"col"`
+}
+
+// LettergridPuzzleSnapshot contains public Lettergrid board metadata and cells.
+type LettergridPuzzleSnapshot struct {
+	PuzzleID    string                `json:"puzzleId"`
+	Difficulty  lettergrid.Difficulty `json:"difficulty"`
+	Size        int                   `json:"size"`
+	MinWordLen  int                   `json:"minWordLen"`
+	DurationSec int                   `json:"durationSec"`
+	Cells       []string              `json:"cells"`
+	TotalWords  int                   `json:"totalWords"`
+	MaxScore    int                   `json:"maxScore"`
+}
+
+// LettergridFoundWord represents a player's validated word, score, and traced path.
+type LettergridFoundWord struct {
+	Word  string                `json:"word"`
+	Score int                   `json:"score"`
+	Path  []LettergridCellCoord `json:"path"`
+}
+
+// LettergridPlayerView holds the receiving player's own validated Lettergrid state.
+type LettergridPlayerView struct {
+	FoundWords []LettergridFoundWord `json:"foundWords"`
+	Score      int                   `json:"score"`
+}
+
+// LettergridPlayerBreakdown summarizes one player's unique and shared words on the Match Podium.
+type LettergridPlayerBreakdown struct {
+	ProfileID   string                  `json:"profileId"`
+	Nickname    string                  `json:"nickname"`
+	UniqueWords []lettergrid.ScoredWord `json:"uniqueWords"`
+	SharedWords []lettergrid.ScoredWord `json:"sharedWords"`
+}
+
+// LettergridMatchBreakdown is broadcast on match finish with unique/shared/missed words.
+type LettergridMatchBreakdown struct {
+	TotalPossibleWords int                         `json:"totalPossibleWords"`
+	Players            []LettergridPlayerBreakdown `json:"players"`
+	TopMissedWords     []lettergrid.ScoredWord     `json:"topMissedWords"`
 }
 
 // WordsearchPuzzleSnapshot contains public Word Search race grid and words (never canonical placements).
@@ -192,6 +242,8 @@ type PlayerSnapshot struct {
 	Pips              [][]wordtiles.TileState `json:"pips,omitempty"`
 	FoundCount        int                     `json:"foundCount,omitempty"`
 	TotalWords        int                     `json:"totalWords,omitempty"`
+	Score             int                     `json:"score,omitempty"`
+	WordsFound        int                     `json:"wordsFound,omitempty"`
 	Status            PlayerStatus            `json:"status"`
 	Rank              *int                    `json:"rank,omitempty"`
 	ElapsedMs         *int64                  `json:"elapsedMs,omitempty"`
@@ -201,27 +253,31 @@ type PlayerSnapshot struct {
 
 // RoomSnapshot represents the authoritative, spoiler-free state of a room.
 type RoomSnapshot struct {
-	Code             string                    `json:"code"`
-	GameID           string                    `json:"gameId"`
-	State            RoomState                 `json:"state"`
-	HostProfileID    string                    `json:"hostProfileId"`
-	Difficulty       sudoku.Difficulty         `json:"difficulty"`
-	HintsAllowed     bool                      `json:"hintsAllowed"`
-	WordtilesMode    wordtiles.Mode            `json:"wordtilesMode,omitempty"`
-	HardMode         bool                      `json:"hardMode,omitempty"`
-	WordsearchTheme  string                    `json:"wordsearchTheme,omitempty"`
-	MaxPlayers       int                       `json:"maxPlayers"`
-	MinPlayers       int                       `json:"minPlayers"`
-	MatchNumber      int                       `json:"matchNumber"`
-	CreatedAt        string                    `json:"createdAt"`
-	StartAt          *string                   `json:"startAt,omitempty"`
-	FinishedAt       *string                   `json:"finishedAt,omitempty"`
-	ServerTime       string                    `json:"serverTime"`
-	Puzzle           *PuzzleSnapshot           `json:"puzzle,omitempty"`
-	WordtilesPuzzle  *WordtilesPuzzleSnapshot  `json:"wordtilesPuzzle,omitempty"`
-	WordsearchPuzzle *WordsearchPuzzleSnapshot `json:"wordsearchPuzzle,omitempty"`
-	MyWordtiles      *WordtilesPlayerView      `json:"myWordtiles,omitempty"`
-	Players          []PlayerSnapshot          `json:"players"`
+	Code                string                    `json:"code"`
+	GameID              string                    `json:"gameId"`
+	State               RoomState                 `json:"state"`
+	HostProfileID       string                    `json:"hostProfileId"`
+	Difficulty          sudoku.Difficulty         `json:"difficulty"`
+	HintsAllowed        bool                      `json:"hintsAllowed"`
+	WordtilesMode       wordtiles.Mode            `json:"wordtilesMode,omitempty"`
+	HardMode            bool                      `json:"hardMode,omitempty"`
+	WordsearchTheme     string                    `json:"wordsearchTheme,omitempty"`
+	MaxPlayers          int                       `json:"maxPlayers"`
+	MinPlayers          int                       `json:"minPlayers"`
+	MatchNumber         int                       `json:"matchNumber"`
+	CreatedAt           string                    `json:"createdAt"`
+	StartAt             *string                   `json:"startAt,omitempty"`
+	EndsAt              *string                   `json:"endsAt,omitempty"`
+	FinishedAt          *string                   `json:"finishedAt,omitempty"`
+	ServerTime          string                    `json:"serverTime"`
+	Puzzle              *PuzzleSnapshot           `json:"puzzle,omitempty"`
+	WordtilesPuzzle     *WordtilesPuzzleSnapshot  `json:"wordtilesPuzzle,omitempty"`
+	WordsearchPuzzle    *WordsearchPuzzleSnapshot `json:"wordsearchPuzzle,omitempty"`
+	LettergridPuzzle    *LettergridPuzzleSnapshot `json:"lettergridPuzzle,omitempty"`
+	MyWordtiles         *WordtilesPlayerView      `json:"myWordtiles,omitempty"`
+	MyLettergrid        *LettergridPlayerView     `json:"myLettergrid,omitempty"`
+	LettergridBreakdown *LettergridMatchBreakdown `json:"lettergridBreakdown,omitempty"`
+	Players             []PlayerSnapshot          `json:"players"`
 }
 
 // RoomSummary provides authenticated lookup metadata before upgrading to WebSocket.
@@ -246,18 +302,19 @@ type RoomSummary struct {
 
 // ClientMessage represents inbound WebSocket JSON events from a connected player.
 type ClientMessage struct {
-	Type            string           `json:"type"`
-	Ready           *bool            `json:"ready,omitempty"`
-	Difficulty      string           `json:"difficulty,omitempty"`
-	HintsAllowed    *bool            `json:"hintsAllowed,omitempty"`
-	WordtilesMode   string           `json:"wordtilesMode,omitempty"`
-	HardMode        *bool            `json:"hardMode,omitempty"`
-	WordsearchTheme *string          `json:"wordsearchTheme,omitempty"`
-	Force           bool             `json:"force,omitempty"`
-	FilledCount     *int             `json:"filledCount,omitempty"`
-	SolutionGrid    string           `json:"solutionGrid,omitempty"`
-	FoundSelections []FoundSelection `json:"foundSelections,omitempty"`
-	Word            string           `json:"word,omitempty"`
+	Type            string                `json:"type"`
+	Ready           *bool                 `json:"ready,omitempty"`
+	Difficulty      string                `json:"difficulty,omitempty"`
+	HintsAllowed    *bool                 `json:"hintsAllowed,omitempty"`
+	WordtilesMode   string                `json:"wordtilesMode,omitempty"`
+	HardMode        *bool                 `json:"hardMode,omitempty"`
+	WordsearchTheme *string               `json:"wordsearchTheme,omitempty"`
+	Force           bool                  `json:"force,omitempty"`
+	FilledCount     *int                  `json:"filledCount,omitempty"`
+	SolutionGrid    string                `json:"solutionGrid,omitempty"`
+	FoundSelections []FoundSelection      `json:"foundSelections,omitempty"`
+	Path            []LettergridCellCoord `json:"path,omitempty"`
+	Word            string                `json:"word,omitempty"`
 }
 
 // ErrorPayload represents a non-fatal room protocol error sent over WebSocket.

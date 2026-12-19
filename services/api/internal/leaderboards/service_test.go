@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -601,5 +602,152 @@ func TestWordsearchLeaderboardsVerificationAndRanking(t *testing.T) {
 	}
 	if summary.GameID != GameWordsearch || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || *summary.Profiles[0].Easy.ElapsedMs != 42_000 {
 		t.Fatalf("unexpected wordsearch summary: %+v", summary)
+	}
+}
+
+func TestLettergridDailySubmissionRankingAndChildGating(t *testing.T) {
+	ctx := context.Background()
+	_, store, _, lbSvc, _ := openTestEnv(t)
+
+	boot, err := store.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Boggle Home",
+		DisplayName:   "Sam",
+		Email:         "lg-adult@example.com",
+		Password:      "CorrectHorseBattery9!",
+	}, "")
+	if err != nil {
+		t.Fatalf("BootstrapWithPassword failed: %v", err)
+	}
+	adultID := boot.Profiles[0].ID
+
+	child, err := store.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name:        "Piper",
+		AvatarID:    "otter",
+		AccentColor: "teal",
+	})
+	if err != nil {
+		t.Fatalf("CreateChildProfile failed: %v", err)
+	}
+
+	dailyDate := "2026-12-19"
+	lgEasy, err := lettergrid.DailyPuzzle(dailyDate, lettergrid.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(easy) failed: %v", err)
+	}
+	solved := lettergrid.SolveBoard(lgEasy)
+	if len(solved) < 5 {
+		t.Fatalf("expected >= 5 solved words on daily board, got %d", len(solved))
+	}
+
+	toSubs := func(words []lettergrid.SolvedWord) []LettergridSubmission {
+		out := make([]LettergridSubmission, len(words))
+		for i, w := range words {
+			path := make([]LettergridCellCoord, len(w.Path))
+			for j, c := range w.Path {
+				path[j] = LettergridCellCoord{Row: c.Row, Col: c.Col}
+			}
+			out[i] = LettergridSubmission{Word: w.Word, Path: path}
+		}
+		return out
+	}
+
+	// Reject invalid / off-board path with ErrInvalidSolution.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameLettergrid,
+		PuzzleID:   lgEasy.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(lettergrid.DifficultyEasy),
+		Submissions: []LettergridSubmission{
+			{Word: "ZZZZZ", Path: []LettergridCellCoord{{Row: 0, Col: 0}, {Row: 3, Col: 3}}},
+		},
+		ElapsedMs: 60_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for tampered path, got %v", err)
+	}
+
+	// Child submits 5 highest-scoring words -> ranked #1 above adult's 2 words.
+	childWords := solved[:5]
+	adultWords := solved[:2]
+	expectedChildScore := 0
+	for _, w := range childWords {
+		expectedChildScore += w.Score
+	}
+
+	subAdult, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:   adultID,
+		GameID:      GameLettergrid,
+		PuzzleID:    lgEasy.ID,
+		Mode:        ModeDaily,
+		DailyDate:   dailyDate,
+		Difficulty:  string(lettergrid.DifficultyEasy),
+		Submissions: toSubs(adultWords),
+		ElapsedMs:   120_000,
+		CompletedAt: "2026-12-19T10:00:00Z",
+	})
+	if err != nil || !subAdult.Created {
+		t.Fatalf("SubmitResult(adult) failed: sub=%+v err=%v", subAdult, err)
+	}
+
+	subChild, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:   child.ID,
+		GameID:      GameLettergrid,
+		PuzzleID:    lgEasy.ID,
+		Mode:        ModeDaily,
+		DailyDate:   dailyDate,
+		Difficulty:  string(lettergrid.DifficultyEasy),
+		Submissions: toSubs(childWords),
+		ElapsedMs:   120_000,
+		CompletedAt: "2026-12-19T10:05:00Z",
+	})
+	if err != nil || !subChild.Created || subChild.HouseholdRank != 1 {
+		t.Fatalf("SubmitResult(child) failed: sub=%+v err=%v", subChild, err)
+	}
+	if subChild.Entry.Score == nil || *subChild.Entry.Score != expectedChildScore || subChild.Entry.WordsFound == nil || *subChild.Entry.WordsFound != 5 {
+		t.Fatalf("unexpected authoritative child metrics: %+v (want score=%d words=5)", subChild.Entry, expectedChildScore)
+	}
+
+	// Re-submit ignores second solve and locks canonical first completion.
+	resub, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:   adultID,
+		GameID:      GameLettergrid,
+		PuzzleID:    lgEasy.ID,
+		Mode:        ModeDaily,
+		DailyDate:   dailyDate,
+		Difficulty:  string(lettergrid.DifficultyEasy),
+		Submissions: toSubs(childWords),
+		ElapsedMs:   90_000,
+	})
+	if err != nil || resub.Created || resub.Entry.WordsFound == nil || *resub.Entry.WordsFound != 2 {
+		t.Fatalf("expected canonical lock on resubmit, got sub=%+v err=%v", resub, err)
+	}
+
+	hhBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameLettergrid,
+		Date:       dailyDate,
+		Difficulty: string(lettergrid.DifficultyEasy),
+		Scope:      ScopeHousehold,
+	})
+	if err != nil || len(hhBoard.Entries) != 2 || hhBoard.Entries[0].ProfileID != child.ID || hhBoard.Entries[1].ProfileID != adultID {
+		t.Fatalf("unexpected household board: %+v err=%v", hhBoard, err)
+	}
+
+	friendsBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameLettergrid,
+		Date:       dailyDate,
+		Difficulty: string(lettergrid.DifficultyEasy),
+		Scope:      ScopeFriends,
+	})
+	if err != nil || len(friendsBoard.Entries) != 1 || friendsBoard.Entries[0].ProfileID != adultID {
+		t.Fatalf("unexpected friends board (child gated): %+v err=%v", friendsBoard, err)
+	}
+
+	summary, err := lbSvc.GetHouseholdDailySummary(ctx, boot.Household.ID, dailyDate, GameLettergrid)
+	if err != nil {
+		t.Fatalf("GetHouseholdDailySummary(lettergrid) failed: %v", err)
+	}
+	if summary.GameID != GameLettergrid || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || summary.Profiles[0].Easy.Score == nil {
+		t.Fatalf("unexpected lettergrid summary: %+v", summary)
 	}
 }

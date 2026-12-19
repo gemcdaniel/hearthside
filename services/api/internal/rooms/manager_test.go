@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -819,6 +820,165 @@ func TestWordsearchRoomLifecycleSpoilerFreeProgressReconnectAndRematch(t *testin
 		return s.State == StateLobby
 	})
 	if rematchSnap.State != StateLobby || rematchSnap.WordsearchPuzzle != nil {
+		t.Fatalf("expected clean lobby after rematch, got %+v", rematchSnap)
+	}
+}
+
+func TestLettergridRoomLifecycleScoringBreakdownAndReconnect(t *testing.T) {
+	var mu sync.Mutex
+	var seq uint64 = 500
+	var lastPuzzle lettergrid.Puzzle
+
+	mgr := NewManager(ManagerOptions{
+		CountdownDuration:          30 * time.Millisecond,
+		ReconnectGrace:             2 * time.Second,
+		LettergridDurationOverride: 5 * time.Second,
+		LettergridGenerator: func(diff lettergrid.Difficulty) (lettergrid.Puzzle, error) {
+			mu.Lock()
+			seq++
+			seed := seq
+			mu.Unlock()
+			p, err := lettergrid.PracticePuzzle(seed, diff)
+			if err == nil {
+				mu.Lock()
+				lastPuzzle = p
+				mu.Unlock()
+			}
+			return p, err
+		},
+	})
+	defer mgr.Close()
+
+	host := PlayerIdentity{ProfileID: "lg-h", HouseholdID: "hh-1", Nickname: "Host"}
+	guest := PlayerIdentity{ProfileID: "lg-g", HouseholdID: "hh-2", Nickname: "Guest"}
+
+	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
+		GameID:     GameLettergrid,
+		Difficulty: "easy",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoomWithOptions(lettergrid): %v", err)
+	}
+	if created.GameID != GameLettergrid || created.Difficulty != "easy" {
+		t.Fatalf("unexpected created lettergrid room: %+v", created)
+	}
+
+	sub1, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("host join: %v", err)
+	}
+	sub2, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest join: %v", err)
+	}
+
+	ready := true
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{Type: MsgTypeReady, Ready: &ready}); err != nil {
+		t.Fatalf("guest ready: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeStartMatch}); err != nil {
+		t.Fatalf("start_match: %v", err)
+	}
+
+	playSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StatePlaying
+	})
+	if playSnap.LettergridPuzzle == nil || playSnap.EndsAt == nil {
+		t.Fatalf("expected lettergridPuzzle and endsAt on playing snapshot, got %+v", playSnap)
+	}
+
+	mu.Lock()
+	canonical := lastPuzzle
+	mu.Unlock()
+	solved := lettergrid.SolveBoard(canonical)
+	if len(solved) < 4 {
+		t.Fatalf("expected >= 4 solved words on lettergrid room board, got %d", len(solved))
+	}
+	toPath := func(coords []lettergrid.CellCoord) []LettergridCellCoord {
+		out := make([]LettergridCellCoord, len(coords))
+		for i, c := range coords {
+			out[i] = LettergridCellCoord{Row: c.Row, Col: c.Col}
+		}
+		return out
+	}
+
+	// Host submits solved[0] (shared) and solved[1] (unique to host).
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitWord,
+		Path: toPath(solved[0].Path),
+	}); err != nil {
+		t.Fatalf("host submit word 0: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitWord,
+		Path: toPath(solved[1].Path),
+	}); err != nil {
+		t.Fatalf("host submit word 1: %v", err)
+	}
+	// Duplicate rejected.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitWord,
+		Path: toPath(solved[0].Path),
+	}); err == nil {
+		t.Fatalf("expected duplicate word rejection")
+	}
+
+	// Guest sees spoiler-free score/wordsFound for host (never host's word text).
+	_, rawGuestMsg := waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[0].WordsFound == 2
+	})
+	if strings.Contains(string(rawGuestMsg), `"`+solved[1].Word+`"`) {
+		t.Fatalf("peer snapshot leaked opponent word %q: %s", solved[1].Word, string(rawGuestMsg))
+	}
+
+	// Guest submits solved[0] (shared) -> 1 word.
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{
+		Type: MsgTypeSubmitWord,
+		Path: toPath(solved[0].Path),
+	}); err != nil {
+		t.Fatalf("guest submit word 0: %v", err)
+	}
+
+	// Guest disconnects & reconnects -> restores MyLettergrid.FoundWords.
+	mgr.Disconnect(created.Code, guest.ProfileID, sub2.ConnID)
+	sub2Re, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest reconnect: %v", err)
+	}
+	reSnap, _ := readLatestRoomSnapshot(t, sub2Re, time.Second)
+	if reSnap.MyLettergrid == nil || len(reSnap.MyLettergrid.FoundWords) != 1 || reSnap.MyLettergrid.FoundWords[0].Word != solved[0].Word {
+		t.Fatalf("expected restored MyLettergrid on reconnect, got %+v", reSnap.MyLettergrid)
+	}
+
+	// Both finish early -> Host #1 (2 words), Guest #2 (1 word), breakdown populated.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeFinishEarly}); err != nil {
+		t.Fatalf("host finish_early: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2Re.ConnID, ClientMessage{Type: MsgTypeFinishEarly}); err != nil {
+		t.Fatalf("guest finish_early: %v", err)
+	}
+
+	finSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateFinished
+	})
+	if finSnap.Players[0].Rank == nil || *finSnap.Players[0].Rank != 1 || finSnap.Players[1].Rank == nil || *finSnap.Players[1].Rank != 2 {
+		t.Fatalf("unexpected lettergrid podium ranks: %+v", finSnap.Players)
+	}
+	if finSnap.LettergridBreakdown == nil || len(finSnap.LettergridBreakdown.TopMissedWords) == 0 {
+		t.Fatalf("expected lettergridBreakdown on finished snapshot, got %+v", finSnap.LettergridBreakdown)
+	}
+	if len(finSnap.LettergridBreakdown.Players[0].UniqueWords) != 1 || finSnap.LettergridBreakdown.Players[0].UniqueWords[0].Word != solved[1].Word {
+		t.Fatalf("expected host unique word %q, got %+v", solved[1].Word, finSnap.LettergridBreakdown.Players[0])
+	}
+
+	// Rematch resets to lobby cleanly.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeRematch}); err != nil {
+		t.Fatalf("rematch: %v", err)
+	}
+	rematchSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateLobby
+	})
+	if rematchSnap.LettergridPuzzle != nil || rematchSnap.LettergridBreakdown != nil || rematchSnap.EndsAt != nil {
 		t.Fatalf("expected clean lobby after rematch, got %+v", rematchSnap)
 	}
 }

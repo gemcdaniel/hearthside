@@ -648,26 +648,35 @@ export function PlayView({
                     <div className="hs-h2h-rule-group">
                       <span className="hs-field-label">Game</span>
                       <div className="hs-btn-group" role="group" aria-label="Host race game">
-                        {(['sudoku', 'wordtiles', 'wordsearch'] as const).map((gid) => (
-                          <button
-                            key={gid}
-                            type="button"
-                            className={
-                              hostGameId === gid
-                                ? 'hs-btn hs-btn-primary'
-                                : 'hs-btn hs-btn-secondary'
-                            }
-                            aria-pressed={hostGameId === gid}
-                            disabled={h2hBusy}
-                            onClick={() => setHostGameId(gid)}
-                          >
-                            {gid === 'sudoku'
-                              ? 'Sudoku'
-                              : gid === 'wordtiles'
-                                ? 'Wordtiles'
-                                : 'Word Search'}
-                          </button>
-                        ))}
+                        {(['sudoku', 'wordtiles', 'wordsearch', 'lettergrid'] as const).map(
+                          (gid) => (
+                            <button
+                              key={gid}
+                              type="button"
+                              className={
+                                hostGameId === gid
+                                  ? 'hs-btn hs-btn-primary'
+                                  : 'hs-btn hs-btn-secondary'
+                              }
+                              aria-pressed={hostGameId === gid}
+                              disabled={h2hBusy}
+                              onClick={() => {
+                                setHostGameId(gid);
+                                if (gid === 'lettergrid' && hostDifficulty === 'medium') {
+                                  setHostDifficulty('easy');
+                                }
+                              }}
+                            >
+                              {gid === 'sudoku'
+                                ? 'Sudoku'
+                                : gid === 'wordtiles'
+                                  ? 'Wordtiles'
+                                  : gid === 'wordsearch'
+                                    ? 'Word Search'
+                                    : 'Lettergrid'}
+                            </button>
+                          ),
+                        )}
                       </div>
                     </div>
 
@@ -779,6 +788,52 @@ export function PlayView({
                           </button>
                         </div>
                       </>
+                    ) : hostGameId === 'lettergrid' ? (
+                      <>
+                        <div className="hs-h2h-rule-group">
+                          <span className="hs-field-label">Board Size</span>
+                          <div
+                            className="hs-btn-group"
+                            role="group"
+                            aria-label="Host race board size"
+                          >
+                            {(
+                              [
+                                { id: 'easy', label: 'Easy (4×4 · 2m)' },
+                                { id: 'hard', label: 'Hard (5×5 · 3m)' },
+                              ] as const
+                            ).map((tier) => (
+                              <button
+                                key={tier.id}
+                                type="button"
+                                className={
+                                  (hostDifficulty === 'hard' ? 'hard' : 'easy') === tier.id
+                                    ? 'hs-btn hs-btn-primary'
+                                    : 'hs-btn hs-btn-secondary'
+                                }
+                                aria-pressed={
+                                  (hostDifficulty === 'hard' ? 'hard' : 'easy') === tier.id
+                                }
+                                disabled={h2hBusy}
+                                onClick={() => setHostDifficulty(tier.id)}
+                              >
+                                {tier.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="hs-h2h-host-footer">
+                          <button
+                            type="button"
+                            className="hs-btn hs-btn-primary"
+                            disabled={h2hBusy}
+                            onClick={() => void handleHostSubmit()}
+                          >
+                            {h2hBusy ? 'Creating…' : 'Create Room'}
+                          </button>
+                        </div>
+                      </>
                     ) : (
                       <>
                         <div className="hs-h2h-rule-group">
@@ -862,7 +917,9 @@ export function PlayView({
                           ? `Wordtiles · ${room.wordtilesMode === 'quordle' ? 'Quordle' : (room.wordtilesMode ?? '5-letter')}`
                           : room.gameId === 'wordsearch'
                             ? `Word Search · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}${room.wordsearchTheme ? ` (${WORDSEARCH_THEMES.find((t) => t.id === room.wordsearchTheme)?.name ?? room.wordsearchTheme})` : ''}`
-                            : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
+                            : room.gameId === 'lettergrid'
+                              ? `Lettergrid · ${room.difficulty === 'hard' ? 'Hard 5×5' : 'Easy 4×4'}`
+                              : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
                       return (
                         <li key={room.code} className="hs-h2h-open-row">
                           <div className="hs-h2h-open-info">

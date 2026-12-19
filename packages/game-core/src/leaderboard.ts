@@ -18,6 +18,8 @@ export interface LeaderboardEntry {
   readonly guessesUsed?: number;
   readonly maxGuesses?: number;
   readonly hardMode?: boolean;
+  readonly score?: number;
+  readonly wordsFound?: number;
   readonly completedAt: string;
 }
 
@@ -49,6 +51,8 @@ export interface DailyTierStatus {
   readonly guessesUsed?: number;
   readonly maxGuesses?: number;
   readonly hardMode?: boolean;
+  readonly score?: number;
+  readonly wordsFound?: number;
   readonly completedAt?: string;
 }
 
@@ -79,6 +83,16 @@ export interface WordsearchFoundSelection {
   readonly endCol: number;
 }
 
+export interface LettergridCellCoord {
+  readonly row: number;
+  readonly col: number;
+}
+
+export interface LettergridLeaderboardSubmission {
+  readonly word?: string;
+  readonly path?: readonly LettergridCellCoord[];
+}
+
 export interface LeaderboardSubmissionPayload {
   readonly profileId: string;
   readonly gameId: string;
@@ -90,6 +104,7 @@ export interface LeaderboardSubmissionPayload {
   readonly guesses?: readonly string[];
   readonly hardMode?: boolean;
   readonly foundSelections?: readonly WordsearchFoundSelection[];
+  readonly submissions?: readonly LettergridLeaderboardSubmission[];
   readonly elapsedMs: number;
   readonly hintsUsed: number;
   readonly completedAt: string;

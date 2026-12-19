@@ -15,6 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -748,5 +749,137 @@ func TestWordsearchRoomsHTTPAndWebSocketFlow(t *testing.T) {
 	finA, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StateFinished })
 	if *finA.Players[0].Rank != 1 || *finA.Players[1].Rank != 2 || finA.Players[0].FoundCount != len(fixedPuzzle.Words) {
 		t.Fatalf("unexpected final standings: %+v", finA.Players)
+	}
+}
+
+func TestLettergridRoomHTTPAndWSFlow(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "lg-rooms-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer func() { _ = database.Close() }()
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate: %v", err)
+	}
+
+	authStore := auth.NewStore(database, nil)
+	boot, err := authStore.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Letter House",
+		DisplayName:   "Host",
+		Email:         "lg-h2h@example.com",
+		Password:      "letter-pass-1234",
+	}, "")
+	if err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+	host := boot.Profiles[0]
+	guest, err := authStore.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name:        "Guest",
+		AvatarID:    "owl",
+		AccentColor: "cobalt",
+	})
+	if err != nil {
+		t.Fatalf("create guest: %v", err)
+	}
+
+	fixedPuzzle, err := lettergrid.PracticePuzzle(777, lettergrid.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("PracticePuzzle: %v", err)
+	}
+	solved := lettergrid.SolveBoard(fixedPuzzle)
+	if len(solved) < 2 {
+		t.Fatalf("expected >= 2 solved words, got %d", len(solved))
+	}
+
+	roomMgr := rooms.NewManager(rooms.ManagerOptions{
+		CountdownDuration:          30 * time.Millisecond,
+		ReconnectGrace:             2 * time.Second,
+		LettergridDurationOverride: 10 * time.Second,
+		LettergridGenerator: func(_ lettergrid.Difficulty) (lettergrid.Puzzle, error) {
+			return fixedPuzzle, nil
+		},
+	})
+	defer roomMgr.Close()
+
+	cfg := config.Config{
+		DBPath:        ":memory:",
+		Addr:          config.DefaultAddr,
+		PublicBaseURL: testPublicBaseURL,
+		CookieSecure:  false,
+	}
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Config: cfg,
+		Rooms:  roomMgr,
+	})
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+
+	env := &testAPIEnv{handler: handler}
+	loginRec := env.doJSONWithOrigin(t, testPublicBaseURL, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"email":    "lg-h2h@example.com",
+		"password": "letter-pass-1234",
+	}, nil)
+	if loginRec.Code != http.StatusOK {
+		t.Fatalf("login = %d", loginRec.Code)
+	}
+	cookieA := extractSessionCookie(t, loginRec)
+
+	createRec := env.doJSONWithOrigin(t, testPublicBaseURL, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"profileId":  host.ID,
+		"gameId":     "lettergrid",
+		"difficulty": "easy",
+	}, cookieA)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create lettergrid room = %d (%s)", createRec.Code, createRec.Body.String())
+	}
+	var createPayload struct {
+		Room rooms.RoomSnapshot `json:"room"`
+	}
+	_ = json.NewDecoder(createRec.Body).Decode(&createPayload)
+	code := createPayload.Room.Code
+
+	cookieHeaderA := cookieA.Name + "=" + cookieA.Value
+	wsA, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, host.ID)
+	if err != nil {
+		t.Fatalf("dial host ws: %v", err)
+	}
+	defer func() { _ = wsA.CloseNow() }()
+
+	wsB, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, guest.ID)
+	if err != nil {
+		t.Fatalf("dial guest ws: %v", err)
+	}
+	defer func() { _ = wsB.CloseNow() }()
+
+	readyTrue := true
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeReady, Ready: &readyTrue})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return len(s.Players) == 2 && s.Players[1].Ready
+	})
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeStartMatch})
+
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+
+	path := make([]rooms.LettergridCellCoord, len(solved[0].Path))
+	for i, c := range solved[0].Path {
+		path[i] = rooms.LettergridCellCoord{Row: c.Row, Col: c.Col}
+	}
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeSubmitWord, Path: path})
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.Players[0].WordsFound == 1
+	})
+
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeFinishEarly})
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeFinishEarly})
+
+	finA, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StateFinished })
+	if finA.LettergridBreakdown == nil || len(finA.LettergridBreakdown.Players) != 2 {
+		t.Fatalf("expected lettergridBreakdown on WS finished snapshot, got %+v", finA.LettergridBreakdown)
+	}
+	if finA.Players[0].Rank == nil || *finA.Players[0].Rank != 1 {
+		t.Fatalf("expected host rank 1, got %+v", finA.Players)
 	}
 }

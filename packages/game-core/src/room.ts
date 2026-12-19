@@ -1,4 +1,4 @@
-import type { WordsearchFoundSelection } from './leaderboard';
+import type { LettergridCellCoord, WordsearchFoundSelection } from './leaderboard';
 
 export const ROOM_CODE_LENGTH = 6;
 
@@ -8,7 +8,7 @@ export const ROOM_CODE_LENGTH = 6;
  */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-export type RoomGameId = 'sudoku' | 'wordtiles' | 'wordsearch';
+export type RoomGameId = 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid';
 export type RoomState = 'lobby' | 'countdown' | 'playing' | 'finished';
 export type RoomPlayerStatus = 'active' | 'finished' | 'dnf' | 'forfeited';
 export type RoomDifficulty = 'easy' | 'medium' | 'hard';
@@ -41,6 +41,46 @@ export interface RoomWordsearchPuzzleSnapshot {
   readonly cols: number;
   readonly grid: readonly string[];
   readonly words: readonly string[];
+}
+
+export interface RoomLettergridPuzzleSnapshot {
+  readonly puzzleId: string;
+  readonly difficulty: 'easy' | 'hard';
+  readonly size: number;
+  readonly minWordLen: number;
+  readonly durationSec: number;
+  readonly cells: readonly string[];
+  readonly totalWords: number;
+  readonly maxScore: number;
+}
+
+export interface RoomLettergridFoundWord {
+  readonly word: string;
+  readonly score: number;
+  readonly path: readonly LettergridCellCoord[];
+}
+
+export interface RoomLettergridPlayerView {
+  readonly foundWords: readonly RoomLettergridFoundWord[];
+  readonly score: number;
+}
+
+export interface RoomLettergridScoredWord {
+  readonly word: string;
+  readonly score: number;
+}
+
+export interface RoomLettergridPlayerBreakdown {
+  readonly profileId: string;
+  readonly nickname: string;
+  readonly uniqueWords: readonly RoomLettergridScoredWord[];
+  readonly sharedWords: readonly RoomLettergridScoredWord[];
+}
+
+export interface RoomLettergridMatchBreakdown {
+  readonly totalPossibleWords: number;
+  readonly players: readonly RoomLettergridPlayerBreakdown[];
+  readonly topMissedWords: readonly RoomLettergridScoredWord[];
 }
 
 export interface RoomWordtilesEvaluatedRow {
@@ -77,6 +117,8 @@ export interface RoomPlayerSnapshot {
   readonly pips?: readonly (readonly RoomTileState[])[];
   readonly foundCount?: number;
   readonly totalWords?: number;
+  readonly score?: number;
+  readonly wordsFound?: number;
   readonly status: RoomPlayerStatus;
   readonly rank?: number;
   readonly elapsedMs?: number;
@@ -99,12 +141,16 @@ export interface RoomSnapshot {
   readonly matchNumber: number;
   readonly createdAt: string;
   readonly startAt?: string;
+  readonly endsAt?: string;
   readonly finishedAt?: string;
   readonly serverTime: string;
   readonly puzzle?: RoomPuzzleSnapshot;
   readonly wordtilesPuzzle?: RoomWordtilesPuzzleSnapshot;
   readonly wordsearchPuzzle?: RoomWordsearchPuzzleSnapshot;
+  readonly lettergridPuzzle?: RoomLettergridPuzzleSnapshot;
   readonly myWordtiles?: RoomWordtilesPlayerView;
+  readonly myLettergrid?: RoomLettergridPlayerView;
+  readonly lettergridBreakdown?: RoomLettergridMatchBreakdown;
   readonly players: readonly RoomPlayerSnapshot[];
 }
 
@@ -150,6 +196,8 @@ export type RoomClientMessage =
       readonly foundSelections?: readonly WordsearchFoundSelection[];
     }
   | { readonly type: 'submit_guess'; readonly word: string }
+  | { readonly type: 'submit_word'; readonly path: readonly LettergridCellCoord[] }
+  | { readonly type: 'finish_early' }
   | { readonly type: 'rematch' }
   | { readonly type: 'leave' };
 
@@ -167,6 +215,8 @@ export interface HeadToHeadMatchService {
   readonly submitSolution: (solutionGrid: string) => void;
   readonly submitFoundSelections?: (selections: readonly WordsearchFoundSelection[]) => void;
   readonly submitGuess?: (word: string) => void;
+  readonly submitWord?: (path: readonly LettergridCellCoord[]) => void;
+  readonly finishEarly?: () => void;
   readonly requestRematch: () => void;
   readonly leaveMatch: () => void;
 }

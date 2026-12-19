@@ -65,16 +65,21 @@ export function H2HOpponentStrip({
           const pct = Math.max(0, Math.min(100, opponent.progress));
           const isWordtiles = room.gameId === 'wordtiles';
           const isWordsearch = room.gameId === 'wordsearch';
+          const isLettergrid = room.gameId === 'lettergrid';
           const maxG = opponent.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6;
           const usedG = opponent.guessesUsed ?? 0;
           const totalWords = opponent.totalWords ?? room.wordsearchPuzzle?.words.length ?? 0;
           const foundWords = opponent.foundCount ?? 0;
+          const lgScore = opponent.score ?? 0;
+          const lgWords = opponent.wordsFound ?? 0;
 
           let statText = `${pct}%`;
           if (opponent.status === 'finished' && opponent.rank !== undefined) {
             statText = isWordtiles
               ? `#${opponent.rank} · ${usedG}/${maxG}`
-              : `#${opponent.rank} · ${formatMMSS(opponent.elapsedMs)}`;
+              : isLettergrid
+                ? `#${opponent.rank} · ${lgScore} pts`
+                : `#${opponent.rank} · ${formatMMSS(opponent.elapsedMs)}`;
           } else if (opponent.status === 'dnf') {
             statText = `DNF · ${usedG}/${maxG}`;
           } else if (opponent.status === 'forfeited') {
@@ -85,6 +90,8 @@ export function H2HOpponentStrip({
             statText = `${usedG}/${maxG}`;
           } else if (isWordsearch && totalWords > 0) {
             statText = `${foundWords}/${totalWords} words`;
+          } else if (isLettergrid) {
+            statText = `${lgScore} pts · ${lgWords}w`;
           }
 
           return (

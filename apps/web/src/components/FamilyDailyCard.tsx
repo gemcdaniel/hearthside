@@ -10,7 +10,7 @@ import { getHouseholdDailySummary, isNavigatorOnline } from '../api/client';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export interface FamilyDailyCardProps {
-  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch';
+  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid';
   readonly signedIn: boolean;
   readonly activeRemoteProfileId?: string;
   readonly dateYYYYMMDD: string;
@@ -40,7 +40,7 @@ function TierPill({
 }: {
   readonly label: string;
   readonly status: DailyTierStatus;
-  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch';
+  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid';
 }) {
   if (!status.solved || status.elapsedMs === undefined) {
     return (
@@ -81,6 +81,37 @@ function TierPill({
         {guessesText ? <span className="hs-family-tier-time">{guessesText}</span> : null}
         <span className="hs-family-tier-time">{formatMMSS(status.elapsedMs)}</span>
         {status.hardMode ? <span className="hs-family-tier-hints">Hard</span> : null}
+      </span>
+    );
+  }
+
+  if (gameId === 'lettergrid') {
+    const scoreText = status.score !== undefined ? `${status.score} pts` : '0 pts';
+    const wordsText = status.wordsFound !== undefined ? `${status.wordsFound}w` : '';
+    return (
+      <span
+        className="hs-family-tier-pill"
+        data-solved="true"
+        aria-label={`${label}: Solved, ${scoreText}${wordsText ? `, ${status.wordsFound} words` : ''}`}
+      >
+        <svg
+          viewBox="0 0 16 16"
+          className="hs-family-tier-check"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M3.2 8.4 6.5 11.7 13 4.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="hs-family-tier-name">{label}</span>
+        <span className="hs-family-tier-time">{scoreText}</span>
+        {wordsText ? <span className="hs-family-tier-hints">{wordsText}</span> : null}
       </span>
     );
   }
@@ -168,7 +199,9 @@ export function FamilyDailyCard({
         ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordtiles')
         : gameId === 'wordsearch'
           ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordsearch')
-          : await getHouseholdDailySummary(dateYYYYMMDD);
+          : gameId === 'lettergrid'
+            ? await getHouseholdDailySummary(dateYYYYMMDD, 'lettergrid')
+            : await getHouseholdDailySummary(dateYYYYMMDD);
     if (res.status === 'ok') {
       setSummary(res.data);
       setStatus('ready');
@@ -282,11 +315,16 @@ export function FamilyDailyCard({
                         status={member.tiers?.[tier.id] ?? { solved: false }}
                       />
                     ))
+                  ) : gameId === 'lettergrid' ? (
+                    <>
+                      <TierPill label="Easy 4×4" gameId="lettergrid" status={member.easy} />
+                      <TierPill label="Hard 5×5" gameId="lettergrid" status={member.hard} />
+                    </>
                   ) : (
                     <>
-                      <TierPill label="Easy" status={member.easy} />
-                      <TierPill label="Med" status={member.medium} />
-                      <TierPill label="Hard" status={member.hard} />
+                      <TierPill label="Easy" gameId={gameId} status={member.easy} />
+                      <TierPill label="Med" gameId={gameId} status={member.medium} />
+                      <TierPill label="Hard" gameId={gameId} status={member.hard} />
                     </>
                   )}
                 </div>

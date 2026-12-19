@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -838,5 +839,167 @@ func TestWordsearchLeaderboardsHTTPEndToEnd(t *testing.T) {
 	_ = json.NewDecoder(summaryRec.Body).Decode(&summary)
 	if summary.GameID != "wordsearch" || len(summary.Profiles) != 1 || !summary.Profiles[0].Easy.Solved || *summary.Profiles[0].Easy.ElapsedMs != 48_000 {
 		t.Fatalf("unexpected wordsearch summary: %+v", summary)
+	}
+}
+
+func TestLettergridLeaderboardsHTTPFlows(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "lg-lb-http.db"))
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	defer func() {
+		_ = database.Close()
+	}()
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate failed: %v", err)
+	}
+
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	nowFn := func() time.Time { return now }
+	cfg := config.Config{
+		DBPath:        ":memory:",
+		Addr:          config.DefaultAddr,
+		PublicBaseURL: testPublicBaseURL,
+		CookieSecure:  false,
+	}
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Config: cfg,
+		Now:    nowFn,
+	})
+	env := &testAPIEnv{
+		handler: handler,
+		now:     &now,
+	}
+
+	bootA := env.doJSON(t, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
+		"householdName": "House A",
+		"displayName":   "Alex",
+		"email":         "lg-a@example.com",
+		"password":      "CorrectHorseBattery9!",
+	}, nil, nil)
+	if bootA.Code != http.StatusCreated {
+		t.Fatalf("bootstrap A = %d (%s)", bootA.Code, bootA.Body.String())
+	}
+	var resA auth.Result
+	_ = json.NewDecoder(bootA.Body).Decode(&resA)
+	cookieA := extractSessionCookie(t, bootA)
+	adultA := resA.Profiles[0]
+
+	invRec := env.doJSON(t, http.MethodPost, "/api/v1/invites", map[string]any{
+		"mode": "new_household",
+	}, cookieA, nil)
+	if invRec.Code != http.StatusCreated {
+		t.Fatalf("create invite = %d (%s)", invRec.Code, invRec.Body.String())
+	}
+	var invResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(invRec.Body).Decode(&invResp)
+
+	regB := env.doJSON(t, http.MethodPost, "/api/v1/auth/register", map[string]any{
+		"inviteToken":   invResp.Token,
+		"householdName": "House B",
+		"email":         "lg-b@example.com",
+		"password":      "CorrectHorseBattery9!",
+		"displayName":   "Blair",
+	}, nil, nil)
+	if regB.Code != http.StatusCreated {
+		t.Fatalf("register B = %d (%s)", regB.Code, regB.Body.String())
+	}
+	cookieB := extractSessionCookie(t, regB)
+	var resB auth.Result
+	_ = json.NewDecoder(regB.Body).Decode(&resB)
+	adultB := resB.Profiles[0]
+
+	dailyDate := "2026-12-19"
+	lgDaily, err := lettergrid.DailyPuzzle(dailyDate, lettergrid.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("DailyPuzzle failed: %v", err)
+	}
+	solved := lettergrid.SolveBoard(lgDaily)
+	if len(solved) < 4 {
+		t.Fatalf("expected >= 4 words, got %d", len(solved))
+	}
+
+	toPayload := func(words []lettergrid.SolvedWord) []map[string]any {
+		out := make([]map[string]any, len(words))
+		for i, w := range words {
+			path := make([]map[string]int, len(w.Path))
+			for j, c := range w.Path {
+				path[j] = map[string]int{"row": c.Row, "col": c.Col}
+			}
+			out[i] = map[string]any{"word": w.Word, "path": path}
+		}
+		return out
+	}
+
+	// Tampered submission -> 422.
+	badRec := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":  adultA.ID,
+		"gameId":     "lettergrid",
+		"puzzleId":   lgDaily.ID,
+		"mode":       "daily",
+		"dailyDate":  dailyDate,
+		"difficulty": "easy",
+		"submissions": []map[string]any{
+			{"word": "NOPE", "path": []map[string]int{{"row": 0, "col": 0}, {"row": 0, "col": 3}}},
+		},
+		"elapsedMs": 120_000,
+	}, cookieA, nil)
+	if badRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for tampered lettergrid submission, got %d (%s)", badRec.Code, badRec.Body.String())
+	}
+
+	subA := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":   adultA.ID,
+		"gameId":      "lettergrid",
+		"puzzleId":    lgDaily.ID,
+		"mode":        "daily",
+		"dailyDate":   dailyDate,
+		"difficulty":  "easy",
+		"submissions": toPayload(solved[:2]),
+		"elapsedMs":   120_000,
+	}, cookieA, nil)
+	if subA.Code != http.StatusCreated {
+		t.Fatalf("submit A = %d (%s)", subA.Code, subA.Body.String())
+	}
+
+	subB := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
+		"profileId":   adultB.ID,
+		"gameId":      "lettergrid",
+		"puzzleId":    lgDaily.ID,
+		"mode":        "daily",
+		"dailyDate":   dailyDate,
+		"difficulty":  "easy",
+		"submissions": toPayload(solved[:4]),
+		"elapsedMs":   120_000,
+	}, cookieB, nil)
+	if subB.Code != http.StatusCreated {
+		t.Fatalf("submit B = %d (%s)", subB.Code, subB.Body.String())
+	}
+
+	friendsRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/daily?gameId=lettergrid&date="+dailyDate+"&difficulty=easy&scope=friends", nil, cookieA, nil)
+	if friendsRec.Code != http.StatusOK {
+		t.Fatalf("GET lettergrid friends = %d", friendsRec.Code)
+	}
+	var friendsBoard leaderboards.DailyLeaderboardResponse
+	_ = json.NewDecoder(friendsRec.Body).Decode(&friendsBoard)
+	if len(friendsBoard.Entries) != 2 || friendsBoard.Entries[0].ProfileID != adultB.ID || friendsBoard.Entries[1].ProfileID != adultA.ID {
+		t.Fatalf("expected [Blair (4 words), Alex (2 words)], got %+v", friendsBoard.Entries)
+	}
+	if strings.Contains(friendsRec.Body.String(), "lg-a@example.com") || strings.Contains(friendsRec.Body.String(), "lg-b@example.com") {
+		t.Fatalf("leaderboard response leaked email PII")
+	}
+
+	summaryRec := env.doJSON(t, http.MethodGet, "/api/v1/leaderboards/household/daily-summary?gameId=lettergrid&date="+dailyDate, nil, cookieA, nil)
+	if summaryRec.Code != http.StatusOK {
+		t.Fatalf("GET lettergrid daily summary = %d (%s)", summaryRec.Code, summaryRec.Body.String())
+	}
+	var summary leaderboards.HouseholdDailySummaryResponse
+	_ = json.NewDecoder(summaryRec.Body).Decode(&summary)
+	if summary.GameID != "lettergrid" || len(summary.Profiles) != 1 || !summary.Profiles[0].Easy.Solved || summary.Profiles[0].Easy.WordsFound == nil || *summary.Profiles[0].Easy.WordsFound != 2 {
+		t.Fatalf("unexpected lettergrid summary: %+v", summary)
 	}
 }

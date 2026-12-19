@@ -29,7 +29,7 @@ import {
   type LettergridWasmClient,
 } from '../wasm/lettergridWasmClient';
 import { LettergridBoard } from './LettergridBoard';
-import { LettergridSummaryModal } from './LettergridSummaryModal';
+import { LettergridSummaryModal, type LettergridLeaderboardStatus } from './LettergridSummaryModal';
 import './lettergrid.css';
 
 export interface LettergridGameProps {
@@ -63,6 +63,20 @@ function toPuzzleInput(state: LettergridState): LettergridPuzzle {
 
 export function LettergridGame({ services, initialMode, wasmClient }: LettergridGameProps) {
   const launch = parseLettergridLaunchMode(initialMode);
+  const h2h = services.headToHead;
+  const isH2H = Boolean(h2h);
+  const h2hRef = useRef(h2h);
+  h2hRef.current = h2h;
+  const h2hRoomCode = h2h?.roomCode ?? null;
+  const h2hRoomState = h2h?.room.state ?? null;
+  const h2hStartAt = h2h?.room.startAt ?? null;
+  const h2hEndsAt = h2h?.room.endsAt ?? null;
+  const h2hServerTime = h2h?.room.serverTime ?? null;
+  const h2hPuzzle = h2h?.room.lettergridPuzzle ?? null;
+  const h2hPuzzleId = h2hPuzzle?.puzzleId ?? null;
+  const h2hMyLettergrid = h2h?.room.myLettergrid ?? null;
+  const h2hLastErrorMsg = h2h?.lastError?.message ?? null;
+
   const clientRef = useRef<LettergridWasmClient>(wasmClient ?? getDefaultLettergridWasmClient());
   clientRef.current = wasmClient ?? clientRef.current;
 
@@ -76,6 +90,12 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
   const [isNewHighScore, setIsNewHighScore] = useState(false);
   const [solvedWords, setSolvedWords] = useState<readonly SolvedWord[] | null>(null);
   const [loadingSolvedWords, setLoadingSolvedWords] = useState(false);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<LettergridLeaderboardStatus>('idle');
+  const [householdRank, setHouseholdRank] = useState<number | undefined>(undefined);
+  const [totalHouseholdEntries, setTotalHouseholdEntries] = useState<number | undefined>(undefined);
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
+  const clockOffsetRef = useRef(0);
+  const lastSubmittedLeaderboardRef = useRef<string | null>(null);
 
   const stateRef = useRef<LettergridState | null>(null);
   stateRef.current = state;
@@ -178,6 +198,42 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
 
       await persistState(finishedState, 'complete');
 
+      if (
+        finishedState.isDaily &&
+        finishedState.dailyDate &&
+        services.leaderboards &&
+        lastSubmittedLeaderboardRef.current !== finishedState.puzzleId
+      ) {
+        lastSubmittedLeaderboardRef.current = finishedState.puzzleId;
+        setLeaderboardStatus('submitting');
+        try {
+          const outcome = await services.leaderboards.submitResult({
+            puzzleId: finishedState.puzzleId,
+            mode: 'daily',
+            dailyDate: finishedState.dailyDate,
+            difficulty: finishedState.difficulty,
+            submissions: finishedState.foundWords.map((fw) => ({
+              word: fw.word,
+              path: fw.path,
+            })),
+            elapsedMs: Math.max(1000, elapsedMs),
+            hintsUsed: 0,
+            completedAt: nowIso,
+          });
+          if (outcome.status === 'submitted') {
+            setLeaderboardStatus('submitted');
+            setHouseholdRank(outcome.result.householdRank);
+            setTotalHouseholdEntries(outcome.result.totalHouseholdEntries);
+          } else if (outcome.status === 'queued') {
+            setLeaderboardStatus('queued');
+          } else {
+            setLeaderboardStatus('idle');
+          }
+        } catch {
+          setLeaderboardStatus('queued');
+        }
+      }
+
       setLoadingSolvedWords(true);
       try {
         const res = await clientRef.current.solveBoard(toPuzzleInput(finishedState));
@@ -188,7 +244,14 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
         setLoadingSolvedWords(false);
       }
     },
-    [persistState, services.activeProfile.id, services.audio, services.storage, services.sync],
+    [
+      persistState,
+      services.activeProfile.id,
+      services.audio,
+      services.leaderboards,
+      services.storage,
+      services.sync,
+    ],
   );
 
   const startFreshPuzzle = useCallback(
@@ -272,8 +335,131 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
     ],
   );
 
-  // Initialize from IndexedDB or fresh puzzle.
+  // Track server clock offset for synchronized countdown and endsAt timer.
   useEffect(() => {
+    if (!h2hServerTime) {
+      return;
+    }
+    const serverMs = Date.parse(h2hServerTime);
+    if (Number.isFinite(serverMs)) {
+      clockOffsetRef.current = serverMs - Date.now();
+    }
+  }, [h2hServerTime]);
+
+  // Synchronize H2H board snapshot from room state without resetting on unrelated room_state pushes.
+  useEffect(() => {
+    if (!isH2H || !h2hRoomCode || !h2hPuzzleId || !h2hPuzzle) {
+      return;
+    }
+    const fresh: LettergridState = createLettergridState(
+      {
+        id: h2hPuzzle.puzzleId,
+        difficulty: h2hPuzzle.difficulty,
+        size: h2hPuzzle.size,
+        minWordLen: h2hPuzzle.minWordLen,
+        durationSec: h2hPuzzle.durationSec,
+        cells: [...h2hPuzzle.cells],
+        totalWords: h2hPuzzle.totalWords,
+        maxScore: h2hPuzzle.maxScore,
+        seed: 0,
+        engineVersion: '1.0.0',
+      },
+      { isDaily: false },
+    );
+    const serverFound = h2hRef.current?.room.myLettergrid?.foundWords ?? [];
+    const serverScore = h2hRef.current?.room.myLettergrid?.score ?? 0;
+    const synced: LettergridState = {
+      ...fresh,
+      foundWords: serverFound.map((fw) => ({
+        word: fw.word,
+        score: fw.score,
+        path: fw.path.map((pt) => ({ row: pt.row, col: pt.col })),
+      })),
+      score: serverScore,
+      status: h2hRoomState === 'finished' ? 'finished' : 'playing',
+    };
+    setState(synced);
+    stateRef.current = synced;
+    setActivePath([]);
+    setTypedPrefix('');
+    setSummaryOpen(false);
+    setLoadError(null);
+    setLoading(false);
+  }, [isH2H, h2hRoomCode, h2hPuzzleId]);
+
+  // Sync authoritative H2H foundWords/score updates pushed by the server.
+  useEffect(() => {
+    if (!isH2H || !h2hMyLettergrid) {
+      return;
+    }
+    setState((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const nextFound = h2hMyLettergrid.foundWords.map((fw) => ({
+        word: fw.word,
+        score: fw.score,
+        path: fw.path.map((pt) => ({ row: pt.row, col: pt.col })),
+      }));
+      const gained = nextFound.length > prev.foundWords.length;
+      const latestWord = gained ? nextFound[nextFound.length - 1] : undefined;
+      const next: LettergridState = {
+        ...prev,
+        foundWords: nextFound,
+        score: h2hMyLettergrid.score,
+        status: h2hRoomState === 'finished' ? 'finished' : prev.status,
+        ...(latestWord
+          ? {
+              lastFeedback: {
+                message: `${latestWord.word} +${latestWord.score} pts`,
+                tone: 'success' as const,
+                nonce: (prev.lastFeedback?.nonce ?? 0) + 1,
+              },
+            }
+          : {}),
+      };
+      stateRef.current = next;
+      return next;
+    });
+  }, [isH2H, h2hMyLettergrid, h2hRoomState]);
+
+  // Surface server H2H word validation errors cleanly.
+  useEffect(() => {
+    if (!isH2H || !h2hLastErrorMsg) {
+      return;
+    }
+    setState((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const next = reduceLettergrid(prev, lettergridActions.setFeedback(h2hLastErrorMsg, 'error'));
+      stateRef.current = next;
+      return next;
+    });
+  }, [isH2H, h2hLastErrorMsg]);
+
+  // Synchronized 3-2-1 countdown during H2H countdown phase.
+  useEffect(() => {
+    if (!isH2H || h2hRoomState !== 'countdown' || !h2hStartAt) {
+      setCountdownSeconds(null);
+      return undefined;
+    }
+    const startMs = Date.parse(h2hStartAt);
+    const update = () => {
+      const serverNow = Date.now() + clockOffsetRef.current;
+      const rem = Math.max(0, startMs - serverNow);
+      setCountdownSeconds(Math.ceil(rem / 1000));
+    };
+    update();
+    const id = window.setInterval(update, 100);
+    return () => window.clearInterval(id);
+  }, [isH2H, h2hRoomState, h2hStartAt]);
+
+  // Initialize from IndexedDB or fresh puzzle (solo mode only).
+  useEffect(() => {
+    if (isH2H) {
+      return undefined;
+    }
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
@@ -343,10 +529,34 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
     return () => {
       cancelled = true;
     };
-  }, [launch.slot, services.activeProfile.id, services.storage, startFreshPuzzle]);
+  }, [isH2H, launch.slot, services.activeProfile.id, services.storage, startFreshPuzzle]);
 
-  // Countdown timer tick while playing.
+  // Countdown timer tick while playing (solo uses delta tick; H2H syncs strictly to server endsAt).
   useEffect(() => {
+    if (isH2H) {
+      if (h2hRoomState !== 'playing' || !h2hEndsAt) {
+        return undefined;
+      }
+      const endMs = Date.parse(h2hEndsAt);
+      const syncTimer = () => {
+        const serverNow = Date.now() + clockOffsetRef.current;
+        const rem = Math.max(0, endMs - serverNow);
+        setState((prev) => {
+          if (!prev) {
+            return prev;
+          }
+          if (prev.remainingMs === rem) {
+            return prev;
+          }
+          const next = { ...prev, remainingMs: rem };
+          stateRef.current = next;
+          return next;
+        });
+      };
+      syncTimer();
+      const timerId = window.setInterval(syncTimer, 200);
+      return () => window.clearInterval(timerId);
+    }
     if (!state || state.status !== 'playing' || summaryOpen) {
       return undefined;
     }
@@ -374,10 +584,13 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
     }, 250);
 
     return () => window.clearInterval(timerId);
-  }, [finalizeRound, state?.status, summaryOpen]);
+  }, [finalizeRound, h2hEndsAt, h2hRoomState, isH2H, state?.status, summaryOpen]);
 
-  // Persist dirty state on visibilitychange / unmount.
+  // Persist dirty state on visibilitychange / unmount (solo only).
   useEffect(() => {
+    if (isH2H) {
+      return undefined;
+    }
     const onVisibility = () => {
       if (document.hidden && dirtyRef.current && stateRef.current) {
         void persistState(stateRef.current, 'pause');
@@ -390,7 +603,7 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
         void persistState(stateRef.current, 'pause');
       }
     };
-  }, [persistState]);
+  }, [isH2H, persistState]);
 
   const handleSubmitPath = useCallback(
     async (pathToSubmit: readonly CellCoord[]) => {
@@ -427,6 +640,12 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
         );
         stateRef.current = next;
         setState(next);
+        return;
+      }
+
+      if (isH2H && h2hRef.current?.submitWord) {
+        h2hRef.current.submitWord(pathToSubmit);
+        services.audio.playSfx('tap');
         return;
       }
 
@@ -548,6 +767,10 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
   }, [persistState]);
 
   const handleFinishEarly = useCallback(() => {
+    if (isH2H && h2hRef.current?.finishEarly) {
+      h2hRef.current.finishEarly();
+      return;
+    }
     const current = stateRef.current;
     if (!current || current.status === 'finished') {
       return;
@@ -557,7 +780,7 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
     setState(next);
     dirtyRef.current = true;
     void finalizeRound(next);
-  }, [finalizeRound]);
+  }, [finalizeRound, isH2H]);
 
   const handlePlayAgain = useCallback(async () => {
     if (launch.playType === 'daily') {
@@ -574,11 +797,15 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
   }, [launch.playType, startFreshPuzzle]);
 
   const handleExit = useCallback(() => {
+    if (isH2H && h2hRef.current) {
+      h2hRef.current.leaveMatch();
+      return;
+    }
     if (dirtyRef.current && stateRef.current) {
       void persistState(stateRef.current, 'pause');
     }
     services.onExitToLibrary();
-  }, [persistState, services]);
+  }, [isH2H, persistState, services]);
 
   if (loading && !state) {
     return (
@@ -618,7 +845,7 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
     : formatLettergridShortDifficultyLabel(state.difficulty);
 
   return (
-    <section className="hs-lg-page" aria-label="Lettergrid">
+    <section className="hs-lg-page" aria-label="Lettergrid" data-h2h={isH2H ? 'true' : 'false'}>
       <header className="hs-lg-hud">
         <div className="hs-lg-hud-left">
           <button
@@ -626,7 +853,7 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
             className="hs-btn hs-btn-secondary hs-lg-hud-btn"
             onClick={handleExit}
           >
-            Back to Play
+            {isH2H ? 'Leave' : 'Back to Play'}
           </button>
           <span className="hs-lg-mode-pill">{modeLabel}</span>
           <span
@@ -649,7 +876,7 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
           >
             {state.foundWords.length} words
           </span>
-          {!state.isDaily && state.status !== 'finished' ? (
+          {!isH2H && !state.isDaily && state.status !== 'finished' ? (
             <button
               type="button"
               className="hs-btn hs-btn-secondary hs-lg-hud-btn"
@@ -666,7 +893,7 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
             >
               Finish Early
             </button>
-          ) : (
+          ) : !isH2H ? (
             <button
               type="button"
               className="hs-btn hs-btn-primary hs-lg-hud-btn"
@@ -674,7 +901,7 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
             >
               View Summary
             </button>
-          )}
+          ) : null}
         </div>
       </header>
 
@@ -727,7 +954,9 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
             cells={state.cells}
             activePath={activePath}
             paused={state.status === 'paused'}
-            disabled={state.status !== 'playing' || summaryOpen}
+            disabled={
+              state.status !== 'playing' || summaryOpen || (isH2H && h2hRoomState !== 'playing')
+            }
             onPathChange={(next) => {
               setTypedPrefix('');
               setActivePath(next);
@@ -736,6 +965,14 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
             onResume={handleTogglePause}
             onStepSfx={() => services.audio.playSfx('tap')}
           />
+          {isH2H && h2hRoomState === 'countdown' && countdownSeconds !== null ? (
+            <div className="hs-lg-countdown-overlay" role="status" aria-live="assertive">
+              <p className="hs-eyebrow">Starting Race</p>
+              <span className="hs-lg-countdown-digit hs-tabular">
+                {countdownSeconds > 0 ? countdownSeconds : 'GO!'}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         <aside className="hs-lg-found-panel" aria-label="Found words">
@@ -766,24 +1003,42 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
         </aside>
       </div>
 
-      <LettergridSummaryModal
-        open={summaryOpen}
-        difficulty={state.difficulty}
-        isDaily={state.isDaily}
-        dailyDate={state.dailyDate}
-        status={state.status}
-        score={state.score}
-        totalPossibleWords={state.totalWords}
-        maxScore={state.maxScore}
-        foundWords={state.foundWords}
-        solvedWords={solvedWords}
-        loadingSolvedWords={loadingSolvedWords}
-        isNewHighScore={isNewHighScore}
-        stats={stats}
-        onPlayAgain={!state.isDaily ? () => void handlePlayAgain() : undefined}
-        onClose={() => setSummaryOpen(false)}
-        onExitToLibrary={handleExit}
-      />
+      {!isH2H ? (
+        <LettergridSummaryModal
+          open={summaryOpen}
+          difficulty={state.difficulty}
+          isDaily={state.isDaily}
+          dailyDate={state.dailyDate}
+          status={state.status}
+          score={state.score}
+          totalPossibleWords={state.totalWords}
+          maxScore={state.maxScore}
+          foundWords={state.foundWords}
+          solvedWords={solvedWords}
+          loadingSolvedWords={loadingSolvedWords}
+          isNewHighScore={isNewHighScore}
+          stats={stats}
+          leaderboardStatus={leaderboardStatus}
+          householdRank={householdRank}
+          totalHouseholdEntries={totalHouseholdEntries}
+          onViewLeaderboard={
+            state.isDaily && state.dailyDate && services.leaderboards
+              ? () => {
+                  setSummaryOpen(false);
+                  services.leaderboards?.openLeaderboard({
+                    kind: 'daily',
+                    gameId: 'lettergrid',
+                    date: state.dailyDate,
+                    difficulty: state.difficulty,
+                  });
+                }
+              : undefined
+          }
+          onPlayAgain={!state.isDaily ? () => void handlePlayAgain() : undefined}
+          onClose={() => setSummaryOpen(false)}
+          onExitToLibrary={handleExit}
+        />
+      ) : null}
     </section>
   );
 }

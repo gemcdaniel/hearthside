@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch/packs"
@@ -22,16 +23,18 @@ import (
 
 // ManagerOptions configures timing, puzzle generation, and logging for a Manager.
 type ManagerOptions struct {
-	Logger              *slog.Logger
-	Now                 func() time.Time
-	CountdownDuration   time.Duration
-	ReconnectGrace      time.Duration
-	IdleRoomTTL         time.Duration
-	EmptyRoomTTL        time.Duration
-	SweepInterval       time.Duration
-	PuzzleGenerator     func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
-	WordtilesGenerator  func(wordtiles.Mode) (wordtiles.Puzzle, error)
-	WordsearchGenerator func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
+	Logger                     *slog.Logger
+	Now                        func() time.Time
+	CountdownDuration          time.Duration
+	ReconnectGrace             time.Duration
+	IdleRoomTTL                time.Duration
+	EmptyRoomTTL               time.Duration
+	SweepInterval              time.Duration
+	PuzzleGenerator            func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
+	WordtilesGenerator         func(wordtiles.Mode) (wordtiles.Puzzle, error)
+	WordsearchGenerator        func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
+	LettergridGenerator        func(lettergrid.Difficulty) (lettergrid.Puzzle, error)
+	LettergridDurationOverride time.Duration
 }
 
 type matchPuzzle struct {
@@ -49,6 +52,15 @@ type wordsearchMatchPuzzle struct {
 	puzzle   wordsearch.Puzzle
 }
 
+type lettergridMatchPuzzle struct {
+	snapshot lettergridMatchSnapshot
+	puzzle   lettergrid.Puzzle
+}
+
+type lettergridMatchSnapshot struct {
+	pub LettergridPuzzleSnapshot
+}
+
 type playerSeat struct {
 	identity          PlayerIdentity
 	connected         bool
@@ -64,6 +76,9 @@ type playerSeat struct {
 	wtBoards          []wordtiles.QuordleBoardState
 	wtPips            [][]wordtiles.TileState
 	wsFoundCount      int
+	lgFoundWords      []LettergridFoundWord
+	lgFoundSet        map[string]struct{}
+	lgScore           int
 	connID            uint64
 	sub               *Subscription
 	graceTimer        *time.Timer
@@ -86,6 +101,7 @@ type room struct {
 	lastActiveAt    time.Time
 	emptySince      *time.Time
 	startAt         *time.Time
+	endsAt          *time.Time
 	finishedAt      *time.Time
 	nextRank        int
 	puzzle          *matchPuzzle
@@ -94,7 +110,11 @@ type room struct {
 	wtPendingPuzzle *wordtilesMatchPuzzle
 	wsPuzzle        *wordsearchMatchPuzzle
 	wsPendingPuzzle *wordsearchMatchPuzzle
+	lgPuzzle        *lettergridMatchPuzzle
+	lgPendingPuzzle *lettergridMatchPuzzle
+	lgBreakdown     *LettergridMatchBreakdown
 	countdownTimer  *time.Timer
+	endTimer        *time.Timer
 	players         []*playerSeat
 	closed          bool
 }
@@ -102,20 +122,22 @@ type room struct {
 // Manager coordinates in-memory real-time head-to-head rooms and their lifecycles.
 // Lock ordering invariant: never acquire Manager.mu while holding room.mu.
 type Manager struct {
-	mu                 sync.RWMutex
-	rooms              map[string]*room
-	closed             bool
-	reaperRunning      bool
-	logger             *slog.Logger
-	now                func() time.Time
-	countdownDuration  time.Duration
-	reconnectGrace     time.Duration
-	idleRoomTTL        time.Duration
-	emptyRoomTTL       time.Duration
-	sweepInterval      time.Duration
-	generatePuzzle     func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
-	generateWordtiles  func(wordtiles.Mode) (wordtiles.Puzzle, error)
-	generateWordsearch func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
+	mu                         sync.RWMutex
+	rooms                      map[string]*room
+	closed                     bool
+	reaperRunning              bool
+	logger                     *slog.Logger
+	now                        func() time.Time
+	countdownDuration          time.Duration
+	reconnectGrace             time.Duration
+	idleRoomTTL                time.Duration
+	emptyRoomTTL               time.Duration
+	sweepInterval              time.Duration
+	generatePuzzle             func(sudoku.Difficulty) (sudoku.PuzzleRecord, error)
+	generateWordtiles          func(wordtiles.Mode) (wordtiles.Puzzle, error)
+	generateWordsearch         func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
+	generateLettergrid         func(lettergrid.Difficulty) (lettergrid.Puzzle, error)
+	lettergridDurationOverride time.Duration
 
 	stopCh   chan struct{}
 	stopOnce sync.Once
@@ -164,20 +186,26 @@ func NewManager(opts ManagerOptions) *Manager {
 	if wsGenFn == nil {
 		wsGenFn = defaultGenerateWordsearchPuzzle
 	}
+	lgGenFn := opts.LettergridGenerator
+	if lgGenFn == nil {
+		lgGenFn = defaultGenerateLettergridPuzzle
+	}
 
 	m := &Manager{
-		rooms:              make(map[string]*room),
-		logger:             logger,
-		now:                nowFn,
-		countdownDuration:  countdown,
-		reconnectGrace:     grace,
-		idleRoomTTL:        idleTTL,
-		emptyRoomTTL:       emptyTTL,
-		sweepInterval:      sweepInterval,
-		generatePuzzle:     genFn,
-		generateWordtiles:  wtGenFn,
-		generateWordsearch: wsGenFn,
-		stopCh:             make(chan struct{}),
+		rooms:                      make(map[string]*room),
+		logger:                     logger,
+		now:                        nowFn,
+		countdownDuration:          countdown,
+		reconnectGrace:             grace,
+		idleRoomTTL:                idleTTL,
+		emptyRoomTTL:               emptyTTL,
+		sweepInterval:              sweepInterval,
+		generatePuzzle:             genFn,
+		generateWordtiles:          wtGenFn,
+		generateWordsearch:         wsGenFn,
+		generateLettergrid:         lgGenFn,
+		lettergridDurationOverride: opts.LettergridDurationOverride,
+		stopCh:                     make(chan struct{}),
 	}
 
 	return m
@@ -246,6 +274,16 @@ func (m *Manager) CreateRoomWithOptions(host PlayerIdentity, opts CreateRoomOpti
 		}
 		diff = parsedDiff
 		wsTheme = parsedTheme
+	case GameLettergrid:
+		parsedDiff, parseErr := lettergrid.ParseDifficulty(opts.Difficulty)
+		if parseErr != nil {
+			if strings.TrimSpace(opts.Difficulty) == "" {
+				parsedDiff = lettergrid.DifficultyEasy
+			} else {
+				return RoomSnapshot{}, fmt.Errorf("%w: difficulty must be easy or hard", ErrInvalidInput)
+			}
+		}
+		diff = sudoku.Difficulty(parsedDiff)
 	default:
 		parsedMode, _, parseErr := parseWordtilesModeOrDefault(opts.WordtilesMode)
 		if parseErr != nil {
@@ -659,6 +697,10 @@ func (m *Manager) HandleMessage(rawCode, profileID string, connID uint64, msg Cl
 		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid, msg.FoundSelections)
 	case MsgTypeSubmitGuess:
 		return m.handleSubmitGuess(code, profileID, connID, msg.Word)
+	case MsgTypeSubmitWord:
+		return m.handleSubmitWord(code, profileID, connID, msg.Path)
+	case MsgTypeFinishEarly:
+		return m.handleFinishEarly(code, profileID, connID)
 	case MsgTypeRematch:
 		return m.handleRematch(code, profileID, connID)
 	case MsgTypeLeave:
@@ -753,6 +795,21 @@ func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, ms
 		}
 		r.difficulty = newDiff
 		r.wsTheme = newTheme
+	case GameLettergrid:
+		newDiff := r.difficulty
+		if strings.TrimSpace(msg.Difficulty) != "" {
+			parsed, parseErr := lettergrid.ParseDifficulty(msg.Difficulty)
+			if parseErr != nil {
+				r.mu.Unlock()
+				return fmt.Errorf("%w: difficulty must be easy or hard", ErrInvalidInput)
+			}
+			newDiff = sudoku.Difficulty(parsed)
+		}
+		changed = newDiff != r.difficulty
+		if changed {
+			r.lgPendingPuzzle = nil
+		}
+		r.difficulty = newDiff
 	default:
 		newDiff := r.difficulty
 		if strings.TrimSpace(msg.Difficulty) != "" {
@@ -835,6 +892,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	var prepared *matchPuzzle
 	var wtPrepared *wordtilesMatchPuzzle
 	var wsPrepared *wordsearchMatchPuzzle
+	var lgPrepared *lettergridMatchPuzzle
 	switch gameID {
 	case GameWordtiles:
 		if r.wtPendingPuzzle != nil && r.wtPendingPuzzle.snapshot.Mode == wtMode {
@@ -849,6 +907,11 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 			wsPrepared = r.wsPendingPuzzle
 			r.wsPendingPuzzle = nil
 		}
+	case GameLettergrid:
+		if r.lgPendingPuzzle != nil && r.lgPendingPuzzle.snapshot.pub.Difficulty == lettergrid.Difficulty(difficulty) {
+			lgPrepared = r.lgPendingPuzzle
+			r.lgPendingPuzzle = nil
+		}
 	default:
 		if r.pendingPuzzle != nil && r.pendingPuzzle.snapshot.Difficulty == difficulty {
 			prepared = r.pendingPuzzle
@@ -859,17 +922,21 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 
 	if (gameID == GameWordtiles && wtPrepared == nil) ||
 		(gameID == GameWordsearch && wsPrepared == nil) ||
+		(gameID == GameLettergrid && lgPrepared == nil) ||
 		(gameID == GameSudoku && prepared == nil) {
 		r.mu.Unlock()
 		var generated *matchPuzzle
 		var wtGenerated *wordtilesMatchPuzzle
 		var wsGenerated *wordsearchMatchPuzzle
+		var lgGenerated *lettergridMatchPuzzle
 		var genErr error
 		switch gameID {
 		case GameWordtiles:
 			wtGenerated, genErr = m.buildWordtilesMatchPuzzle(wtMode, wtHard)
 		case GameWordsearch:
 			wsGenerated, genErr = m.buildWordsearchMatchPuzzle(wordsearch.Difficulty(difficulty), wsTheme)
+		case GameLettergrid:
+			lgGenerated, genErr = m.buildLettergridMatchPuzzle(lettergrid.Difficulty(difficulty))
 		default:
 			generated, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 		}
@@ -919,6 +986,12 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 				return ErrInvalidState
 			}
 			wsPrepared = wsGenerated
+		case GameLettergrid:
+			if r.difficulty != difficulty {
+				r.mu.Unlock()
+				return ErrInvalidState
+			}
+			lgPrepared = lgGenerated
 		default:
 			if r.difficulty != difficulty {
 				r.mu.Unlock()
@@ -951,6 +1024,9 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 		p.wtBoards = nil
 		p.wtPips = nil
 		p.wsFoundCount = 0
+		p.lgFoundWords = nil
+		p.lgFoundSet = nil
+		p.lgScore = 0
 		if gameID == GameWordtiles && wtPrepared.snapshot.Mode == wordtiles.ModeQuordle {
 			p.wtBoards = newEmptyQuordleBoards(wtPrepared.targets)
 		}
@@ -965,12 +1041,32 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	matchNo := r.matchNumber
 	r.state = StateCountdown
 	r.startAt = &startAt
+	r.endsAt = nil
 	r.finishedAt = nil
 	r.nextRank = 1
 	r.puzzle = prepared
 	r.wtPuzzle = wtPrepared
 	r.wsPuzzle = wsPrepared
+	r.lgPuzzle = lgPrepared
+	r.lgBreakdown = nil
 	r.lastActiveAt = now
+
+	if r.endTimer != nil {
+		r.endTimer.Stop()
+		r.endTimer = nil
+	}
+	if gameID == GameLettergrid && lgPrepared != nil {
+		dur := time.Duration(lgPrepared.snapshot.pub.DurationSec) * time.Second
+		if m.lettergridDurationOverride > 0 {
+			dur = m.lettergridDurationOverride
+		}
+		endsAt := startAt.Add(dur)
+		r.endsAt = &endsAt
+		totalWait := m.countdownDuration + dur
+		r.endTimer = time.AfterFunc(totalWait, func() {
+			m.expireLettergridMatch(code, matchNo)
+		})
+	}
 
 	if r.countdownTimer != nil {
 		r.countdownTimer.Stop()
@@ -1383,12 +1479,15 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 	var nextPuzzle *matchPuzzle
 	var nextWTPuzzle *wordtilesMatchPuzzle
 	var nextWSPuzzle *wordsearchMatchPuzzle
+	var nextLGPuzzle *lettergridMatchPuzzle
 	var genErr error
 	switch gameID {
 	case GameWordtiles:
 		nextWTPuzzle, genErr = m.buildWordtilesMatchPuzzle(wtMode, wtHard)
 	case GameWordsearch:
 		nextWSPuzzle, genErr = m.buildWordsearchMatchPuzzle(wordsearch.Difficulty(difficulty), wsTheme)
+	case GameLettergrid:
+		nextLGPuzzle, genErr = m.buildLettergridMatchPuzzle(lettergrid.Difficulty(difficulty))
 	default:
 		nextPuzzle, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 	}
@@ -1436,6 +1535,9 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 		p.wtBoards = nil
 		p.wtPips = nil
 		p.wsFoundCount = 0
+		p.lgFoundWords = nil
+		p.lgFoundSet = nil
+		p.lgScore = 0
 		kept = append(kept, p)
 	}
 	r.players = kept
@@ -1458,6 +1560,14 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 			r.wsPendingPuzzle = nil
 		}
 		r.wsPuzzle = nil
+	case GameLettergrid:
+		if r.difficulty == sudoku.Difficulty(nextLGPuzzle.snapshot.pub.Difficulty) {
+			r.lgPendingPuzzle = nextLGPuzzle
+		} else {
+			r.lgPendingPuzzle = nil
+		}
+		r.lgPuzzle = nil
+		r.lgBreakdown = nil
 	default:
 		nextPuzzle.snapshot.HintsAllowed = r.hintsAllowed
 		if r.difficulty == nextPuzzle.snapshot.Difficulty {
@@ -1469,12 +1579,17 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 	}
 	r.state = StateLobby
 	r.startAt = nil
+	r.endsAt = nil
 	r.finishedAt = nil
 	r.nextRank = 1
 	r.lastActiveAt = now
 	if r.countdownTimer != nil {
 		r.countdownTimer.Stop()
 		r.countdownTimer = nil
+	}
+	if r.endTimer != nil {
+		r.endTimer.Stop()
+		r.endTimer = nil
 	}
 
 	playerCount := len(r.players)
@@ -1862,6 +1977,13 @@ func (r *room) maybeFinishMatchLocked(now time.Time) bool {
 		r.countdownTimer.Stop()
 		r.countdownTimer = nil
 	}
+	if r.endTimer != nil {
+		r.endTimer.Stop()
+		r.endTimer = nil
+	}
+	if r.gameID == GameLettergrid {
+		r.finalizeLettergridMatchLocked(now)
+	}
 	finishedAt := now
 	r.state = StateFinished
 	r.finishedAt = &finishedAt
@@ -1876,6 +1998,10 @@ func (r *room) closeLocked() {
 	if r.countdownTimer != nil {
 		r.countdownTimer.Stop()
 		r.countdownTimer = nil
+	}
+	if r.endTimer != nil {
+		r.endTimer.Stop()
+		r.endTimer = nil
 	}
 	for _, p := range r.players {
 		if p.graceTimer != nil {
@@ -1892,6 +2018,7 @@ func (r *room) closeLocked() {
 func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string) RoomSnapshot {
 	players := make([]PlayerSnapshot, 0, len(r.players))
 	var myWordtiles *WordtilesPlayerView
+	var myLettergrid *LettergridPlayerView
 	var maxGuesses int
 	if r.wtPuzzle != nil {
 		maxGuesses = r.wtPuzzle.snapshot.MaxGuesses
@@ -1935,6 +2062,8 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 			Pips:              pipsCopy,
 			FoundCount:        p.wsFoundCount,
 			TotalWords:        totalWords,
+			Score:             p.lgScore,
+			WordsFound:        len(p.lgFoundWords),
 			Status:            p.status,
 			Rank:              copyIntPtr(p.rank),
 			ElapsedMs:         copyInt64Ptr(p.elapsedMs),
@@ -1977,12 +2106,31 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 				Targets: targetsCopy,
 			}
 		}
+		if r.gameID == GameLettergrid && p.identity.ProfileID == recipientProfileID && r.state != StateLobby {
+			foundCopy := make([]LettergridFoundWord, len(p.lgFoundWords))
+			for i, fw := range p.lgFoundWords {
+				foundCopy[i] = LettergridFoundWord{
+					Word:  fw.Word,
+					Score: fw.Score,
+					Path:  append([]LettergridCellCoord(nil), fw.Path...),
+				}
+			}
+			myLettergrid = &LettergridPlayerView{
+				FoundWords: foundCopy,
+				Score:      p.lgScore,
+			}
+		}
 	}
 
 	var startAtStr *string
 	if r.startAt != nil {
 		s := r.startAt.UTC().Format(canonicalTimestampLayout)
 		startAtStr = &s
+	}
+	var endsAtStr *string
+	if r.endsAt != nil {
+		s := r.endsAt.UTC().Format(canonicalTimestampLayout)
+		endsAtStr = &s
 	}
 	var finishedAtStr *string
 	if r.finishedAt != nil {
@@ -2005,29 +2153,43 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 		snap := r.wsPuzzle.snapshot
 		wsPuzzleCopy = &snap
 	}
+	var lgPuzzleCopy *LettergridPuzzleSnapshot
+	if r.lgPuzzle != nil && r.state != StateLobby {
+		snap := r.lgPuzzle.snapshot.pub
+		lgPuzzleCopy = &snap
+	}
+	var lgBreakdownCopy *LettergridMatchBreakdown
+	if r.lgBreakdown != nil && r.state == StateFinished {
+		bd := *r.lgBreakdown
+		lgBreakdownCopy = &bd
+	}
 
 	return RoomSnapshot{
-		Code:             r.code,
-		GameID:           r.gameID,
-		State:            r.state,
-		HostProfileID:    r.hostProfileID,
-		Difficulty:       r.difficulty,
-		HintsAllowed:     r.hintsAllowed,
-		WordtilesMode:    r.wordtilesMode,
-		HardMode:         r.hardMode,
-		WordsearchTheme:  r.wsTheme,
-		MaxPlayers:       MaxPlayers,
-		MinPlayers:       MinPlayersToStart,
-		MatchNumber:      r.matchNumber,
-		CreatedAt:        r.createdAt.UTC().Format(canonicalTimestampLayout),
-		StartAt:          startAtStr,
-		FinishedAt:       finishedAtStr,
-		ServerTime:       now.UTC().Format(canonicalTimestampLayout),
-		Puzzle:           puzzleCopy,
-		WordtilesPuzzle:  wtPuzzleCopy,
-		WordsearchPuzzle: wsPuzzleCopy,
-		MyWordtiles:      myWordtiles,
-		Players:          players,
+		Code:                r.code,
+		GameID:              r.gameID,
+		State:               r.state,
+		HostProfileID:       r.hostProfileID,
+		Difficulty:          r.difficulty,
+		HintsAllowed:        r.hintsAllowed,
+		WordtilesMode:       r.wordtilesMode,
+		HardMode:            r.hardMode,
+		WordsearchTheme:     r.wsTheme,
+		MaxPlayers:          MaxPlayers,
+		MinPlayers:          MinPlayersToStart,
+		MatchNumber:         r.matchNumber,
+		CreatedAt:           r.createdAt.UTC().Format(canonicalTimestampLayout),
+		StartAt:             startAtStr,
+		EndsAt:              endsAtStr,
+		FinishedAt:          finishedAtStr,
+		ServerTime:          now.UTC().Format(canonicalTimestampLayout),
+		Puzzle:              puzzleCopy,
+		WordtilesPuzzle:     wtPuzzleCopy,
+		WordsearchPuzzle:    wsPuzzleCopy,
+		LettergridPuzzle:    lgPuzzleCopy,
+		MyWordtiles:         myWordtiles,
+		MyLettergrid:        myLettergrid,
+		LettergridBreakdown: lgBreakdownCopy,
+		Players:             players,
 	}
 }
 
@@ -2038,7 +2200,7 @@ type personalMessage struct {
 
 func (r *room) preparePersonalBroadcastLocked(now time.Time) []personalMessage {
 	msgs := make([]personalMessage, 0, len(r.players))
-	if r.gameID != GameWordtiles {
+	if r.gameID != GameWordtiles && r.gameID != GameLettergrid {
 		snap := r.snapshotForPlayerLocked(now, "")
 		payload, err := json.Marshal(ServerMessage{
 			Type: MsgTypeRoomState,
@@ -2096,8 +2258,295 @@ func parseGameIDOrDefault(raw string) (string, error) {
 		return GameWordtiles, nil
 	case GameWordsearch:
 		return GameWordsearch, nil
+	case GameLettergrid:
+		return GameLettergrid, nil
 	default:
-		return "", fmt.Errorf("%w: gameId must be sudoku, wordtiles, or wordsearch", ErrInvalidInput)
+		return "", fmt.Errorf("%w: gameId must be sudoku, wordtiles, wordsearch, or lettergrid", ErrInvalidInput)
+	}
+}
+
+func (m *Manager) buildLettergridMatchPuzzle(diff lettergrid.Difficulty) (*lettergridMatchPuzzle, error) {
+	p, err := m.generateLettergrid(diff)
+	if err != nil {
+		return nil, fmt.Errorf("generate lettergrid room puzzle: %w", err)
+	}
+	return &lettergridMatchPuzzle{
+		snapshot: lettergridMatchSnapshot{
+			pub: LettergridPuzzleSnapshot{
+				PuzzleID:    p.ID,
+				Difficulty:  p.Difficulty,
+				Size:        p.Size,
+				MinWordLen:  p.MinWordLen,
+				DurationSec: p.DurationSec,
+				Cells:       append([]string(nil), p.Cells...),
+				TotalWords:  p.TotalWords,
+				MaxScore:    p.MaxScore,
+			},
+		},
+		puzzle: p,
+	}, nil
+}
+
+func defaultGenerateLettergridPuzzle(diff lettergrid.Difficulty) (lettergrid.Puzzle, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return lettergrid.Puzzle{}, fmt.Errorf("random lettergrid seed: %w", err)
+	}
+	seed := binary.BigEndian.Uint64(buf[:])
+	return lettergrid.PracticePuzzle(seed, diff)
+}
+
+func (m *Manager) handleSubmitWord(code, profileID string, connID uint64, rawPath []LettergridCellCoord) error {
+	r, seat, err := m.lockRoomForSeat(code, profileID, connID)
+	if err != nil {
+		return err
+	}
+
+	now := m.now().UTC()
+	if r.state == StateCountdown && r.startAt != nil && !now.Before(*r.startAt) {
+		r.state = StatePlaying
+	}
+	if r.gameID != GameLettergrid || r.state != StatePlaying || r.lgPuzzle == nil {
+		r.mu.Unlock()
+		return ErrInvalidState
+	}
+	if seat.status != PlayerActive {
+		r.mu.Unlock()
+		return ErrInvalidState
+	}
+	if r.endsAt != nil && !now.Before(*r.endsAt) {
+		r.finalizeLettergridMatchLocked(now)
+		r.state = StateFinished
+		finishedAt := now
+		r.finishedAt = &finishedAt
+		if r.endTimer != nil {
+			r.endTimer.Stop()
+			r.endTimer = nil
+		}
+		msgs := r.preparePersonalBroadcastLocked(now)
+		r.mu.Unlock()
+		fanOutPersonal(msgs)
+		return ErrInvalidState
+	}
+
+	path := make([]lettergrid.CellCoord, len(rawPath))
+	for i, pt := range rawPath {
+		path[i] = lettergrid.CellCoord{Row: pt.Row, Col: pt.Col}
+	}
+	word, score, valErr := lettergrid.ValidatePath(r.lgPuzzle.puzzle, path)
+	if valErr != nil {
+		r.mu.Unlock()
+		return fmt.Errorf("%w: %v", ErrInvalidWord, valErr)
+	}
+	if seat.lgFoundSet == nil {
+		seat.lgFoundSet = make(map[string]struct{})
+	}
+	if _, dup := seat.lgFoundSet[word]; dup {
+		r.mu.Unlock()
+		return fmt.Errorf("%w: already found %s", ErrInvalidInput, word)
+	}
+	seat.lgFoundSet[word] = struct{}{}
+	seat.lgFoundWords = append(seat.lgFoundWords, LettergridFoundWord{
+		Word:  word,
+		Score: score,
+		Path:  append([]LettergridCellCoord(nil), rawPath...),
+	})
+	seat.lgScore += score
+	if r.lgPuzzle.puzzle.TotalWords > 0 {
+		seat.progress = min(100, int(math.Round(float64(len(seat.lgFoundWords))*100.0/float64(r.lgPuzzle.puzzle.TotalWords))))
+	}
+	r.lastActiveAt = now
+
+	msgs := r.preparePersonalBroadcastLocked(now)
+	r.mu.Unlock()
+	fanOutPersonal(msgs)
+	return nil
+}
+
+func (m *Manager) handleFinishEarly(code, profileID string, connID uint64) error {
+	r, seat, err := m.lockRoomForSeat(code, profileID, connID)
+	if err != nil {
+		return err
+	}
+
+	now := m.now().UTC()
+	if r.state == StateCountdown && r.startAt != nil && !now.Before(*r.startAt) {
+		r.state = StatePlaying
+	}
+	if r.gameID != GameLettergrid || r.state != StatePlaying || r.lgPuzzle == nil {
+		r.mu.Unlock()
+		return ErrInvalidState
+	}
+	if seat.status != PlayerActive {
+		r.mu.Unlock()
+		return nil
+	}
+
+	var elapsedMs int64
+	if r.startAt != nil && now.After(*r.startAt) {
+		elapsedMs = now.Sub(*r.startAt).Milliseconds()
+	}
+	finishedAt := now
+	seat.status = PlayerFinished
+	seat.elapsedMs = &elapsedMs
+	seat.finishedAt = &finishedAt
+	r.recomputeLettergridRanksLocked()
+	r.maybeFinishMatchLocked(now)
+	r.lastActiveAt = now
+
+	msgs := r.preparePersonalBroadcastLocked(now)
+	r.mu.Unlock()
+	fanOutPersonal(msgs)
+	return nil
+}
+
+func (m *Manager) expireLettergridMatch(code string, expectedMatch int) {
+	m.mu.RLock()
+	r, ok := m.rooms[code]
+	if !ok {
+		m.mu.RUnlock()
+		return
+	}
+	r.mu.Lock()
+	m.mu.RUnlock()
+
+	if r.closed || r.gameID != GameLettergrid || r.matchNumber != expectedMatch {
+		r.mu.Unlock()
+		return
+	}
+	if r.state != StateCountdown && r.state != StatePlaying {
+		r.mu.Unlock()
+		return
+	}
+
+	now := m.now().UTC()
+	r.finalizeLettergridMatchLocked(now)
+	r.state = StateFinished
+	finishedAt := now
+	r.finishedAt = &finishedAt
+	r.endTimer = nil
+	if r.countdownTimer != nil {
+		r.countdownTimer.Stop()
+		r.countdownTimer = nil
+	}
+	r.lastActiveAt = now
+
+	msgs := r.preparePersonalBroadcastLocked(now)
+	r.mu.Unlock()
+	fanOutPersonal(msgs)
+}
+
+func (r *room) recomputeLettergridRanksLocked() {
+	ranked := make([]*playerSeat, 0, len(r.players))
+	for _, p := range r.players {
+		if p.status != PlayerForfeited {
+			ranked = append(ranked, p)
+		}
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].lgScore != ranked[j].lgScore {
+			return ranked[i].lgScore > ranked[j].lgScore
+		}
+		if len(ranked[i].lgFoundWords) != len(ranked[j].lgFoundWords) {
+			return len(ranked[i].lgFoundWords) > len(ranked[j].lgFoundWords)
+		}
+		var ei, ej int64
+		if ranked[i].elapsedMs != nil {
+			ei = *ranked[i].elapsedMs
+		}
+		if ranked[j].elapsedMs != nil {
+			ej = *ranked[j].elapsedMs
+		}
+		if ei != ej {
+			return ei < ej
+		}
+		return ranked[i].identity.ProfileID < ranked[j].identity.ProfileID
+	})
+	for idx, p := range ranked {
+		rank := idx + 1
+		p.rank = &rank
+	}
+}
+
+func (r *room) finalizeLettergridMatchLocked(now time.Time) {
+	if r.lgPuzzle == nil {
+		return
+	}
+	for _, p := range r.players {
+		if p.status == PlayerActive {
+			var elapsedMs int64
+			if r.startAt != nil && now.After(*r.startAt) {
+				elapsedMs = now.Sub(*r.startAt).Milliseconds()
+			}
+			finishedAt := now
+			p.status = PlayerFinished
+			p.elapsedMs = &elapsedMs
+			p.finishedAt = &finishedAt
+		}
+	}
+	r.recomputeLettergridRanksLocked()
+
+	wordOwners := make(map[string]int)
+	for _, p := range r.players {
+		if p.status == PlayerForfeited {
+			continue
+		}
+		for _, fw := range p.lgFoundWords {
+			wordOwners[fw.Word]++
+		}
+	}
+
+	playerBreakdowns := make([]LettergridPlayerBreakdown, 0, len(r.players))
+	for _, p := range r.players {
+		if p.status == PlayerForfeited {
+			continue
+		}
+		unique := make([]lettergrid.ScoredWord, 0)
+		shared := make([]lettergrid.ScoredWord, 0)
+		for _, fw := range p.lgFoundWords {
+			sw := lettergrid.ScoredWord{Word: fw.Word, Score: fw.Score}
+			if wordOwners[fw.Word] == 1 {
+				unique = append(unique, sw)
+			} else {
+				shared = append(shared, sw)
+			}
+		}
+		sort.Slice(unique, func(i, j int) bool {
+			if unique[i].Score != unique[j].Score {
+				return unique[i].Score > unique[j].Score
+			}
+			return unique[i].Word < unique[j].Word
+		})
+		sort.Slice(shared, func(i, j int) bool {
+			if shared[i].Score != shared[j].Score {
+				return shared[i].Score > shared[j].Score
+			}
+			return shared[i].Word < shared[j].Word
+		})
+		playerBreakdowns = append(playerBreakdowns, LettergridPlayerBreakdown{
+			ProfileID:   p.identity.ProfileID,
+			Nickname:    p.identity.Nickname,
+			UniqueWords: unique,
+			SharedWords: shared,
+		})
+	}
+
+	allSolved := lettergrid.SolveBoard(r.lgPuzzle.puzzle)
+	topMissed := make([]lettergrid.ScoredWord, 0, 10)
+	for _, sw := range allSolved {
+		if wordOwners[sw.Word] > 0 {
+			continue
+		}
+		topMissed = append(topMissed, lettergrid.ScoredWord{Word: sw.Word, Score: sw.Score})
+		if len(topMissed) >= 10 {
+			break
+		}
+	}
+
+	r.lgBreakdown = &LettergridMatchBreakdown{
+		TotalPossibleWords: len(allSolved),
+		Players:            playerBreakdowns,
+		TopMissedWords:     topMissed,
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -123,6 +124,8 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		hintsUsedVal       = in.HintsUsed
 		guessesUsedArg     any
 		hardModeInt        int
+		scoreArg           any
+		wordsFoundArg      any
 	)
 
 	switch gameID {
@@ -186,6 +189,41 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		resolvedPuzzleID = authPuzzle.ID
 		resolvedDifficulty = string(wsDiff)
 		hintsUsedVal = 0
+	case GameLettergrid:
+		if mode != ModeDaily {
+			return nil, fmt.Errorf("%w: lettergrid leaderboards support daily mode only", ErrInvalidInput)
+		}
+		lgDiff, err := lettergrid.ParseDifficulty(in.Difficulty)
+		if err != nil {
+			return nil, fmt.Errorf("%w: difficulty must be easy or hard", ErrInvalidInput)
+		}
+		authPuzzle, err := lettergrid.DailyPuzzle(dailyDate, lgDiff)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+		}
+		if puzzleID != authPuzzle.ID {
+			return nil, fmt.Errorf("%w: puzzleId does not match daily puzzle", ErrInvalidSolution)
+		}
+		subs := make([]lettergrid.WordSubmission, len(in.Submissions))
+		for i, sub := range in.Submissions {
+			path := make([]lettergrid.CellCoord, len(sub.Path))
+			for j, pt := range sub.Path {
+				path[j] = lettergrid.CellCoord{Row: pt.Row, Col: pt.Col}
+			}
+			subs[i] = lettergrid.WordSubmission{
+				Word: sub.Word,
+				Path: path,
+			}
+		}
+		verifyRes, err := lettergrid.VerifySession(authPuzzle, subs)
+		if err != nil || !verifyRes.Valid {
+			return nil, fmt.Errorf("%w: invalid lettergrid submission", ErrInvalidSolution)
+		}
+		resolvedPuzzleID = authPuzzle.ID
+		resolvedDifficulty = string(lgDiff)
+		hintsUsedVal = 0
+		scoreArg = verifyRes.Score
+		wordsFoundArg = verifyRes.WordsFound
 	default:
 		authPuzzle, err := s.resolveAuthoritativePuzzle(ctx, puzzleID, mode, dailyDate)
 		if err != nil {
@@ -219,11 +257,11 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		INSERT INTO leaderboard_entries (
 			id, profile_id, household_id, game_id, puzzle_id,
 			mode, daily_date, difficulty, elapsed_ms, hints_used,
-			guesses_used, hard_mode, completed_at, submitted_at
+			guesses_used, hard_mode, score, words_found, completed_at, submitted_at
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (profile_id, game_id, puzzle_id) DO NOTHING
-	`, auth.NewID(), profileID, householdID, gameID, resolvedPuzzleID, mode, dailyDateArg, resolvedDifficulty, in.ElapsedMs, hintsUsedVal, guessesUsedArg, hardModeInt, completedAt, submittedAt)
+	`, auth.NewID(), profileID, householdID, gameID, resolvedPuzzleID, mode, dailyDateArg, resolvedDifficulty, in.ElapsedMs, hintsUsedVal, guessesUsedArg, hardModeInt, scoreArg, wordsFoundArg, completedAt, submittedAt)
 	if err != nil {
 		return nil, fmt.Errorf("insert leaderboard entry: %w", err)
 	}
@@ -290,6 +328,12 @@ func (s *Service) GetDailyLeaderboard(ctx context.Context, householdID string, o
 			return nil, err
 		}
 		diffStr = string(wtMode)
+	case GameLettergrid:
+		lgDiff, err := lettergrid.ParseDifficulty(opts.Difficulty)
+		if err != nil {
+			return nil, fmt.Errorf("%w: difficulty must be easy or hard", ErrInvalidInput)
+		}
+		diffStr = string(lgDiff)
 	default:
 		diff, err := validateDifficulty(opts.Difficulty)
 		if err != nil {
@@ -438,7 +482,7 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 	}
 
 	entryRows, err := s.db.QueryContext(ctx, `
-		SELECT profile_id, difficulty, elapsed_ms, hints_used, guesses_used, hard_mode, completed_at
+		SELECT profile_id, difficulty, elapsed_ms, hints_used, guesses_used, hard_mode, score, words_found, completed_at
 		FROM leaderboard_entries
 		WHERE household_id = ? AND game_id = ? AND mode = ? AND daily_date = ?
 	`, householdID, gameID, ModeDaily, dateStr)
@@ -453,8 +497,8 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 		var pid, diffStr, completedAt string
 		var elapsedMs int64
 		var hintsUsed, hardModeInt int
-		var guessesUsed sql.NullInt64
-		if err := entryRows.Scan(&pid, &diffStr, &elapsedMs, &hintsUsed, &guessesUsed, &hardModeInt, &completedAt); err != nil {
+		var guessesUsed, scoreVal, wordsFoundVal sql.NullInt64
+		if err := entryRows.Scan(&pid, &diffStr, &elapsedMs, &hintsUsed, &guessesUsed, &hardModeInt, &scoreVal, &wordsFoundVal, &completedAt); err != nil {
 			return nil, fmt.Errorf("scan household daily entry: %w", err)
 		}
 		idx, ok := indexByID[pid]
@@ -483,6 +527,15 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 			status.HardMode = &hm
 			profiles[idx].Tiers[diffStr] = status
 			continue
+		case GameLettergrid:
+			if scoreVal.Valid {
+				sVal := int(scoreVal.Int64)
+				status.Score = &sVal
+			}
+			if wordsFoundVal.Valid {
+				wVal := int(wordsFoundVal.Int64)
+				status.WordsFound = &wVal
+			}
 		}
 
 		switch sudoku.Difficulty(diffStr) {
@@ -661,12 +714,14 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 	switch gameID {
 	case GameWordtiles:
 		orderBy = `COALESCE(le.guesses_used, 99) ASC, le.elapsed_ms ASC, le.completed_at ASC, le.submitted_at ASC, le.id ASC`
+	case GameLettergrid:
+		orderBy = `COALESCE(le.score, 0) DESC, COALESCE(le.words_found, 0) DESC, le.completed_at ASC, le.submitted_at ASC, le.id ASC`
 	}
 
 	query := `
 		SELECT le.profile_id, p.name, p.avatar_id, p.accent_color, p.is_child,
 		       h.id, h.name, le.difficulty, le.elapsed_ms, le.hints_used,
-		       le.guesses_used, le.hard_mode, le.completed_at
+		       le.guesses_used, le.hard_mode, le.score, le.words_found, le.completed_at
 		FROM leaderboard_entries le
 		JOIN profiles p ON p.id = le.profile_id
 		JOIN households h ON h.id = le.household_id
@@ -687,7 +742,7 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 		var entry LeaderboardEntry
 		var isChildInt, hardModeInt int
 		var entryHouseholdID, diffStr string
-		var guessesUsed sql.NullInt64
+		var guessesUsed, scoreVal, wordsFoundVal sql.NullInt64
 		if err := rows.Scan(
 			&entry.ProfileID,
 			&entry.ProfileName,
@@ -701,6 +756,8 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 			&entry.HintsUsed,
 			&guessesUsed,
 			&hardModeInt,
+			&scoreVal,
+			&wordsFoundVal,
 			&entry.CompletedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan leaderboard entry: %w", err)
@@ -720,6 +777,15 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 			}
 			hm := hardModeInt == 1
 			entry.HardMode = &hm
+		case GameLettergrid:
+			if scoreVal.Valid {
+				sVal := int(scoreVal.Int64)
+				entry.Score = &sVal
+			}
+			if wordsFoundVal.Valid {
+				wVal := int(wordsFoundVal.Int64)
+				entry.WordsFound = &wVal
+			}
 		}
 		entries = append(entries, entry)
 		rank++
@@ -736,7 +802,7 @@ func normalizeGameID(raw string) (string, error) {
 	if trimmed == "" {
 		return GameSudoku, nil
 	}
-	if trimmed == GameSudoku || trimmed == GameWordtiles || trimmed == GameWordsearch {
+	if trimmed == GameSudoku || trimmed == GameWordtiles || trimmed == GameWordsearch || trimmed == GameLettergrid {
 		return trimmed, nil
 	}
 	return "", fmt.Errorf("%w: unsupported gameId %q", ErrInvalidInput, trimmed)

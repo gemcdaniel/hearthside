@@ -165,7 +165,9 @@ export function H2HLobbyView({
               ? 'Wordtiles Race Room'
               : room?.gameId === 'wordsearch'
                 ? 'Word Search Race Room'
-                : 'Sudoku Race Room'}
+                : room?.gameId === 'lettergrid'
+                  ? 'Lettergrid Race Room'
+                  : 'Sudoku Race Room'}
           </h2>
         </div>
         <span className="hs-badge" data-tone={statusTone} role="status">
@@ -227,6 +229,12 @@ export function H2HLobbyView({
                           ? (WORDSEARCH_THEMES.find((t) => t.id === room.wordsearchTheme)?.name ??
                             room.wordsearchTheme)
                           : 'Random Theme'}
+                      </span>
+                    </>
+                  ) : room.gameId === 'lettergrid' ? (
+                    <>
+                      <span className="hs-badge">
+                        {room.difficulty === 'hard' ? 'Hard 5×5 · 3m' : 'Easy 4×4 · 2m'}
                       </span>
                     </>
                   ) : (
@@ -327,6 +335,35 @@ export function H2HLobbyView({
                       ))}
                     </select>
                   </label>
+                </div>
+              ) : room.gameId === 'lettergrid' ? (
+                <div className="hs-h2h-host-rules">
+                  <div className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Board Size</span>
+                    <div className="hs-btn-group" role="group" aria-label="Lettergrid board size">
+                      {(
+                        [
+                          { id: 'easy', label: 'Easy (4×4 · 2m)' },
+                          { id: 'hard', label: 'Hard (5×5 · 3m)' },
+                        ] as const
+                      ).map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          className={
+                            room.difficulty === d.id
+                              ? 'hs-btn hs-btn-primary'
+                              : 'hs-btn hs-btn-secondary'
+                          }
+                          aria-pressed={room.difficulty === d.id}
+                          disabled={connectionStatus !== 'connected'}
+                          onClick={() => onUpdateSettings({ difficulty: d.id })}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="hs-h2h-host-rules">

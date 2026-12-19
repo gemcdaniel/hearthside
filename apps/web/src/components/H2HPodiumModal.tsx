@@ -41,6 +41,12 @@ function compareStandings(a: RoomPlayerSnapshot, b: RoomPlayerSnapshot): number 
     if (a.status === 'active') return -1;
     if (b.status === 'active') return 1;
   }
+  if ((b.score ?? 0) !== (a.score ?? 0)) {
+    return (b.score ?? 0) - (a.score ?? 0);
+  }
+  if ((b.wordsFound ?? 0) !== (a.wordsFound ?? 0)) {
+    return (b.wordsFound ?? 0) - (a.wordsFound ?? 0);
+  }
   if (b.progress !== a.progress) {
     return b.progress - a.progress;
   }
@@ -73,8 +79,10 @@ export function H2HPodiumModal({
   const matchFinished = room.state === 'finished';
   const isWordtiles = room.gameId === 'wordtiles';
   const isWordsearch = room.gameId === 'wordsearch';
+  const isLettergrid = room.gameId === 'lettergrid';
   const revealedTargets = room.myWordtiles?.targets ?? [];
   const totalWords = room.wordsearchPuzzle?.words.length ?? 0;
+  const lgBreakdown = room.lettergridBreakdown;
 
   return (
     <div className="hs-modal-backdrop" role="presentation">
@@ -95,14 +103,18 @@ export function H2HPodiumModal({
                 ? 'Out of Guesses'
                 : isWordtiles
                   ? 'Word Solved!'
-                  : 'Puzzle Solved!'}
+                  : isLettergrid
+                    ? 'Submitted!'
+                    : 'Puzzle Solved!'}
           </h2>
           <p className="hs-card-desc">
             {isWordtiles
               ? `${room.wordtilesMode ?? '5-letter'} · ${room.hardMode ? 'Hard Mode' : 'Standard'}`
               : isWordsearch
                 ? `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}${room.wordsearchPuzzle?.themeName ? ` · ${room.wordsearchPuzzle.themeName}` : ''}`
-                : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
+                : isLettergrid
+                  ? `${room.difficulty === 'hard' ? 'Hard 5×5 · 3m' : 'Easy 4×4 · 2m'}`
+                  : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
           </p>
 
           {isWordtiles && revealedTargets.length > 0 ? (
@@ -150,7 +162,9 @@ export function H2HPodiumModal({
                     {player.status === 'finished'
                       ? isWordtiles
                         ? `${player.guessesUsed ?? 0}/${player.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6} · ${formatMMSS(player.elapsedMs)}`
-                        : formatMMSS(player.elapsedMs)
+                        : isLettergrid
+                          ? `${player.score ?? 0} pts · ${player.wordsFound ?? 0}w`
+                          : formatMMSS(player.elapsedMs)
                       : player.status === 'dnf'
                         ? `DNF (${player.guessesUsed ?? 0}/${player.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6})`
                         : player.status === 'forfeited'
@@ -159,12 +173,62 @@ export function H2HPodiumModal({
                             ? `Racing… (${player.guessesUsed ?? 0}/${player.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6})`
                             : isWordsearch && totalWords > 0
                               ? `Racing… (${player.foundCount ?? 0}/${player.totalWords ?? totalWords})`
-                              : `Racing… (${player.progress}%)`}
+                              : isLettergrid
+                                ? `Racing… (${player.score ?? 0} pts · ${player.wordsFound ?? 0}w)`
+                                : `Racing… (${player.progress}%)`}
                   </span>
                 </li>
               );
             })}
           </ol>
+
+          {isLettergrid && matchFinished && lgBreakdown ? (
+            <section
+              className="hs-h2h-lg-breakdown"
+              aria-label="Unique and Shared Words Breakdown"
+              tabIndex={0}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.6rem',
+                padding: '0.75rem',
+                borderRadius: 'var(--hs-radius-md)',
+                background: 'var(--hs-surface-sunken)',
+                border: '1px solid var(--hs-border)',
+                maxHeight: '14rem',
+                overflowY: 'auto',
+              }}
+            >
+              <p className="hs-field-label" style={{ margin: 0 }}>
+                Words Breakdown ({lgBreakdown.totalPossibleWords} possible)
+              </p>
+              {lgBreakdown.players.map((pb) => (
+                <div
+                  key={pb.profileId}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}
+                >
+                  <strong style={{ fontSize: '0.85rem', color: 'var(--hs-text)' }}>
+                    {pb.nickname} — {pb.uniqueWords.length} unique, {pb.sharedWords.length} shared
+                  </strong>
+                  {pb.uniqueWords.length > 0 ? (
+                    <span style={{ fontSize: '0.8rem', color: 'var(--hs-text-muted)' }}>
+                      Unique: {pb.uniqueWords.map((w) => `${w.word} (+${w.score})`).join(', ')}
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+              {lgBreakdown.topMissedWords.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <strong style={{ fontSize: '0.82rem', color: 'var(--hs-text-muted)' }}>
+                    Top Missed
+                  </strong>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--hs-text-muted)' }}>
+                    {lgBreakdown.topMissedWords.map((w) => `${w.word} (+${w.score})`).join(', ')}
+                  </span>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
           {connectionStatus === 'reconnecting' ? (
             <p className="hs-card-desc" role="status">

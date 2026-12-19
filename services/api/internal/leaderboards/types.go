@@ -15,6 +15,7 @@ const (
 	GameSudoku     = "sudoku"
 	GameWordtiles  = "wordtiles"
 	GameWordsearch = "wordsearch"
+	GameLettergrid = "lettergrid"
 
 	ModeStandard = "standard"
 	ModeDaily    = "daily"
@@ -34,21 +35,34 @@ type FoundSelection struct {
 	EndCol   int `json:"endCol"`
 }
 
+// LettergridCellCoord identifies a zero-based (row, col) cell coordinate on a Lettergrid board.
+type LettergridCellCoord struct {
+	Row int `json:"row"`
+	Col int `json:"col"`
+}
+
+// LettergridSubmission represents a player-submitted word/path pair for authoritative verification.
+type LettergridSubmission struct {
+	Word string                `json:"word,omitempty"`
+	Path []LettergridCellCoord `json:"path,omitempty"`
+}
+
 // SubmitResultInput describes a completed puzzle submission to verify and record.
 type SubmitResultInput struct {
-	ProfileID       string           `json:"profileId"`
-	GameID          string           `json:"gameId"`
-	PuzzleID        string           `json:"puzzleId"`
-	Mode            string           `json:"mode"`
-	DailyDate       string           `json:"dailyDate,omitempty"`
-	Difficulty      string           `json:"difficulty,omitempty"`
-	SolutionGrid    string           `json:"solutionGrid,omitempty"`
-	Guesses         []string         `json:"guesses,omitempty"`
-	HardMode        bool             `json:"hardMode,omitempty"`
-	FoundSelections []FoundSelection `json:"foundSelections,omitempty"`
-	ElapsedMs       int64            `json:"elapsedMs"`
-	HintsUsed       int              `json:"hintsUsed"`
-	CompletedAt     string           `json:"completedAt,omitempty"`
+	ProfileID       string                 `json:"profileId"`
+	GameID          string                 `json:"gameId"`
+	PuzzleID        string                 `json:"puzzleId"`
+	Mode            string                 `json:"mode"`
+	DailyDate       string                 `json:"dailyDate,omitempty"`
+	Difficulty      string                 `json:"difficulty,omitempty"`
+	SolutionGrid    string                 `json:"solutionGrid,omitempty"`
+	Guesses         []string               `json:"guesses,omitempty"`
+	HardMode        bool                   `json:"hardMode,omitempty"`
+	FoundSelections []FoundSelection       `json:"foundSelections,omitempty"`
+	Submissions     []LettergridSubmission `json:"submissions,omitempty"`
+	ElapsedMs       int64                  `json:"elapsedMs"`
+	HintsUsed       int                    `json:"hintsUsed"`
+	CompletedAt     string                 `json:"completedAt,omitempty"`
 }
 
 // LeaderboardEntry is a zero-PII ranked entry row (never exposing emails or user IDs).
@@ -66,6 +80,8 @@ type LeaderboardEntry struct {
 	GuessesUsed    *int   `json:"guessesUsed,omitempty"`
 	MaxGuesses     *int   `json:"maxGuesses,omitempty"`
 	HardMode       *bool  `json:"hardMode,omitempty"`
+	Score          *int   `json:"score,omitempty"`
+	WordsFound     *int   `json:"wordsFound,omitempty"`
 	CompletedAt    string `json:"completedAt"`
 }
 
@@ -124,6 +140,8 @@ type DailyTierStatus struct {
 	GuessesUsed *int   `json:"guessesUsed,omitempty"`
 	MaxGuesses  *int   `json:"maxGuesses,omitempty"`
 	HardMode    *bool  `json:"hardMode,omitempty"`
+	Score       *int   `json:"score,omitempty"`
+	WordsFound  *int   `json:"wordsFound,omitempty"`
 	CompletedAt string `json:"completedAt,omitempty"`
 }
 

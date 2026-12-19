@@ -382,7 +382,7 @@ Exit met: offline-capable and multiplayer Word Search (Easy/Medium/Hard + themed
 
 1. Run 1 (Completed): `engine/lettergrid` pure-Go engine (`CGO_ENABLED=0`), embedded family-safe English dictionary (lengths 3–16) + CSR prefix trie solver, Easy (4×4, 120s, min 3) / Hard (5×5, 180s, min 4) classic dice generator with `QU` tile support, path validator, scoring, authoritative session verifier, `lettergrid-go.wasm` build integration, ADR D60, and `-race` unit tests.
 2. Run 2 (Completed): `games/lettergrid` plugin + offline WASM worker, tactile 4×4 / 5×5 ceramic drag/tap/keyboard path board inside `100dvh` zero-scroll fit, countdown timer, live found-words list, post-game **All Possible Words** / **Words You Missed** breakdown, cover art, and local/cloud save + stats sync.
-3. Run 3 (Next): Authoritative Lettergrid Daily leaderboards (`score DESC, wordsFound DESC`), spoiler-free timed H2H Lettergrid races (shared server timer + unique-words Match Podium), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 12 sign-off.
+3. Run 3 (Done): Authoritative Lettergrid Daily leaderboards (`score DESC, wordsFound DESC`), spoiler-free timed H2H Lettergrid races (shared server timer + unique-words Match Podium), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 12 sign-off.
 
 Exit: offline-capable and multiplayer Lettergrid (4×4 Easy / 5×5 Hard) shipped cleanly via `packages/game-core`.
 
@@ -852,16 +852,16 @@ Done when: `engine/lettergrid` passes `go vet`, `-race` unit tests, `golangci-li
 
 1. Created `@hearthside/game-lettergrid` (`games/lettergrid`) with a dedicated Web Worker wrapping `/wasm/lettergrid-go.wasm`, pure 8-directional path & diagonal forgiveness helpers, serializable timed reducer, tactile ceramic 4×4 / 5×5 pointer-drag / tap-to-chain / keyboard-typed board (`Qu` tile typography, SVG connector path, pause curtain, `100dvh` zero-scroll), live found-words tray, post-game **Words You Missed** / **All Possible Words** modal, `assets/games/lettergrid-cover.webp` + `assets/manifest.json` entry, `--hs-lg-*` tokens across all 4 theme×mode variants, and IndexedDB + Phase 5 cloud save & stats sync.
 
-### 23.3 Run 3: Leaderboards, timed H2H Lettergrid races & Phase 12 sign-off (Next)
+### 23.3 Run 3: Leaderboards, timed H2H Lettergrid races & Phase 12 sign-off (Done)
 
-1. Wire authoritative Lettergrid Daily leaderboards (`score DESC, wordsFound DESC`) and spoiler-free timed H2H Lettergrid races (live score + word count Opponent Strip, unique-words Match Podium) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 12.
+1. Added forward-only migration `0008_lettergrid_leaderboards.sql`, authoritative Lettergrid Daily verification & `score DESC, words_found DESC` ranking in `services/api/internal/leaderboards`, live timed H2H Lettergrid rooms (`submit_word`, `finish_early`, server `endsAt`, unique/shared/top-missed breakdown) in `services/api/internal/rooms`, multi-game shell/outbox/H2H UI across `packages/game-core`, `games/lettergrid`, and `apps/web`, and `apps/web/e2e/lettergrid.spec.ts` with 4-theme WCAG 2.1 AA Axe audits.
 
-### 23.4 Phase 12 exit checklist (In progress)
+### 23.4 Phase 12 exit checklist (Complete)
 
 - [x] Run 1: ADR D60, `engine/lettergrid` pure-Go engine, embedded dictionary + CSR prefix trie, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
 - [x] Run 2: `games/lettergrid` plugin, ceramic 4×4 / 5×5 path board, post-game word breakdown, cover art, and local/cloud sync complete.
-- [ ] Run 3: Lettergrid leaderboards, timed H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 12 sign-off complete.
+- [x] Run 3: Lettergrid leaderboards, timed H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 12 sign-off complete.
 
 ## 24. Next step
 
-**Phase 12, Run 2 complete.** Proceed next to **Phase 12, Run 3** (Authoritative Lettergrid Daily leaderboards, spoiler-free timed H2H Lettergrid races, Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 12 sign-off).
+**Phase 12 complete.** Proceed next to **Phase 13, Run 1: Nonograms** (pure-Go Nonogram engine, line solver/uniqueness verifier, deterministic Daily/Practice generator, WASM build, and `-race` unit tests).
