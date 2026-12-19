@@ -161,6 +161,28 @@
   --hs-lg-word-pill-border: #16a34a;
   --hs-lg-word-pill-text: #14532d;
 
+  /* Nonograms ceramic pixel-grid tokens (Clean Minimal — Light) */
+  --hs-ng-board-bg: #e2e8f0;
+  --hs-ng-board-border: #94a3b8;
+  --hs-ng-major-border: #334155;
+  --hs-ng-cell-bg: #ffffff;
+  --hs-ng-cell-border: #cbd5e1;
+  --hs-ng-cell-hover: #f1f5f9;
+  --hs-ng-cell-filled-bg: #1e293b;
+  --hs-ng-cell-filled-border: #0f172a;
+  --hs-ng-cell-crossed-bg: #f8fafc;
+  --hs-ng-cell-crossed-ink: #64748b;
+  --hs-ng-cell-wrong-bg: #fef2f2;
+  --hs-ng-cell-wrong-border: #b91c1c;
+  --hs-ng-cell-wrong-ink: #991b1b;
+  --hs-ng-crosshair-bg: #eff6ff;
+  --hs-ng-clue-bg: #f1f5f9;
+  --hs-ng-clue-text: #0f172a;
+  --hs-ng-clue-done-text: #64748b;
+  --hs-ng-clue-active-bg: #dbeafe;
+  --hs-ng-reveal-bg: #f8fafc;
+  --hs-ng-reveal-pixel: #1e293b;
+
   /* Interactive & status tokens */
   --hs-accent: #1d4ed8;
   --hs-accent-hover: #1e40af;
@@ -375,6 +397,28 @@
   --hs-lg-word-pill-border: #4ade80;
   --hs-lg-word-pill-text: #dcfce7;
 
+  /* Nonograms ceramic pixel-grid tokens (Clean Minimal — Dark) */
+  --hs-ng-board-bg: #0f172a;
+  --hs-ng-board-border: #475569;
+  --hs-ng-major-border: #94a3b8;
+  --hs-ng-cell-bg: #1e293b;
+  --hs-ng-cell-border: #334155;
+  --hs-ng-cell-hover: #273449;
+  --hs-ng-cell-filled-bg: #e2e8f0;
+  --hs-ng-cell-filled-border: #f8fafc;
+  --hs-ng-cell-crossed-bg: #172033;
+  --hs-ng-cell-crossed-ink: #94a3b8;
+  --hs-ng-cell-wrong-bg: #450a0a;
+  --hs-ng-cell-wrong-border: #f87171;
+  --hs-ng-cell-wrong-ink: #fecaca;
+  --hs-ng-crosshair-bg: #1e3a5f;
+  --hs-ng-clue-bg: #0f172a;
+  --hs-ng-clue-text: #f1f5f9;
+  --hs-ng-clue-done-text: #94a3b8;
+  --hs-ng-clue-active-bg: #1e3a5f;
+  --hs-ng-reveal-bg: #0f172a;
+  --hs-ng-reveal-pixel: #e2e8f0;
+
   --hs-accent: #60a5fa;
   --hs-accent-hover: #93c5fd;
   --hs-accent-contrast: #0f172a;
@@ -549,6 +593,28 @@
   --hs-lg-word-pill-bg: #e3f3e6;
   --hs-lg-word-pill-border: #2f7d4b;
   --hs-lg-word-pill-text: #14532d;
+
+  /* Nonograms ceramic pixel-grid tokens (Warm Hearthside — Light) */
+  --hs-ng-board-bg: #e7dfd1;
+  --hs-ng-board-border: #a89882;
+  --hs-ng-major-border: #5c4b3b;
+  --hs-ng-cell-bg: #fffdf9;
+  --hs-ng-cell-border: #d6cbb9;
+  --hs-ng-cell-hover: #f3ece0;
+  --hs-ng-cell-filled-bg: #3e3127;
+  --hs-ng-cell-filled-border: #261e17;
+  --hs-ng-cell-crossed-bg: #f6f0e6;
+  --hs-ng-cell-crossed-ink: #6e5f4f;
+  --hs-ng-cell-wrong-bg: #fcebe4;
+  --hs-ng-cell-wrong-border: #b42318;
+  --hs-ng-cell-wrong-ink: #7a271a;
+  --hs-ng-crosshair-bg: #f7e6dc;
+  --hs-ng-clue-bg: #efe8dc;
+  --hs-ng-clue-text: #2c241d;
+  --hs-ng-clue-done-text: #6e5f4f;
+  --hs-ng-clue-active-bg: #f0d7c9;
+  --hs-ng-reveal-bg: #faf5ec;
+  --hs-ng-reveal-pixel: #3e3127;
 
   /* Warm terracotta accent */
   --hs-accent: #b84a27;
@@ -731,6 +797,28 @@
   --hs-lg-word-pill-bg: #1a3d29;
   --hs-lg-word-pill-border: #6ee7a0;
   --hs-lg-word-pill-text: #dcfce7;
+
+  /* Nonograms ceramic pixel-grid tokens (Warm Hearthside — Dark) */
+  --hs-ng-board-bg: #1c1917;
+  --hs-ng-board-border: #574e46;
+  --hs-ng-major-border: #a89882;
+  --hs-ng-cell-bg: #292524;
+  --hs-ng-cell-border: #443d36;
+  --hs-ng-cell-hover: #352f2a;
+  --hs-ng-cell-filled-bg: #f5ead9;
+  --hs-ng-cell-filled-border: #fffaf0;
+  --hs-ng-cell-crossed-bg: #211e1b;
+  --hs-ng-cell-crossed-ink: #a89f94;
+  --hs-ng-cell-wrong-bg: #451a17;
+  --hs-ng-cell-wrong-border: #fca5a5;
+  --hs-ng-cell-wrong-ink: #fee2e2;
+  --hs-ng-crosshair-bg: #3b2a22;
+  --hs-ng-clue-bg: #1c1917;
+  --hs-ng-clue-text: #f5efe6;
+  --hs-ng-clue-done-text: #a89f94;
+  --hs-ng-clue-active-bg: #442f25;
+  --hs-ng-reveal-bg: #211e1b;
+  --hs-ng-reveal-pixel: #f5ead9;
 
   --hs-accent: #f29d80;
   --hs-accent-hover: #f7b8a2;

@@ -391,8 +391,8 @@ Exit: offline-capable and multiplayer Lettergrid (4×4 Easy / 5×5 Hard) shipped
 ### Phase 13: Nonograms (`v2.3.0` Game 3)
 
 1. Run 1 (Completed): `engine/nonograms` pure-Go engine (`CGO_ENABLED=0`), clue computation, iterative line-logic solver (`SolveLineLogic`), curated cozy pixel-art pack across 5×5 / 10×10 / 15×15, deterministic line-solvable procedural generator, authoritative `VerifySolution`, `EvaluateLineClues` clue-dimming, `nonograms-go.wasm` build integration, ADR D61, and `-race` unit tests.
-2. Run 2 (Next): `games/nonograms` plugin + offline WASM worker, tap/drag fill + X-mark ceramic grid inside `100dvh` zero-scroll fit, picture title reveal on win, optional **Flag Wrong Cell** assist, cover art, and local/cloud save + stats sync.
-3. Run 3 (Planned): Authoritative Nonograms Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Nonograms races (`filledCorrect / totalFilled`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 13 sign-off.
+2. Run 2 (Completed): `games/nonograms` plugin + offline WASM worker, tap/drag fill + X-mark ceramic grid inside `100dvh` zero-scroll fit, picture title reveal on win, optional **Flag Wrong Cell** assist, cover art, and local/cloud save + stats sync.
+3. Run 3 (Next): Authoritative Nonograms Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Nonograms races (`filledCorrect / totalFilled`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 13 sign-off.
 
 ### Phase 14: Clearings (`v2.3.0` Game 4)
 
@@ -877,20 +877,20 @@ Done when: `engine/lettergrid` passes `go vet`, `-race` unit tests, `golangci-li
 
 Done when: `engine/nonograms` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
 
-### 24.2 Run 2: Nonograms plugin, drag-to-fill/X-mark board, cover art & sync (Next)
+### 24.2 Run 2: Nonograms plugin, drag-to-fill/X-mark board, cover art & sync (Completed)
 
-1. Build `@hearthside/game-nonograms` (`games/nonograms`) wrapping `/wasm/nonograms-go.wasm` in a Web Worker, tap/drag fill + X-mark tactile ceramic grid inside `100dvh` zero-scroll fit, automatic clue dimming, picture reveal on win, optional **Flag Wrong Cell** setting, cover art + `assets/manifest.json` entry, and IndexedDB + Phase 5 cloud save & stats sync.
+1. Built `@hearthside/game-nonograms` (`games/nonograms`) wrapping `/wasm/nonograms-go.wasm` in a CSP-safe Web Worker, tap/drag fill & cross-out ceramic grid (`5×5`, `10×10`, `15×15` with 5×5 major dividers, axis lock, right-click cross-out, full keyboard navigation) inside `100dvh` zero-scroll fit, automatic clue dimming, picture-reveal Victory modal with revealed curated title, optional **Flag Wrong Cell** setting under **Settings -> Gameplay**, `assets/games/nonograms-cover.webp` + `assets/manifest.json` entry, `--hs-ng-*` tokens across all 4 theme×mode variants, and IndexedDB + Phase 5 cloud save & stats sync.
 
-### 24.3 Run 3: Leaderboards, H2H Nonograms races & Phase 13 sign-off (Planned)
+### 24.3 Run 3: Leaderboards, H2H Nonograms races & Phase 13 sign-off (Next)
 
 1. Wire authoritative Nonograms Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`filledCorrect / totalFilled`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 13.
 
 ### 24.4 Phase 13 exit checklist (In progress)
 
 - [x] Run 1: ADR D61, `engine/nonograms` pure-Go engine, curated cozy pixel-art pack, line-logic solver/generator, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
-- [ ] Run 2: `games/nonograms` plugin, ceramic fill/X-mark board, picture reveal, cover art, and local/cloud sync complete.
+- [x] Run 2: `games/nonograms` plugin, ceramic fill/X-mark board, picture reveal, cover art, and local/cloud sync complete.
 - [ ] Run 3: Nonograms leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 13 sign-off complete.
 
 ## 25. Next step
 
-**Phase 13, Run 1 complete.** Proceed next to **Phase 13, Run 2: Nonograms plugin UI** (`games/nonograms`, drag-to-fill & X-mark ceramic grid, picture title reveal, cover artwork, and IndexedDB + cloud sync).
+**Phase 13, Run 2 complete.** Proceed next to **Phase 13, Run 3: Nonograms leaderboards, H2H races & Phase 13 sign-off** (authoritative Daily leaderboards, spoiler-free H2H races, Playwright E2E, and 4-theme/mode WCAG 2.1 AA audit).

@@ -54,6 +54,17 @@ import {
   recomputeLettergridStatsFromRecords,
   summarizeLettergridPlayerProgress,
 } from '@hearthside/game-lettergrid';
+import {
+  NONOGRAMS_STATS_SCHEMA_VERSION,
+  NonogramsGame,
+  NonogramsGameplaySettings,
+  formatNonogramsSlotLabel,
+  nonogramsPlugin,
+  normalizeNonogramsStats,
+  parseNonogramsLaunchMode,
+  recomputeNonogramsStatsFromRecords,
+  summarizeNonogramsPlayerProgress,
+} from '@hearthside/game-nonograms';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -199,6 +210,36 @@ shellGameRegistry.register({
     stats: recomputeLettergridStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeLettergridStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: nonogramsPlugin.metadata,
+  schemaVersion: nonogramsPlugin.schemaVersion,
+  Component: NonogramsGame,
+  GameplaySettings: NonogramsGameplaySettings,
+  resolveSlot: (modeId) => parseNonogramsLaunchMode(modeId).slot,
+  formatSlotLabel: formatNonogramsSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} filled${completed ? ' (Solved)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = nonogramsPlugin.deserializeState(payload);
+      return nonogramsPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  summarizePlayerProgress: summarizeNonogramsPlayerProgress,
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: NONOGRAMS_STATS_SCHEMA_VERSION,
+    stats: recomputeNonogramsStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeNonogramsStats(legacyBaseline) : undefined,
     ),
   }),
 });

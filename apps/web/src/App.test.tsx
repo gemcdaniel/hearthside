@@ -76,6 +76,7 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(screen.getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Wordtiles' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Word Search' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nonograms' })).toBeInTheDocument();
     expect(
       container.querySelector('[data-art-slot="daily-banner"] img.hs-art-img-daily'),
     ).toBeInTheDocument();
@@ -87,6 +88,9 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     ).toBeInTheDocument();
     expect(
       container.querySelector('[data-art-slot="wordsearch-cover"] img.hs-art-img-cover'),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-art-slot="nonograms-cover"] img.hs-art-img-cover'),
     ).toBeInTheDocument();
     expect(container.querySelector('.hs-emblem-img')).toBeInTheDocument();
 
@@ -237,6 +241,13 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     fireEvent.click(hardModeToggle);
     expect(hardModeToggle).toBeChecked();
 
+    const flagWrongCellToggle = within(gameplay).getByLabelText(
+      'Flag Wrong Cell (gently highlight filled cells that do not match the solution)',
+    );
+    expect(flagWrongCellToggle).not.toBeChecked();
+    fireEvent.click(flagWrongCellToggle);
+    expect(flagWrongCellToggle).toBeChecked();
+
     await waitFor(() => {
       expect(document.documentElement.dataset.theme).toBe('warm-hearthside');
       expect(document.documentElement.dataset.mode).toBe('dark');
@@ -266,6 +277,11 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(
       within(p1Gameplay).getByLabelText(
         'Hard Mode (revealed hints must be used in subsequent guesses)',
+      ),
+    ).not.toBeChecked();
+    expect(
+      within(p1Gameplay).getByLabelText(
+        'Flag Wrong Cell (gently highlight filled cells that do not match the solution)',
       ),
     ).not.toBeChecked();
   });

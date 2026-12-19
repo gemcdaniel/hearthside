@@ -38,6 +38,7 @@
         "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/game-lettergrid": "workspace:*",
+        "@hearthside/game-nonograms": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
         "@hearthside/game-wordsearch": "workspace:*",
         "@hearthside/game-wordtiles": "workspace:*",
@@ -49,6 +50,18 @@
     },
     "games/lettergrid": {
       "name": "@hearthside/game-lettergrid",
+      "version": "2.2.0",
+      "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/nonograms": {
+      "name": "@hearthside/game-nonograms",
       "version": "2.2.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
@@ -319,6 +332,8 @@
     "@hearthside/game-core": ["@hearthside/game-core@workspace:packages/game-core"],
 
     "@hearthside/game-lettergrid": ["@hearthside/game-lettergrid@workspace:games/lettergrid"],
+
+    "@hearthside/game-nonograms": ["@hearthside/game-nonograms@workspace:games/nonograms"],
 
     "@hearthside/game-sudoku": ["@hearthside/game-sudoku@workspace:games/sudoku"],
 
