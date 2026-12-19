@@ -81,6 +81,7 @@ export function H2HPodiumModal({
   const isWordsearch = room.gameId === 'wordsearch';
   const isLettergrid = room.gameId === 'lettergrid';
   const isNonograms = room.gameId === 'nonograms';
+  const isClearings = room.gameId === 'clearings';
   const revealedTargets = room.myWordtiles?.targets ?? [];
   const totalWords = room.wordsearchPuzzle?.words.length ?? 0;
   const lgBreakdown = room.lettergridBreakdown;
@@ -102,12 +103,16 @@ export function H2HPodiumModal({
             {matchFinished
               ? 'Race Results'
               : localPlayer?.status === 'dnf'
-                ? 'Out of Guesses'
+                ? isClearings
+                  ? 'Hit a Mine'
+                  : 'Out of Guesses'
                 : isWordtiles
                   ? 'Word Solved!'
                   : isLettergrid
                     ? 'Submitted!'
-                    : 'Puzzle Solved!'}
+                    : isClearings
+                      ? 'Clearing Complete!'
+                      : 'Puzzle Solved!'}
           </h2>
           <p className="hs-card-desc">
             {isWordtiles
@@ -118,7 +123,9 @@ export function H2HPodiumModal({
                   ? `${room.difficulty === 'hard' ? 'Hard 5×5 · 3m' : 'Easy 4×4 · 2m'}`
                   : isNonograms
                     ? `${room.difficulty === 'easy' ? 'Easy 5×5' : room.difficulty === 'hard' ? 'Hard 15×15' : 'Medium 10×10'}${ngPuzzle?.title ? ` · ${ngPuzzle.title}` : ''}`
-                    : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
+                    : isClearings
+                      ? `${room.difficulty === 'easy' ? 'Easy 8×8' : room.difficulty === 'hard' ? 'Hard 16×16' : 'Medium 12×12'}`
+                      : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
           </p>
 
           {isNonograms &&

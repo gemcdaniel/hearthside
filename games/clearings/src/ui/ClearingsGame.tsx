@@ -39,7 +39,7 @@ import {
   type ClearingsWasmClient,
 } from '../wasm/clearingsWasmClient';
 import { ClearingsBoard } from './ClearingsBoard';
-import { ClearingsSummaryModal } from './ClearingsSummaryModal';
+import { ClearingsSummaryModal, type ClearingsLeaderboardStatus } from './ClearingsSummaryModal';
 import './clearings.css';
 
 export interface ClearingsGameProps {
@@ -56,13 +56,23 @@ function formatMMSS(elapsedMs: number): string {
 }
 
 export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGameProps) {
+  const h2h = services.headToHead?.room.gameId === 'clearings' ? services.headToHead : undefined;
+  const isH2H = Boolean(h2h);
+  const isH2HCountdown = isH2H && h2h?.room.state === 'countdown';
+  const h2hPuzzle = h2h?.room.clearingsPuzzle;
+  const h2hMyView = h2h?.room.myClearings;
+  const h2hLocalPlayer = h2h?.room.players.find((p) => p.profileId === h2h.localRemoteProfileId);
+
   const clientRef = useRef<ClearingsWasmClient>(wasmClient ?? getDefaultClearingsWasmClient());
   clientRef.current = wasmClient ?? clientRef.current;
 
   const launch = parseClearingsLaunchMode(initialMode);
-  const [slotKey, setSlotKey] = useState<string>(launch.slot);
-  const [difficulty, setDifficulty] = useState<ClearingsDifficulty>(launch.difficulty);
-  const [isDaily, setIsDaily] = useState<boolean>(launch.isDaily);
+  const h2hSlotKey = h2h ? `h2h:${h2h.roomCode}` : '';
+  const [slotKey, setSlotKey] = useState<string>(h2h ? h2hSlotKey : launch.slot);
+  const [difficulty, setDifficulty] = useState<ClearingsDifficulty>(
+    h2h ? (h2h.room.difficulty ?? 'easy') : launch.difficulty,
+  );
+  const [isDaily, setIsDaily] = useState<boolean>(!h2h && launch.isDaily);
 
   const [state, setState] = useState<ClearingsState | null>(null);
   const stateRef = useRef<ClearingsState | null>(null);
@@ -75,10 +85,16 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<ClearingsLeaderboardStatus | null>(
+    null,
+  );
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(3);
 
   const busyRef = useRef(false);
   const startedAtRef = useRef<string>(new Date().toISOString());
   const recordedWinRef = useRef<string | null>(null);
+  const serverOffsetMsRef = useRef<number>(0);
+  const localFlagsRef = useRef<boolean[]>([]);
 
   const persistSave = useCallback(
     async (next: ClearingsState, targetSlot: string, reason: SyncSaveTriggerReason = 'move') => {
@@ -111,6 +127,33 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
       }
     },
     [services.activeProfile.id, services.storage, services.sync],
+  );
+
+  const persistH2HFlags = useCallback(
+    async (roomSlot: string, puzzleId: string, flagged: readonly boolean[]) => {
+      if (!stateRef.current) return;
+      try {
+        await services.storage.saveGame({
+          schemaVersion: CLEARINGS_STATE_SCHEMA_VERSION,
+          profileId: services.activeProfile.id,
+          gameId: 'clearings',
+          slot: roomSlot,
+          updatedAt: new Date().toISOString(),
+          summary: {
+            elapsedMs: Math.round(stateRef.current.elapsedMs),
+            label: `Race ${roomSlot.replace(/^h2h:/, '')}`,
+            puzzleId,
+            completed: stateRef.current.status !== 'playing',
+            filledCells: countClearingsRevealedSafe(stateRef.current),
+            progressLabel: 'Head-to-Head Clearings',
+          },
+          payload: JSON.stringify({ puzzleId, flagged }),
+        });
+      } catch {
+        // Non-blocking flag persistence.
+      }
+    },
+    [services.activeProfile.id, services.storage],
   );
 
   const commitState = useCallback(
@@ -174,8 +217,40 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
         .catch(() => {});
 
       await persistSave(wonState, targetSlot, 'complete');
+
+      if (!isH2H && wonState.isDaily && wonState.dailyDate && services.leaderboards) {
+        setLeaderboardStatus({ kind: 'submitting' });
+        const lbOutcome = await services.leaderboards.submitResult({
+          puzzleId: wonState.puzzleId,
+          mode: 'daily',
+          dailyDate: wonState.dailyDate,
+          difficulty: wonState.difficulty,
+          revealed: [...wonState.revealed],
+          elapsedMs: Math.max(1, Math.round(wonState.elapsedMs)),
+          hintsUsed: 0,
+          completedAt: nowIso,
+        });
+        if (lbOutcome.status === 'submitted') {
+          setLeaderboardStatus({
+            kind: 'ranked',
+            householdRank: lbOutcome.result.householdRank,
+            totalHouseholdEntries: lbOutcome.result.totalHouseholdEntries,
+          });
+        } else if (lbOutcome.status === 'queued') {
+          setLeaderboardStatus({ kind: 'queued' });
+        } else {
+          setLeaderboardStatus(null);
+        }
+      }
     },
-    [persistSave, services.activeProfile.id, services.storage, services.sync],
+    [
+      isH2H,
+      persistSave,
+      services.activeProfile.id,
+      services.leaderboards,
+      services.storage,
+      services.sync,
+    ],
   );
 
   const loadDailyPuzzle = useCallback(
@@ -243,7 +318,133 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
     [commitState, loadDailyPuzzle, services.activeProfile.id, services.storage],
   );
 
+  // Track server clock offset and 3-2-1 countdown timer for H2H Clearings races.
   useEffect(() => {
+    if (!h2h?.room.serverTime) return;
+    const parsedServer = Date.parse(h2h.room.serverTime);
+    if (Number.isFinite(parsedServer)) {
+      serverOffsetMsRef.current = parsedServer - Date.now();
+    }
+  }, [h2h?.room.serverTime]);
+
+  useEffect(() => {
+    if (!isH2HCountdown || !h2h?.room.startAt) return undefined;
+    const startMs = Date.parse(h2h.room.startAt);
+    if (!Number.isFinite(startMs)) return undefined;
+    const updateCountdown = () => {
+      const remainingMs = startMs - (Date.now() + serverOffsetMsRef.current);
+      setCountdownSeconds(Math.max(1, Math.ceil(remainingMs / 1000)));
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 100);
+    return () => window.clearInterval(timer);
+  }, [h2h?.room.startAt, isH2HCountdown]);
+
+  // Restore local flags from IndexedDB when entering or reconnecting to an H2H room.
+  useEffect(() => {
+    if (!isH2H || !h2hPuzzle) return;
+    let cancelled = false;
+    void (async () => {
+      const total = h2hPuzzle.rows * h2hPuzzle.cols;
+      let restoredFlags = Array<boolean>(total).fill(false);
+      try {
+        const saved = await services.storage.loadSave(h2hSlotKey);
+        if (saved && typeof saved.payload === 'string') {
+          const parsed = JSON.parse(saved.payload) as {
+            puzzleId?: string;
+            flagged?: unknown;
+          };
+          if (
+            parsed.puzzleId === h2hPuzzle.puzzleId &&
+            Array.isArray(parsed.flagged) &&
+            parsed.flagged.length === total
+          ) {
+            restoredFlags = parsed.flagged.map((v) => Boolean(v));
+          }
+        }
+      } catch {
+        // Ignore corrupt local flag cache.
+      }
+      if (!cancelled) {
+        localFlagsRef.current = restoredFlags;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isH2H, h2hPuzzle?.puzzleId, h2hPuzzle?.rows, h2hPuzzle?.cols, h2hSlotKey, services.storage]);
+
+  // Sync H2H Clearings state from authoritative server snapshots.
+  useEffect(() => {
+    if (!isH2H || !h2hPuzzle) return;
+    const total = h2hPuzzle.rows * h2hPuzzle.cols;
+    const revealed =
+      h2hMyView && h2hMyView.revealed.length === total
+        ? [...h2hMyView.revealed]
+        : Array<boolean>(total).fill(false);
+    const adjacentCounts =
+      h2hMyView && h2hMyView.adjacentCounts.length === total
+        ? [...h2hMyView.adjacentCounts]
+        : Array<number>(total).fill(-1);
+    const baseFlags =
+      localFlagsRef.current.length === total
+        ? [...localFlagsRef.current]
+        : Array<boolean>(total).fill(false);
+    const flagged = baseFlags.map((f, i) => (revealed[i] ? false : f));
+    localFlagsRef.current = flagged;
+
+    const status =
+      h2hLocalPlayer?.status === 'finished'
+        ? 'won'
+        : h2hLocalPlayer?.status === 'dnf'
+          ? 'lost'
+          : 'playing';
+    const hasStarted = revealed.some(Boolean) || status !== 'playing';
+    const elapsedMs =
+      h2hLocalPlayer?.elapsedMs !== undefined
+        ? h2hLocalPlayer.elapsedMs
+        : stateRef.current?.puzzleId === h2hPuzzle.puzzleId
+          ? stateRef.current.elapsedMs
+          : 0;
+    const toolMode: ClearingsToolMode = stateRef.current?.toolMode ?? 'dig';
+
+    const synced: ClearingsState = {
+      puzzleId: h2hPuzzle.puzzleId,
+      difficulty: h2hPuzzle.difficulty,
+      rows: h2hPuzzle.rows,
+      cols: h2hPuzzle.cols,
+      mineCount: h2hPuzzle.mineCount,
+      startRow: h2hPuzzle.startRow,
+      startCol: h2hPuzzle.startCol,
+      totalSafe: h2hPuzzle.totalSafe,
+      isDaily: false,
+      seed: 0,
+      engineVersion: '1.0.0',
+      ...(h2hMyView?.mines ? { mines: [...h2hMyView.mines] } : {}),
+      revealed,
+      flagged,
+      adjacentCounts,
+      toolMode,
+      hasStarted,
+      hitMineIndex: h2hMyView?.hitMineIndex ?? null,
+      elapsedMs,
+      status,
+      feedback: status === 'lost' ? 'Hit a hidden mine.' : null,
+    };
+
+    setDifficulty(h2hPuzzle.difficulty);
+    setIsDaily(false);
+    setSlotKey(h2hSlotKey);
+    setLoading(false);
+    setError(null);
+    stateRef.current = synced;
+    setState(synced);
+  }, [isH2H, h2hPuzzle, h2hMyView, h2hLocalPlayer?.status, h2hLocalPlayer?.elapsedMs, h2hSlotKey]);
+
+  useEffect(() => {
+    if (isH2H) {
+      return;
+    }
     let cancelled = false;
     const target = parseClearingsLaunchMode(initialMode);
     setDifficulty(target.difficulty);
@@ -311,7 +512,7 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
     return () => {
       cancelled = true;
     };
-  }, [initialMode, services.activeProfile.id]);
+  }, [initialMode, isH2H, services.activeProfile.id]);
 
   // Elapsed timer ticks only after the first reveal and while playing.
   useEffect(() => {
@@ -347,16 +548,35 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
       const index = row * current.cols + col;
       const next = reduceClearings(current, { type: 'toggleFlag', index });
       if (next !== current) {
-        commitState(next, slotKey, true, 'move');
+        if (isH2H) {
+          localFlagsRef.current = [...next.flagged];
+          stateRef.current = next;
+          setState(next);
+          void persistH2HFlags(h2hSlotKey, current.puzzleId, next.flagged);
+        } else {
+          commitState(next, slotKey, true, 'move');
+        }
       }
     },
-    [commitState, slotKey],
+    [commitState, h2hSlotKey, isH2H, persistH2HFlags, slotKey],
   );
 
   const runReveal = useCallback(
     async (kind: 'flood' | 'chord', row: number, col: number) => {
       const current = stateRef.current;
       if (!current || current.status !== 'playing' || busyRef.current) {
+        return;
+      }
+      if (isH2H && h2h) {
+        const flaggedIndices: number[] = [];
+        for (let i = 0; i < current.flagged.length; i++) {
+          if (current.flagged[i]) flaggedIndices.push(i);
+        }
+        if (kind === 'chord') {
+          h2h.chordClearingsCell?.(row, col, flaggedIndices);
+        } else {
+          h2h.revealClearingsCell?.(row, col, flaggedIndices);
+        }
         return;
       }
       busyRef.current = true;
@@ -412,7 +632,7 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
         busyRef.current = false;
       }
     },
-    [commitState, persistSave, recordWin, slotKey],
+    [commitState, h2h, isH2H, persistSave, recordWin, slotKey],
   );
 
   const handleRevealCell = useCallback(
@@ -456,18 +676,24 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
           </div>
         </div>
         <div className="hs-cl-header-right">
-          <button
-            type="button"
-            className="hs-cl-icon-btn"
-            onClick={() => void startFreshPuzzle(difficulty, false)}
-            aria-label={`New ${formatClearingsDifficultyLabel(difficulty)} meadow`}
-          >
-            New
-          </button>
+          {!isH2H ? (
+            <button
+              type="button"
+              className="hs-cl-icon-btn"
+              onClick={() => void startFreshPuzzle(difficulty, false)}
+              aria-label={`New ${formatClearingsDifficultyLabel(difficulty)} meadow`}
+            >
+              New
+            </button>
+          ) : null}
         </div>
       </header>
 
-      {loading ? (
+      {isH2HCountdown ? (
+        <div className="hs-cl-loading" role="status" aria-live="polite">
+          Starting Clearings race in {countdownSeconds}…
+        </div>
+      ) : loading ? (
         <div className="hs-cl-loading" role="status" aria-live="polite">
           Preparing a no-guess meadow…
         </div>
@@ -553,12 +779,24 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
           </footer>
 
           <ClearingsSummaryModal
-            open={summaryOpen}
+            open={!isH2H && summaryOpen}
             status={state.status}
             difficulty={state.difficulty}
             isDaily={state.isDaily}
             elapsedMs={state.elapsedMs}
             bestTimeMs={bestTimeMs}
+            leaderboardStatus={leaderboardStatus}
+            onViewLeaderboard={
+              state.isDaily && state.dailyDate && services.leaderboards
+                ? () =>
+                    services.leaderboards?.openLeaderboard({
+                      kind: 'daily',
+                      gameId: 'clearings',
+                      date: state.dailyDate,
+                      difficulty: state.difficulty,
+                    })
+                : undefined
+            }
             onPlayAgain={() => void startFreshPuzzle(state.difficulty, false)}
             onBackToLibrary={() => services.onExitToLibrary()}
             onClose={() => setSummaryOpen(false)}

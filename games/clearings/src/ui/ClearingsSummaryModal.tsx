@@ -2,6 +2,15 @@ import { useEffect, useRef } from 'react';
 import { formatClearingsDifficultyLabel } from '../engine/daily';
 import type { ClearingsDifficulty, ClearingsStatus } from '../engine/types';
 
+export type ClearingsLeaderboardStatus =
+  | { readonly kind: 'submitting' }
+  | {
+      readonly kind: 'ranked';
+      readonly householdRank: number;
+      readonly totalHouseholdEntries: number;
+    }
+  | { readonly kind: 'queued' };
+
 export interface ClearingsSummaryModalProps {
   readonly open: boolean;
   readonly status: ClearingsStatus;
@@ -9,6 +18,8 @@ export interface ClearingsSummaryModalProps {
   readonly isDaily: boolean;
   readonly elapsedMs: number;
   readonly bestTimeMs?: number;
+  readonly leaderboardStatus?: ClearingsLeaderboardStatus | null;
+  readonly onViewLeaderboard?: () => void;
   readonly onPlayAgain: () => void;
   readonly onBackToLibrary: () => void;
   readonly onClose: () => void;
@@ -28,6 +39,8 @@ export function ClearingsSummaryModal({
   isDaily,
   elapsedMs,
   bestTimeMs,
+  leaderboardStatus,
+  onViewLeaderboard,
   onPlayAgain,
   onBackToLibrary,
   onClose,
@@ -125,6 +138,20 @@ export function ClearingsSummaryModal({
         </div>
 
         <div className="hs-cl-modal-actions">
+          {won && isDaily && leaderboardStatus ? (
+            <p className="hs-cl-modal-subtitle" role="status" aria-live="polite">
+              {leaderboardStatus.kind === 'submitting'
+                ? 'Submitting to Household leaderboard…'
+                : leaderboardStatus.kind === 'queued'
+                  ? 'Saved offline — will rank when back online.'
+                  : `#${leaderboardStatus.householdRank} of ${leaderboardStatus.totalHouseholdEntries} in Household`}
+            </p>
+          ) : null}
+          {won && isDaily && onViewLeaderboard ? (
+            <button type="button" className="hs-cl-btn-secondary" onClick={onViewLeaderboard}>
+              View Leaderboard
+            </button>
+          ) : null}
           <button
             ref={primaryBtnRef}
             type="button"

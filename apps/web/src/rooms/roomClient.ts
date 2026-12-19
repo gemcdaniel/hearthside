@@ -640,6 +640,24 @@ export class RoomClient {
     }
   }
 
+  revealClearingsCell(row: number, col: number, flagged?: readonly number[]): void {
+    this.sendRaw({
+      type: 'reveal_cell',
+      row,
+      col,
+      ...(flagged && flagged.length > 0 ? { flagged } : {}),
+    });
+  }
+
+  chordClearingsCell(row: number, col: number, flagged?: readonly number[]): void {
+    this.sendRaw({
+      type: 'chord_cell',
+      row,
+      col,
+      ...(flagged && flagged.length > 0 ? { flagged } : {}),
+    });
+  }
+
   requestRematch(): void {
     this.sendRaw({ type: 'rematch' });
   }

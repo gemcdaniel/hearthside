@@ -10,7 +10,8 @@ import { getHouseholdDailySummary, isNavigatorOnline } from '../api/client';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export interface FamilyDailyCardProps {
-  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms';
+  readonly gameId?:
+    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings';
   readonly signedIn: boolean;
   readonly activeRemoteProfileId?: string;
   readonly dateYYYYMMDD: string;
@@ -40,7 +41,8 @@ function TierPill({
 }: {
   readonly label: string;
   readonly status: DailyTierStatus;
-  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms';
+  readonly gameId?:
+    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings';
 }) {
   if (!status.solved || status.elapsedMs === undefined) {
     return (

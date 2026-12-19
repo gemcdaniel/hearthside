@@ -106,10 +106,25 @@ function RankBadge({ rank }: { readonly rank: number }) {
   );
 }
 
+const CLEARINGS_DIFFICULTIES: readonly {
+  readonly id: LeaderboardDifficulty;
+  readonly label: string;
+}[] = [
+  { id: 'easy', label: 'Easy 8×8' },
+  { id: 'medium', label: 'Medium 12×12' },
+  { id: 'hard', label: 'Hard 16×16' },
+];
+
 function normalizeLeaderboardGameId(
   raw?: string,
-): 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' {
-  if (raw === 'wordtiles' || raw === 'wordsearch' || raw === 'lettergrid' || raw === 'nonograms') {
+): 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' {
+  if (
+    raw === 'wordtiles' ||
+    raw === 'wordsearch' ||
+    raw === 'lettergrid' ||
+    raw === 'nonograms' ||
+    raw === 'clearings'
+  ) {
     return raw;
   }
   return 'sudoku';
@@ -124,7 +139,7 @@ export function LeaderboardsView({
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
   const [gameId, setGameId] = useState<
-    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms'
+    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings'
   >(normalizeLeaderboardGameId(initialTarget.gameId));
   const [modeKind, setModeKind] = useState<'daily' | 'puzzle'>(initialTarget.kind);
   const [dailyDate, setDailyDate] = useState(
@@ -219,14 +234,21 @@ export function LeaderboardsView({
                   difficulty,
                   scope,
                 })
-              : modeKind === 'puzzle' && puzzleId
-                ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
-                : await getDailyLeaderboard({
+              : gameId === 'clearings'
+                ? await getDailyLeaderboard({
+                    gameId: 'clearings',
                     date: dailyDate,
                     difficulty,
                     scope,
-                    noHintsOnly,
-                  });
+                  })
+                : modeKind === 'puzzle' && puzzleId
+                  ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
+                  : await getDailyLeaderboard({
+                      date: dailyDate,
+                      difficulty,
+                      scope,
+                      noHintsOnly,
+                    });
 
     if (reqId !== requestSeqRef.current) {
       return;
@@ -282,74 +304,78 @@ export function LeaderboardsView({
                   ? `Daily Lettergrid · ${dailyDate}`
                   : gameId === 'nonograms'
                     ? `Daily Nonograms · ${dailyDate}`
-                    : modeKind === 'puzzle'
-                      ? puzzleLabel
-                      : `Daily Sudoku · ${dailyDate}`}
+                    : gameId === 'clearings'
+                      ? `Daily Clearings · ${dailyDate}`
+                      : modeKind === 'puzzle'
+                        ? puzzleLabel
+                        : `Daily Sudoku · ${dailyDate}`}
           </p>
         </div>
 
         <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
-          {(['sudoku', 'wordtiles', 'wordsearch', 'lettergrid', 'nonograms'] as const).map(
-            (gid, idx, arr) => {
-              const selected = gameId === gid;
-              const label =
-                gid === 'sudoku'
-                  ? 'Sudoku'
-                  : gid === 'wordtiles'
-                    ? 'Wordtiles'
-                    : gid === 'wordsearch'
-                      ? 'Word Search'
-                      : gid === 'lettergrid'
-                        ? 'Lettergrid'
-                        : 'Nonograms';
-              return (
-                <button
-                  key={gid}
-                  ref={(el) => {
-                    gameTabRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={selected ? 0 : -1}
-                  className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                  onClick={() => {
-                    setGameId(gid);
-                    if (gid !== 'sudoku') {
-                      setModeKind('daily');
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    let nextIdx: number | null = null;
-                    if (event.key === 'ArrowRight') {
-                      nextIdx = (idx + 1) % arr.length;
-                    } else if (event.key === 'ArrowLeft') {
-                      nextIdx = (idx - 1 + arr.length) % arr.length;
-                    } else if (event.key === 'Home') {
-                      nextIdx = 0;
-                    } else if (event.key === 'End') {
-                      nextIdx = arr.length - 1;
-                    }
-                    if (nextIdx === null) {
-                      return;
-                    }
-                    event.preventDefault();
-                    const nextGid = arr[nextIdx];
-                    if (!nextGid) {
-                      return;
-                    }
-                    setGameId(nextGid);
-                    if (nextGid !== 'sudoku') {
-                      setModeKind('daily');
-                    }
-                    gameTabRefs.current[nextIdx]?.focus();
-                  }}
-                >
-                  {label}
-                </button>
-              );
-            },
-          )}
+          {(
+            ['sudoku', 'wordtiles', 'wordsearch', 'lettergrid', 'nonograms', 'clearings'] as const
+          ).map((gid, idx, arr) => {
+            const selected = gameId === gid;
+            const label =
+              gid === 'sudoku'
+                ? 'Sudoku'
+                : gid === 'wordtiles'
+                  ? 'Wordtiles'
+                  : gid === 'wordsearch'
+                    ? 'Word Search'
+                    : gid === 'lettergrid'
+                      ? 'Lettergrid'
+                      : gid === 'nonograms'
+                        ? 'Nonograms'
+                        : 'Clearings';
+            return (
+              <button
+                key={gid}
+                ref={(el) => {
+                  gameTabRefs.current[idx] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                onClick={() => {
+                  setGameId(gid);
+                  if (gid !== 'sudoku') {
+                    setModeKind('daily');
+                  }
+                }}
+                onKeyDown={(event) => {
+                  let nextIdx: number | null = null;
+                  if (event.key === 'ArrowRight') {
+                    nextIdx = (idx + 1) % arr.length;
+                  } else if (event.key === 'ArrowLeft') {
+                    nextIdx = (idx - 1 + arr.length) % arr.length;
+                  } else if (event.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (event.key === 'End') {
+                    nextIdx = arr.length - 1;
+                  }
+                  if (nextIdx === null) {
+                    return;
+                  }
+                  event.preventDefault();
+                  const nextGid = arr[nextIdx];
+                  if (!nextGid) {
+                    return;
+                  }
+                  setGameId(nextGid);
+                  if (nextGid !== 'sudoku') {
+                    setModeKind('daily');
+                  }
+                  gameTabRefs.current[nextIdx]?.focus();
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -485,7 +511,9 @@ export function LeaderboardsView({
                   ? LETTERGRID_DIFFICULTIES
                   : gameId === 'nonograms'
                     ? NONOGRAMS_DIFFICULTIES
-                    : DIFFICULTIES
+                    : gameId === 'clearings'
+                      ? CLEARINGS_DIFFICULTIES
+                      : DIFFICULTIES
                 ).map((tier) => (
                   <button
                     key={tier.id}
@@ -626,7 +654,9 @@ export function LeaderboardsView({
                             </span>
                           ) : null}
                         </>
-                      ) : gameId === 'wordsearch' || gameId === 'nonograms' ? (
+                      ) : gameId === 'wordsearch' ||
+                        gameId === 'nonograms' ||
+                        gameId === 'clearings' ? (
                         <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
                       ) : gameId === 'lettergrid' ? (
                         <>

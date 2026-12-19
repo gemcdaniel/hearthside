@@ -8,7 +8,8 @@ export const ROOM_CODE_LENGTH = 6;
  */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-export type RoomGameId = 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms';
+export type RoomGameId =
+  'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings';
 export type RoomState = 'lobby' | 'countdown' | 'playing' | 'finished';
 export type RoomPlayerStatus = 'active' | 'finished' | 'dnf' | 'forfeited';
 export type RoomDifficulty = 'easy' | 'medium' | 'hard';
@@ -42,6 +43,24 @@ export interface RoomNonogramsPuzzleSnapshot {
   readonly title?: string;
   readonly category?: string;
   readonly solution?: readonly boolean[];
+}
+
+export interface RoomClearingsPuzzleSnapshot {
+  readonly puzzleId: string;
+  readonly difficulty: RoomDifficulty;
+  readonly rows: number;
+  readonly cols: number;
+  readonly mineCount: number;
+  readonly startRow: number;
+  readonly startCol: number;
+  readonly totalSafe: number;
+}
+
+export interface RoomClearingsPlayerView {
+  readonly revealed: readonly boolean[];
+  readonly adjacentCounts: readonly number[];
+  readonly hitMineIndex?: number;
+  readonly mines?: readonly boolean[];
 }
 
 export interface RoomWordsearchPuzzleSnapshot {
@@ -161,8 +180,10 @@ export interface RoomSnapshot {
   readonly wordsearchPuzzle?: RoomWordsearchPuzzleSnapshot;
   readonly lettergridPuzzle?: RoomLettergridPuzzleSnapshot;
   readonly nonogramsPuzzle?: RoomNonogramsPuzzleSnapshot;
+  readonly clearingsPuzzle?: RoomClearingsPuzzleSnapshot;
   readonly myWordtiles?: RoomWordtilesPlayerView;
   readonly myLettergrid?: RoomLettergridPlayerView;
+  readonly myClearings?: RoomClearingsPlayerView;
   readonly lettergridBreakdown?: RoomLettergridMatchBreakdown;
   readonly players: readonly RoomPlayerSnapshot[];
 }
@@ -211,6 +232,18 @@ export type RoomClientMessage =
     }
   | { readonly type: 'submit_guess'; readonly word: string }
   | { readonly type: 'submit_word'; readonly path: readonly LettergridCellCoord[] }
+  | {
+      readonly type: 'reveal_cell';
+      readonly row: number;
+      readonly col: number;
+      readonly flagged?: readonly number[];
+    }
+  | {
+      readonly type: 'chord_cell';
+      readonly row: number;
+      readonly col: number;
+      readonly flagged?: readonly number[];
+    }
   | { readonly type: 'finish_early' }
   | { readonly type: 'rematch' }
   | { readonly type: 'leave' };
@@ -231,6 +264,8 @@ export interface HeadToHeadMatchService {
   readonly submitNonogramsGrid?: (grid: readonly boolean[]) => void;
   readonly submitGuess?: (word: string) => void;
   readonly submitWord?: (path: readonly LettergridCellCoord[]) => void;
+  readonly revealClearingsCell?: (row: number, col: number, flagged?: readonly number[]) => void;
+  readonly chordClearingsCell?: (row: number, col: number, flagged?: readonly number[]) => void;
   readonly finishEarly?: () => void;
   readonly requestRematch: () => void;
   readonly leaveMatch: () => void;

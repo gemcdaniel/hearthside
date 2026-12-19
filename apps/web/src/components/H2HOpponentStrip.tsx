@@ -66,6 +66,7 @@ export function H2HOpponentStrip({
           const isWordtiles = room.gameId === 'wordtiles';
           const isWordsearch = room.gameId === 'wordsearch';
           const isLettergrid = room.gameId === 'lettergrid';
+          const isClearings = room.gameId === 'clearings';
           const maxG = opponent.maxGuesses ?? room.wordtilesPuzzle?.maxGuesses ?? 6;
           const usedG = opponent.guessesUsed ?? 0;
           const totalWords = opponent.totalWords ?? room.wordsearchPuzzle?.words.length ?? 0;
@@ -81,7 +82,7 @@ export function H2HOpponentStrip({
                 ? `#${opponent.rank} · ${lgScore} pts`
                 : `#${opponent.rank} · ${formatMMSS(opponent.elapsedMs)}`;
           } else if (opponent.status === 'dnf') {
-            statText = `DNF · ${usedG}/${maxG}`;
+            statText = isClearings ? 'DNF · Hit mine' : `DNF · ${usedG}/${maxG}`;
           } else if (opponent.status === 'forfeited') {
             statText = 'Left';
           } else if (!opponent.connected) {

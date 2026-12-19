@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/clearings"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -1129,5 +1130,163 @@ func TestNonogramsH2HRoomLifecycleSpoilerFreeAndRematch(t *testing.T) {
 	})
 	if rematchSnap.NonogramsPuzzle != nil {
 		t.Fatalf("expected nonogramsPuzzle cleared in rematch lobby, got %+v", rematchSnap.NonogramsPuzzle)
+	}
+}
+
+func TestClearingsH2HRoomLifecycleSpoilerFreeDNFAndReconnect(t *testing.T) {
+	var mu sync.Mutex
+	var genSeq uint64 = 700
+	var lastPuzzle clearings.Puzzle
+
+	mgr := NewManager(ManagerOptions{
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    2 * time.Second,
+		ClearingsGenerator: func(diff clearings.Difficulty) (clearings.Puzzle, error) {
+			mu.Lock()
+			genSeq++
+			seed := genSeq
+			mu.Unlock()
+			p, err := clearings.PracticePuzzle(seed, diff)
+			if err == nil {
+				mu.Lock()
+				lastPuzzle = p
+				mu.Unlock()
+			}
+			return p, err
+		},
+	})
+	defer mgr.Close()
+
+	host := PlayerIdentity{ProfileID: "cl-h", HouseholdID: "hh-1", Nickname: "Host"}
+	guest := PlayerIdentity{ProfileID: "cl-g", HouseholdID: "hh-2", Nickname: "Guest"}
+
+	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
+		GameID:     GameClearings,
+		Difficulty: "easy",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoomWithOptions(clearings): %v", err)
+	}
+	if created.GameID != GameClearings || created.Difficulty != "easy" {
+		t.Fatalf("unexpected created clearings room: %+v", created)
+	}
+
+	sub1, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("host join: %v", err)
+	}
+	sub2, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest join: %v", err)
+	}
+
+	ready := true
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{Type: MsgTypeReady, Ready: &ready}); err != nil {
+		t.Fatalf("guest ready: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeStartMatch}); err != nil {
+		t.Fatalf("start_match: %v", err)
+	}
+
+	playSnap, rawPlay := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StatePlaying
+	})
+	if playSnap.ClearingsPuzzle == nil || playSnap.MyClearings == nil {
+		t.Fatalf("expected clearingsPuzzle and myClearings on playing snapshot")
+	}
+	if strings.Contains(string(rawPlay), `"mines"`) {
+		t.Fatalf("playing snapshot leaked mines array: %s", string(rawPlay))
+	}
+
+	mu.Lock()
+	canonical := lastPuzzle
+	mu.Unlock()
+
+	// Host reveals safe opening clearing.
+	sr, sc := canonical.StartRow, canonical.StartCol
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeRevealCell,
+		Row:  &sr,
+		Col:  &sc,
+	}); err != nil {
+		t.Fatalf("host reveal start cell: %v", err)
+	}
+
+	// Guest sees spoiler-free progress (> 0%) and zero mine leakage.
+	guestSnap, rawGuest := waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[0].Progress > 0
+	})
+	if strings.Contains(string(rawGuest), `"mines"`) {
+		t.Fatalf("peer progress snapshot leaked mines: %s", string(rawGuest))
+	}
+	if guestSnap.MyClearings == nil || guestSnap.MyClearings.Revealed[sr*canonical.Cols+sc] {
+		t.Fatalf("expected guest board to remain independent of host reveal")
+	}
+
+	// Host disconnects and reconnects within grace window -> restores revealed cells.
+	mgr.Disconnect(created.Code, host.ProfileID, sub1.ConnID)
+	sub1Re, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("host reconnect: %v", err)
+	}
+	reSnap, _ := readLatestRoomSnapshot(t, sub1Re, time.Second)
+	if reSnap.MyClearings == nil || !reSnap.MyClearings.Revealed[sr*canonical.Cols+sc] {
+		t.Fatalf("expected host revealed start cell restored on reconnect")
+	}
+
+	// Guest hits a mine -> marked DNF and receives mines array; Host stays active.
+	mineRow, mineCol := -1, -1
+	for i, isMine := range canonical.Mines {
+		if isMine {
+			mineRow = i / canonical.Cols
+			mineCol = i % canonical.Cols
+			break
+		}
+	}
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{
+		Type: MsgTypeRevealCell,
+		Row:  &mineRow,
+		Col:  &mineCol,
+	}); err != nil {
+		t.Fatalf("guest hit mine: %v", err)
+	}
+	guestDNF, _ := waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[1].Status == PlayerDNF
+	})
+	if guestDNF.MyClearings == nil || len(guestDNF.MyClearings.Mines) != len(canonical.Mines) {
+		t.Fatalf("expected DNF player to receive mine locations")
+	}
+
+	// Host finishes all remaining safe cells -> wins #1 and room transitions to finished.
+	for i, isMine := range canonical.Mines {
+		if isMine {
+			continue
+		}
+		r, c := i/canonical.Cols, i%canonical.Cols
+		_ = mgr.HandleMessage(created.Code, host.ProfileID, sub1Re.ConnID, ClientMessage{
+			Type: MsgTypeRevealCell,
+			Row:  &r,
+			Col:  &c,
+		})
+	}
+	finSnap, _ := waitForRoomCondition(t, sub1Re, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateFinished
+	})
+	if finSnap.Players[0].Status != PlayerFinished || finSnap.Players[0].Rank == nil || *finSnap.Players[0].Rank != 1 {
+		t.Fatalf("expected host #1 finished, got %+v", finSnap.Players[0])
+	}
+	if finSnap.Players[1].Status != PlayerDNF || finSnap.Players[1].Rank != nil {
+		t.Fatalf("expected guest DNF with nil rank, got %+v", finSnap.Players[1])
+	}
+
+	// Rematch resets to lobby with clearingsPuzzle cleared.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1Re.ConnID, ClientMessage{Type: MsgTypeRematch}); err != nil {
+		t.Fatalf("rematch: %v", err)
+	}
+	rematchSnap, _ := waitForRoomCondition(t, sub1Re, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateLobby
+	})
+	if rematchSnap.ClearingsPuzzle != nil {
+		t.Fatalf("expected clearingsPuzzle cleared in rematch lobby, got %+v", rematchSnap.ClearingsPuzzle)
 	}
 }

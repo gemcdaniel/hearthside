@@ -649,7 +649,14 @@ export function PlayView({
                       <span className="hs-field-label">Game</span>
                       <div className="hs-btn-group" role="group" aria-label="Host race game">
                         {(
-                          ['sudoku', 'wordtiles', 'wordsearch', 'lettergrid', 'nonograms'] as const
+                          [
+                            'sudoku',
+                            'wordtiles',
+                            'wordsearch',
+                            'lettergrid',
+                            'nonograms',
+                            'clearings',
+                          ] as const
                         ).map((gid) => (
                           <button
                             key={gid}
@@ -676,7 +683,9 @@ export function PlayView({
                                   ? 'Word Search'
                                   : gid === 'lettergrid'
                                     ? 'Lettergrid'
-                                    : 'Nonograms'}
+                                    : gid === 'nonograms'
+                                      ? 'Nonograms'
+                                      : 'Clearings'}
                           </button>
                         ))}
                       </div>
@@ -836,7 +845,7 @@ export function PlayView({
                           </button>
                         </div>
                       </>
-                    ) : hostGameId === 'nonograms' ? (
+                    ) : hostGameId === 'nonograms' || hostGameId === 'clearings' ? (
                       <>
                         <div className="hs-h2h-rule-group">
                           <span className="hs-field-label">Board Size</span>
@@ -845,12 +854,17 @@ export function PlayView({
                             role="group"
                             aria-label="Host race board size"
                           >
-                            {(
-                              [
-                                { id: 'easy', label: 'Easy (5×5)' },
-                                { id: 'medium', label: 'Medium (10×10)' },
-                                { id: 'hard', label: 'Hard (15×15)' },
-                              ] as const
+                            {(hostGameId === 'clearings'
+                              ? ([
+                                  { id: 'easy', label: 'Easy (8×8)' },
+                                  { id: 'medium', label: 'Medium (12×12)' },
+                                  { id: 'hard', label: 'Hard (16×16)' },
+                                ] as const)
+                              : ([
+                                  { id: 'easy', label: 'Easy (5×5)' },
+                                  { id: 'medium', label: 'Medium (10×10)' },
+                                  { id: 'hard', label: 'Hard (15×15)' },
+                                ] as const)
                             ).map((tier) => (
                               <button
                                 key={tier.id}
@@ -968,7 +982,9 @@ export function PlayView({
                               ? `Lettergrid · ${room.difficulty === 'hard' ? 'Hard 5×5' : 'Easy 4×4'}`
                               : room.gameId === 'nonograms'
                                 ? `Nonograms · ${room.difficulty === 'easy' ? 'Easy 5×5' : room.difficulty === 'hard' ? 'Hard 15×15' : 'Medium 10×10'}`
-                                : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
+                                : room.gameId === 'clearings'
+                                  ? `Clearings · ${room.difficulty === 'easy' ? 'Easy 8×8' : room.difficulty === 'hard' ? 'Hard 16×16' : 'Medium 12×12'}`
+                                  : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
                       return (
                         <li key={room.code} className="hs-h2h-open-row">
                           <div className="hs-h2h-open-info">

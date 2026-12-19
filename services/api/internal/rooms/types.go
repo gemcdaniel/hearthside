@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/clearings"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -20,6 +21,7 @@ const (
 	GameWordsearch = "wordsearch"
 	GameLettergrid = "lettergrid"
 	GameNonograms  = "nonograms"
+	GameClearings  = "clearings"
 )
 
 // Room configuration defaults and capacity limits.
@@ -110,6 +112,8 @@ const (
 	MsgTypeSubmitSolution = "submit_solution"
 	MsgTypeSubmitGuess    = "submit_guess"
 	MsgTypeSubmitWord     = "submit_word"
+	MsgTypeRevealCell     = "reveal_cell"
+	MsgTypeChordCell      = "chord_cell"
 	MsgTypeFinishEarly    = "finish_early"
 	MsgTypeRematch        = "rematch"
 	MsgTypeLeave          = "leave"
@@ -191,6 +195,27 @@ type NonogramsPuzzleSnapshot struct {
 	Title       string               `json:"title,omitempty"`
 	Category    string               `json:"category,omitempty"`
 	Solution    []bool               `json:"solution,omitempty"`
+}
+
+// ClearingsPuzzleSnapshot contains public Clearings board metadata (never mines while playing, D62).
+type ClearingsPuzzleSnapshot struct {
+	PuzzleID   string               `json:"puzzleId"`
+	Difficulty clearings.Difficulty `json:"difficulty"`
+	Rows       int                  `json:"rows"`
+	Cols       int                  `json:"cols"`
+	MineCount  int                  `json:"mineCount"`
+	StartRow   int                  `json:"startRow"`
+	StartCol   int                  `json:"startCol"`
+	TotalSafe  int                  `json:"totalSafe"`
+}
+
+// ClearingsPlayerView holds the receiving player's own revealed Clearings state.
+// AdjacentCounts is masked (-1) for unrevealed cells; Mines is omitted while active.
+type ClearingsPlayerView struct {
+	Revealed       []bool `json:"revealed"`
+	AdjacentCounts []int  `json:"adjacentCounts"`
+	HitMineIndex   *int   `json:"hitMineIndex,omitempty"`
+	Mines          []bool `json:"mines,omitempty"`
 }
 
 // WordsearchPuzzleSnapshot contains public Word Search race grid and words (never canonical placements).
@@ -291,8 +316,10 @@ type RoomSnapshot struct {
 	WordsearchPuzzle    *WordsearchPuzzleSnapshot `json:"wordsearchPuzzle,omitempty"`
 	LettergridPuzzle    *LettergridPuzzleSnapshot `json:"lettergridPuzzle,omitempty"`
 	NonogramsPuzzle     *NonogramsPuzzleSnapshot  `json:"nonogramsPuzzle,omitempty"`
+	ClearingsPuzzle     *ClearingsPuzzleSnapshot  `json:"clearingsPuzzle,omitempty"`
 	MyWordtiles         *WordtilesPlayerView      `json:"myWordtiles,omitempty"`
 	MyLettergrid        *LettergridPlayerView     `json:"myLettergrid,omitempty"`
+	MyClearings         *ClearingsPlayerView      `json:"myClearings,omitempty"`
 	LettergridBreakdown *LettergridMatchBreakdown `json:"lettergridBreakdown,omitempty"`
 	Players             []PlayerSnapshot          `json:"players"`
 }
@@ -333,6 +360,9 @@ type ClientMessage struct {
 	FoundSelections []FoundSelection      `json:"foundSelections,omitempty"`
 	Path            []LettergridCellCoord `json:"path,omitempty"`
 	Word            string                `json:"word,omitempty"`
+	Row             *int                  `json:"row,omitempty"`
+	Col             *int                  `json:"col,omitempty"`
+	Flagged         []int                 `json:"flagged,omitempty"`
 }
 
 // ErrorPayload represents a non-fatal room protocol error sent over WebSocket.

@@ -106,6 +106,7 @@ export interface LeaderboardSubmissionPayload {
   readonly foundSelections?: readonly WordsearchFoundSelection[];
   readonly submissions?: readonly LettergridLeaderboardSubmission[];
   readonly grid?: readonly boolean[];
+  readonly revealed?: readonly boolean[];
   readonly elapsedMs: number;
   readonly hintsUsed: number;
   readonly completedAt: string;

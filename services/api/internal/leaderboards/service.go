@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/clearings"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -245,6 +246,27 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		}
 		resolvedPuzzleID = authPuzzle.ID
 		resolvedDifficulty = string(ngDiff)
+		hintsUsedVal = 0
+	case GameClearings:
+		if mode != ModeDaily {
+			return nil, fmt.Errorf("%w: clearings leaderboards support daily mode only", ErrInvalidInput)
+		}
+		clDiff, err := clearings.ParseDifficulty(in.Difficulty)
+		if err != nil {
+			return nil, fmt.Errorf("%w: difficulty must be easy, medium, or hard", ErrInvalidInput)
+		}
+		authPuzzle, err := clearings.DailyPuzzle(dailyDate, clDiff)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+		}
+		if puzzleID != authPuzzle.ID {
+			return nil, fmt.Errorf("%w: puzzleId does not match daily puzzle", ErrInvalidSolution)
+		}
+		if !clearings.VerifySession(authPuzzle, in.Revealed) {
+			return nil, fmt.Errorf("%w: invalid or incomplete clearings solution", ErrInvalidSolution)
+		}
+		resolvedPuzzleID = authPuzzle.ID
+		resolvedDifficulty = string(clDiff)
 		hintsUsedVal = 0
 	default:
 		authPuzzle, err := s.resolveAuthoritativePuzzle(ctx, puzzleID, mode, dailyDate)
@@ -824,7 +846,7 @@ func normalizeGameID(raw string) (string, error) {
 	if trimmed == "" {
 		return GameSudoku, nil
 	}
-	if trimmed == GameSudoku || trimmed == GameWordtiles || trimmed == GameWordsearch || trimmed == GameLettergrid || trimmed == GameNonograms {
+	if trimmed == GameSudoku || trimmed == GameWordtiles || trimmed == GameWordsearch || trimmed == GameLettergrid || trimmed == GameNonograms || trimmed == GameClearings {
 		return trimmed, nil
 	}
 	return "", fmt.Errorf("%w: unsupported gameId %q", ErrInvalidInput, trimmed)

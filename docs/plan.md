@@ -398,11 +398,11 @@ Exit: offline-capable and multiplayer Lettergrid (4×4 Easy / 5×5 Hard) shipped
 
 Exit met: offline-capable and multiplayer Nonograms (5×5 Easy / 10×10 Medium / 15×15 Hard) shipped cleanly via `packages/game-core`.
 
-### Phase 14: Clearings (`v2.3.0` Game 4)
+### Phase 14: Clearings (`v2.3.0` Game 4) — Completed
 
 1. Run 1 (Completed): `engine/clearings` pure-Go engine (`CGO_ENABLED=0`), Easy (8×8, 10 mines) / Medium (12×12, 24 mines) / Hard (16×16, 48 mines), deterministic mine-free 3×3 opening cell, no-guess logic solver (`IsSolvableNoGuess` with single-cell, coupled subset/overlap, and global mine-count rules), `FloodReveal` / `ChordReveal` / `VerifySession` helpers, `clearings-go.wasm` build integration, ADR D62, and `-race` unit tests.
 2. Run 2 (Next): `games/clearings` plugin + offline WASM worker, tactile ceramic 8×8 / 12×12 / 16×16 board with reveal/flag/chord controls inside `100dvh` zero-scroll fit, cover art, and local/cloud save + stats sync.
-3. Run 3 (Planned): Authoritative Clearings Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Clearings races (`revealedSafe / totalSafe`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 14 sign-off.
+3. Run 3 (Completed): Authoritative Clearings Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Clearings races (`revealedSafe / totalSafe`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 14 sign-off.
 
 ### Phase 15: Crowns (`v2.3.0` Game 5)
 
@@ -918,16 +918,19 @@ Done when: `engine/clearings` passes `go vet`, `-race` unit tests, `golangci-lin
 
 Done when: `bun run format:check && bun run typecheck && bun run lint && bun run test && bun run build` pass cleanly.
 
-### 25.3 Run 3: Leaderboards, H2H Clearings races & Phase 14 sign-off (Next)
+### 25.3 Run 3: Leaderboards, H2H Clearings races & Phase 14 sign-off (Completed)
 
-1. Wire authoritative Clearings Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`revealedSafe / totalSafe`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 14.
+1. Extended `services/api/internal/leaderboards` with `GameClearings` authoritative Daily verification (`engine/clearings.DailyPuzzle` + `VerifySession`), `elapsed_ms ASC` ranking, `friendsVisible` gating, and `daily-summary?gameId=clearings`.
+2. Extended `services/api/internal/rooms` with `GameClearings` WebSocket races (`reveal_cell`, `chord_cell`, mine secrecy while playing, spoiler-free progress broadcasts, `won` vs. `dnf` podium ranking, 60s reconnect restore, and Rematch).
+3. Extended `packages/game-core`, `games/clearings`, and `apps/web` with Clearings Daily leaderboard submission + rank snippet, Clearings Leaderboards tab, Host Race picker, Lobby/Opponent Strip/Podium support, and local flag persistence in IndexedDB during H2H play.
+4. Added `apps/web/e2e/clearings.spec.ts` covering solo gameplay, `100dvh` zero-scroll, reload persistence, Leaderboards, two-player H2H races, and 4-theme/mode WCAG 2.1 AA Axe audits.
 
-### 25.4 Phase 14 exit checklist (In progress)
+### 25.4 Phase 14 exit checklist (Completed)
 
 - [x] Run 1: ADR D62, `engine/clearings` pure-Go engine, no-guess logic solver/generator, `FloodReveal`/`ChordReveal`/`VerifySession`, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
 - [x] Run 2: `games/clearings` plugin, ceramic reveal/flag/chord board, cover art, and local/cloud sync complete.
-- [ ] Run 3: Clearings leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 14 sign-off complete.
+- [x] Run 3: Clearings leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 14 sign-off complete.
 
 ## 26. Next step
 
-**Phase 14, Run 2 complete.** Proceed next to **Phase 14, Run 3: Clearings leaderboards, H2H races & Phase 14 sign-off** (authoritative Daily leaderboards, spoiler-free H2H races, Playwright E2E, and 4-theme/mode WCAG 2.1 AA audits).
+**Phase 14 complete.** Proceed next to **Phase 15, Run 1: Crowns** (Queens / Star Battle pure-Go engine, logic solver, generator, WASM build, and `-race` unit tests).

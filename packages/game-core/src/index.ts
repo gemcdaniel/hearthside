@@ -89,6 +89,8 @@ export {
   formatRoomCodeDisplay,
   normalizeRoomCode,
   type HeadToHeadMatchService,
+  type RoomClearingsPlayerView,
+  type RoomClearingsPuzzleSnapshot,
   type RoomClientMessage,
   type RoomConnectionStatus,
   type RoomDifficulty,

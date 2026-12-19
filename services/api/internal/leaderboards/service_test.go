@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/clearings"
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
 	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
@@ -894,5 +895,150 @@ func TestNonogramsDailyLeaderboardVerificationAndRanking(t *testing.T) {
 	}
 	if summary.GameID != GameNonograms || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || !summary.Profiles[1].Easy.Solved {
 		t.Fatalf("unexpected nonograms summary: %+v", summary)
+	}
+}
+
+func TestClearingsDailyLeaderboardVerificationAndRanking(t *testing.T) {
+	ctx := context.Background()
+	_, authStore, _, lbSvc, _ := openTestEnv(t)
+
+	boot, err := authStore.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Meadow Home",
+		DisplayName:   "Parent",
+		Email:         "cl-parent@example.com",
+		Password:      "CorrectHorseBattery9!",
+	}, "")
+	if err != nil {
+		t.Fatalf("BootstrapWithPassword failed: %v", err)
+	}
+	adultID := boot.Profiles[0].ID
+	child, err := authStore.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name: "Kiddo",
+	})
+	if err != nil {
+		t.Fatalf("CreateChildProfile failed: %v", err)
+	}
+
+	dailyDate := "2026-12-19"
+	clDaily, err := clearings.DailyPuzzle(dailyDate, clearings.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(clearings) failed: %v", err)
+	}
+
+	safeRevealed := make([]bool, len(clDaily.Mines))
+	mineIdx := -1
+	for i, isMine := range clDaily.Mines {
+		safeRevealed[i] = !isMine
+		if isMine && mineIdx == -1 {
+			mineIdx = i
+		}
+	}
+
+	// Wrong-length revealed -> ErrInvalidSolution.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameClearings,
+		PuzzleID:   clDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(clearings.DifficultyEasy),
+		Revealed:   []bool{true, false},
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for short revealed, got %v", err)
+	}
+
+	// Revealed includes a mine -> ErrInvalidSolution.
+	withMine := append([]bool(nil), safeRevealed...)
+	withMine[mineIdx] = true
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameClearings,
+		PuzzleID:   clDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(clearings.DifficultyEasy),
+		Revealed:   withMine,
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for mined reveal, got %v", err)
+	}
+
+	// Incomplete reveal -> ErrInvalidSolution.
+	incomplete := append([]bool(nil), safeRevealed...)
+	for i, ok := range incomplete {
+		if ok {
+			incomplete[i] = false
+			break
+		}
+	}
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameClearings,
+		PuzzleID:   clDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(clearings.DifficultyEasy),
+		Revealed:   incomplete,
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for incomplete reveal, got %v", err)
+	}
+
+	// Adult solves in 50s, child solves in 30s (ranked #1 in household, hidden on friends).
+	subAdult, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameClearings,
+		PuzzleID:   clDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(clearings.DifficultyEasy),
+		Revealed:   safeRevealed,
+		ElapsedMs:  50_000,
+	})
+	if err != nil || !subAdult.Created || subAdult.HouseholdRank != 1 {
+		t.Fatalf("unexpected adult submit: %+v err=%v", subAdult, err)
+	}
+
+	subChild, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  child.ID,
+		GameID:     GameClearings,
+		PuzzleID:   clDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(clearings.DifficultyEasy),
+		Revealed:   safeRevealed,
+		ElapsedMs:  30_000,
+	})
+	if err != nil || !subChild.Created || subChild.HouseholdRank != 1 {
+		t.Fatalf("unexpected child submit: %+v err=%v", subChild, err)
+	}
+
+	hhBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameClearings,
+		Date:       dailyDate,
+		Difficulty: string(clearings.DifficultyEasy),
+		Scope:      ScopeHousehold,
+	})
+	if err != nil || len(hhBoard.Entries) != 2 || hhBoard.Entries[0].ProfileID != child.ID || hhBoard.Entries[1].ProfileID != adultID {
+		t.Fatalf("unexpected household board: %+v err=%v", hhBoard, err)
+	}
+
+	friendsBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameClearings,
+		Date:       dailyDate,
+		Difficulty: string(clearings.DifficultyEasy),
+		Scope:      ScopeFriends,
+	})
+	if err != nil || len(friendsBoard.Entries) != 1 || friendsBoard.Entries[0].ProfileID != adultID {
+		t.Fatalf("unexpected friends board (child gated): %+v err=%v", friendsBoard, err)
+	}
+
+	summary, err := lbSvc.GetHouseholdDailySummary(ctx, boot.Household.ID, dailyDate, GameClearings)
+	if err != nil {
+		t.Fatalf("GetHouseholdDailySummary(clearings) failed: %v", err)
+	}
+	if summary.GameID != GameClearings || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || !summary.Profiles[1].Easy.Solved {
+		t.Fatalf("unexpected clearings summary: %+v", summary)
 	}
 }

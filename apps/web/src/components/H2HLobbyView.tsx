@@ -169,7 +169,9 @@ export function H2HLobbyView({
                   ? 'Lettergrid Race Room'
                   : room?.gameId === 'nonograms'
                     ? 'Nonograms Race Room'
-                    : 'Sudoku Race Room'}
+                    : room?.gameId === 'clearings'
+                      ? 'Clearings Race Room'
+                      : 'Sudoku Race Room'}
           </h2>
         </div>
         <span className="hs-badge" data-tone={statusTone} role="status">
@@ -247,6 +249,16 @@ export function H2HLobbyView({
                           : room.difficulty === 'hard'
                             ? 'Hard 15×15'
                             : 'Medium 10×10'}
+                      </span>
+                    </>
+                  ) : room.gameId === 'clearings' ? (
+                    <>
+                      <span className="hs-badge">
+                        {room.difficulty === 'easy'
+                          ? 'Easy 8×8'
+                          : room.difficulty === 'hard'
+                            ? 'Hard 16×16'
+                            : 'Medium 12×12'}
                       </span>
                     </>
                   ) : (
@@ -387,6 +399,36 @@ export function H2HLobbyView({
                           { id: 'easy', label: 'Easy (5×5)' },
                           { id: 'medium', label: 'Medium (10×10)' },
                           { id: 'hard', label: 'Hard (15×15)' },
+                        ] as const
+                      ).map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          className={
+                            room.difficulty === d.id
+                              ? 'hs-btn hs-btn-primary'
+                              : 'hs-btn hs-btn-secondary'
+                          }
+                          aria-pressed={room.difficulty === d.id}
+                          disabled={connectionStatus !== 'connected'}
+                          onClick={() => onUpdateSettings({ difficulty: d.id })}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : room.gameId === 'clearings' ? (
+                <div className="hs-h2h-host-rules">
+                  <div className="hs-h2h-rule-group">
+                    <span className="hs-field-label">Board Size</span>
+                    <div className="hs-btn-group" role="group" aria-label="Clearings board size">
+                      {(
+                        [
+                          { id: 'easy', label: 'Easy (8×8)' },
+                          { id: 'medium', label: 'Medium (12×12)' },
+                          { id: 'hard', label: 'Hard (16×16)' },
                         ] as const
                       ).map((d) => (
                         <button
