@@ -405,4 +405,28 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
     expect(within(fiveLetterBtn).queryByText(/Resume/)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Continue Playing' })).not.toBeInTheDocument();
   });
+
+  it('renders Lettergrid alongside Sudoku, Wordtiles, and Word Search on the Play screen', async () => {
+    await ensureInitialized();
+    render(<App />);
+    await screen.findByText('Welcome, Player 1');
+
+    const dailyTablist = screen.getByRole('tablist', { name: 'Daily puzzle game' });
+    expect(within(dailyTablist).getByRole('tab', { name: /Sudoku/ })).toBeInTheDocument();
+    expect(within(dailyTablist).getByRole('tab', { name: /Wordtiles/ })).toBeInTheDocument();
+    expect(within(dailyTablist).getByRole('tab', { name: /Word Search/ })).toBeInTheDocument();
+    expect(within(dailyTablist).getByRole('tab', { name: /Lettergrid/ })).toBeInTheDocument();
+
+    const gamesRegion = screen.getByRole('region', { name: 'Games' });
+    expect(within(gamesRegion).getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Wordtiles' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Word Search' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Lettergrid' })).toBeInTheDocument();
+    expect(
+      within(gamesRegion).getByRole('button', { name: /^Easy \(4×4 · 2m\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(gamesRegion).getByRole('button', { name: /^Hard \(5×5 · 3m\)/ }),
+    ).toBeInTheDocument();
+  });
 });

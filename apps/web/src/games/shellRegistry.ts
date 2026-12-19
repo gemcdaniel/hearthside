@@ -44,6 +44,16 @@ import {
   summarizeWordsearchPlayerProgress,
   wordsearchPlugin,
 } from '@hearthside/game-wordsearch';
+import {
+  LETTERGRID_STATS_SCHEMA_VERSION,
+  LettergridGame,
+  formatLettergridSlotLabel,
+  lettergridPlugin,
+  normalizeLettergridStats,
+  parseLettergridLaunchMode,
+  recomputeLettergridStatsFromRecords,
+  summarizeLettergridPlayerProgress,
+} from '@hearthside/game-lettergrid';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -160,6 +170,35 @@ shellGameRegistry.register({
     stats: recomputeWordsearchStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeWordsearchStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: lettergridPlugin.metadata,
+  schemaVersion: lettergridPlugin.schemaVersion,
+  Component: LettergridGame,
+  resolveSlot: (modeId) => parseLettergridLaunchMode(modeId).slot,
+  formatSlotLabel: formatLettergridSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} words${completed ? ' (Done)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = lettergridPlugin.deserializeState(payload);
+      return lettergridPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  summarizePlayerProgress: summarizeLettergridPlayerProgress,
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: LETTERGRID_STATS_SCHEMA_VERSION,
+    stats: recomputeLettergridStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeLettergridStats(legacyBaseline) : undefined,
     ),
   }),
 });

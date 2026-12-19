@@ -140,6 +140,27 @@
   --hs-ws-word-found-border: #16a34a;
   --hs-ws-word-found-text: #14532d;
 
+  /* Lettergrid ceramic cube board tokens (Clean Minimal — Light) */
+  --hs-lg-board-bg: #eef2f6;
+  --hs-lg-board-border: #cbd5e1;
+  --hs-lg-tile-bg: #ffffff;
+  --hs-lg-tile-border: #cbd5e1;
+  --hs-lg-tile-text: #0f172a;
+  --hs-lg-tile-shadow: 0 3px 0 #cbd5e1;
+  --hs-lg-tile-selected-bg: #dbeafe;
+  --hs-lg-tile-selected-border: #1d4ed8;
+  --hs-lg-tile-selected-text: #0f172a;
+  --hs-lg-tile-head-bg: #1d4ed8;
+  --hs-lg-tile-head-border: #1e40af;
+  --hs-lg-tile-head-text: #ffffff;
+  --hs-lg-path-stroke: rgba(29, 78, 216, 0.55);
+  --hs-lg-timer-warn-bg: #fef2f2;
+  --hs-lg-timer-warn-border: #b91c1c;
+  --hs-lg-timer-warn-text: #7f1d1d;
+  --hs-lg-word-pill-bg: #dcfce7;
+  --hs-lg-word-pill-border: #16a34a;
+  --hs-lg-word-pill-text: #14532d;
+
   /* Interactive & status tokens */
   --hs-accent: #1d4ed8;
   --hs-accent-hover: #1e40af;
@@ -333,6 +354,27 @@
   --hs-ws-word-found-border: #4ade80;
   --hs-ws-word-found-text: #dcfce7;
 
+  /* Lettergrid ceramic cube board tokens (Clean Minimal — Dark) */
+  --hs-lg-board-bg: #0f172a;
+  --hs-lg-board-border: #334155;
+  --hs-lg-tile-bg: #1e293b;
+  --hs-lg-tile-border: #475569;
+  --hs-lg-tile-text: #f8fafc;
+  --hs-lg-tile-shadow: 0 3px 0 #0b1220;
+  --hs-lg-tile-selected-bg: #1e3a8a;
+  --hs-lg-tile-selected-border: #60a5fa;
+  --hs-lg-tile-selected-text: #f8fafc;
+  --hs-lg-tile-head-bg: #60a5fa;
+  --hs-lg-tile-head-border: #93c5fd;
+  --hs-lg-tile-head-text: #0f172a;
+  --hs-lg-path-stroke: rgba(147, 197, 253, 0.65);
+  --hs-lg-timer-warn-bg: #450a0a;
+  --hs-lg-timer-warn-border: #f87171;
+  --hs-lg-timer-warn-text: #fecaca;
+  --hs-lg-word-pill-bg: #14532d;
+  --hs-lg-word-pill-border: #4ade80;
+  --hs-lg-word-pill-text: #dcfce7;
+
   --hs-accent: #60a5fa;
   --hs-accent-hover: #93c5fd;
   --hs-accent-contrast: #0f172a;
@@ -486,6 +528,27 @@
   --hs-ws-word-found-bg: #e3f3e6;
   --hs-ws-word-found-border: #2f7d4b;
   --hs-ws-word-found-text: #14532d;
+
+  /* Lettergrid ceramic cube board tokens (Warm Hearthside — Light) */
+  --hs-lg-board-bg: #efe8dc;
+  --hs-lg-board-border: #cfc3b2;
+  --hs-lg-tile-bg: #fffdf9;
+  --hs-lg-tile-border: #d5cbbd;
+  --hs-lg-tile-text: #24211e;
+  --hs-lg-tile-shadow: 0 3px 0 #cfc3b2;
+  --hs-lg-tile-selected-bg: #fcebe4;
+  --hs-lg-tile-selected-border: #b84a27;
+  --hs-lg-tile-selected-text: #24211e;
+  --hs-lg-tile-head-bg: #b84a27;
+  --hs-lg-tile-head-border: #8f3519;
+  --hs-lg-tile-head-text: #fffdf9;
+  --hs-lg-path-stroke: rgba(184, 74, 39, 0.55);
+  --hs-lg-timer-warn-bg: #fcebe4;
+  --hs-lg-timer-warn-border: #b42318;
+  --hs-lg-timer-warn-text: #7a271a;
+  --hs-lg-word-pill-bg: #e3f3e6;
+  --hs-lg-word-pill-border: #2f7d4b;
+  --hs-lg-word-pill-text: #14532d;
 
   /* Warm terracotta accent */
   --hs-accent: #b84a27;
@@ -647,6 +710,27 @@
   --hs-ws-word-found-bg: #1a3d29;
   --hs-ws-word-found-border: #6ee7a0;
   --hs-ws-word-found-text: #dcfce7;
+
+  /* Lettergrid ceramic cube board tokens (Warm Hearthside — Dark) */
+  --hs-lg-board-bg: #1c1917;
+  --hs-lg-board-border: #4a423b;
+  --hs-lg-tile-bg: #292420;
+  --hs-lg-tile-border: #574d44;
+  --hs-lg-tile-text: #f5f0e8;
+  --hs-lg-tile-shadow: 0 3px 0 #14110f;
+  --hs-lg-tile-selected-bg: #5a2717;
+  --hs-lg-tile-selected-border: #f29d80;
+  --hs-lg-tile-selected-text: #fff7ed;
+  --hs-lg-tile-head-bg: #f29d80;
+  --hs-lg-tile-head-border: #f7b8a2;
+  --hs-lg-tile-head-text: #1c1917;
+  --hs-lg-path-stroke: rgba(242, 157, 128, 0.65);
+  --hs-lg-timer-warn-bg: #451a17;
+  --hs-lg-timer-warn-border: #fca5a5;
+  --hs-lg-timer-warn-text: #fee2e2;
+  --hs-lg-word-pill-bg: #1a3d29;
+  --hs-lg-word-pill-border: #6ee7a0;
+  --hs-lg-word-pill-text: #dcfce7;
 
   --hs-accent: #f29d80;
   --hs-accent-hover: #f7b8a2;
