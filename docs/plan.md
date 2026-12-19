@@ -189,6 +189,8 @@ D1 to D58 are confirmed unless noted as Proposed.
 
 **D60. Lettergrid rules, scoring, and Head-to-Head (confirmed).** `engine/lettergrid` is a pure-Go standard-library module shared by `services/api` and Standard Go WASM (`lettergrid-go.wasm`) with an embedded family-safe English dictionary (lengths 3–16) and CSR prefix trie solver. **Easy (4×4):** 3-letter minimum, 120s timer, classic 16-die distribution (`QU` tile counts as 2 letters). **Hard (5×5):** 4-letter minimum, 180s timer, classic 25-die distribution (`QU` tile counts as 2 letters). Enforces 8-directional adjacency without reusing cells in a word. Length-based scoring: `3–4` = `1` pt, `5` = `2` pts, `6` = `3` pts, `7` = `5` pts, `8+` = `11` pts. Deterministic generation rejects dead boards (`>= 25` valid words on 4×4, `>= 35` valid words on 5×5) and powers the post-game **All Possible Words** breakdown. Ranked by **total score (`score DESC`)**, then **word count (`wordsFound DESC`)**; timed H2H matches share the exact same board and server timer, broadcast spoiler-free live score + word count, and show a unique-words breakdown on the Match Podium.
 
+**D61. Nonograms rules, curated + procedural boards, and assists (confirmed).** `engine/nonograms` is a pure-Go standard-library module shared by `services/api` and Standard Go WASM (`nonograms-go.wasm`). **Difficulties:** **Easy (5×5)**, **Medium (10×10)**, and **Hard (15×15)**. Combines a curated cozy family-friendly pixel-art pack (animals, food, nature, cozy objects—title revealed on win) with a deterministic procedural generator verified by a pure-Go line-logic solver guaranteeing **100% unique, zero-guess, line-solvable boards**. Optional per-profile **Flag Wrong Cell** assist (configurable in **Settings -> Gameplay**, defaulting OFF for Medium/Hard) plus automatic clue-dimming (`EvaluateLineClues`). Ranked by **solve time (`elapsedMs ASC`)**; H2H Opponent Strip broadcasts spoiler-free completion percentage (`filledCorrect / totalFilled`, never cell coordinates).
+
 ## 4. Architecture
 
 ### 4.1 Client: PWA first
@@ -388,7 +390,9 @@ Exit: offline-capable and multiplayer Lettergrid (4×4 Easy / 5×5 Hard) shipped
 
 ### Phase 13: Nonograms (`v2.3.0` Game 3)
 
-Pure-Go line-logic solver & generator (5×5, 10×10, 15×15), tap/drag fill + X-mark controls, Daily & H2H solve-time races.
+1. Run 1 (Completed): `engine/nonograms` pure-Go engine (`CGO_ENABLED=0`), clue computation, iterative line-logic solver (`SolveLineLogic`), curated cozy pixel-art pack across 5×5 / 10×10 / 15×15, deterministic line-solvable procedural generator, authoritative `VerifySolution`, `EvaluateLineClues` clue-dimming, `nonograms-go.wasm` build integration, ADR D61, and `-race` unit tests.
+2. Run 2 (Next): `games/nonograms` plugin + offline WASM worker, tap/drag fill + X-mark ceramic grid inside `100dvh` zero-scroll fit, picture title reveal on win, optional **Flag Wrong Cell** assist, cover art, and local/cloud save + stats sync.
+3. Run 3 (Planned): Authoritative Nonograms Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Nonograms races (`filledCorrect / totalFilled`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 13 sign-off.
 
 ### Phase 14: Clearings (`v2.3.0` Game 4)
 
@@ -862,6 +866,31 @@ Done when: `engine/lettergrid` passes `go vet`, `-race` unit tests, `golangci-li
 - [x] Run 2: `games/lettergrid` plugin, ceramic 4×4 / 5×5 path board, post-game word breakdown, cover art, and local/cloud sync complete.
 - [x] Run 3: Lettergrid leaderboards, timed H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 12 sign-off complete.
 
-## 24. Next step
+## 24. Phase 13 in detail (Nonograms)
 
-**Phase 12 complete.** Proceed next to **Phase 13, Run 1: Nonograms** (pure-Go Nonogram engine, line solver/uniqueness verifier, deterministic Daily/Practice generator, WASM build, and `-race` unit tests).
+### 24.1 Run 1: Pure-Go Nonograms engine, curated pixel-art pack & WASM build (Completed)
+
+1. Created the standalone pure-Go `engine/nonograms` module joined into `go.work` with zero external runtime dependencies (D61).
+2. Implemented `ComputeClues`, `VerifySolution`, exact forward/backward DP iterative line-logic solver `SolveLineLogic` (zero-guess uniqueness proof), and `EvaluateLineClues` (left/right anchored clue dimming).
+3. Added a curated cozy family-safe pixel-art pack (`engine/nonograms/packs`) across Easy (5×5), Medium (10×10), and Hard (15×15), every entry verified uniquely line-solvable by `SolveLineLogic`.
+4. Implemented deterministic `GenerateProcedural`, `DailyPuzzle`, and `PracticePuzzle`, JSON bridge helpers, `engine/nonograms/cmd/wasm` compiled via `scripts/build-wasm.sh`, Dockerfile & CI wiring, ADR D61, and `-race` unit tests.
+
+Done when: `engine/nonograms` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
+
+### 24.2 Run 2: Nonograms plugin, drag-to-fill/X-mark board, cover art & sync (Next)
+
+1. Build `@hearthside/game-nonograms` (`games/nonograms`) wrapping `/wasm/nonograms-go.wasm` in a Web Worker, tap/drag fill + X-mark tactile ceramic grid inside `100dvh` zero-scroll fit, automatic clue dimming, picture reveal on win, optional **Flag Wrong Cell** setting, cover art + `assets/manifest.json` entry, and IndexedDB + Phase 5 cloud save & stats sync.
+
+### 24.3 Run 3: Leaderboards, H2H Nonograms races & Phase 13 sign-off (Planned)
+
+1. Wire authoritative Nonograms Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`filledCorrect / totalFilled`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 13.
+
+### 24.4 Phase 13 exit checklist (In progress)
+
+- [x] Run 1: ADR D61, `engine/nonograms` pure-Go engine, curated cozy pixel-art pack, line-logic solver/generator, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
+- [ ] Run 2: `games/nonograms` plugin, ceramic fill/X-mark board, picture reveal, cover art, and local/cloud sync complete.
+- [ ] Run 3: Nonograms leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 13 sign-off complete.
+
+## 25. Next step
+
+**Phase 13, Run 1 complete.** Proceed next to **Phase 13, Run 2: Nonograms plugin UI** (`games/nonograms`, drag-to-fill & X-mark ceramic grid, picture title reveal, cover artwork, and IndexedDB + cloud sync).

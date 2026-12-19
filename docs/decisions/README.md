@@ -64,6 +64,7 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D58 | Tactile ceramic word board & 100dvh     | Confirmed                          | 2026-12-12 | [0058-tactile-ceramic-word-board.md](./0058-tactile-ceramic-word-board.md)                               |
 | D59 | Word Search rules & themed packs        | Confirmed                          | 2026-12-13 | [0059-word-search-rules-and-packs.md](./0059-word-search-rules-and-packs.md)                             |
 | D60 | Lettergrid rules, scoring & H2H         | Confirmed                          | 2026-12-19 | [0060-lettergrid-rules-scoring-and-h2h.md](./0060-lettergrid-rules-scoring-and-h2h.md)                   |
+| D61 | Nonograms rules, boards & assists       | Confirmed                          | 2026-12-19 | [0061-nonograms-rules-boards-and-assists.md](./0061-nonograms-rules-boards-and-assists.md)               |
 
 ## Phase 0 Spike Reports
 
