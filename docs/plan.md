@@ -406,7 +406,11 @@ Exit met: offline-capable and multiplayer Nonograms (5×5 Easy / 10×10 Medium /
 
 ### Phase 15: Crowns (`v2.3.0` Game 5)
 
-Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/crown placement UI, Daily & H2H races.
+Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/crown placement UI, Daily & H2H races (D63).
+
+1. Run 1 (Completed): ADR D63, `engine/crowns` pure-Go engine (Easy 6×6, Medium 8×8, Hard 10×10), 4-connected contiguous region generator with guaranteed unique solutions (`CountSolutions == 1`), `FindConflicts`/`VerifySolution`, WASM build, and `-race` unit tests.
+2. Run 2 (Planned): `games/crowns` plugin, tactile ceramic board, X/Crown toggle, optional Auto-Cross & Highlight Conflicts assists, cover art, and local/cloud sync.
+3. Run 3 (Planned): Authoritative Crowns Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Crowns races (`validCrownsPlaced / size`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 15 sign-off.
 
 ## 9. Testing and quality
 
@@ -931,6 +935,30 @@ Done when: `bun run format:check && bun run typecheck && bun run lint && bun run
 - [x] Run 2: `games/clearings` plugin, ceramic reveal/flag/chord board, cover art, and local/cloud sync complete.
 - [x] Run 3: Clearings leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 14 sign-off complete.
 
-## 26. Next step
+## 26. Phase 15 in detail (Crowns)
 
-**Phase 14 complete.** Proceed next to **Phase 15, Run 1: Crowns** (Queens / Star Battle pure-Go engine, logic solver, generator, WASM build, and `-race` unit tests).
+### 26.1 Run 1: Pure-Go Crowns engine, unique-solution solver & WASM build (Completed)
+
+1. Created the standalone pure-Go `engine/crowns` module joined into `go.work` with zero external runtime dependencies (D63).
+2. Implemented `CountSolutions` (MRV backtracking over regions eliminating row, column, and 8-adjacent cells), `FindConflicts`, `VerifySolution`, and `IsRegionContiguous`.
+3. Implemented deterministic `Generate(seed, difficulty)` producing balanced 4-connected contiguous regions verified to have exact solution count `== 1` across Easy (6×6), Medium (8×8), and Hard (10×10), plus `DailyPuzzle`, `PracticePuzzle`, JSON bridge helpers, `engine/crowns/cmd/wasm` compiled via `scripts/build-wasm.sh`, Dockerfile & CI wiring, ADR D63, benchmarks, and `-race` unit tests.
+
+Done when: `engine/crowns` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
+
+### 26.2 Run 2: Crowns plugin, ceramic X/crown board, cover art & sync (Next)
+
+1. Build `@hearthside/game-crowns` (`games/crowns`) wrapping `/wasm/crowns-go.wasm` in a CSP-safe Web Worker, tactile ceramic 6×6 / 8×8 / 10×10 region board inside `100dvh` zero-scroll fit, X/Crown placement, optional Auto-Cross & Highlight Conflicts assists, cover art, and IndexedDB + Phase 5 cloud save & stats sync.
+
+### 26.3 Run 3: Leaderboards, H2H Crowns races & Phase 15 sign-off (Planned)
+
+1. Wire authoritative Crowns Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`validCrownsPlaced / size`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 15.
+
+### 26.4 Phase 15 exit checklist (In progress)
+
+- [x] Run 1: ADR D63, `engine/crowns` pure-Go engine, unique-solution solver/generator, `FindConflicts`/`VerifySolution`, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
+- [ ] Run 2: `games/crowns` plugin, ceramic X/crown board, assists, cover art, and local/cloud sync complete.
+- [ ] Run 3: Crowns leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 15 sign-off complete.
+
+## 27. Next step
+
+**Phase 15, Run 1 complete.** Proceed next to **Phase 15, Run 2: Crowns plugin UI** (tactile ceramic 6×6 / 8×8 / 10×10 region board, X/Crown controls, optional Auto-Cross & Highlight Conflicts assists, cover art, and local/cloud sync).

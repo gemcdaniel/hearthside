@@ -66,6 +66,7 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D60 | Lettergrid rules, scoring & H2H         | Confirmed                          | 2026-12-19 | [0060-lettergrid-rules-scoring-and-h2h.md](./0060-lettergrid-rules-scoring-and-h2h.md)                   |
 | D61 | Nonograms rules, boards & assists       | Confirmed                          | 2026-12-19 | [0061-nonograms-rules-boards-and-assists.md](./0061-nonograms-rules-boards-and-assists.md)               |
 | D62 | Clearings rules, no-guess & H2H         | Confirmed                          | 2026-12-19 | [0062-clearings-rules-no-guess-and-h2h.md](./0062-clearings-rules-no-guess-and-h2h.md)                   |
+| D63 | Crowns rules, unique regions & H2H      | Confirmed                          | 2026-12-19 | [0063-crowns-rules-unique-regions-and-h2h.md](./0063-crowns-rules-unique-regions-and-h2h.md)             |
 
 ## Phase 0 Spike Reports
 

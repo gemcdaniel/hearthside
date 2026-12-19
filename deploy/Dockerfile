@@ -4,6 +4,7 @@ FROM golang:1.27.4-alpine AS wasm-builder
 WORKDIR /app
 
 COPY engine/clearings ./engine/clearings
+COPY engine/crowns ./engine/crowns
 COPY engine/lettergrid ./engine/lettergrid
 COPY engine/nonograms ./engine/nonograms
 COPY engine/sudoku ./engine/sudoku
@@ -47,6 +48,7 @@ WORKDIR /src
 
 COPY go.work ./
 COPY engine/clearings/ ./engine/clearings/
+COPY engine/crowns/ ./engine/crowns/
 COPY engine/lettergrid/ ./engine/lettergrid/
 COPY engine/nonograms/ ./engine/nonograms/
 COPY engine/sudoku/ ./engine/sudoku/
