@@ -187,6 +187,8 @@ D1 to D58 are confirmed unless noted as Proposed.
 
 **D59. Word Search rules and themed packs (confirmed).** `engine/wordsearch` is a pure-Go standard-library module shared by `services/api` and Standard Go WASM (`wordsearch-go.wasm`). Three difficulty tiers: **Easy (8×8)** with 6–8 words in horizontal left-to-right and vertical top-to-bottom directions only (kid-friendly); **Medium (10×10)** with 10–12 words adding forward diagonals; **Hard (12×12)** with 12–15 words across all 8 directions including backwards and reverse diagonals. Uses curated family-safe themed word packs (*Animals*, *Kitchen*, *Space*, *Nature*, *Sports*, *Ocean*, *Music*, *Seasons*, *Home*, *Travel*) plus a *General* pack, with deterministic Daily `(YYYY-MM-DD, difficulty, engineVersion)` parity across Go API and WASM. Ranked by **solve time (`elapsedMs ASC`)**; H2H Opponent Strip broadcasts spoiler-free words-found progress (`foundCount / totalWords`, never word coordinates).
 
+**D60. Lettergrid rules, scoring, and Head-to-Head (confirmed).** `engine/lettergrid` is a pure-Go standard-library module shared by `services/api` and Standard Go WASM (`lettergrid-go.wasm`) with an embedded family-safe English dictionary (lengths 3–16) and CSR prefix trie solver. **Easy (4×4):** 3-letter minimum, 120s timer, classic 16-die distribution (`QU` tile counts as 2 letters). **Hard (5×5):** 4-letter minimum, 180s timer, classic 25-die distribution (`QU` tile counts as 2 letters). Enforces 8-directional adjacency without reusing cells in a word. Length-based scoring: `3–4` = `1` pt, `5` = `2` pts, `6` = `3` pts, `7` = `5` pts, `8+` = `11` pts. Deterministic generation rejects dead boards (`>= 25` valid words on 4×4, `>= 35` valid words on 5×5) and powers the post-game **All Possible Words** breakdown. Ranked by **total score (`score DESC`)**, then **word count (`wordsFound DESC`)**; timed H2H matches share the exact same board and server timer, broadcast spoiler-free live score + word count, and show a unique-words breakdown on the Match Podium.
+
 ## 4. Architecture
 
 ### 4.1 Client: PWA first
@@ -378,7 +380,11 @@ Exit met: offline-capable and multiplayer Word Search (Easy/Medium/Hard + themed
 
 ### Phase 12: Lettergrid (`v2.3.0` Game 2)
 
-4×4 / 5×5 Boggle-style word hunt with pure-Go trie/dictionary solver, path-selection UI, Daily & H2H score/word-count races.
+1. Run 1 (Completed): `engine/lettergrid` pure-Go engine (`CGO_ENABLED=0`), embedded family-safe English dictionary (lengths 3–16) + CSR prefix trie solver, Easy (4×4, 120s, min 3) / Hard (5×5, 180s, min 4) classic dice generator with `QU` tile support, path validator, scoring, authoritative session verifier, `lettergrid-go.wasm` build integration, ADR D60, and `-race` unit tests.
+2. Run 2 (Next): `games/lettergrid` plugin + offline WASM worker, tactile 4×4 / 5×5 ceramic drag/tap/keyboard path board inside `100dvh` zero-scroll fit, countdown timer, live found-words list, post-game **All Possible Words** breakdown, cover art, and local/cloud save + stats sync.
+3. Run 3: Authoritative Lettergrid Daily leaderboards (`score DESC, wordsFound DESC`), spoiler-free timed H2H Lettergrid races (shared server timer + unique-words Match Podium), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 12 sign-off.
+
+Exit: offline-capable and multiplayer Lettergrid (4×4 Easy / 5×5 Hard) shipped cleanly via `packages/game-core`.
 
 ### Phase 13: Nonograms (`v2.3.0` Game 3)
 
@@ -832,6 +838,30 @@ Done when: `engine/wordsearch` passes `go vet`, `-race` unit tests, `golangci-li
 - [x] Run 2: `games/wordsearch` plugin, drag-to-select ceramic grid, theme selector, cover art, and local/cloud sync complete.
 - [x] Run 3: Word Search leaderboards, H2H races (`foundCount / totalWords`), Playwright E2E, WCAG 2.1 AA audit, and Phase 11 sign-off complete.
 
-## 23. Next step
+## 23. Phase 12 in detail (Lettergrid)
 
-**Phase 11 complete.** Proceed next to **Phase 12, Run 1: Lettergrid** (4×4 / 5×5 Boggle-style pure-Go trie/dictionary engine, path validator, Daily/Practice generator, and WASM build).
+### 23.1 Run 1: Pure-Go Lettergrid engine, dictionary trie, and WASM build (Completed)
+
+1. Created the standalone pure-Go `engine/lettergrid` module joined into `go.work`, with an embedded gzip-compressed, family-safe English dictionary (`engine/lettergrid/dict/words.txt.gz`, lengths 3–16) and provenance in `engine/lettergrid/dict/README.md` (D60).
+2. Implemented a `sync.Once`-initialized CSR prefix trie (`dict.IsWord`, `dict.HasPrefix`, `dict.StepString`) and classic 16-die Easy (4×4, min 3 letters, 120s, `>= 25` words) and 25-die Hard (5×5, min 4 letters, 180s, `>= 35` words) deterministic board generation with `QU` tile support.
+3. Implemented `SolveBoard`, `ValidatePath`, `FindWordPath`, `ScoreLength` / `ScoreWord`, authoritative `VerifySession`, JSON bridge helpers, `engine/lettergrid/cmd/wasm` compiled in `scripts/build-wasm.sh`, CI & Dockerfile wiring, ADR D60, benchmarks, and `-race` unit tests.
+
+Done when: `engine/lettergrid` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
+
+### 23.2 Run 2: Lettergrid plugin, ceramic path board, cover art & sync (Next)
+
+1. Create `@hearthside/game-lettergrid` (`games/lettergrid`) with a dedicated Web Worker wrapping `/wasm/lettergrid-go.wasm`, tactile 4×4 / 5×5 pointer-drag / tap / keyboard path board (`100dvh` zero-scroll), countdown timer, live found-words list, post-game **All Possible Words** breakdown, cover art + `assets/manifest.json` entry, and IndexedDB + Phase 5 cloud save & stats sync.
+
+### 23.3 Run 3: Leaderboards, timed H2H Lettergrid races & Phase 12 sign-off
+
+1. Wire authoritative Lettergrid Daily leaderboards (`score DESC, wordsFound DESC`) and spoiler-free timed H2H Lettergrid races (live score + word count Opponent Strip, unique-words Match Podium) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 12.
+
+### 23.4 Phase 12 exit checklist (In progress)
+
+- [x] Run 1: ADR D60, `engine/lettergrid` pure-Go engine, embedded dictionary + CSR prefix trie, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
+- [ ] Run 2: `games/lettergrid` plugin, ceramic 4×4 / 5×5 path board, post-game word breakdown, cover art, and local/cloud sync complete.
+- [ ] Run 3: Lettergrid leaderboards, timed H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 12 sign-off complete.
+
+## 24. Next step
+
+**Phase 12, Run 1 complete.** Proceed next to **Phase 12, Run 2** (`games/lettergrid` plugin UI, tactile 4×4 / 5×5 ceramic path board, countdown timer, live found-words list, post-game All Possible Words breakdown, cover artwork, and local/cloud sync).

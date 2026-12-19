@@ -3,6 +3,7 @@
 FROM golang:1.27.4-alpine AS wasm-builder
 WORKDIR /app
 
+COPY engine/lettergrid ./engine/lettergrid
 COPY engine/sudoku ./engine/sudoku
 COPY engine/wordsearch ./engine/wordsearch
 COPY engine/wordtiles ./engine/wordtiles
@@ -40,6 +41,7 @@ FROM golang:1.27.4-alpine AS api-builder
 WORKDIR /src
 
 COPY go.work ./
+COPY engine/lettergrid/ ./engine/lettergrid/
 COPY engine/sudoku/ ./engine/sudoku/
 COPY engine/wordsearch/ ./engine/wordsearch/
 COPY engine/wordtiles/ ./engine/wordtiles/

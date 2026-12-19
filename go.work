@@ -1,6 +1,7 @@
 go 1.27.4
 
 use (
+	./engine/lettergrid
 	./engine/sudoku
 	./engine/wordsearch
 	./engine/wordtiles

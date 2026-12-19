@@ -5,6 +5,7 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 ENGINE_DIR="$REPO_ROOT/engine/sudoku"
 WORDTILES_DIR="$REPO_ROOT/engine/wordtiles"
 WORDSEARCH_DIR="$REPO_ROOT/engine/wordsearch"
+LETTERGRID_DIR="$REPO_ROOT/engine/lettergrid"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -42,6 +43,11 @@ echo "Building Standard Go WASM (Word Search)..."
   cd "$WORDSEARCH_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/wordsearch-go.wasm" ./cmd/wasm
 )
+echo "Building Standard Go WASM (Lettergrid)..."
+(
+  cd "$LETTERGRID_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/lettergrid-go.wasm" ./cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -50,6 +56,8 @@ WORDTILES_WASM_BYTES=$(byte_size "$OUT_DIR/wordtiles-go.wasm")
 WORDTILES_WASM_GZIP=$(gzip_size "$OUT_DIR/wordtiles-go.wasm")
 WORDSEARCH_WASM_BYTES=$(byte_size "$OUT_DIR/wordsearch-go.wasm")
 WORDSEARCH_WASM_GZIP=$(gzip_size "$OUT_DIR/wordsearch-go.wasm")
+LETTERGRID_WASM_BYTES=$(byte_size "$OUT_DIR/lettergrid-go.wasm")
+LETTERGRID_WASM_GZIP=$(gzip_size "$OUT_DIR/lettergrid-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -64,6 +72,10 @@ fi
 WORDSEARCH_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$WORDSEARCH_DIR/engine.go" | head -n 1)
 if [ -z "$WORDSEARCH_VERSION" ]; then
   WORDSEARCH_VERSION="unknown"
+fi
+LETTERGRID_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$LETTERGRID_DIR/engine.go" | head -n 1)
+if [ -z "$LETTERGRID_VERSION" ]; then
+  LETTERGRID_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -142,6 +154,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$WORDSEARCH_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$WORDSEARCH_WASM_GZIP"
+  printf '  },\n'
+  printf '  "lettergrid": {\n'
+  printf '    "engineVersion": "%s",\n' "$LETTERGRID_VERSION"
+  printf '    "wasmUrl": "/wasm/lettergrid-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$LETTERGRID_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$LETTERGRID_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -153,6 +172,8 @@ printf "  Wordtiles Go:  wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$WORDTILES_WASM_BYTES" "$WORDTILES_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Wordsearch Go: wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$WORDSEARCH_WASM_BYTES" "$WORDSEARCH_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Lettergrid Go: wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$LETTERGRID_WASM_BYTES" "$LETTERGRID_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"

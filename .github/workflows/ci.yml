@@ -57,10 +57,10 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./services/api/...
+        run: go vet ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./services/api/...
+        run: go test -race ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
@@ -72,6 +72,10 @@ jobs:
 
       - name: Verify Word Search engine WASM build
         working-directory: engine/wordsearch
+        run: GOOS=js GOARCH=wasm go build ./...
+
+      - name: Verify Lettergrid engine WASM build
+        working-directory: engine/lettergrid
         run: GOOS=js GOARCH=wasm go build ./...
 
       - name: Build WASM artifacts and manifest
@@ -96,6 +100,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: engine/wordsearch
+          args: --config ../../.golangci.yml
+
+      - name: Lint engine/lettergrid
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: engine/lettergrid
           args: --config ../../.golangci.yml
 
       - name: Lint services/api
