@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
+	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -980,5 +981,153 @@ func TestLettergridRoomLifecycleScoringBreakdownAndReconnect(t *testing.T) {
 	})
 	if rematchSnap.LettergridPuzzle != nil || rematchSnap.LettergridBreakdown != nil || rematchSnap.EndsAt != nil {
 		t.Fatalf("expected clean lobby after rematch, got %+v", rematchSnap)
+	}
+}
+
+func TestNonogramsH2HRoomLifecycleSpoilerFreeAndRematch(t *testing.T) {
+	var genSeq uint64
+	var lastPuzzle nonograms.Puzzle
+
+	mgr := NewManager(ManagerOptions{
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    2 * time.Second,
+		NonogramsGenerator: func(diff nonograms.Difficulty) (nonograms.Puzzle, error) {
+			genSeq++
+			// Use seed=0 for the first curated picture (has Title & Category).
+			seed := (genSeq - 1) * 3
+			p, err := nonograms.PracticePuzzle(seed, diff)
+			if err != nil {
+				return nonograms.Puzzle{}, err
+			}
+			lastPuzzle = p
+			return p, nil
+		},
+	})
+	defer mgr.Close()
+
+	host := PlayerIdentity{ProfileID: "p-ng-1", HouseholdID: "hh-1", Nickname: "Fox", AvatarID: "fox", AccentColor: "terracotta"}
+	guest := PlayerIdentity{ProfileID: "p-ng-2", HouseholdID: "hh-1", Nickname: "Owl", AvatarID: "owl", AccentColor: "sage"}
+
+	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
+		GameID:     GameNonograms,
+		Difficulty: "easy",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoomWithOptions(nonograms): %v", err)
+	}
+	if created.GameID != GameNonograms || created.Difficulty != sudoku.DifficultyEasy {
+		t.Fatalf("unexpected created nonograms room: %+v", created)
+	}
+
+	sub1, err := mgr.JoinOrReconnect(created.Code, host)
+	if err != nil {
+		t.Fatalf("host join: %v", err)
+	}
+	sub2, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest join: %v", err)
+	}
+
+	readyTrue := true
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2.ConnID, ClientMessage{Type: MsgTypeReady, Ready: &readyTrue}); err != nil {
+		t.Fatalf("guest ready: %v", err)
+	}
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeStartMatch}); err != nil {
+		t.Fatalf("start match: %v", err)
+	}
+
+	playSnap, rawPlay := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StatePlaying
+	})
+	if playSnap.NonogramsPuzzle == nil || playSnap.NonogramsPuzzle.Size != 5 || playSnap.NonogramsPuzzle.TotalFilled <= 0 {
+		t.Fatalf("expected nonogramsPuzzle on playing snapshot, got %+v", playSnap.NonogramsPuzzle)
+	}
+	if len(playSnap.NonogramsPuzzle.Solution) != 0 || playSnap.NonogramsPuzzle.Title != "" || strings.Contains(string(rawPlay), `"solution"`) {
+		t.Fatalf("playing snapshot leaked nonograms solution or title: %s", string(rawPlay))
+	}
+
+	canonical := lastPuzzle
+
+	// Progress clamps to [0, TotalFilled].
+	tooMany := canonical.TotalFilled + 99
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type:        MsgTypeProgress,
+		FilledCount: &tooMany,
+	}); err != nil {
+		t.Fatalf("progress update: %v", err)
+	}
+	waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[0].Progress == 100
+	})
+
+	// Tampered solution rejected.
+	tampered := append([]bool(nil), canonical.Solution...)
+	tampered[0] = !tampered[0]
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitSolution,
+		Grid: tampered,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for tampered grid, got %v", err)
+	}
+
+	// Host finishes validly -> gets rank #1 and revealed solution/title.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{
+		Type: MsgTypeSubmitSolution,
+		Grid: canonical.Solution,
+	}); err != nil {
+		t.Fatalf("host submit valid grid: %v", err)
+	}
+	hostFin, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[0].Status == PlayerFinished
+	})
+	if hostFin.Players[0].Rank == nil || *hostFin.Players[0].Rank != 1 {
+		t.Fatalf("expected host rank #1, got %+v", hostFin.Players[0])
+	}
+	if hostFin.NonogramsPuzzle == nil || len(hostFin.NonogramsPuzzle.Solution) != len(canonical.Solution) {
+		t.Fatalf("expected revealed solution for finished host, got %+v", hostFin.NonogramsPuzzle)
+	}
+
+	// Guest (still playing) MUST NOT receive solution or title yet!
+	guestMid, rawGuestMid := waitForRoomCondition(t, sub2, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.Players[0].Status == PlayerFinished
+	})
+	if guestMid.NonogramsPuzzle == nil || len(guestMid.NonogramsPuzzle.Solution) != 0 || guestMid.NonogramsPuzzle.Title != "" || strings.Contains(string(rawGuestMid), `"solution"`) {
+		t.Fatalf("active guest snapshot leaked solution/title after host finished: %s", string(rawGuestMid))
+	}
+
+	// Guest disconnects & reconnects -> seat preserved and puzzle restored.
+	mgr.Disconnect(created.Code, guest.ProfileID, sub2.ConnID)
+	sub2Re, err := mgr.JoinOrReconnect(created.Code, guest)
+	if err != nil {
+		t.Fatalf("guest reconnect: %v", err)
+	}
+	reSnap, _ := readLatestRoomSnapshot(t, sub2Re, time.Second)
+	if reSnap.NonogramsPuzzle == nil || reSnap.NonogramsPuzzle.PuzzleID != canonical.ID || len(reSnap.NonogramsPuzzle.Solution) != 0 {
+		t.Fatalf("unexpected nonograms snapshot on reconnect: %+v", reSnap.NonogramsPuzzle)
+	}
+
+	// Guest finishes -> room transitions to finished, both see revealed solution.
+	if err := mgr.HandleMessage(created.Code, guest.ProfileID, sub2Re.ConnID, ClientMessage{
+		Type: MsgTypeSubmitSolution,
+		Grid: canonical.Solution,
+	}); err != nil {
+		t.Fatalf("guest submit valid grid: %v", err)
+	}
+	finSnap, _ := waitForRoomCondition(t, sub2Re, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateFinished
+	})
+	if finSnap.Players[1].Rank == nil || *finSnap.Players[1].Rank != 2 || len(finSnap.NonogramsPuzzle.Solution) != len(canonical.Solution) {
+		t.Fatalf("unexpected finished guest snapshot: %+v", finSnap)
+	}
+
+	// Rematch resets to lobby with fresh puzzle queued.
+	if err := mgr.HandleMessage(created.Code, host.ProfileID, sub1.ConnID, ClientMessage{Type: MsgTypeRematch}); err != nil {
+		t.Fatalf("rematch: %v", err)
+	}
+	rematchSnap, _ := waitForRoomCondition(t, sub1, time.Second, func(s RoomSnapshot, _ []byte) bool {
+		return s.State == StateLobby
+	})
+	if rematchSnap.NonogramsPuzzle != nil {
+		t.Fatalf("expected nonogramsPuzzle cleared in rematch lobby, got %+v", rematchSnap.NonogramsPuzzle)
 	}
 }

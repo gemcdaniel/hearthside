@@ -419,4 +419,54 @@ describe('RoomClient', () => {
     expect(client.getState().terminalError?.code).toBe('reconnect_timeout');
     client.dispose();
   });
+
+  it('supports Nonograms progress > 81 and flushes pendingNonogramsGrid on reconnect', () => {
+    const sockets: MockWebSocket[] = [];
+    const client = new RoomClient({
+      code: 'K7M4P2',
+      profileId: 'rp-1',
+      progressThrottleMs: 350,
+      createSocket: (url) => {
+        const s = new MockWebSocket(url);
+        sockets.push(s);
+        return s;
+      },
+    });
+
+    client.connect();
+    sockets[0]!.simulateOpen();
+    sockets[0]!.simulateMessage({
+      type: 'room_state',
+      room: makeRoom({
+        gameId: 'nonograms',
+        state: 'playing',
+        difficulty: 'hard',
+        matchNumber: 1,
+        nonogramsPuzzle: {
+          puzzleId: 'ng-h2h-15',
+          difficulty: 'hard',
+          size: 15,
+          rowClues: [],
+          colClues: [],
+          totalFilled: 120,
+        },
+      }),
+    });
+
+    client.sendProgress(95);
+    expect(JSON.parse(sockets[0]!.sent.at(-1)!)).toEqual({ type: 'progress', filledCount: 95 });
+
+    // 120 matches totalFilled -> flushes immediately even inside throttle window.
+    client.sendProgress(120);
+    expect(JSON.parse(sockets[0]!.sent.at(-1)!)).toEqual({ type: 'progress', filledCount: 120 });
+
+    const grid = [true, false, true, true];
+    sockets[0]!.simulateDrop(1006);
+    client.submitNonogramsGrid(grid);
+
+    vi.advanceTimersByTime(500);
+    sockets[1]!.simulateOpen();
+    expect(JSON.parse(sockets[1]!.sent[0]!)).toEqual({ type: 'submit_solution', grid });
+    client.dispose();
+  });
 });

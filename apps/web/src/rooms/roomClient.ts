@@ -146,6 +146,7 @@ export class RoomClient {
   private pendingProgressCount: number | null = null;
   private pendingSolutionGrid: string | null = null;
   private pendingFoundSelections: readonly WordsearchFoundSelection[] | null = null;
+  private pendingNonogramsGrid: readonly boolean[] | null = null;
   private lifecycleListenersAttached = false;
   private wasHidden = false;
 
@@ -242,6 +243,11 @@ export class RoomClient {
         this.pendingFoundSelections = null;
         this.sendRaw({ type: 'submit_solution', foundSelections: selections });
       }
+      if (this.pendingNonogramsGrid !== null) {
+        const grid = this.pendingNonogramsGrid;
+        this.pendingNonogramsGrid = null;
+        this.sendRaw({ type: 'submit_solution', grid });
+      }
     };
 
     sock.onmessage = (event) => {
@@ -261,6 +267,7 @@ export class RoomClient {
           this.pendingProgressCount = null;
           this.pendingSolutionGrid = null;
           this.pendingFoundSelections = null;
+          this.pendingNonogramsGrid = null;
           this.clearProgressTimer();
         }
         const localPlayer = parsed.room.players.find((p) => p.profileId === this.profileId);
@@ -569,13 +576,19 @@ export class RoomClient {
   }
 
   sendProgress(filledCount: number): void {
-    const clamped = Math.max(0, Math.min(81, Math.floor(filledCount)));
+    const maxCount =
+      this.room?.gameId === 'nonograms'
+        ? Math.max(1, this.room.nonogramsPuzzle?.totalFilled ?? 225)
+        : this.room?.gameId === 'wordsearch'
+          ? Math.max(1, this.room.wordsearchPuzzle?.words.length ?? 81)
+          : 81;
+    const clamped = Math.max(0, Math.min(maxCount, Math.floor(filledCount)));
     if (this.lastSentFilledCount === clamped && this.pendingProgressCount === null) {
       return;
     }
 
     const elapsed = this.now() - this.lastProgressSentAt;
-    if (clamped === 81 || elapsed >= this.progressThrottleMs) {
+    if (clamped === maxCount || elapsed >= this.progressThrottleMs) {
       this.clearProgressTimer();
       this.pendingProgressCount = null;
       if (this.sendRaw({ type: 'progress', filledCount: clamped })) {
@@ -616,6 +629,14 @@ export class RoomClient {
     this.pendingProgressCount = null;
     if (!this.sendRaw({ type: 'submit_solution', foundSelections })) {
       this.pendingFoundSelections = foundSelections;
+    }
+  }
+
+  submitNonogramsGrid(grid: readonly boolean[]): void {
+    this.clearProgressTimer();
+    this.pendingProgressCount = null;
+    if (!this.sendRaw({ type: 'submit_solution', grid })) {
+      this.pendingNonogramsGrid = grid;
     }
   }
 

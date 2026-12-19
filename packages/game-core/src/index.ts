@@ -100,6 +100,7 @@ export {
   type RoomLettergridPlayerView,
   type RoomLettergridPuzzleSnapshot,
   type RoomLettergridScoredWord,
+  type RoomNonogramsPuzzleSnapshot,
   type RoomPlayerSnapshot,
   type RoomPlayerStatus,
   type RoomPuzzleSnapshot,

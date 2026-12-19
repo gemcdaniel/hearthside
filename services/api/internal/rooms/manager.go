@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
+	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch/packs"
@@ -34,6 +35,7 @@ type ManagerOptions struct {
 	WordtilesGenerator         func(wordtiles.Mode) (wordtiles.Puzzle, error)
 	WordsearchGenerator        func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
 	LettergridGenerator        func(lettergrid.Difficulty) (lettergrid.Puzzle, error)
+	NonogramsGenerator         func(nonograms.Difficulty) (nonograms.Puzzle, error)
 	LettergridDurationOverride time.Duration
 }
 
@@ -59,6 +61,11 @@ type lettergridMatchPuzzle struct {
 
 type lettergridMatchSnapshot struct {
 	pub LettergridPuzzleSnapshot
+}
+
+type nonogramsMatchPuzzle struct {
+	pub    NonogramsPuzzleSnapshot
+	puzzle nonograms.Puzzle
 }
 
 type playerSeat struct {
@@ -113,6 +120,8 @@ type room struct {
 	lgPuzzle        *lettergridMatchPuzzle
 	lgPendingPuzzle *lettergridMatchPuzzle
 	lgBreakdown     *LettergridMatchBreakdown
+	ngPuzzle        *nonogramsMatchPuzzle
+	ngPendingPuzzle *nonogramsMatchPuzzle
 	countdownTimer  *time.Timer
 	endTimer        *time.Timer
 	players         []*playerSeat
@@ -137,6 +146,7 @@ type Manager struct {
 	generateWordtiles          func(wordtiles.Mode) (wordtiles.Puzzle, error)
 	generateWordsearch         func(wordsearch.Difficulty, string) (wordsearch.Puzzle, error)
 	generateLettergrid         func(lettergrid.Difficulty) (lettergrid.Puzzle, error)
+	generateNonograms          func(nonograms.Difficulty) (nonograms.Puzzle, error)
 	lettergridDurationOverride time.Duration
 
 	stopCh   chan struct{}
@@ -190,6 +200,10 @@ func NewManager(opts ManagerOptions) *Manager {
 	if lgGenFn == nil {
 		lgGenFn = defaultGenerateLettergridPuzzle
 	}
+	ngGenFn := opts.NonogramsGenerator
+	if ngGenFn == nil {
+		ngGenFn = defaultGenerateNonogramsPuzzle
+	}
 
 	m := &Manager{
 		rooms:                      make(map[string]*room),
@@ -204,6 +218,7 @@ func NewManager(opts ManagerOptions) *Manager {
 		generateWordtiles:          wtGenFn,
 		generateWordsearch:         wsGenFn,
 		generateLettergrid:         lgGenFn,
+		generateNonograms:          ngGenFn,
 		lettergridDurationOverride: opts.LettergridDurationOverride,
 		stopCh:                     make(chan struct{}),
 	}
@@ -257,7 +272,7 @@ func (m *Manager) CreateRoomWithOptions(host PlayerIdentity, opts CreateRoomOpti
 	wtMode := wordtiles.Mode5Letter
 	var wsTheme string
 	switch gameID {
-	case GameSudoku:
+	case GameSudoku, GameNonograms:
 		parsedDiff, parseErr := parseDifficultyOrDefault(opts.Difficulty)
 		if parseErr != nil {
 			return RoomSnapshot{}, parseErr
@@ -694,7 +709,7 @@ func (m *Manager) HandleMessage(rawCode, profileID string, connID uint64, msg Cl
 		}
 		return m.handleProgress(code, profileID, connID, *msg.FilledCount)
 	case MsgTypeSubmitSolution:
-		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid, msg.FoundSelections)
+		return m.handleSubmitSolution(code, profileID, connID, msg.SolutionGrid, msg.FoundSelections, msg.Grid)
 	case MsgTypeSubmitGuess:
 		return m.handleSubmitGuess(code, profileID, connID, msg.Word)
 	case MsgTypeSubmitWord:
@@ -810,6 +825,21 @@ func (m *Manager) handleUpdateSettings(code, profileID string, connID uint64, ms
 			r.lgPendingPuzzle = nil
 		}
 		r.difficulty = newDiff
+	case GameNonograms:
+		newDiff := r.difficulty
+		if strings.TrimSpace(msg.Difficulty) != "" {
+			parsed, parseErr := parseDifficultyOrDefault(msg.Difficulty)
+			if parseErr != nil {
+				r.mu.Unlock()
+				return parseErr
+			}
+			newDiff = parsed
+		}
+		changed = newDiff != r.difficulty
+		if changed {
+			r.ngPendingPuzzle = nil
+		}
+		r.difficulty = newDiff
 	default:
 		newDiff := r.difficulty
 		if strings.TrimSpace(msg.Difficulty) != "" {
@@ -893,6 +923,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	var wtPrepared *wordtilesMatchPuzzle
 	var wsPrepared *wordsearchMatchPuzzle
 	var lgPrepared *lettergridMatchPuzzle
+	var ngPrepared *nonogramsMatchPuzzle
 	switch gameID {
 	case GameWordtiles:
 		if r.wtPendingPuzzle != nil && r.wtPendingPuzzle.snapshot.Mode == wtMode {
@@ -912,6 +943,11 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 			lgPrepared = r.lgPendingPuzzle
 			r.lgPendingPuzzle = nil
 		}
+	case GameNonograms:
+		if r.ngPendingPuzzle != nil && r.ngPendingPuzzle.pub.Difficulty == nonograms.Difficulty(difficulty) {
+			ngPrepared = r.ngPendingPuzzle
+			r.ngPendingPuzzle = nil
+		}
 	default:
 		if r.pendingPuzzle != nil && r.pendingPuzzle.snapshot.Difficulty == difficulty {
 			prepared = r.pendingPuzzle
@@ -923,12 +959,14 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	if (gameID == GameWordtiles && wtPrepared == nil) ||
 		(gameID == GameWordsearch && wsPrepared == nil) ||
 		(gameID == GameLettergrid && lgPrepared == nil) ||
+		(gameID == GameNonograms && ngPrepared == nil) ||
 		(gameID == GameSudoku && prepared == nil) {
 		r.mu.Unlock()
 		var generated *matchPuzzle
 		var wtGenerated *wordtilesMatchPuzzle
 		var wsGenerated *wordsearchMatchPuzzle
 		var lgGenerated *lettergridMatchPuzzle
+		var ngGenerated *nonogramsMatchPuzzle
 		var genErr error
 		switch gameID {
 		case GameWordtiles:
@@ -937,6 +975,8 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 			wsGenerated, genErr = m.buildWordsearchMatchPuzzle(wordsearch.Difficulty(difficulty), wsTheme)
 		case GameLettergrid:
 			lgGenerated, genErr = m.buildLettergridMatchPuzzle(lettergrid.Difficulty(difficulty))
+		case GameNonograms:
+			ngGenerated, genErr = m.buildNonogramsMatchPuzzle(nonograms.Difficulty(difficulty))
 		default:
 			generated, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 		}
@@ -992,6 +1032,12 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 				return ErrInvalidState
 			}
 			lgPrepared = lgGenerated
+		case GameNonograms:
+			if r.difficulty != difficulty {
+				r.mu.Unlock()
+				return ErrInvalidState
+			}
+			ngPrepared = ngGenerated
 		default:
 			if r.difficulty != difficulty {
 				r.mu.Unlock()
@@ -1049,6 +1095,7 @@ func (m *Manager) handleStartMatch(code, profileID string, connID uint64, force 
 	r.wsPuzzle = wsPrepared
 	r.lgPuzzle = lgPrepared
 	r.lgBreakdown = nil
+	r.ngPuzzle = ngPrepared
 	r.lastActiveAt = now
 
 	if r.endTimer != nil {
@@ -1153,6 +1200,27 @@ func (m *Manager) handleProgress(code, profileID string, connID uint64, filledCo
 			return nil
 		}
 		seat.wsFoundCount = clamped
+		seat.progress = pct
+		r.lastActiveAt = now
+		msgs := r.preparePersonalBroadcastLocked(now)
+		r.mu.Unlock()
+
+		fanOutPersonal(msgs)
+		return nil
+	}
+
+	if r.gameID == GameNonograms {
+		if r.ngPuzzle == nil || r.ngPuzzle.pub.TotalFilled <= 0 {
+			r.mu.Unlock()
+			return ErrInvalidState
+		}
+		totalFilled := r.ngPuzzle.pub.TotalFilled
+		clamped := max(0, min(filledCount, totalFilled))
+		pct := int(math.Round(float64(clamped) * 100.0 / float64(totalFilled)))
+		if pct == seat.progress {
+			r.mu.Unlock()
+			return nil
+		}
 		seat.progress = pct
 		r.lastActiveAt = now
 		msgs := r.preparePersonalBroadcastLocked(now)
@@ -1366,7 +1434,7 @@ func (m *Manager) handleSubmitGuess(code, profileID string, connID uint64, rawWo
 	return nil
 }
 
-func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, grid string, foundSelections []FoundSelection) error {
+func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, grid string, foundSelections []FoundSelection, nonogramsGrid []bool) error {
 	r, seat, err := m.lockRoomForSeat(code, profileID, connID)
 	if err != nil {
 		return err
@@ -1389,7 +1457,8 @@ func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, gr
 		return nil
 	}
 
-	if r.gameID == GameWordsearch {
+	switch r.gameID {
+	case GameWordsearch:
 		if r.wsPuzzle == nil {
 			r.mu.Unlock()
 			return ErrInvalidState
@@ -1407,7 +1476,16 @@ func (m *Manager) handleSubmitSolution(code, profileID string, connID uint64, gr
 			return ErrInvalidSolution
 		}
 		seat.wsFoundCount = len(r.wsPuzzle.snapshot.Words)
-	} else {
+	case GameNonograms:
+		if r.ngPuzzle == nil {
+			r.mu.Unlock()
+			return ErrInvalidState
+		}
+		if !nonograms.VerifySolution(r.ngPuzzle.puzzle.RowClues, r.ngPuzzle.puzzle.ColClues, nonogramsGrid) {
+			r.mu.Unlock()
+			return ErrInvalidSolution
+		}
+	default:
 		if r.puzzle == nil {
 			r.mu.Unlock()
 			return ErrInvalidState
@@ -1480,6 +1558,7 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 	var nextWTPuzzle *wordtilesMatchPuzzle
 	var nextWSPuzzle *wordsearchMatchPuzzle
 	var nextLGPuzzle *lettergridMatchPuzzle
+	var nextNGPuzzle *nonogramsMatchPuzzle
 	var genErr error
 	switch gameID {
 	case GameWordtiles:
@@ -1488,6 +1567,8 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 		nextWSPuzzle, genErr = m.buildWordsearchMatchPuzzle(wordsearch.Difficulty(difficulty), wsTheme)
 	case GameLettergrid:
 		nextLGPuzzle, genErr = m.buildLettergridMatchPuzzle(lettergrid.Difficulty(difficulty))
+	case GameNonograms:
+		nextNGPuzzle, genErr = m.buildNonogramsMatchPuzzle(nonograms.Difficulty(difficulty))
 	default:
 		nextPuzzle, genErr = m.buildMatchPuzzle(difficulty, hintsAllowed)
 	}
@@ -1568,6 +1649,13 @@ func (m *Manager) handleRematch(code, profileID string, connID uint64) error {
 		}
 		r.lgPuzzle = nil
 		r.lgBreakdown = nil
+	case GameNonograms:
+		if r.difficulty == sudoku.Difficulty(nextNGPuzzle.pub.Difficulty) {
+			r.ngPendingPuzzle = nextNGPuzzle
+		} else {
+			r.ngPendingPuzzle = nil
+		}
+		r.ngPuzzle = nil
 	default:
 		nextPuzzle.snapshot.HintsAllowed = r.hintsAllowed
 		if r.difficulty == nextPuzzle.snapshot.Difficulty {
@@ -2164,6 +2252,23 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 		lgBreakdownCopy = &bd
 	}
 
+	var ngPuzzleCopy *NonogramsPuzzleSnapshot
+	if r.ngPuzzle != nil && r.state != StateLobby {
+		pub := r.ngPuzzle.pub
+		recipientFinished := r.state == StateFinished
+		if !recipientFinished && recipientProfileID != "" {
+			if recSeat := r.findPlayerLocked(recipientProfileID); recSeat != nil && recSeat.status == PlayerFinished {
+				recipientFinished = true
+			}
+		}
+		if recipientFinished {
+			pub.Title = r.ngPuzzle.puzzle.Title
+			pub.Category = r.ngPuzzle.puzzle.Category
+			pub.Solution = append([]bool(nil), r.ngPuzzle.puzzle.Solution...)
+		}
+		ngPuzzleCopy = &pub
+	}
+
 	return RoomSnapshot{
 		Code:                r.code,
 		GameID:              r.gameID,
@@ -2186,6 +2291,7 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 		WordtilesPuzzle:     wtPuzzleCopy,
 		WordsearchPuzzle:    wsPuzzleCopy,
 		LettergridPuzzle:    lgPuzzleCopy,
+		NonogramsPuzzle:     ngPuzzleCopy,
 		MyWordtiles:         myWordtiles,
 		MyLettergrid:        myLettergrid,
 		LettergridBreakdown: lgBreakdownCopy,
@@ -2200,7 +2306,7 @@ type personalMessage struct {
 
 func (r *room) preparePersonalBroadcastLocked(now time.Time) []personalMessage {
 	msgs := make([]personalMessage, 0, len(r.players))
-	if r.gameID != GameWordtiles && r.gameID != GameLettergrid {
+	if r.gameID != GameWordtiles && r.gameID != GameLettergrid && r.gameID != GameNonograms {
 		snap := r.snapshotForPlayerLocked(now, "")
 		payload, err := json.Marshal(ServerMessage{
 			Type: MsgTypeRoomState,
@@ -2260,8 +2366,10 @@ func parseGameIDOrDefault(raw string) (string, error) {
 		return GameWordsearch, nil
 	case GameLettergrid:
 		return GameLettergrid, nil
+	case GameNonograms:
+		return GameNonograms, nil
 	default:
-		return "", fmt.Errorf("%w: gameId must be sudoku, wordtiles, wordsearch, or lettergrid", ErrInvalidInput)
+		return "", fmt.Errorf("%w: gameId must be sudoku, wordtiles, wordsearch, lettergrid, or nonograms", ErrInvalidInput)
 	}
 }
 
@@ -2294,6 +2402,34 @@ func defaultGenerateLettergridPuzzle(diff lettergrid.Difficulty) (lettergrid.Puz
 	}
 	seed := binary.BigEndian.Uint64(buf[:])
 	return lettergrid.PracticePuzzle(seed, diff)
+}
+
+func (m *Manager) buildNonogramsMatchPuzzle(diff nonograms.Difficulty) (*nonogramsMatchPuzzle, error) {
+	p, err := m.generateNonograms(diff)
+	if err != nil {
+		return nil, fmt.Errorf("generate nonograms room puzzle: %w", err)
+	}
+	pub := p.PublicCopy()
+	return &nonogramsMatchPuzzle{
+		pub: NonogramsPuzzleSnapshot{
+			PuzzleID:    pub.ID,
+			Difficulty:  pub.Difficulty,
+			Size:        pub.Size,
+			RowClues:    pub.RowClues,
+			ColClues:    pub.ColClues,
+			TotalFilled: pub.TotalFilled,
+		},
+		puzzle: p,
+	}, nil
+}
+
+func defaultGenerateNonogramsPuzzle(diff nonograms.Difficulty) (nonograms.Puzzle, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return nonograms.Puzzle{}, fmt.Errorf("random nonograms seed: %w", err)
+	}
+	seed := binary.BigEndian.Uint64(buf[:])
+	return nonograms.PracticePuzzle(seed, diff)
 }
 
 func (m *Manager) handleSubmitWord(code, profileID string, connID uint64, rawPath []LettergridCellCoord) error {

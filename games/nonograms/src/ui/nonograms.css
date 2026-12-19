@@ -95,6 +95,7 @@
 }
 
 .hs-ng-stage {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
@@ -102,6 +103,53 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+.hs-ng-page[data-h2h='true'] .hs-ng-board-shell {
+  width: min(100%, calc(100dvh - 19rem), 32rem);
+}
+
+.hs-ng-countdown-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hs-space-2);
+  background-color: var(--hs-surface);
+  opacity: 0.92;
+  border-radius: var(--hs-radius-board);
+  z-index: 4;
+}
+
+.hs-ng-countdown-label {
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  color: var(--hs-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.hs-ng-countdown-number {
+  font-size: clamp(3rem, 12vw, 5rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hs-text);
+}
+
+.hs-ng-lb-snippet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--hs-space-2) var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface-sunken);
+  border: 1px solid var(--hs-border);
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  color: var(--hs-text);
+  text-align: center;
 }
 
 .hs-ng-board-shell {

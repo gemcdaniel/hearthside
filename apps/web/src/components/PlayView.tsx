@@ -648,35 +648,37 @@ export function PlayView({
                     <div className="hs-h2h-rule-group">
                       <span className="hs-field-label">Game</span>
                       <div className="hs-btn-group" role="group" aria-label="Host race game">
-                        {(['sudoku', 'wordtiles', 'wordsearch', 'lettergrid'] as const).map(
-                          (gid) => (
-                            <button
-                              key={gid}
-                              type="button"
-                              className={
-                                hostGameId === gid
-                                  ? 'hs-btn hs-btn-primary'
-                                  : 'hs-btn hs-btn-secondary'
+                        {(
+                          ['sudoku', 'wordtiles', 'wordsearch', 'lettergrid', 'nonograms'] as const
+                        ).map((gid) => (
+                          <button
+                            key={gid}
+                            type="button"
+                            className={
+                              hostGameId === gid
+                                ? 'hs-btn hs-btn-primary'
+                                : 'hs-btn hs-btn-secondary'
+                            }
+                            aria-pressed={hostGameId === gid}
+                            disabled={h2hBusy}
+                            onClick={() => {
+                              setHostGameId(gid);
+                              if (gid === 'lettergrid' && hostDifficulty === 'medium') {
+                                setHostDifficulty('easy');
                               }
-                              aria-pressed={hostGameId === gid}
-                              disabled={h2hBusy}
-                              onClick={() => {
-                                setHostGameId(gid);
-                                if (gid === 'lettergrid' && hostDifficulty === 'medium') {
-                                  setHostDifficulty('easy');
-                                }
-                              }}
-                            >
-                              {gid === 'sudoku'
-                                ? 'Sudoku'
-                                : gid === 'wordtiles'
-                                  ? 'Wordtiles'
-                                  : gid === 'wordsearch'
-                                    ? 'Word Search'
-                                    : 'Lettergrid'}
-                            </button>
-                          ),
-                        )}
+                            }}
+                          >
+                            {gid === 'sudoku'
+                              ? 'Sudoku'
+                              : gid === 'wordtiles'
+                                ? 'Wordtiles'
+                                : gid === 'wordsearch'
+                                  ? 'Word Search'
+                                  : gid === 'lettergrid'
+                                    ? 'Lettergrid'
+                                    : 'Nonograms'}
+                          </button>
+                        ))}
                       </div>
                     </div>
 
@@ -834,6 +836,51 @@ export function PlayView({
                           </button>
                         </div>
                       </>
+                    ) : hostGameId === 'nonograms' ? (
+                      <>
+                        <div className="hs-h2h-rule-group">
+                          <span className="hs-field-label">Board Size</span>
+                          <div
+                            className="hs-btn-group"
+                            role="group"
+                            aria-label="Host race board size"
+                          >
+                            {(
+                              [
+                                { id: 'easy', label: 'Easy (5×5)' },
+                                { id: 'medium', label: 'Medium (10×10)' },
+                                { id: 'hard', label: 'Hard (15×15)' },
+                              ] as const
+                            ).map((tier) => (
+                              <button
+                                key={tier.id}
+                                type="button"
+                                className={
+                                  hostDifficulty === tier.id
+                                    ? 'hs-btn hs-btn-primary'
+                                    : 'hs-btn hs-btn-secondary'
+                                }
+                                aria-pressed={hostDifficulty === tier.id}
+                                disabled={h2hBusy}
+                                onClick={() => setHostDifficulty(tier.id)}
+                              >
+                                {tier.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="hs-h2h-host-footer">
+                          <button
+                            type="button"
+                            className="hs-btn hs-btn-primary"
+                            disabled={h2hBusy}
+                            onClick={() => void handleHostSubmit()}
+                          >
+                            {h2hBusy ? 'Creating…' : 'Create Room'}
+                          </button>
+                        </div>
+                      </>
                     ) : (
                       <>
                         <div className="hs-h2h-rule-group">
@@ -919,7 +966,9 @@ export function PlayView({
                             ? `Word Search · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}${room.wordsearchTheme ? ` (${WORDSEARCH_THEMES.find((t) => t.id === room.wordsearchTheme)?.name ?? room.wordsearchTheme})` : ''}`
                             : room.gameId === 'lettergrid'
                               ? `Lettergrid · ${room.difficulty === 'hard' ? 'Hard 5×5' : 'Easy 4×4'}`
-                              : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
+                              : room.gameId === 'nonograms'
+                                ? `Nonograms · ${room.difficulty === 'easy' ? 'Easy 5×5' : room.difficulty === 'hard' ? 'Hard 15×15' : 'Medium 10×10'}`
+                                : `Sudoku · ${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}`;
                       return (
                         <li key={room.code} className="hs-h2h-open-row">
                           <div className="hs-h2h-open-info">

@@ -16,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
+	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -878,6 +879,133 @@ func TestLettergridRoomHTTPAndWSFlow(t *testing.T) {
 	finA, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StateFinished })
 	if finA.LettergridBreakdown == nil || len(finA.LettergridBreakdown.Players) != 2 {
 		t.Fatalf("expected lettergridBreakdown on WS finished snapshot, got %+v", finA.LettergridBreakdown)
+	}
+	if finA.Players[0].Rank == nil || *finA.Players[0].Rank != 1 {
+		t.Fatalf("expected host rank 1, got %+v", finA.Players)
+	}
+}
+
+func TestNonogramsH2HRoomWebSocketIntegration(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "rooms-ng-ws.db"))
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	if err := db.Migrate(ctx, database); err != nil {
+		t.Fatalf("db.Migrate: %v", err)
+	}
+
+	authStore := auth.NewStore(database, nil)
+	boot, err := authStore.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Nonograms House",
+		DisplayName:   "Host",
+		Email:         "ng-h2h@example.com",
+		Password:      "nonograms-pass-1234",
+	}, "")
+	if err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+	host := boot.Profiles[0]
+	guest, err := authStore.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name:        "Guest",
+		AvatarID:    "owl",
+		AccentColor: "cobalt",
+	})
+	if err != nil {
+		t.Fatalf("create guest: %v", err)
+	}
+
+	fixedPuzzle, err := nonograms.PracticePuzzle(0, nonograms.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("PracticePuzzle(nonograms): %v", err)
+	}
+
+	roomMgr := rooms.NewManager(rooms.ManagerOptions{
+		CountdownDuration: 30 * time.Millisecond,
+		ReconnectGrace:    2 * time.Second,
+		NonogramsGenerator: func(_ nonograms.Difficulty) (nonograms.Puzzle, error) {
+			return fixedPuzzle, nil
+		},
+	})
+	defer roomMgr.Close()
+
+	cfg := config.Config{
+		DBPath:        ":memory:",
+		Addr:          config.DefaultAddr,
+		PublicBaseURL: testPublicBaseURL,
+		CookieSecure:  false,
+	}
+	handler := NewHandler(Dependencies{
+		DB:     database,
+		Config: cfg,
+		Rooms:  roomMgr,
+	})
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+
+	env := &testAPIEnv{handler: handler}
+	loginRec := env.doJSONWithOrigin(t, testPublicBaseURL, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"email":    "ng-h2h@example.com",
+		"password": "nonograms-pass-1234",
+	}, nil)
+	if loginRec.Code != http.StatusOK {
+		t.Fatalf("login = %d", loginRec.Code)
+	}
+	cookieA := extractSessionCookie(t, loginRec)
+
+	createRec := env.doJSONWithOrigin(t, testPublicBaseURL, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"profileId":  host.ID,
+		"gameId":     "nonograms",
+		"difficulty": "easy",
+	}, cookieA)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create nonograms room = %d (%s)", createRec.Code, createRec.Body.String())
+	}
+	var createPayload struct {
+		Room rooms.RoomSnapshot `json:"room"`
+	}
+	_ = json.NewDecoder(createRec.Body).Decode(&createPayload)
+	code := createPayload.Room.Code
+
+	cookieHeaderA := cookieA.Name + "=" + cookieA.Value
+	wsA, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, host.ID)
+	if err != nil {
+		t.Fatalf("dial host ws: %v", err)
+	}
+	defer func() { _ = wsA.CloseNow() }()
+
+	wsB, _, err := dialRoomWS(ctx, t, ts.URL, testPublicBaseURL, cookieHeaderA, code, guest.ID)
+	if err != nil {
+		t.Fatalf("dial guest ws: %v", err)
+	}
+	defer func() { _ = wsB.CloseNow() }()
+
+	readyTrue := true
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeReady, Ready: &readyTrue})
+	readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return len(s.Players) == 2 && s.Players[1].Ready
+	})
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeStartMatch})
+
+	playA, rawA := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+	if playA.NonogramsPuzzle == nil || len(playA.NonogramsPuzzle.Solution) != 0 || strings.Contains(string(rawA), `"solution"`) {
+		t.Fatalf("WS playing snapshot leaked solution: %s", string(rawA))
+	}
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StatePlaying })
+
+	half := max(1, fixedPuzzle.TotalFilled/2)
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeProgress, FilledCount: &half})
+	readWSRoomStateUntil(ctx, t, wsB, func(s rooms.RoomSnapshot, _ []byte) bool {
+		return s.Players[0].Progress > 0
+	})
+
+	sendWSCommand(ctx, t, wsA, rooms.ClientMessage{Type: rooms.MsgTypeSubmitSolution, Grid: fixedPuzzle.Solution})
+	sendWSCommand(ctx, t, wsB, rooms.ClientMessage{Type: rooms.MsgTypeSubmitSolution, Grid: fixedPuzzle.Solution})
+
+	finA, _ := readWSRoomStateUntil(ctx, t, wsA, func(s rooms.RoomSnapshot, _ []byte) bool { return s.State == rooms.StateFinished })
+	if finA.NonogramsPuzzle == nil || len(finA.NonogramsPuzzle.Solution) != len(fixedPuzzle.Solution) {
+		t.Fatalf("expected revealed nonograms solution on WS finish, got %+v", finA.NonogramsPuzzle)
 	}
 	if finA.Players[0].Rank == nil || *finA.Players[0].Rank != 1 {
 		t.Fatalf("expected host rank 1, got %+v", finA.Players)

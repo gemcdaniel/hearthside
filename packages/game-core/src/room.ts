@@ -8,7 +8,7 @@ export const ROOM_CODE_LENGTH = 6;
  */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-export type RoomGameId = 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid';
+export type RoomGameId = 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms';
 export type RoomState = 'lobby' | 'countdown' | 'playing' | 'finished';
 export type RoomPlayerStatus = 'active' | 'finished' | 'dnf' | 'forfeited';
 export type RoomDifficulty = 'easy' | 'medium' | 'hard';
@@ -30,6 +30,18 @@ export interface RoomWordtilesPuzzleSnapshot {
   readonly boardCount: number;
   readonly maxGuesses: number;
   readonly hardMode: boolean;
+}
+
+export interface RoomNonogramsPuzzleSnapshot {
+  readonly puzzleId: string;
+  readonly difficulty: RoomDifficulty;
+  readonly size: number;
+  readonly rowClues: readonly (readonly number[])[];
+  readonly colClues: readonly (readonly number[])[];
+  readonly totalFilled: number;
+  readonly title?: string;
+  readonly category?: string;
+  readonly solution?: readonly boolean[];
 }
 
 export interface RoomWordsearchPuzzleSnapshot {
@@ -148,6 +160,7 @@ export interface RoomSnapshot {
   readonly wordtilesPuzzle?: RoomWordtilesPuzzleSnapshot;
   readonly wordsearchPuzzle?: RoomWordsearchPuzzleSnapshot;
   readonly lettergridPuzzle?: RoomLettergridPuzzleSnapshot;
+  readonly nonogramsPuzzle?: RoomNonogramsPuzzleSnapshot;
   readonly myWordtiles?: RoomWordtilesPlayerView;
   readonly myLettergrid?: RoomLettergridPlayerView;
   readonly lettergridBreakdown?: RoomLettergridMatchBreakdown;
@@ -194,6 +207,7 @@ export type RoomClientMessage =
       readonly type: 'submit_solution';
       readonly solutionGrid?: string;
       readonly foundSelections?: readonly WordsearchFoundSelection[];
+      readonly grid?: readonly boolean[];
     }
   | { readonly type: 'submit_guess'; readonly word: string }
   | { readonly type: 'submit_word'; readonly path: readonly LettergridCellCoord[] }
@@ -214,6 +228,7 @@ export interface HeadToHeadMatchService {
   readonly reportProgress: (filledCount: number) => void;
   readonly submitSolution: (solutionGrid: string) => void;
   readonly submitFoundSelections?: (selections: readonly WordsearchFoundSelection[]) => void;
+  readonly submitNonogramsGrid?: (grid: readonly boolean[]) => void;
   readonly submitGuess?: (word: string) => void;
   readonly submitWord?: (path: readonly LettergridCellCoord[]) => void;
   readonly finishEarly?: () => void;

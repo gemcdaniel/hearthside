@@ -159,4 +159,128 @@ describe('NonogramsGame component', () => {
       );
     });
   });
+
+  it('submits Daily completions to the leaderboard and shows the Household rank snippet', async () => {
+    const { services } = createMockServices(false);
+    const submitResult = vi.fn().mockResolvedValue({
+      status: 'submitted',
+      result: {
+        created: true,
+        householdRank: 1,
+        totalHouseholdEntries: 2,
+      },
+    });
+    const openLeaderboard = vi.fn();
+    const dailyServices: ShellServices = {
+      ...services,
+      leaderboards: { submitResult, openLeaderboard },
+    };
+    const wasmClient = createMockWasmClient();
+
+    render(
+      <NonogramsGame
+        services={dailyServices}
+        initialMode="daily:2026-12-19:easy"
+        wasmClient={wasmClient}
+      />,
+    );
+
+    expect(await screen.findByRole('grid', { name: '5 by 5 Nonograms board' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: /Row 1 column 1/ }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: /Row 1 column 2/ }), { key: ' ' });
+
+    expect(await screen.findByText('#1 of 2 in Household')).toBeInTheDocument();
+    expect(submitResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'daily',
+        dailyDate: '2026-12-19',
+        difficulty: 'easy',
+        hintsUsed: 0,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'View Leaderboard' }));
+    expect(openLeaderboard).toHaveBeenCalledWith({
+      kind: 'daily',
+      gameId: 'nonograms',
+      date: '2026-12-19',
+      difficulty: 'easy',
+    });
+  });
+
+  it('disables Flag Wrong Cell, reports progress, and submits grid in H2H mode', async () => {
+    const { services } = createMockServices(true);
+    const reportProgress = vi.fn();
+    const submitNonogramsGrid = vi.fn();
+    const h2hServices: ShellServices = {
+      ...services,
+      headToHead: {
+        roomCode: 'NG2345',
+        localRemoteProfileId: 'rp-1',
+        room: {
+          code: 'NG2345',
+          gameId: 'nonograms',
+          state: 'playing',
+          hostProfileId: 'rp-1',
+          difficulty: 'easy',
+          hintsAllowed: false,
+          maxPlayers: 4,
+          minPlayers: 2,
+          matchNumber: 1,
+          createdAt: '2026-12-19T12:00:00Z',
+          serverTime: '2026-12-19T12:00:00Z',
+          nonogramsPuzzle: {
+            puzzleId: 'ng-h2h-5',
+            difficulty: 'easy',
+            size: 5,
+            rowClues: [[2], [0], [0], [0], [0]],
+            colClues: [[1], [1], [0], [0], [0]],
+            totalFilled: 2,
+          },
+          players: [
+            {
+              profileId: 'rp-1',
+              nickname: 'Host',
+              avatarId: 'fox',
+              accentColor: 'terracotta',
+              isChild: false,
+              isHost: true,
+              connected: true,
+              ready: true,
+              progress: 0,
+              status: 'active',
+            },
+          ],
+        },
+        connectionStatus: 'connected',
+        lastError: null,
+        reportProgress,
+        submitSolution: vi.fn(),
+        submitNonogramsGrid,
+        requestRematch: vi.fn(),
+        leaveMatch: vi.fn(),
+      },
+    };
+    const wasmClient = createMockWasmClient();
+
+    render(<NonogramsGame services={h2hServices} initialMode="easy" wasmClient={wasmClient} />);
+
+    expect(await screen.findByRole('grid', { name: '5 by 5 Nonograms board' })).toBeInTheDocument();
+
+    // Flag Wrong Cell must stay OFF in H2H even if profile setting is ON.
+    const r1c3 = screen.getByRole('gridcell', { name: /Row 1 column 3/ });
+    fireEvent.keyDown(r1c3, { key: 'Enter' });
+    expect(r1c3).toHaveAttribute('data-wrong', 'false');
+    expect(reportProgress).toHaveBeenCalledWith(1);
+
+    // Clear the wrong cell and fill the true solution.
+    fireEvent.keyDown(r1c3, { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: /Row 1 column 1/ }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('gridcell', { name: /Row 1 column 2/ }), { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(submitNonogramsGrid).toHaveBeenCalledTimes(1);
+    });
+    expect(services.sync?.notifyGameSaved).not.toHaveBeenCalled();
+  });
 });

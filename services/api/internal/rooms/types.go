@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
+	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -18,6 +19,7 @@ const (
 	GameWordtiles  = "wordtiles"
 	GameWordsearch = "wordsearch"
 	GameLettergrid = "lettergrid"
+	GameNonograms  = "nonograms"
 )
 
 // Room configuration defaults and capacity limits.
@@ -177,6 +179,20 @@ type LettergridMatchBreakdown struct {
 	TopMissedWords     []lettergrid.ScoredWord     `json:"topMissedWords"`
 }
 
+// NonogramsPuzzleSnapshot contains public Nonograms clues while playing.
+// Title, Category, and Solution are omitted until the receiving player finishes (D61).
+type NonogramsPuzzleSnapshot struct {
+	PuzzleID    string               `json:"puzzleId"`
+	Difficulty  nonograms.Difficulty `json:"difficulty"`
+	Size        int                  `json:"size"`
+	RowClues    [][]int              `json:"rowClues"`
+	ColClues    [][]int              `json:"colClues"`
+	TotalFilled int                  `json:"totalFilled"`
+	Title       string               `json:"title,omitempty"`
+	Category    string               `json:"category,omitempty"`
+	Solution    []bool               `json:"solution,omitempty"`
+}
+
 // WordsearchPuzzleSnapshot contains public Word Search race grid and words (never canonical placements).
 type WordsearchPuzzleSnapshot struct {
 	PuzzleID   string                `json:"puzzleId"`
@@ -274,6 +290,7 @@ type RoomSnapshot struct {
 	WordtilesPuzzle     *WordtilesPuzzleSnapshot  `json:"wordtilesPuzzle,omitempty"`
 	WordsearchPuzzle    *WordsearchPuzzleSnapshot `json:"wordsearchPuzzle,omitempty"`
 	LettergridPuzzle    *LettergridPuzzleSnapshot `json:"lettergridPuzzle,omitempty"`
+	NonogramsPuzzle     *NonogramsPuzzleSnapshot  `json:"nonogramsPuzzle,omitempty"`
 	MyWordtiles         *WordtilesPlayerView      `json:"myWordtiles,omitempty"`
 	MyLettergrid        *LettergridPlayerView     `json:"myLettergrid,omitempty"`
 	LettergridBreakdown *LettergridMatchBreakdown `json:"lettergridBreakdown,omitempty"`
@@ -312,6 +329,7 @@ type ClientMessage struct {
 	Force           bool                  `json:"force,omitempty"`
 	FilledCount     *int                  `json:"filledCount,omitempty"`
 	SolutionGrid    string                `json:"solutionGrid,omitempty"`
+	Grid            []bool                `json:"grid,omitempty"`
 	FoundSelections []FoundSelection      `json:"foundSelections,omitempty"`
 	Path            []LettergridCellCoord `json:"path,omitempty"`
 	Word            string                `json:"word,omitempty"`

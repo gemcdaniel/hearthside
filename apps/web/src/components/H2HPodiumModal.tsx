@@ -80,9 +80,11 @@ export function H2HPodiumModal({
   const isWordtiles = room.gameId === 'wordtiles';
   const isWordsearch = room.gameId === 'wordsearch';
   const isLettergrid = room.gameId === 'lettergrid';
+  const isNonograms = room.gameId === 'nonograms';
   const revealedTargets = room.myWordtiles?.targets ?? [];
   const totalWords = room.wordsearchPuzzle?.words.length ?? 0;
   const lgBreakdown = room.lettergridBreakdown;
+  const ngPuzzle = room.nonogramsPuzzle;
 
   return (
     <div className="hs-modal-backdrop" role="presentation">
@@ -114,8 +116,57 @@ export function H2HPodiumModal({
                 ? `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)}${room.wordsearchPuzzle?.themeName ? ` · ${room.wordsearchPuzzle.themeName}` : ''}`
                 : isLettergrid
                   ? `${room.difficulty === 'hard' ? 'Hard 5×5 · 3m' : 'Easy 4×4 · 2m'}`
-                  : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
+                  : isNonograms
+                    ? `${room.difficulty === 'easy' ? 'Easy 5×5' : room.difficulty === 'hard' ? 'Hard 15×15' : 'Medium 10×10'}${ngPuzzle?.title ? ` · ${ngPuzzle.title}` : ''}`
+                    : `${room.difficulty.slice(0, 1).toUpperCase() + room.difficulty.slice(1)} · ${room.hintsAllowed ? 'Hints Allowed' : 'No Hints'}`}
           </p>
+
+          {isNonograms &&
+          ngPuzzle?.solution &&
+          ngPuzzle.solution.length === ngPuzzle.size * ngPuzzle.size ? (
+            <div
+              className="hs-ng-reveal-frame"
+              role="img"
+              aria-label={
+                ngPuzzle.title
+                  ? `Completed pixel art picture: ${ngPuzzle.title}`
+                  : 'Completed pixel art picture'
+              }
+              style={{
+                width: 'min(10rem, 42vw)',
+                aspectRatio: '1 / 1',
+                margin: '0 auto',
+                padding: '0.5rem',
+                borderRadius: 'var(--hs-radius-md)',
+                background: 'var(--hs-surface-sunken)',
+                border: '1px solid var(--hs-border)',
+              }}
+            >
+              <svg
+                viewBox={`0 0 ${ngPuzzle.size} ${ngPuzzle.size}`}
+                style={{ width: '100%', height: '100%', display: 'block' }}
+                shapeRendering="crispEdges"
+              >
+                {ngPuzzle.solution.map((filled, idx) => {
+                  if (!filled) {
+                    return null;
+                  }
+                  const r = Math.floor(idx / ngPuzzle.size);
+                  const c = idx % ngPuzzle.size;
+                  return (
+                    <rect
+                      key={idx}
+                      x={c}
+                      y={r}
+                      width={1}
+                      height={1}
+                      style={{ fill: 'var(--hs-ng-cell-filled)' }}
+                    />
+                  );
+                })}
+              </svg>
+            </div>
+          ) : null}
 
           {isWordtiles && revealedTargets.length > 0 ? (
             <div className="hs-h2h-targets-reveal" aria-label="Target word">

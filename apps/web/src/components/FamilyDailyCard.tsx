@@ -10,7 +10,7 @@ import { getHouseholdDailySummary, isNavigatorOnline } from '../api/client';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export interface FamilyDailyCardProps {
-  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid';
+  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms';
   readonly signedIn: boolean;
   readonly activeRemoteProfileId?: string;
   readonly dateYYYYMMDD: string;
@@ -40,7 +40,7 @@ function TierPill({
 }: {
   readonly label: string;
   readonly status: DailyTierStatus;
-  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid';
+  readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms';
 }) {
   if (!status.solved || status.elapsedMs === undefined) {
     return (
@@ -116,7 +116,7 @@ function TierPill({
     );
   }
 
-  if (gameId === 'wordsearch') {
+  if (gameId === 'wordsearch' || gameId === 'nonograms') {
     return (
       <span
         className="hs-family-tier-pill"
@@ -201,7 +201,9 @@ export function FamilyDailyCard({
           ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordsearch')
           : gameId === 'lettergrid'
             ? await getHouseholdDailySummary(dateYYYYMMDD, 'lettergrid')
-            : await getHouseholdDailySummary(dateYYYYMMDD);
+            : gameId === 'nonograms'
+              ? await getHouseholdDailySummary(dateYYYYMMDD, 'nonograms')
+              : await getHouseholdDailySummary(dateYYYYMMDD);
     if (res.status === 'ok') {
       setSummary(res.data);
       setStatus('ready');
@@ -319,6 +321,12 @@ export function FamilyDailyCard({
                     <>
                       <TierPill label="Easy 4×4" gameId="lettergrid" status={member.easy} />
                       <TierPill label="Hard 5×5" gameId="lettergrid" status={member.hard} />
+                    </>
+                  ) : gameId === 'nonograms' ? (
+                    <>
+                      <TierPill label="Easy 5×5" gameId="nonograms" status={member.easy} />
+                      <TierPill label="Med 10×10" gameId="nonograms" status={member.medium} />
+                      <TierPill label="Hard 15×15" gameId="nonograms" status={member.hard} />
                     </>
                   ) : (
                     <>

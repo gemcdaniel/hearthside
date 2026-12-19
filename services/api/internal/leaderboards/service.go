@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
+	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -224,6 +225,27 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		hintsUsedVal = 0
 		scoreArg = verifyRes.Score
 		wordsFoundArg = verifyRes.WordsFound
+	case GameNonograms:
+		if mode != ModeDaily {
+			return nil, fmt.Errorf("%w: nonograms leaderboards support daily mode only", ErrInvalidInput)
+		}
+		ngDiff, err := nonograms.ParseDifficulty(in.Difficulty)
+		if err != nil {
+			return nil, fmt.Errorf("%w: difficulty must be easy, medium, or hard", ErrInvalidInput)
+		}
+		authPuzzle, err := nonograms.DailyPuzzle(dailyDate, ngDiff)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+		}
+		if puzzleID != authPuzzle.ID {
+			return nil, fmt.Errorf("%w: puzzleId does not match daily puzzle", ErrInvalidSolution)
+		}
+		if !nonograms.VerifySolution(authPuzzle.RowClues, authPuzzle.ColClues, in.Grid) {
+			return nil, fmt.Errorf("%w: invalid or incomplete nonograms solution", ErrInvalidSolution)
+		}
+		resolvedPuzzleID = authPuzzle.ID
+		resolvedDifficulty = string(ngDiff)
+		hintsUsedVal = 0
 	default:
 		authPuzzle, err := s.resolveAuthoritativePuzzle(ctx, puzzleID, mode, dailyDate)
 		if err != nil {
@@ -802,7 +824,7 @@ func normalizeGameID(raw string) (string, error) {
 	if trimmed == "" {
 		return GameSudoku, nil
 	}
-	if trimmed == GameSudoku || trimmed == GameWordtiles || trimmed == GameWordsearch || trimmed == GameLettergrid {
+	if trimmed == GameSudoku || trimmed == GameWordtiles || trimmed == GameWordsearch || trimmed == GameLettergrid || trimmed == GameNonograms {
 		return trimmed, nil
 	}
 	return "", fmt.Errorf("%w: unsupported gameId %q", ErrInvalidInput, trimmed)

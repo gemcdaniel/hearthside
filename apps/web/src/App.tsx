@@ -1013,7 +1013,7 @@ export function App() {
 
   const handleCreateRoom = useCallback(
     async (options: {
-      readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid';
+      readonly gameId?: 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms';
       readonly difficulty: RoomDifficulty;
       readonly hintsAllowed: boolean;
       readonly wordtilesMode?: '4-letter' | '5-letter' | '6-letter' | 'quordle';
@@ -1187,6 +1187,7 @@ export function App() {
       submitSolution: (solutionGrid) => client.submitSolution(solutionGrid),
       submitGuess: (word) => client.submitGuess(word),
       submitFoundSelections: (selections) => client.submitFoundSelections(selections),
+      submitNonogramsGrid: (grid) => client.submitNonogramsGrid(grid),
       submitWord: (path) => client.submitWord(path),
       finishEarly: () => client.finishEarly(),
       requestRematch: () => client.requestRematch(),

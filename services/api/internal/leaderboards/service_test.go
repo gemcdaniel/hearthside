@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/lettergrid"
+	"github.com/gemcdaniel/hearthside/engine/nonograms"
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/engine/wordsearch"
 	"github.com/gemcdaniel/hearthside/engine/wordtiles"
@@ -749,5 +750,149 @@ func TestLettergridDailySubmissionRankingAndChildGating(t *testing.T) {
 	}
 	if summary.GameID != GameLettergrid || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || summary.Profiles[0].Easy.Score == nil {
 		t.Fatalf("unexpected lettergrid summary: %+v", summary)
+	}
+}
+
+func TestNonogramsDailyLeaderboardVerificationAndRanking(t *testing.T) {
+	ctx := context.Background()
+	_, authStore, _, lbSvc, _ := openTestEnv(t)
+
+	boot, err := authStore.BootstrapWithPassword(ctx, auth.BootstrapInput{
+		HouseholdName: "Maple Home",
+		DisplayName:   "Parent",
+		Email:         "ng-parent@example.com",
+		Password:      "CorrectHorseBattery9!",
+	}, "")
+	if err != nil {
+		t.Fatalf("BootstrapWithPassword failed: %v", err)
+	}
+	adultID := boot.Profiles[0].ID
+	child, err := authStore.CreateChildProfile(ctx, boot.Household.ID, auth.CreateProfileInput{
+		Name: "Kiddo",
+	})
+	if err != nil {
+		t.Fatalf("CreateChildProfile failed: %v", err)
+	}
+
+	dailyDate := "2026-12-19"
+	ngDaily, err := nonograms.DailyPuzzle(dailyDate, nonograms.DifficultyEasy)
+	if err != nil {
+		t.Fatalf("DailyPuzzle(nonograms) failed: %v", err)
+	}
+
+	// Wrong-length grid -> ErrInvalidSolution.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameNonograms,
+		PuzzleID:   ngDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Grid:       []bool{true, false},
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for short grid, got %v", err)
+	}
+
+	// Tampered grid -> ErrInvalidSolution.
+	tampered := append([]bool(nil), ngDaily.Solution...)
+	tampered[0] = !tampered[0]
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameNonograms,
+		PuzzleID:   ngDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Grid:       tampered,
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for tampered grid, got %v", err)
+	}
+
+	// Mismatched puzzleId -> ErrInvalidSolution.
+	if _, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameNonograms,
+		PuzzleID:   "nonograms-daily-wrong-id",
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Grid:       ngDaily.Solution,
+		ElapsedMs:  45_000,
+	}); !errors.Is(err, ErrInvalidSolution) {
+		t.Fatalf("expected ErrInvalidSolution for wrong puzzleId, got %v", err)
+	}
+
+	// Adult solves in 60s, child solves in 40s (ranked #1 in household, hidden on friends).
+	subAdult, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameNonograms,
+		PuzzleID:   ngDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Grid:       ngDaily.Solution,
+		ElapsedMs:  60_000,
+	})
+	if err != nil || !subAdult.Created || subAdult.HouseholdRank != 1 {
+		t.Fatalf("unexpected adult submit: %+v err=%v", subAdult, err)
+	}
+
+	subChild, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  child.ID,
+		GameID:     GameNonograms,
+		PuzzleID:   ngDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Grid:       ngDaily.Solution,
+		ElapsedMs:  40_000,
+	})
+	if err != nil || !subChild.Created || subChild.HouseholdRank != 1 {
+		t.Fatalf("unexpected child submit: %+v err=%v", subChild, err)
+	}
+
+	// Repeat submission locks first verified entry.
+	resub, err := lbSvc.SubmitResult(ctx, boot.Household.ID, SubmitResultInput{
+		ProfileID:  adultID,
+		GameID:     GameNonograms,
+		PuzzleID:   ngDaily.ID,
+		Mode:       ModeDaily,
+		DailyDate:  dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Grid:       ngDaily.Solution,
+		ElapsedMs:  15_000,
+	})
+	if err != nil || resub.Created || resub.Entry.ElapsedMs != 60_000 {
+		t.Fatalf("expected locked first entry on resubmit, got %+v err=%v", resub, err)
+	}
+
+	hhBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameNonograms,
+		Date:       dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Scope:      ScopeHousehold,
+	})
+	if err != nil || len(hhBoard.Entries) != 2 || hhBoard.Entries[0].ProfileID != child.ID || hhBoard.Entries[1].ProfileID != adultID {
+		t.Fatalf("unexpected household board: %+v err=%v", hhBoard, err)
+	}
+
+	friendsBoard, err := lbSvc.GetDailyLeaderboard(ctx, boot.Household.ID, DailyQueryOptions{
+		GameID:     GameNonograms,
+		Date:       dailyDate,
+		Difficulty: string(nonograms.DifficultyEasy),
+		Scope:      ScopeFriends,
+	})
+	if err != nil || len(friendsBoard.Entries) != 1 || friendsBoard.Entries[0].ProfileID != adultID {
+		t.Fatalf("unexpected friends board (child gated): %+v err=%v", friendsBoard, err)
+	}
+
+	summary, err := lbSvc.GetHouseholdDailySummary(ctx, boot.Household.ID, dailyDate, GameNonograms)
+	if err != nil {
+		t.Fatalf("GetHouseholdDailySummary(nonograms) failed: %v", err)
+	}
+	if summary.GameID != GameNonograms || len(summary.Profiles) != 2 || !summary.Profiles[0].Easy.Solved || !summary.Profiles[1].Easy.Solved {
+		t.Fatalf("unexpected nonograms summary: %+v", summary)
 	}
 }

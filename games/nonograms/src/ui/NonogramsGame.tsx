@@ -1,4 +1,8 @@
-import type { ShellServices, SyncSaveTriggerReason } from '@hearthside/game-core';
+import type {
+  RoomNonogramsPuzzleSnapshot,
+  ShellServices,
+  SyncSaveTriggerReason,
+} from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   formatNonogramsShortDifficultyLabel,
@@ -39,7 +43,7 @@ import {
   type NonogramsWasmClient,
 } from '../wasm/nonogramsWasmClient';
 import { NonogramsBoard } from './NonogramsBoard';
-import { NonogramsVictoryModal } from './NonogramsVictoryModal';
+import { NonogramsVictoryModal, type NonogramsLeaderboardStatus } from './NonogramsVictoryModal';
 import './nonograms.css';
 
 export interface NonogramsGameProps {
@@ -55,18 +59,40 @@ function formatMMSS(elapsedMs: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+function toPuzzleFromH2HSnapshot(snapshot: RoomNonogramsPuzzleSnapshot): NonogramsPuzzle {
+  return {
+    id: snapshot.puzzleId,
+    difficulty: snapshot.difficulty,
+    size: snapshot.size,
+    rowClues: snapshot.rowClues.map((row) => [...row]),
+    colClues: snapshot.colClues.map((col) => [...col]),
+    totalFilled: snapshot.totalFilled,
+    seed: 0,
+    engineVersion: '1.0.0',
+  };
+}
+
 export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGameProps) {
+  const h2h = services.headToHead?.room.gameId === 'nonograms' ? services.headToHead : undefined;
+  const isH2H = Boolean(h2h);
+  const isH2HCountdown = isH2H && h2h?.room.state === 'countdown';
+  const h2hPuzzle = h2h?.room.nonogramsPuzzle;
+
   const launch = parseNonogramsLaunchMode(initialMode);
+  const activeSlot = h2h ? `h2h:${h2h.roomCode}` : launch.slot;
   const ngSettings = getNonogramsSettings(services.settings);
+  const effectiveFlagWrongCell = !isH2H && ngSettings.flagWrongCell;
   const clientRef = useRef<NonogramsWasmClient>(wasmClient ?? getDefaultNonogramsWasmClient());
   clientRef.current = wasmClient ?? clientRef.current;
 
   const [state, setState] = useState<NonogramsState | null>(null);
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(3);
   const [stats, setStats] = useState<NonogramsProfileStats>(createEmptyNonogramsStats);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [victoryOpen, setVictoryOpen] = useState(false);
   const [isNewPersonalBest, setIsNewPersonalBest] = useState(false);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<NonogramsLeaderboardStatus>(null);
 
   const stateRef = useRef<NonogramsState | null>(null);
   stateRef.current = state;
@@ -74,6 +100,9 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
   statsRef.current = stats;
   const startedAtRef = useRef<string>(new Date().toISOString());
   const lastTickAtRef = useRef<number>(Date.now());
+  const serverOffsetMsRef = useRef<number>(0);
+  const h2hRef = useRef(h2h);
+  h2hRef.current = h2h;
   const dirtyRef = useRef(false);
   const completedRecordedRef = useRef<string | null>(null);
 
@@ -89,11 +118,11 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
           schemaVersion: NONOGRAMS_STATE_SCHEMA_VERSION,
           profileId: services.activeProfile.id,
           gameId: 'nonograms',
-          slot: launch.slot,
+          slot: activeSlot,
           updatedAt: new Date().toISOString(),
           summary: {
             elapsedMs: summary.elapsedMs,
-            label: formatNonogramsSlotLabel(launch.slot),
+            label: isH2H ? `Race ${h2h?.roomCode ?? ''}` : formatNonogramsSlotLabel(launch.slot),
             puzzleId: summary.puzzleId,
             completed: summary.completed,
             filledCells: summary.filledCells,
@@ -102,12 +131,22 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
           payload: serializeNonogramsState(nextState),
         });
         dirtyRef.current = false;
-        void services.sync?.notifyGameSaved(launch.slot, reason);
+        if (!isH2H) {
+          void services.sync?.notifyGameSaved(activeSlot, reason);
+        }
       } catch {
         // Ignore transient IndexedDB failures during gameplay.
       }
     },
-    [launch.slot, services.activeProfile.id, services.storage, services.sync],
+    [
+      activeSlot,
+      h2h?.roomCode,
+      isH2H,
+      launch.slot,
+      services.activeProfile.id,
+      services.storage,
+      services.sync,
+    ],
   );
 
   const finalizeVictory = useCallback(
@@ -116,6 +155,14 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
         return;
       }
       completedRecordedRef.current = wonState.puzzleId;
+
+      if (isH2H && h2h) {
+        services.audio.playSfx('win');
+        h2h.reportProgress(wonState.totalFilled);
+        await persistState(wonState, 'complete');
+        h2h.submitNonogramsGrid?.(wonState.cells.map((c) => c === CELL_FILLED));
+        return;
+      }
 
       services.audio.playSfx('win');
       setVictoryOpen(true);
@@ -150,7 +197,7 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
           mode: wonState.isDaily ? 'daily' : 'standard',
           ...(wonState.dailyDate ? { dailyDate: wonState.dailyDate } : {}),
           status: 'completed',
-          elapsedMs: Math.round(wonState.elapsedMs),
+          elapsedMs: Math.max(1, Math.round(wonState.elapsedMs)),
           hintsUsed: wonState.wrongFills,
           startedAt: startedAtRef.current,
           completedAt: nowIso,
@@ -159,8 +206,42 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
         .catch(() => {});
 
       await persistState(wonState, 'complete');
+
+      if (wonState.isDaily && wonState.dailyDate && services.leaderboards) {
+        setLeaderboardStatus({ kind: 'submitting' });
+        const lbOutcome = await services.leaderboards.submitResult({
+          puzzleId: wonState.puzzleId,
+          mode: 'daily',
+          dailyDate: wonState.dailyDate,
+          difficulty: wonState.difficulty,
+          grid: wonState.cells.map((c) => c === CELL_FILLED),
+          elapsedMs: Math.max(1, Math.round(wonState.elapsedMs)),
+          hintsUsed: 0,
+          completedAt: nowIso,
+        });
+        if (lbOutcome.status === 'submitted') {
+          setLeaderboardStatus({
+            kind: 'ranked',
+            householdRank: lbOutcome.result.householdRank,
+            totalHouseholdEntries: lbOutcome.result.totalHouseholdEntries,
+          });
+        } else if (lbOutcome.status === 'queued') {
+          setLeaderboardStatus({ kind: 'queued' });
+        } else {
+          setLeaderboardStatus(null);
+        }
+      }
     },
-    [persistState, services.activeProfile.id, services.audio, services.storage, services.sync],
+    [
+      h2h,
+      isH2H,
+      persistState,
+      services.activeProfile.id,
+      services.audio,
+      services.leaderboards,
+      services.storage,
+      services.sync,
+    ],
   );
 
   const startFreshPuzzle = useCallback(
@@ -240,11 +321,96 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
     ],
   );
 
-  // Initialize from IndexedDB or fresh puzzle.
+  // Track server clock offset and 3-2-1 countdown timer for H2H Nonograms races.
+  useEffect(() => {
+    if (!h2h?.room.serverTime) {
+      return;
+    }
+    const parsedServer = Date.parse(h2h.room.serverTime);
+    if (Number.isFinite(parsedServer)) {
+      serverOffsetMsRef.current = parsedServer - Date.now();
+    }
+  }, [h2h?.room.serverTime]);
+
+  useEffect(() => {
+    if (!isH2HCountdown || !h2h?.room.startAt) {
+      return undefined;
+    }
+    const startMs = Date.parse(h2h.room.startAt);
+    if (!Number.isFinite(startMs)) {
+      return undefined;
+    }
+    const updateCountdown = () => {
+      const remainingMs = startMs - (Date.now() + serverOffsetMsRef.current);
+      setCountdownSeconds(Math.max(1, Math.ceil(remainingMs / 1000)));
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 100);
+    return () => window.clearInterval(timer);
+  }, [h2h?.room.startAt, isH2HCountdown]);
+
+  // Initialize from IndexedDB or fresh puzzle (solo or H2H).
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
+    setLeaderboardStatus(null);
+
+    if (isH2H) {
+      async function initH2H() {
+        const currentH2H = h2hRef.current;
+        const currentPuzzle = currentH2H?.room.nonogramsPuzzle;
+        if (!currentH2H || !currentPuzzle) {
+          if (!cancelled) {
+            setLoadError('Waiting for race puzzle from server…');
+            setLoading(false);
+          }
+          return;
+        }
+        try {
+          const savedRecord = await services.storage.loadSave(activeSlot);
+          if (savedRecord) {
+            const restored = tryDeserializeNonogramsState(savedRecord.payload);
+            if (restored && restored.puzzleId === currentPuzzle.puzzleId) {
+              if (!cancelled) {
+                lastTickAtRef.current = Date.now();
+                completedRecordedRef.current = restored.status === 'won' ? restored.puzzleId : null;
+                setState(restored);
+                stateRef.current = restored;
+                setVictoryOpen(false);
+                setLoading(false);
+                currentH2H.reportProgress(countFilledCells(restored.cells));
+              }
+              return;
+            }
+          }
+
+          const fresh = createNonogramsState(toPuzzleFromH2HSnapshot(currentPuzzle), {
+            isDaily: false,
+          });
+          if (!cancelled) {
+            lastTickAtRef.current = Date.now();
+            completedRecordedRef.current = null;
+            setState(fresh);
+            stateRef.current = fresh;
+            setVictoryOpen(false);
+            setLoading(false);
+            dirtyRef.current = true;
+            void persistState(fresh, 'move');
+          }
+        } catch (err: unknown) {
+          if (!cancelled) {
+            setLoadError(err instanceof Error ? err.message : 'Unable to start race puzzle.');
+            setLoading(false);
+          }
+        }
+      }
+
+      void initH2H();
+      return () => {
+        cancelled = true;
+      };
+    }
 
     async function init() {
       try {
@@ -293,11 +459,20 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
     return () => {
       cancelled = true;
     };
-  }, [launch.slot, services.activeProfile.id, services.storage, startFreshPuzzle]);
+  }, [
+    activeSlot,
+    h2hPuzzle?.puzzleId,
+    isH2H,
+    launch.slot,
+    persistState,
+    services.activeProfile.id,
+    services.storage,
+    startFreshPuzzle,
+  ]);
 
   // Elapsed timer tick while playing.
   useEffect(() => {
-    if (!state || state.status !== 'playing' || victoryOpen) {
+    if (!state || state.status !== 'playing' || victoryOpen || isH2HCountdown) {
       return undefined;
     }
     lastTickAtRef.current = Date.now();
@@ -319,7 +494,7 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
       dirtyRef.current = true;
     }, 500);
     return () => window.clearInterval(timerId);
-  }, [state?.status, victoryOpen]);
+  }, [isH2HCountdown, state?.status, victoryOpen]);
 
   // Persist dirty state on visibilitychange / unmount.
   useEffect(() => {
@@ -340,16 +515,22 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
   const handleApplyStroke = useCallback(
     (indices: readonly number[], targetState: NonogramsCell) => {
       const current = stateRef.current;
-      if (!current || current.status !== 'playing') {
+      if (!current || current.status !== 'playing' || isH2HCountdown) {
         return;
       }
-      const next = reduceNonograms(
+      const reduced = reduceNonograms(
         current,
-        nonogramsActions.applyStroke(indices, targetState, ngSettings.flagWrongCell),
+        nonogramsActions.applyStroke(indices, targetState, effectiveFlagWrongCell),
       );
-      if (next === current) {
+      if (reduced === current) {
         return;
       }
+      const flushDelta =
+        reduced.status === 'won'
+          ? Math.max(0, Math.min(1500, Date.now() - lastTickAtRef.current))
+          : 0;
+      const next =
+        flushDelta > 0 ? { ...reduced, elapsedMs: reduced.elapsedMs + flushDelta } : reduced;
       stateRef.current = next;
       setState(next);
       dirtyRef.current = true;
@@ -357,6 +538,10 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
       if (next.status === 'won') {
         void finalizeVictory(next);
         return;
+      }
+
+      if (isH2H && h2h) {
+        h2h.reportProgress(countFilledCells(next.cells));
       }
 
       if (next.wrongFills > current.wrongFills) {
@@ -368,21 +553,37 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
       }
       void persistState(next, 'move');
     },
-    [finalizeVictory, ngSettings.flagWrongCell, persistState, services.audio],
+    [
+      effectiveFlagWrongCell,
+      finalizeVictory,
+      h2h,
+      isH2H,
+      isH2HCountdown,
+      persistState,
+      services.audio,
+    ],
   );
 
   const handleUndo = useCallback(() => {
     const current = stateRef.current;
-    if (!current || current.status !== 'playing' || current.undoStack.length === 0) {
+    if (
+      !current ||
+      current.status !== 'playing' ||
+      isH2HCountdown ||
+      current.undoStack.length === 0
+    ) {
       return;
     }
     const next = reduceNonograms(current, nonogramsActions.undo());
     stateRef.current = next;
     setState(next);
     dirtyRef.current = true;
+    if (isH2H && h2h) {
+      h2h.reportProgress(countFilledCells(next.cells));
+    }
     services.audio.playSfx('erase');
     void persistState(next, 'move');
-  }, [persistState, services.audio]);
+  }, [h2h, isH2H, isH2HCountdown, persistState, services.audio]);
 
   const handleToggleToolMode = useCallback(() => {
     const current = stateRef.current;
@@ -398,7 +599,7 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
 
   const handleClear = useCallback(() => {
     const current = stateRef.current;
-    if (!current || current.status !== 'playing') {
+    if (!current || current.status !== 'playing' || isH2HCountdown) {
       return;
     }
     const next = reduceNonograms(current, nonogramsActions.clearBoard());
@@ -408,12 +609,15 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
     stateRef.current = next;
     setState(next);
     dirtyRef.current = true;
+    if (isH2H && h2h) {
+      h2h.reportProgress(0);
+    }
     services.audio.playSfx('erase');
     void persistState(next, 'move');
-  }, [persistState, services.audio]);
+  }, [h2h, isH2H, isH2HCountdown, persistState, services.audio]);
 
   const handlePlayAgain = useCallback(async () => {
-    if (launch.playType === 'daily') {
+    if (launch.playType === 'daily' || isH2H) {
       return;
     }
     setLoading(true);
@@ -424,14 +628,18 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
     } finally {
       setLoading(false);
     }
-  }, [launch.playType, startFreshPuzzle]);
+  }, [isH2H, launch.playType, startFreshPuzzle]);
 
   const handleExit = useCallback(() => {
     if (dirtyRef.current && stateRef.current) {
       void persistState(stateRef.current, 'pause');
     }
+    if (h2h) {
+      h2h.leaveMatch();
+      return;
+    }
     services.onExitToLibrary();
-  }, [persistState, services]);
+  }, [h2h, persistState, services]);
 
   if (loading && !state) {
     return (
@@ -465,7 +673,7 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
     : formatNonogramsShortDifficultyLabel(state.difficulty);
 
   return (
-    <section className="hs-ng-page" aria-label="Nonograms">
+    <section className="hs-ng-page" aria-label="Nonograms" data-h2h={isH2H ? 'true' : 'false'}>
       <header className="hs-ng-hud">
         <div className="hs-ng-hud-left">
           <button
@@ -473,7 +681,7 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
             className="hs-btn hs-btn-secondary hs-ng-hud-btn"
             onClick={handleExit}
           >
-            Back to Play
+            {isH2H ? 'Leave Race' : 'Back to Play'}
           </button>
           <span className="hs-ng-pill">{modeLabel}</span>
           <span
@@ -491,7 +699,7 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
           >
             {filledCount}/{state.totalFilled}
           </span>
-          {state.status === 'won' ? (
+          {!isH2H && state.status === 'won' ? (
             <button
               type="button"
               className="hs-btn hs-btn-primary hs-ng-hud-btn"
@@ -509,21 +717,27 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
         </span>
       </div>
 
-      <main className="hs-ng-stage">
+      <div className="hs-ng-stage">
         <NonogramsBoard
           size={state.size}
           rowClues={state.rowClues}
           colClues={state.colClues}
           cells={state.cells}
-          solution={state.solution}
+          solution={isH2H ? undefined : state.solution}
           toolMode={state.toolMode}
-          flagWrongCell={ngSettings.flagWrongCell}
-          disabled={state.status === 'won'}
+          flagWrongCell={effectiveFlagWrongCell}
+          disabled={isH2HCountdown || state.status === 'won'}
           onApplyStroke={handleApplyStroke}
           onToggleToolMode={handleToggleToolMode}
           onUndo={handleUndo}
         />
-      </main>
+        {isH2HCountdown ? (
+          <div className="hs-ng-countdown-overlay" role="status" aria-live="assertive">
+            <span className="hs-ng-countdown-label">Race starting in</span>
+            <span className="hs-ng-countdown-number hs-tabular">{countdownSeconds}</span>
+          </div>
+        ) : null}
+      </div>
 
       <footer className="hs-ng-controls" role="toolbar" aria-label="Nonograms tools">
         <div className="hs-ng-tool-toggle" role="group" aria-label="Paint tool">
@@ -532,11 +746,21 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
             className={`hs-btn hs-ng-tool-btn ${state.toolMode === 'fill' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
             aria-pressed={state.toolMode === 'fill'}
             disabled={state.status === 'won'}
-            onClick={() =>
-              setState((prev) =>
-                prev ? reduceNonograms(prev, nonogramsActions.setToolMode('fill')) : prev,
-              )
-            }
+            onClick={() => {
+              const current = stateRef.current;
+              if (!current || current.status === 'won') {
+                return;
+              }
+              const next = reduceNonograms(current, nonogramsActions.setToolMode('fill'));
+              if (next === current) {
+                return;
+              }
+              stateRef.current = next;
+              setState(next);
+              dirtyRef.current = true;
+              services.audio.playSfx('tap');
+              void persistState(next, 'move');
+            }}
           >
             <span aria-hidden="true">■</span> Fill
           </button>
@@ -545,11 +769,21 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
             className={`hs-btn hs-ng-tool-btn ${state.toolMode === 'cross' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
             aria-pressed={state.toolMode === 'cross'}
             disabled={state.status === 'won'}
-            onClick={() =>
-              setState((prev) =>
-                prev ? reduceNonograms(prev, nonogramsActions.setToolMode('cross')) : prev,
-              )
-            }
+            onClick={() => {
+              const current = stateRef.current;
+              if (!current || current.status === 'won') {
+                return;
+              }
+              const next = reduceNonograms(current, nonogramsActions.setToolMode('cross'));
+              if (next === current) {
+                return;
+              }
+              stateRef.current = next;
+              setState(next);
+              dirtyRef.current = true;
+              services.audio.playSfx('tap');
+              void persistState(next, 'move');
+            }}
           >
             <span aria-hidden="true">×</span> Cross
           </button>
@@ -575,21 +809,35 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
         </div>
       </footer>
 
-      <NonogramsVictoryModal
-        open={victoryOpen}
-        difficulty={state.difficulty}
-        size={state.size}
-        isDaily={state.isDaily}
-        dailyDate={state.dailyDate}
-        title={state.status === 'won' ? state.title : undefined}
-        cells={state.cells.map((c) => (c === CELL_FILLED ? CELL_FILLED : 0))}
-        elapsedMs={state.elapsedMs}
-        isNewPersonalBest={isNewPersonalBest}
-        stats={stats}
-        onPlayAgain={!state.isDaily ? () => void handlePlayAgain() : undefined}
-        onClose={() => setVictoryOpen(false)}
-        onExitToLibrary={handleExit}
-      />
+      {!isH2H ? (
+        <NonogramsVictoryModal
+          open={victoryOpen}
+          difficulty={state.difficulty}
+          size={state.size}
+          isDaily={state.isDaily}
+          dailyDate={state.dailyDate}
+          title={state.status === 'won' ? state.title : undefined}
+          cells={state.cells.map((c) => (c === CELL_FILLED ? CELL_FILLED : 0))}
+          elapsedMs={state.elapsedMs}
+          isNewPersonalBest={isNewPersonalBest}
+          stats={stats}
+          leaderboardStatus={leaderboardStatus}
+          onOpenLeaderboard={
+            state.isDaily && state.dailyDate && services.leaderboards
+              ? () =>
+                  services.leaderboards?.openLeaderboard({
+                    kind: 'daily',
+                    gameId: 'nonograms',
+                    date: state.dailyDate ?? '',
+                    difficulty: state.difficulty,
+                  })
+              : undefined
+          }
+          onPlayAgain={!state.isDaily ? () => void handlePlayAgain() : undefined}
+          onClose={() => setVictoryOpen(false)}
+          onExitToLibrary={handleExit}
+        />
+      ) : null}
     </section>
   );
 }

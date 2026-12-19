@@ -388,11 +388,13 @@ Exit met: offline-capable and multiplayer Word Search (Easy/Medium/Hard + themed
 
 Exit: offline-capable and multiplayer Lettergrid (4×4 Easy / 5×5 Hard) shipped cleanly via `packages/game-core`.
 
-### Phase 13: Nonograms (`v2.3.0` Game 3)
+### Phase 13: Nonograms (`v2.3.0` Game 3) (Completed)
 
 1. Run 1 (Completed): `engine/nonograms` pure-Go engine (`CGO_ENABLED=0`), clue computation, iterative line-logic solver (`SolveLineLogic`), curated cozy pixel-art pack across 5×5 / 10×10 / 15×15, deterministic line-solvable procedural generator, authoritative `VerifySolution`, `EvaluateLineClues` clue-dimming, `nonograms-go.wasm` build integration, ADR D61, and `-race` unit tests.
 2. Run 2 (Completed): `games/nonograms` plugin + offline WASM worker, tap/drag fill + X-mark ceramic grid inside `100dvh` zero-scroll fit, picture title reveal on win, optional **Flag Wrong Cell** assist, cover art, and local/cloud save + stats sync.
-3. Run 3 (Next): Authoritative Nonograms Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Nonograms races (`filledCorrect / totalFilled`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 13 sign-off.
+3. Run 3 (Completed): Authoritative Nonograms Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Nonograms races (`filledCorrect / totalFilled`), Playwright E2E suite (`apps/web/e2e/nonograms.spec.ts`), 4-theme/mode WCAG 2.1 AA audit, and Phase 13 sign-off.
+
+Exit met: offline-capable and multiplayer Nonograms (5×5 Easy / 10×10 Medium / 15×15 Hard) shipped cleanly via `packages/game-core`.
 
 ### Phase 14: Clearings (`v2.3.0` Game 4)
 
@@ -881,16 +883,18 @@ Done when: `engine/nonograms` passes `go vet`, `-race` unit tests, `golangci-lin
 
 1. Built `@hearthside/game-nonograms` (`games/nonograms`) wrapping `/wasm/nonograms-go.wasm` in a CSP-safe Web Worker, tap/drag fill & cross-out ceramic grid (`5×5`, `10×10`, `15×15` with 5×5 major dividers, axis lock, right-click cross-out, full keyboard navigation) inside `100dvh` zero-scroll fit, automatic clue dimming, picture-reveal Victory modal with revealed curated title, optional **Flag Wrong Cell** setting under **Settings -> Gameplay**, `assets/games/nonograms-cover.webp` + `assets/manifest.json` entry, `--hs-ng-*` tokens across all 4 theme×mode variants, and IndexedDB + Phase 5 cloud save & stats sync.
 
-### 24.3 Run 3: Leaderboards, H2H Nonograms races & Phase 13 sign-off (Next)
+### 24.3 Run 3: Leaderboards, H2H Nonograms races & Phase 13 sign-off (Completed)
 
-1. Wire authoritative Nonograms Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`filledCorrect / totalFilled`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 13.
+1. Extended `services/api/internal/leaderboards` and `services/api/internal/rooms` with `gameId = "nonograms"` for authoritative Daily solution verification (`VerifySolution`), `elapsedMs ASC` ranking, `daily-summary?gameId=nonograms`, and spoiler-free H2H Nonograms races (with `title`, `category`, and `solution` omitted until each player finishes, per-recipient broadcasts, 60s reconnect grace, and Rematch).
+2. Wired Nonograms Daily leaderboard submissions + Victory rank snippet, scrollable **Leaderboards** tab + **Today's Family Daily**, **Host Race** / Lobby / Podium pixel-art reveal UI, dynamic `RoomClient` progress clamping for 15×15 boards, disabled `Flag Wrong Cell` during H2H, and `h2h:` IndexedDB restore across `packages/game-core`, `games/nonograms`, and `apps/web`.
+3. Fixed `role="gridcell"` invalid `aria-pressed` and duplicate `<main>` landmark inside `games/nonograms`, added `apps/web/e2e/nonograms.spec.ts` covering solo play, `422` tamper rejection, Daily leaderboards, two-player H2H race with mid-match reload reconnect & Rematch, and `@axe-core/playwright` WCAG 2.1 AA audits across all 4 theme×mode variants.
 
-### 24.4 Phase 13 exit checklist (In progress)
+### 24.4 Phase 13 exit checklist (Complete)
 
 - [x] Run 1: ADR D61, `engine/nonograms` pure-Go engine, curated cozy pixel-art pack, line-logic solver/generator, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
 - [x] Run 2: `games/nonograms` plugin, ceramic fill/X-mark board, picture reveal, cover art, and local/cloud sync complete.
-- [ ] Run 3: Nonograms leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 13 sign-off complete.
+- [x] Run 3: Nonograms leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 13 sign-off complete.
 
 ## 25. Next step
 
-**Phase 13, Run 2 complete.** Proceed next to **Phase 13, Run 3: Nonograms leaderboards, H2H races & Phase 13 sign-off** (authoritative Daily leaderboards, spoiler-free H2H races, Playwright E2E, and 4-theme/mode WCAG 2.1 AA audit).
+**Phase 13 complete.** Proceed next to **Phase 14, Run 1: Clearings** (No-Guess Minesweeper pure-Go engine, deterministic zero-guess opening generator, solver, WASM build, and `-race` unit tests).

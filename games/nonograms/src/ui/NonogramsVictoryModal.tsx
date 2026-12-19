@@ -4,6 +4,16 @@ import { formatNonogramsDifficultyLabel } from '../engine/daily';
 import type { NonogramsProfileStats } from '../engine/stats';
 import { CELL_FILLED, type NonogramsCell, type NonogramsDifficulty } from '../engine/types';
 
+export type NonogramsLeaderboardStatus =
+  | null
+  | { readonly kind: 'submitting' }
+  | {
+      readonly kind: 'ranked';
+      readonly householdRank: number;
+      readonly totalHouseholdEntries: number;
+    }
+  | { readonly kind: 'queued' };
+
 export interface NonogramsVictoryModalProps {
   readonly open: boolean;
   readonly difficulty: NonogramsDifficulty;
@@ -15,6 +25,8 @@ export interface NonogramsVictoryModalProps {
   readonly elapsedMs: number;
   readonly isNewPersonalBest: boolean;
   readonly stats: NonogramsProfileStats;
+  readonly leaderboardStatus?: NonogramsLeaderboardStatus;
+  readonly onOpenLeaderboard?: () => void;
   readonly onPlayAgain?: () => void;
   readonly onClose: () => void;
   readonly onExitToLibrary: () => void;
@@ -38,6 +50,8 @@ export function NonogramsVictoryModal({
   elapsedMs,
   isNewPersonalBest,
   stats,
+  leaderboardStatus = null,
+  onOpenLeaderboard,
   onPlayAgain,
   onClose,
   onExitToLibrary,
@@ -125,6 +139,21 @@ export function NonogramsVictoryModal({
             </div>
           ) : null}
 
+          {isDaily && leaderboardStatus ? (
+            <div className="hs-ng-lb-snippet" role="status" aria-live="polite">
+              {leaderboardStatus.kind === 'submitting' ? (
+                <span>Posting to Household leaderboard…</span>
+              ) : leaderboardStatus.kind === 'ranked' ? (
+                <span>
+                  #{leaderboardStatus.householdRank} of {leaderboardStatus.totalHouseholdEntries} in
+                  Household
+                </span>
+              ) : (
+                <span>Saved — will post to leaderboard when online</span>
+              )}
+            </div>
+          ) : null}
+
           <dl className="hs-ng-stat-grid">
             <div className="hs-ng-stat-card">
               <dt>Time</dt>
@@ -147,6 +176,11 @@ export function NonogramsVictoryModal({
           </dl>
 
           <div className="hs-ng-summary-actions">
+            {isDaily && onOpenLeaderboard ? (
+              <button type="button" className="hs-btn hs-btn-primary" onClick={onOpenLeaderboard}>
+                View Leaderboard
+              </button>
+            ) : null}
             {!isDaily && onPlayAgain ? (
               <button type="button" className="hs-btn hs-btn-primary" onClick={onPlayAgain}>
                 Play Again
@@ -155,7 +189,9 @@ export function NonogramsVictoryModal({
             <button
               type="button"
               className={
-                !isDaily && onPlayAgain ? 'hs-btn hs-btn-secondary' : 'hs-btn hs-btn-primary'
+                (!isDaily && onPlayAgain) || (isDaily && onOpenLeaderboard)
+                  ? 'hs-btn hs-btn-secondary'
+                  : 'hs-btn hs-btn-primary'
               }
               onClick={onExitToLibrary}
             >

@@ -338,7 +338,6 @@ export function NonogramsBoard({
                   }
                   className="hs-ng-cell"
                   aria-label={`Row ${r + 1} column ${c + 1}, ${stateLabel}${wrong ? ', does not match clues' : ''}. Row clues ${rowClueText}. Column clues ${colClueText}`}
-                  aria-pressed={state === CELL_FILLED}
                   disabled={disabled}
                   onPointerDown={(event) => handleCellPointerDown(event, r, c)}
                   onPointerEnter={() => setHoverPos({ row: r, col: c })}

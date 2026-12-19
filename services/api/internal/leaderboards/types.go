@@ -16,6 +16,7 @@ const (
 	GameWordtiles  = "wordtiles"
 	GameWordsearch = "wordsearch"
 	GameLettergrid = "lettergrid"
+	GameNonograms  = "nonograms"
 
 	ModeStandard = "standard"
 	ModeDaily    = "daily"
@@ -60,6 +61,7 @@ type SubmitResultInput struct {
 	HardMode        bool                   `json:"hardMode,omitempty"`
 	FoundSelections []FoundSelection       `json:"foundSelections,omitempty"`
 	Submissions     []LettergridSubmission `json:"submissions,omitempty"`
+	Grid            []bool                 `json:"grid,omitempty"`
 	ElapsedMs       int64                  `json:"elapsedMs"`
 	HintsUsed       int                    `json:"hintsUsed"`
 	CompletedAt     string                 `json:"completedAt,omitempty"`

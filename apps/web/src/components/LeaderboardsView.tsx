@@ -35,6 +35,15 @@ const LETTERGRID_DIFFICULTIES: readonly {
   { id: 'hard', label: 'Hard 5×5' },
 ];
 
+const NONOGRAMS_DIFFICULTIES: readonly {
+  readonly id: LeaderboardDifficulty;
+  readonly label: string;
+}[] = [
+  { id: 'easy', label: 'Easy 5×5' },
+  { id: 'medium', label: 'Medium 10×10' },
+  { id: 'hard', label: 'Hard 15×15' },
+];
+
 const WORDTILES_MODES: readonly {
   readonly id: WordtilesLeaderboardDifficulty;
   readonly label: string;
@@ -99,8 +108,8 @@ function RankBadge({ rank }: { readonly rank: number }) {
 
 function normalizeLeaderboardGameId(
   raw?: string,
-): 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' {
-  if (raw === 'wordtiles' || raw === 'wordsearch' || raw === 'lettergrid') {
+): 'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' {
+  if (raw === 'wordtiles' || raw === 'wordsearch' || raw === 'lettergrid' || raw === 'nonograms') {
     return raw;
   }
   return 'sudoku';
@@ -114,9 +123,9 @@ export function LeaderboardsView({
   refreshVersion = 0,
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
-  const [gameId, setGameId] = useState<'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid'>(
-    normalizeLeaderboardGameId(initialTarget.gameId),
-  );
+  const [gameId, setGameId] = useState<
+    'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms'
+  >(normalizeLeaderboardGameId(initialTarget.gameId));
   const [modeKind, setModeKind] = useState<'daily' | 'puzzle'>(initialTarget.kind);
   const [dailyDate, setDailyDate] = useState(
     initialTarget.kind === 'daily' && initialTarget.date ? initialTarget.date : todayDateYYYYMMDD,
@@ -203,14 +212,21 @@ export function LeaderboardsView({
                 difficulty: difficulty === 'hard' ? 'hard' : 'easy',
                 scope,
               })
-            : modeKind === 'puzzle' && puzzleId
-              ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
-              : await getDailyLeaderboard({
+            : gameId === 'nonograms'
+              ? await getDailyLeaderboard({
+                  gameId: 'nonograms',
                   date: dailyDate,
                   difficulty,
                   scope,
-                  noHintsOnly,
-                });
+                })
+              : modeKind === 'puzzle' && puzzleId
+                ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
+                : await getDailyLeaderboard({
+                    date: dailyDate,
+                    difficulty,
+                    scope,
+                    noHintsOnly,
+                  });
 
     if (reqId !== requestSeqRef.current) {
       return;
@@ -264,70 +280,76 @@ export function LeaderboardsView({
                 ? `Daily Word Search · ${dailyDate}`
                 : gameId === 'lettergrid'
                   ? `Daily Lettergrid · ${dailyDate}`
-                  : modeKind === 'puzzle'
-                    ? puzzleLabel
-                    : `Daily Sudoku · ${dailyDate}`}
+                  : gameId === 'nonograms'
+                    ? `Daily Nonograms · ${dailyDate}`
+                    : modeKind === 'puzzle'
+                      ? puzzleLabel
+                      : `Daily Sudoku · ${dailyDate}`}
           </p>
         </div>
 
         <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
-          {(['sudoku', 'wordtiles', 'wordsearch', 'lettergrid'] as const).map((gid, idx, arr) => {
-            const selected = gameId === gid;
-            const label =
-              gid === 'sudoku'
-                ? 'Sudoku'
-                : gid === 'wordtiles'
-                  ? 'Wordtiles'
-                  : gid === 'wordsearch'
-                    ? 'Word Search'
-                    : 'Lettergrid';
-            return (
-              <button
-                key={gid}
-                ref={(el) => {
-                  gameTabRefs.current[idx] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                tabIndex={selected ? 0 : -1}
-                className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                onClick={() => {
-                  setGameId(gid);
-                  if (gid !== 'sudoku') {
-                    setModeKind('daily');
-                  }
-                }}
-                onKeyDown={(event) => {
-                  let nextIdx: number | null = null;
-                  if (event.key === 'ArrowRight') {
-                    nextIdx = (idx + 1) % arr.length;
-                  } else if (event.key === 'ArrowLeft') {
-                    nextIdx = (idx - 1 + arr.length) % arr.length;
-                  } else if (event.key === 'Home') {
-                    nextIdx = 0;
-                  } else if (event.key === 'End') {
-                    nextIdx = arr.length - 1;
-                  }
-                  if (nextIdx === null) {
-                    return;
-                  }
-                  event.preventDefault();
-                  const nextGid = arr[nextIdx];
-                  if (!nextGid) {
-                    return;
-                  }
-                  setGameId(nextGid);
-                  if (nextGid !== 'sudoku') {
-                    setModeKind('daily');
-                  }
-                  gameTabRefs.current[nextIdx]?.focus();
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
+          {(['sudoku', 'wordtiles', 'wordsearch', 'lettergrid', 'nonograms'] as const).map(
+            (gid, idx, arr) => {
+              const selected = gameId === gid;
+              const label =
+                gid === 'sudoku'
+                  ? 'Sudoku'
+                  : gid === 'wordtiles'
+                    ? 'Wordtiles'
+                    : gid === 'wordsearch'
+                      ? 'Word Search'
+                      : gid === 'lettergrid'
+                        ? 'Lettergrid'
+                        : 'Nonograms';
+              return (
+                <button
+                  key={gid}
+                  ref={(el) => {
+                    gameTabRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                  onClick={() => {
+                    setGameId(gid);
+                    if (gid !== 'sudoku') {
+                      setModeKind('daily');
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    let nextIdx: number | null = null;
+                    if (event.key === 'ArrowRight') {
+                      nextIdx = (idx + 1) % arr.length;
+                    } else if (event.key === 'ArrowLeft') {
+                      nextIdx = (idx - 1 + arr.length) % arr.length;
+                    } else if (event.key === 'Home') {
+                      nextIdx = 0;
+                    } else if (event.key === 'End') {
+                      nextIdx = arr.length - 1;
+                    }
+                    if (nextIdx === null) {
+                      return;
+                    }
+                    event.preventDefault();
+                    const nextGid = arr[nextIdx];
+                    if (!nextGid) {
+                      return;
+                    }
+                    setGameId(nextGid);
+                    if (nextGid !== 'sudoku') {
+                      setModeKind('daily');
+                    }
+                    gameTabRefs.current[nextIdx]?.focus();
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            },
+          )}
         </div>
       </div>
 
@@ -459,7 +481,12 @@ export function LeaderboardsView({
           ) : modeKind === 'daily' ? (
             <div className="hs-lb-daily-controls">
               <div className="hs-btn-group" role="group" aria-label="Daily difficulty">
-                {(gameId === 'lettergrid' ? LETTERGRID_DIFFICULTIES : DIFFICULTIES).map((tier) => (
+                {(gameId === 'lettergrid'
+                  ? LETTERGRID_DIFFICULTIES
+                  : gameId === 'nonograms'
+                    ? NONOGRAMS_DIFFICULTIES
+                    : DIFFICULTIES
+                ).map((tier) => (
                   <button
                     key={tier.id}
                     type="button"
@@ -599,7 +626,7 @@ export function LeaderboardsView({
                             </span>
                           ) : null}
                         </>
-                      ) : gameId === 'wordsearch' ? (
+                      ) : gameId === 'wordsearch' || gameId === 'nonograms' ? (
                         <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
                       ) : gameId === 'lettergrid' ? (
                         <>

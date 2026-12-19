@@ -6,6 +6,7 @@ require (
 	github.com/coder/websocket v1.8.16
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/gemcdaniel/hearthside/engine/lettergrid v0.0.0
+	github.com/gemcdaniel/hearthside/engine/nonograms v0.0.0
 	github.com/gemcdaniel/hearthside/engine/sudoku v0.0.0
 	github.com/gemcdaniel/hearthside/engine/wordsearch v0.0.0
 	github.com/gemcdaniel/hearthside/engine/wordtiles v0.0.0
@@ -28,6 +29,8 @@ require (
 )
 
 replace github.com/gemcdaniel/hearthside/engine/lettergrid => ../../engine/lettergrid
+
+replace github.com/gemcdaniel/hearthside/engine/nonograms => ../../engine/nonograms
 
 replace github.com/gemcdaniel/hearthside/engine/sudoku => ../../engine/sudoku
 
