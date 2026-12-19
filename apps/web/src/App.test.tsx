@@ -470,4 +470,32 @@ describe('Hearthside AIO Shell (Phase 6.5 4-Destination Architecture)', () => {
       within(clearingsCard).getByRole('button', { name: /^Hard \(16×16\)/ }),
     ).toBeInTheDocument();
   });
+
+  it('renders Crowns alongside all other games on Play and persists Auto-Cross / Highlight Conflicts in Settings', async () => {
+    await ensureInitialized();
+    render(<App />);
+    await screen.findByText('Welcome, Player 1');
+
+    const dailyTablist = screen.getByRole('tablist', { name: 'Daily puzzle game' });
+    expect(within(dailyTablist).getByRole('tab', { name: /Crowns/ })).toBeInTheDocument();
+
+    const gamesRegion = screen.getByRole('region', { name: 'Games' });
+    const crownsHeading = within(gamesRegion).getByRole('heading', { name: 'Crowns' });
+    const crownsCard = crownsHeading.closest('article')!;
+    expect(within(crownsCard).getByRole('button', { name: /^Easy \(6×6\)/ })).toBeInTheDocument();
+    expect(within(crownsCard).getByRole('button', { name: /^Medium \(8×8\)/ })).toBeInTheDocument();
+    expect(within(crownsCard).getByRole('button', { name: /^Hard \(10×10\)/ })).toBeInTheDocument();
+
+    // Open Settings -> Gameplay and toggle Crowns assists.
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const autoCross = await screen.findByLabelText(/Auto-Cross/i);
+    const highlightConflicts = screen.getByLabelText(/Highlight Conflicts/i);
+    expect(autoCross).not.toBeChecked();
+    expect(highlightConflicts).toBeChecked();
+
+    fireEvent.click(autoCross);
+    fireEvent.click(highlightConflicts);
+    expect(autoCross).toBeChecked();
+    expect(highlightConflicts).not.toBeChecked();
+  });
 });

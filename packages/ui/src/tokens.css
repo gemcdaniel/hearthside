@@ -213,6 +213,27 @@
   --hs-cl-num-7: #334155;
   --hs-cl-num-8: #0f172a;
 
+  /* Crowns colored ceramic region tokens (Clean Minimal — Light) */
+  --hs-cr-board-bg: #cbd5e1;
+  --hs-cr-board-border: #1e293b;
+  --hs-cr-region-border: #1e293b;
+  --hs-cr-cell-hairline: rgba(15, 23, 42, 0.16);
+  --hs-cr-crown-ink: #0f172a;
+  --hs-cr-cross-ink: #334155;
+  --hs-cr-conflict-bg: #fee2e2;
+  --hs-cr-conflict-border: #b91c1c;
+  --hs-cr-conflict-ink: #7f1d1d;
+  --hs-cr-reg-0: #dbeafe;
+  --hs-cr-reg-1: #dcfce7;
+  --hs-cr-reg-2: #fef3c7;
+  --hs-cr-reg-3: #fce7f3;
+  --hs-cr-reg-4: #ede9fe;
+  --hs-cr-reg-5: #ccfbf1;
+  --hs-cr-reg-6: #ffedd5;
+  --hs-cr-reg-7: #e0f2fe;
+  --hs-cr-reg-8: #ecfccb;
+  --hs-cr-reg-9: #f1f5f9;
+
   /* Interactive & status tokens */
   --hs-accent: #1d4ed8;
   --hs-accent-hover: #1e40af;
@@ -479,6 +500,27 @@
   --hs-cl-num-7: #cbd5e1;
   --hs-cl-num-8: #f8fafc;
 
+  /* Crowns colored ceramic region tokens (Clean Minimal — Dark) */
+  --hs-cr-board-bg: #0f172a;
+  --hs-cr-board-border: #e2e8f0;
+  --hs-cr-region-border: #f1f5f9;
+  --hs-cr-cell-hairline: rgba(248, 250, 252, 0.16);
+  --hs-cr-crown-ink: #f8fafc;
+  --hs-cr-cross-ink: #cbd5e1;
+  --hs-cr-conflict-bg: #7f1d1d;
+  --hs-cr-conflict-border: #fca5a5;
+  --hs-cr-conflict-ink: #fee2e2;
+  --hs-cr-reg-0: #1e3a5f;
+  --hs-cr-reg-1: #164e34;
+  --hs-cr-reg-2: #523b12;
+  --hs-cr-reg-3: #5c1f40;
+  --hs-cr-reg-4: #362760;
+  --hs-cr-reg-5: #134e4a;
+  --hs-cr-reg-6: #5c2a12;
+  --hs-cr-reg-7: #13415e;
+  --hs-cr-reg-8: #2c4a14;
+  --hs-cr-reg-9: #2b3648;
+
   --hs-accent: #60a5fa;
   --hs-accent-hover: #93c5fd;
   --hs-accent-contrast: #0f172a;
@@ -706,6 +748,27 @@
   --hs-cl-num-6: #115e59;
   --hs-cl-num-7: #443d36;
   --hs-cl-num-8: #24211e;
+
+  /* Crowns colored ceramic region tokens (Warm Hearthside — Light) */
+  --hs-cr-board-bg: #d9cfc0;
+  --hs-cr-board-border: #2c241d;
+  --hs-cr-region-border: #2c241d;
+  --hs-cr-cell-hairline: rgba(44, 36, 29, 0.18);
+  --hs-cr-crown-ink: #241d17;
+  --hs-cr-cross-ink: #4a3f35;
+  --hs-cr-conflict-bg: #fcebe4;
+  --hs-cr-conflict-border: #b42318;
+  --hs-cr-conflict-ink: #7a271a;
+  --hs-cr-reg-0: #dce8f2;
+  --hs-cr-reg-1: #d9ecdc;
+  --hs-cr-reg-2: #faecc8;
+  --hs-cr-reg-3: #f5dde4;
+  --hs-cr-reg-4: #e7dff2;
+  --hs-cr-reg-5: #d2ece8;
+  --hs-cr-reg-6: #f7e1ce;
+  --hs-cr-reg-7: #e6ead0;
+  --hs-cr-reg-8: #efe6d6;
+  --hs-cr-reg-9: #e2e4ec;
 
   /* Warm terracotta accent */
   --hs-accent: #b84a27;
@@ -940,6 +1003,27 @@
   --hs-cl-num-6: #5eead4;
   --hs-cl-num-7: #d6cbb9;
   --hs-cl-num-8: #f5f0e8;
+
+  /* Crowns colored ceramic region tokens (Warm Hearthside — Dark) */
+  --hs-cr-board-bg: #1c1917;
+  --hs-cr-board-border: #e8dfd1;
+  --hs-cr-region-border: #f0e6d6;
+  --hs-cr-cell-hairline: rgba(245, 240, 232, 0.16);
+  --hs-cr-crown-ink: #fffaf0;
+  --hs-cr-cross-ink: #d6cbb9;
+  --hs-cr-conflict-bg: #6b1d17;
+  --hs-cr-conflict-border: #fca5a5;
+  --hs-cr-conflict-ink: #fee2e2;
+  --hs-cr-reg-0: #233c52;
+  --hs-cr-reg-1: #1f452d;
+  --hs-cr-reg-2: #544019;
+  --hs-cr-reg-3: #572a36;
+  --hs-cr-reg-4: #3c2f57;
+  --hs-cr-reg-5: #1b4a46;
+  --hs-cr-reg-6: #5c311b;
+  --hs-cr-reg-7: #3a471f;
+  --hs-cr-reg-8: #463a2f;
+  --hs-cr-reg-9: #313444;
 
   --hs-accent: #f29d80;
   --hs-accent-hover: #f7b8a2;

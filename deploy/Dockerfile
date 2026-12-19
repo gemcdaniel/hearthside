@@ -22,6 +22,7 @@ COPY apps/web/package.json ./apps/web/
 COPY packages/game-core/package.json ./packages/game-core/
 COPY packages/ui/package.json ./packages/ui/
 COPY games/clearings/package.json ./games/clearings/
+COPY games/crowns/package.json ./games/crowns/
 COPY games/lettergrid/package.json ./games/lettergrid/
 COPY games/nonograms/package.json ./games/nonograms/
 COPY games/sudoku/package.json ./games/sudoku/

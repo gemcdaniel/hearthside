@@ -11,6 +11,7 @@ import pupAvatarUrl from '../../../../assets/avatars/pup.webp';
 import squirrelAvatarUrl from '../../../../assets/avatars/squirrel.webp';
 import hearthsideMarkUrl from '../../../../assets/branding/hearthside-mark.webp';
 import clearingsCoverUrl from '../../../../assets/games/clearings-cover.webp';
+import crownsCoverUrl from '../../../../assets/games/crowns-cover.webp';
 import dailyBannerUrl from '../../../../assets/games/daily-banner.webp';
 import lettergridCoverUrl from '../../../../assets/games/lettergrid-cover.webp';
 import nonogramsCoverUrl from '../../../../assets/games/nonograms-cover.webp';
@@ -28,6 +29,7 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   lettergrid: lettergridCoverUrl,
   nonograms: nonogramsCoverUrl,
   clearings: clearingsCoverUrl,
+  crowns: crownsCoverUrl,
 };
 
 export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {

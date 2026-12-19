@@ -75,6 +75,17 @@ import {
   recomputeClearingsStatsFromRecords,
   summarizeClearingsPlayerProgress,
 } from '@hearthside/game-clearings';
+import {
+  CROWNS_STATS_SCHEMA_VERSION,
+  CrownsGame,
+  CrownsGameplaySettings,
+  crownsPlugin,
+  formatCrownsSlotLabel,
+  normalizeCrownsStats,
+  parseCrownsLaunchMode,
+  recomputeCrownsStatsFromRecords,
+  summarizeCrownsPlayerProgress,
+} from '@hearthside/game-crowns';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -279,6 +290,36 @@ shellGameRegistry.register({
     stats: recomputeClearingsStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeClearingsStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: crownsPlugin.metadata,
+  schemaVersion: crownsPlugin.schemaVersion,
+  Component: CrownsGame,
+  GameplaySettings: CrownsGameplaySettings,
+  resolveSlot: (modeId) => parseCrownsLaunchMode(modeId).slot,
+  formatSlotLabel: formatCrownsSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} crowns${completed ? ' (Solved)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = crownsPlugin.deserializeState(payload);
+      return crownsPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  summarizePlayerProgress: summarizeCrownsPlayerProgress,
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: CROWNS_STATS_SCHEMA_VERSION,
+    stats: recomputeCrownsStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeCrownsStats(legacyBaseline) : undefined,
     ),
   }),
 });

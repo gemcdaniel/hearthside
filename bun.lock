@@ -38,6 +38,7 @@
         "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
         "@hearthside/game-clearings": "workspace:*",
         "@hearthside/game-core": "workspace:*",
+        "@hearthside/game-crowns": "workspace:*",
         "@hearthside/game-lettergrid": "workspace:*",
         "@hearthside/game-nonograms": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
@@ -51,6 +52,18 @@
     },
     "games/clearings": {
       "name": "@hearthside/game-clearings",
+      "version": "2.2.0",
+      "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/crowns": {
+      "name": "@hearthside/game-crowns",
       "version": "2.2.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
@@ -345,6 +358,8 @@
     "@hearthside/game-clearings": ["@hearthside/game-clearings@workspace:games/clearings"],
 
     "@hearthside/game-core": ["@hearthside/game-core@workspace:packages/game-core"],
+
+    "@hearthside/game-crowns": ["@hearthside/game-crowns@workspace:games/crowns"],
 
     "@hearthside/game-lettergrid": ["@hearthside/game-lettergrid@workspace:games/lettergrid"],
 

@@ -9,6 +9,7 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@hearthside/game-clearings": "workspace:*",
     "@hearthside/game-core": "workspace:*",
+    "@hearthside/game-crowns": "workspace:*",
     "@hearthside/game-lettergrid": "workspace:*",
     "@hearthside/game-nonograms": "workspace:*",
     "@hearthside/game-sudoku": "workspace:*",
