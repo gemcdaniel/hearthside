@@ -65,6 +65,7 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D59 | Word Search rules & themed packs        | Confirmed                          | 2026-12-13 | [0059-word-search-rules-and-packs.md](./0059-word-search-rules-and-packs.md)                             |
 | D60 | Lettergrid rules, scoring & H2H         | Confirmed                          | 2026-12-19 | [0060-lettergrid-rules-scoring-and-h2h.md](./0060-lettergrid-rules-scoring-and-h2h.md)                   |
 | D61 | Nonograms rules, boards & assists       | Confirmed                          | 2026-12-19 | [0061-nonograms-rules-boards-and-assists.md](./0061-nonograms-rules-boards-and-assists.md)               |
+| D62 | Clearings rules, no-guess & H2H         | Confirmed                          | 2026-12-19 | [0062-clearings-rules-no-guess-and-h2h.md](./0062-clearings-rules-no-guess-and-h2h.md)                   |
 
 ## Phase 0 Spike Reports
 

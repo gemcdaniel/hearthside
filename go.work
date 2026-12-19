@@ -1,6 +1,7 @@
 go 1.27.4
 
 use (
+	./engine/clearings
 	./engine/lettergrid
 	./engine/nonograms
 	./engine/sudoku

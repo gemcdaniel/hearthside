@@ -191,6 +191,8 @@ D1 to D58 are confirmed unless noted as Proposed.
 
 **D61. Nonograms rules, curated + procedural boards, and assists (confirmed).** `engine/nonograms` is a pure-Go standard-library module shared by `services/api` and Standard Go WASM (`nonograms-go.wasm`). **Difficulties:** **Easy (5×5)**, **Medium (10×10)**, and **Hard (15×15)**. Combines a curated cozy family-friendly pixel-art pack (animals, food, nature, cozy objects—title revealed on win) with a deterministic procedural generator verified by a pure-Go line-logic solver guaranteeing **100% unique, zero-guess, line-solvable boards**. Optional per-profile **Flag Wrong Cell** assist (configurable in **Settings -> Gameplay**, defaulting OFF for Medium/Hard) plus automatic clue-dimming (`EvaluateLineClues`). Ranked by **solve time (`elapsedMs ASC`)**; H2H Opponent Strip broadcasts spoiler-free completion percentage (`filledCorrect / totalFilled`, never cell coordinates).
 
+**D62. Clearings rules, no-guess guarantee, and Head-to-Head (confirmed).** `engine/clearings` is a pure-Go standard-library module shared by `services/api` and Standard Go WASM (`clearings-go.wasm`). **Difficulties:** **Easy (8×8, 10 mines)**, **Medium (12×12, 24 mines)**, and **Hard (16×16, 48 mines)**. Every Daily, Unlimited, and H2H board includes a deterministic **safe starting cell** (`startRow, startCol`) whose 3×3 neighborhood is mine-free so the opening tap always reveals a clearing, and is verified by a pure-Go logic solver (single-cell rules + coupled subset/overlap constraint elimination + global mine-count endgame rules) to be **100% solvable without ever guessing**. Supports reveal, flag/unflag, and chording (tapping a satisfied numbered tile reveals unflagged neighbors). Ranked by **solve time (`elapsedMs ASC`)**; H2H Opponent Strip broadcasts spoiler-free cleared percentage (`revealedSafe / totalSafe`, never mine or cell coordinates).
+
 ## 4. Architecture
 
 ### 4.1 Client: PWA first
@@ -398,7 +400,9 @@ Exit met: offline-capable and multiplayer Nonograms (5×5 Easy / 10×10 Medium /
 
 ### Phase 14: Clearings (`v2.3.0` Game 4)
 
-Classic Minesweeper logic with pure-Go zero-guess opening & deterministic board generator, flag/chord controls, Daily & H2H races.
+1. Run 1 (Completed): `engine/clearings` pure-Go engine (`CGO_ENABLED=0`), Easy (8×8, 10 mines) / Medium (12×12, 24 mines) / Hard (16×16, 48 mines), deterministic mine-free 3×3 opening cell, no-guess logic solver (`IsSolvableNoGuess` with single-cell, coupled subset/overlap, and global mine-count rules), `FloodReveal` / `ChordReveal` / `VerifySession` helpers, `clearings-go.wasm` build integration, ADR D62, and `-race` unit tests.
+2. Run 2 (Next): `games/clearings` plugin + offline WASM worker, tactile ceramic 8×8 / 12×12 / 16×16 board with reveal/flag/chord controls inside `100dvh` zero-scroll fit, cover art, and local/cloud save + stats sync.
+3. Run 3 (Planned): Authoritative Clearings Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Clearings races (`revealedSafe / totalSafe`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, and Phase 14 sign-off.
 
 ### Phase 15: Crowns (`v2.3.0` Game 5)
 
@@ -895,6 +899,30 @@ Done when: `engine/nonograms` passes `go vet`, `-race` unit tests, `golangci-lin
 - [x] Run 2: `games/nonograms` plugin, ceramic fill/X-mark board, picture reveal, cover art, and local/cloud sync complete.
 - [x] Run 3: Nonograms leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 13 sign-off complete.
 
-## 25. Next step
+## 25. Phase 14 in detail (Clearings)
 
-**Phase 13 complete.** Proceed next to **Phase 14, Run 1: Clearings** (No-Guess Minesweeper pure-Go engine, deterministic zero-guess opening generator, solver, WASM build, and `-race` unit tests).
+### 25.1 Run 1: Pure-Go Clearings engine, no-guess solver & WASM build (Completed)
+
+1. Created the standalone pure-Go `engine/clearings` module joined into `go.work` with zero external runtime dependencies (D62).
+2. Implemented `AdjacentCounts`, `IsSolvableNoGuess` (single-cell trivial rules, coupled subset/overlap constraint elimination, and global remaining mine-count endgame rules), `FloodReveal`, `ChordReveal`, and authoritative `VerifySession`.
+3. Implemented deterministic `Generate(seed, difficulty)` with interior mine-free 3×3 opening cells across Easy (8×8, 10 mines), Medium (12×12, 24 mines), and Hard (16×16, 48 mines), plus `DailyPuzzle` and `PracticePuzzle`, JSON bridge helpers, `engine/clearings/cmd/wasm` compiled via `scripts/build-wasm.sh`, Dockerfile & CI wiring, ADR D62, benchmarks, and `-race` unit tests.
+
+Done when: `engine/clearings` passes `go vet`, `-race` unit tests, `golangci-lint`, `GOOS=js GOARCH=wasm go build ./...`, and `sh scripts/build-wasm.sh` cleanly.
+
+### 25.2 Run 2: Clearings plugin, ceramic reveal/flag/chord board, cover art & sync (Next)
+
+1. Build `@hearthside/game-clearings` (`games/clearings`) wrapping `/wasm/clearings-go.wasm` in a CSP-safe Web Worker, tactile ceramic 8×8 / 12×12 / 16×16 grid inside `100dvh` zero-scroll fit, reveal/flag/chord controls, cover art, and IndexedDB + Phase 5 cloud save & stats sync.
+
+### 25.3 Run 3: Leaderboards, H2H Clearings races & Phase 14 sign-off (Planned)
+
+1. Wire authoritative Clearings Daily leaderboards (`elapsedMs ASC`) and spoiler-free H2H races (`revealedSafe / totalSafe`) in `services/api`, add Playwright E2E + 4-theme/mode WCAG 2.1 AA audits, and sign off Phase 14.
+
+### 25.4 Phase 14 exit checklist (In progress)
+
+- [x] Run 1: ADR D62, `engine/clearings` pure-Go engine, no-guess logic solver/generator, `FloodReveal`/`ChordReveal`/`VerifySession`, WASM entrypoint, `scripts/build-wasm.sh`, and `-race` unit tests complete.
+- [ ] Run 2: `games/clearings` plugin, ceramic reveal/flag/chord board, cover art, and local/cloud sync complete.
+- [ ] Run 3: Clearings leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, and Phase 14 sign-off complete.
+
+## 26. Next step
+
+**Phase 14, Run 1 complete.** Proceed next to **Phase 14, Run 2: Clearings plugin UI** (tactile ceramic 8×8 / 12×12 / 16×16 board, reveal/flag/chord controls, cover art, and local/cloud sync).

@@ -7,6 +7,7 @@ WORDTILES_DIR="$REPO_ROOT/engine/wordtiles"
 WORDSEARCH_DIR="$REPO_ROOT/engine/wordsearch"
 LETTERGRID_DIR="$REPO_ROOT/engine/lettergrid"
 NONOGRAMS_DIR="$REPO_ROOT/engine/nonograms"
+CLEARINGS_DIR="$REPO_ROOT/engine/clearings"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -54,6 +55,11 @@ echo "Building Standard Go WASM (Nonograms)..."
   cd "$NONOGRAMS_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/nonograms-go.wasm" ./cmd/wasm
 )
+echo "Building Standard Go WASM (Clearings)..."
+(
+  cd "$CLEARINGS_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/clearings-go.wasm" ./cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -66,6 +72,8 @@ LETTERGRID_WASM_BYTES=$(byte_size "$OUT_DIR/lettergrid-go.wasm")
 LETTERGRID_WASM_GZIP=$(gzip_size "$OUT_DIR/lettergrid-go.wasm")
 NONOGRAMS_WASM_BYTES=$(byte_size "$OUT_DIR/nonograms-go.wasm")
 NONOGRAMS_WASM_GZIP=$(gzip_size "$OUT_DIR/nonograms-go.wasm")
+CLEARINGS_WASM_BYTES=$(byte_size "$OUT_DIR/clearings-go.wasm")
+CLEARINGS_WASM_GZIP=$(gzip_size "$OUT_DIR/clearings-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -88,6 +96,10 @@ fi
 NONOGRAMS_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$NONOGRAMS_DIR/engine.go" | head -n 1)
 if [ -z "$NONOGRAMS_VERSION" ]; then
   NONOGRAMS_VERSION="unknown"
+fi
+CLEARINGS_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CLEARINGS_DIR/engine.go" | head -n 1)
+if [ -z "$CLEARINGS_VERSION" ]; then
+  CLEARINGS_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -180,6 +192,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$NONOGRAMS_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$NONOGRAMS_WASM_GZIP"
+  printf '  },\n'
+  printf '  "clearings": {\n'
+  printf '    "engineVersion": "%s",\n' "$CLEARINGS_VERSION"
+  printf '    "wasmUrl": "/wasm/clearings-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$CLEARINGS_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$CLEARINGS_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -195,6 +214,8 @@ printf "  Lettergrid Go: wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$LETTERGRID_WASM_BYTES" "$LETTERGRID_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Nonograms Go:  wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$NONOGRAMS_WASM_BYTES" "$NONOGRAMS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Clearings Go:  wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$CLEARINGS_WASM_BYTES" "$CLEARINGS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"
