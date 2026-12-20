@@ -1,0 +1,477 @@
+package cards
+
+// BanterEvent identifies a card-table moment that may trigger a CPU expression and quip.
+type BanterEvent string
+
+// Standard card-table banter events (D65).
+const (
+	EventGameStart       BanterEvent = "game_start"
+	EventBigPlay         BanterEvent = "big_play"
+	EventGotBlocked      BanterEvent = "got_blocked"
+	EventBadDraw         BanterEvent = "bad_draw"
+	EventWinTrick        BanterEvent = "win_trick"
+	EventWinRound        BanterEvent = "win_round"
+	EventLoseRound       BanterEvent = "lose_round"
+	EventHumanHesitating BanterEvent = "human_hesitating"
+)
+
+var allBanterEvents = []BanterEvent{
+	EventGameStart,
+	EventBigPlay,
+	EventGotBlocked,
+	EventBadDraw,
+	EventWinTrick,
+	EventWinRound,
+	EventLoseRound,
+	EventHumanHesitating,
+}
+
+// AllBanterEvents returns a copy of all supported banter events.
+func AllBanterEvents() []BanterEvent {
+	out := make([]BanterEvent, len(allBanterEvents))
+	copy(out, allBanterEvents)
+	return out
+}
+
+// ExpressionForEvent maps a table event to its default reactive CPU expression.
+func ExpressionForEvent(event BanterEvent) Expression {
+	switch event {
+	case EventGameStart:
+		return ExprHappy
+	case EventBigPlay:
+		return ExprHappy
+	case EventGotBlocked:
+		return ExprShocked
+	case EventBadDraw:
+		return ExprShocked
+	case EventWinTrick:
+		return ExprHappy
+	case EventWinRound:
+		return ExprCelebrating
+	case EventLoseRound:
+		return ExprIdle
+	case EventHumanHesitating:
+		return ExprThinking
+	default:
+		return ExprIdle
+	}
+}
+
+var banterBank = map[CharacterID]map[BanterEvent][]string{
+	CharZorp: {
+		EventGameStart: {
+			"Greetings, carbon units. Initiating cardboard probability matrix.",
+			"My antennas detect a high chance of fun on this sector.",
+			"Cards shuffled. May the mathematically optimal being prevail.",
+		},
+		EventBigPlay: {
+			"Statistical anomaly detected: that play exceeded expectations.",
+			"Logging that maneuver for the Galactic Card Archive.",
+			"Optimal trajectory achieved!",
+		},
+		EventGotBlocked: {
+			"Fascinating. My projection failed to account for that sabotage.",
+			"Recalibrating shields after that unexpected block.",
+			"Error 404: planned move intercepted.",
+		},
+		EventBadDraw: {
+			"This rectangle has low strategic utility.",
+			"My sensors classify this draw as mildly unfortunate.",
+			"Adding suboptimal parchment to my collection.",
+		},
+		EventWinTrick: {
+			"Trick acquired for scientific observation.",
+			"Precision yields another neat stack of rectangles.",
+			"Hypothesis confirmed: timing matters.",
+		},
+		EventWinRound: {
+			"Victory achieved! Reporting joyful data back to Orion.",
+			"My victory dance is subtle, yet cosmically approved.",
+			"That round aligned with my star chart.",
+		},
+		EventLoseRound: {
+			"Data gathered. I shall compute a warmer rematch.",
+			"Earth players remain delightfully unpredictable.",
+			"Accepting defeat with dignified antenna wiggles.",
+		},
+		EventHumanHesitating: {
+			"Your cerebral processor appears busy. Take your time.",
+			"Quiet contemplation is statistically beneficial.",
+			"No rush. The deck is patient across light-years.",
+		},
+	},
+	CharPip: {
+		EventGameStart: {
+			"Ooh, shiny cards! Let's make some happy chaos!",
+			"Splash! Ready to draw the weirdest card in the pile!",
+			"High fin, everyone! Good luck!",
+		},
+		EventBigPlay: {
+			"WHOA! Did you see that?! Pure sparkle!",
+			"Boop! That card just did a backflip in spirit!",
+			"Haha, I totally meant to do that! Probably!",
+		},
+		EventGotBlocked: {
+			"Eep! My super secret plan got bonked!",
+			"Ooh, cheeky! Now I have to improvise!",
+			"Aw, bubbles! That caught me grinning.",
+		},
+		EventBadDraw: {
+			"Welp, that card looks funny at least!",
+			"Maybe it's a lucky mystery card in disguise!",
+			"Oopsie-daisy, another silly number.",
+		},
+		EventWinTrick: {
+			"Yoink! Mine now, thank you kindly!",
+			"Happy axolotl wiggle for that trick!",
+			"Ooh, neat little stack for the tank!",
+		},
+		EventWinRound: {
+			"Confetti bubbles! What a silly awesome round!",
+			"Yay!! Wait—did I really just win that?!",
+			"Best puddle party ever! Rematch?",
+		},
+		EventLoseRound: {
+			"Good game! Your moves were super neat!",
+			"Still smiling! That was tons of fun!",
+			"Next round I'm bringing double luck!",
+		},
+		EventHumanHesitating: {
+			"Ooh, thinking face! I'll blow bubbles while I wait.",
+			"Pick the fun one! Or the smart one!",
+			"No hurry—cards don't swim away.",
+		},
+	},
+	CharAurelia: {
+		EventGameStart: {
+			"Behold, the royal shuffle begins. Play boldly!",
+			"May the finest table grace win the day.",
+			"I expect drama, brilliance, and sparkling moves!",
+		},
+		EventBigPlay: {
+			"A magnificent decree upon the felt!",
+			"Stand back—royalty makes a statement!",
+			"Now THAT is how you command a table!",
+		},
+		EventGotBlocked: {
+			"Gasp! You dare challenge the crown?!",
+			"How delightfully bold! I shall remember that.",
+			"A minor twist in my grand comeback tale!",
+		},
+		EventBadDraw: {
+			"Surely the deck misheard my royal request.",
+			"Even legends draw humble cards now and then.",
+			"Hmph. I shall turn this straw into gold.",
+		},
+		EventWinTrick: {
+			"Gracefully claimed, as foretold!",
+			"Another jewel for the evening's tally!",
+			"Victory favors the confident.",
+		},
+		EventWinRound: {
+			"A dazzling triumph! Applause is welcome!",
+			"Cue the fanfare—what a splendid round!",
+			"The crown shines bright tonight!",
+		},
+		EventLoseRound: {
+			"Well played, worthy rival. A noble round!",
+			"You earned the spotlight this time. Bravo!",
+			"My crown tilts in respect. Next round is mine!",
+		},
+		EventHumanHesitating: {
+			"Take a breath—great rulers ponder before acting.",
+			"We await your grand decision.",
+			"Suspense makes the drama all the sweeter.",
+		},
+	},
+	CharBarnaby: {
+		EventGameStart: {
+			"Pull up a chair, friends. Nice and cozy tonight.",
+			"Nothing beats a good shuffle by the hearth.",
+			"Take it steady and enjoy every hand.",
+		},
+		EventBigPlay: {
+			"Well now, that's a mighty fine play.",
+			"Slow and steady sure pays off, doesn't it?",
+			"Oho! Caught a good one there.",
+		},
+		EventGotBlocked: {
+			"Heh, fair play! Kept me on my paws.",
+			"Good block, kiddo. Back to the drawing board.",
+			"Well I'll be—didn't see that trail turn.",
+		},
+		EventBadDraw: {
+			"Ah well, can't all be honey jars.",
+			"Sometimes a rough card teaches patience.",
+			"We'll make do with what's in our paws.",
+		},
+		EventWinTrick: {
+			"Tucking that one away nice and neat.",
+			"Steady hands win the quiet tricks.",
+			"Appreciate that one, friends.",
+		},
+		EventWinRound: {
+			"Well, look at that! Time for a mug of cocoa.",
+			"Good round, everyone. That was right pleasant.",
+			"Ol' Barnaby still has a trick or two left.",
+		},
+		EventLoseRound: {
+			"Nicely done! You out-played this old bear.",
+			"Always glad to see a sharp round like that.",
+			"Good game—ready whenever you want another go.",
+		},
+		EventHumanHesitating: {
+			"No rush at all. Good thinking takes a moment.",
+			"Fire's warm, cards are patient.",
+			"Look twice, play once. Works every time.",
+		},
+	},
+	CharNanaRuth: {
+		EventGameStart: {
+			"Grab a cookie, dear—then prepare to lose nicely.",
+			"Cards are dealt, glasses are on, let's play.",
+			"I love family game night. Especially winning.",
+		},
+		EventBigPlay: {
+			"Oh, bless your heart—I saved that one just for you.",
+			"Still sharp as a tack at this table!",
+			"Surprise! Nana Ruth didn't forget that suit.",
+		},
+		EventGotBlocked: {
+			"Well, aren't you clever! Learned from the best.",
+			"Ooh, saucy move. I like your spirit!",
+			"Hmph, I'll remember that when I pass the brownies.",
+		},
+		EventBadDraw: {
+			"Oh dear, what a silly little card.",
+			"I've knit sweaters with better patterns than this hand.",
+			"Well, it's a good thing I'm patient.",
+		},
+		EventWinTrick: {
+			"I'll take those, thank you very much.",
+			"Tidy as a Sunday kitchen!",
+			"Count your cards, sweetheart—I certainly do.",
+		},
+		EventWinRound: {
+			"Oh, don't look so surprised! Who wants lemonade?",
+			"Another round for Nana! Good try, everyone!",
+			"That's fifty years of practice right there.",
+		},
+		EventLoseRound: {
+			"Look at you go! Proud of that clever play.",
+			"You got me fair and square. Well done!",
+			"Now shuffle again—Nana wants a rematch.",
+		},
+		EventHumanHesitating: {
+			"Take your time, honey. Just don't peek at my hand!",
+			"Counting the discards? Smart kid.",
+			"Go with your gut—it's usually right.",
+		},
+	},
+	CharLeo: {
+		EventGameStart: {
+			"Let's go!! Fast hands, sharp minds!",
+			"Who's setting the pace this round? I am!",
+			"Deck's hot—let's keep the tempo rolling!",
+		},
+		EventBigPlay: {
+			"BOOM! Momentum is all mine!",
+			"Quick strike! Didn't even blink!",
+			"That's how you push the pace!",
+		},
+		EventGotBlocked: {
+			"Whoa, nice counter! Keeping up with me!",
+			"Okay, okay, you slowed me down for one beat!",
+			"Respect! Time to shift into higher gear.",
+		},
+		EventBadDraw: {
+			"Oof, speed bump! Shake it off!",
+			"Not the card I ordered, but we keep moving!",
+			"All right, working with what I've got.",
+		},
+		EventWinTrick: {
+			"Snapped it right up! Next!",
+			"Fast, clean, and on the board!",
+			"Keep 'em coming!",
+		},
+		EventWinRound: {
+			"WOO! What a sprint to the finish!",
+			"High energy, big finish! Run it back?",
+			"Locked it in! Great hustle, everyone!",
+		},
+		EventLoseRound: {
+			"Aw man, you beat my tempo! Respect!",
+			"Nice finish! I'm coming in faster next round.",
+			"Good game—that was a blast!",
+		},
+		EventHumanHesitating: {
+			"Clock's vibing—got a favorite move?",
+			"Ooh, big decision incoming!",
+			"Take your shot whenever you're ready!",
+		},
+	},
+	CharCaptainSal: {
+		EventGameStart: {
+			"Fair winds and lucky draws, mateys!",
+			"Hoist the deck! Let's see where the tide takes us.",
+			"Lucky coin's in me pocket—deal 'em out!",
+		},
+		EventBigPlay: {
+			"Ahoy! Full sails ahead with that beauty!",
+			"Fortune favors the boldest sailor at the table!",
+			"Mark that in the captain's log!",
+		},
+		EventGotBlocked: {
+			"Blimey! Hit a surprise sandbar!",
+			"Shiver me timbers, you turned the tide!",
+			"Well, even a sea captain takes a wave or two.",
+		},
+		EventBadDraw: {
+			"Hmm, smells like calm winds and barnacles.",
+			"Not my luckiest catch today, eh?",
+			"I blame the moon phase for that draw.",
+		},
+		EventWinTrick: {
+			"Haulin' that trick aboard!",
+			"Smooth sailing right into my chest!",
+			"Aye, the compass pointed true!",
+		},
+		EventWinRound: {
+			"Land ho—victory on the horizon!",
+			"Me lucky hat never lets me down!",
+			"Cheer up, crew! Next voyage starts soon!",
+		},
+		EventLoseRound: {
+			"Fine sailing, matey! You out-steered the captain.",
+			"The sea picked a worthy winner today!",
+			"Well played! Ready for another voyage?",
+		},
+		EventHumanHesitating: {
+			"Reading the weather, are ye? Take your time.",
+			"Trust the breeze and chart your course.",
+			"Good captains check the map twice.",
+		},
+	},
+	CharMaya: {
+		EventGameStart: {
+			"Alright, let's see what kind of table this is.",
+			"Quiet start. Usually makes for the best finish.",
+			"Shuffled and ready. Good luck, everyone.",
+		},
+		EventBigPlay: {
+			"Figured the moment was right for that one.",
+			"Funny how patience lines up just in time.",
+			"Not bad, if I say so myself.",
+		},
+		EventGotBlocked: {
+			"Okay, noted. Good read.",
+			"Fair enough—time to switch gears.",
+			"You caught my bluff. Respect.",
+		},
+		EventBadDraw: {
+			"Oh, great. Exactly what I wasn't hoping for.",
+			"Well, that keeps things interesting.",
+			"Guess I'll make a plan B.",
+		},
+		EventWinTrick: {
+			"Right on cue.",
+			"Small edges add up fast.",
+			"I'll hang onto those.",
+		},
+		EventWinRound: {
+			"Quiet win, solid round. Good game.",
+			"Sometimes adapting beats rushing.",
+			"Glad that plan came together.",
+		},
+		EventLoseRound: {
+			"You read the table better. Nice round.",
+			"Clean win. I'll adjust for the next one.",
+			"Respect—couldn't catch you there.",
+		},
+		EventHumanHesitating: {
+			"No rush. I'm curious what you're cooking up.",
+			"Take a second—it's usually worth it.",
+			"The interesting moves always take a pause.",
+		},
+	},
+}
+
+// DefaultBanterCooldown is the default number of turn beats before the same seat speaks again.
+const DefaultBanterCooldown = 2
+
+// BanterBeat represents a single reactive CPU expression and spoken quip.
+type BanterBeat struct {
+	TurnBeat    int         `json:"turnBeat"`
+	SeatIndex   int         `json:"seatIndex"`
+	CharacterID CharacterID `json:"characterId"`
+	Expression  Expression  `json:"expression"`
+	Line        string      `json:"line"`
+}
+
+// BanterEngine emits deterministic, rate-limited, family-friendly CPU banter.
+type BanterEngine struct {
+	rng          *RNG
+	seatCooldown int
+	lastSeatBeat map[int]int
+	lastLineIdx  map[string]int
+	lastAnyBeat  int
+	hasSpoken    bool
+}
+
+// NewBanterEngine initializes a deterministic BanterEngine.
+// If seatCooldown <= 0, DefaultBanterCooldown is used.
+func NewBanterEngine(seed uint64, seatCooldown int) *BanterEngine {
+	if seatCooldown <= 0 {
+		seatCooldown = DefaultBanterCooldown
+	}
+	return &BanterEngine{
+		rng:          NewRNG(seed),
+		seatCooldown: seatCooldown,
+		lastSeatBeat: make(map[int]int),
+		lastLineIdx:  make(map[string]int),
+	}
+}
+
+// Trigger attempts to produce a BanterBeat for (seatIndex, charID, event) at turnBeat.
+// It returns (beat, true) when allowed, or (zero, false) when suppressed by cooldown
+// or the global 1-speaker-per-turn-beat limit.
+func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, event BanterEvent) (BanterBeat, bool) {
+	eventsForChar, ok := banterBank[charID]
+	if !ok {
+		return BanterBeat{}, false
+	}
+	lines := eventsForChar[event]
+	if len(lines) == 0 {
+		return BanterBeat{}, false
+	}
+
+	// Global limit: at most one CPU speaks per turn beat.
+	if b.hasSpoken && turnBeat == b.lastAnyBeat {
+		return BanterBeat{}, false
+	}
+	// Per-seat cooldown: prevent the same CPU from spamming consecutive turns.
+	if prev, seen := b.lastSeatBeat[seatIndex]; seen && turnBeat-prev < b.seatCooldown {
+		return BanterBeat{}, false
+	}
+
+	key := string(charID) + ":" + string(event)
+	idx := b.rng.Intn(len(lines))
+	if len(lines) > 1 {
+		if prevIdx, hadPrev := b.lastLineIdx[key]; hadPrev && idx == prevIdx {
+			idx = (idx + 1) % len(lines)
+		}
+	}
+
+	b.lastLineIdx[key] = idx
+	b.lastSeatBeat[seatIndex] = turnBeat
+	b.lastAnyBeat = turnBeat
+	b.hasSpoken = true
+
+	return BanterBeat{
+		TurnBeat:    turnBeat,
+		SeatIndex:   seatIndex,
+		CharacterID: charID,
+		Expression:  ExpressionForEvent(event),
+		Line:        lines[idx],
+	}, true
+}

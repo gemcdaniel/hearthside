@@ -57,10 +57,10 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go vet ./engine/cards/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go test -race ./engine/cards/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
@@ -88,6 +88,10 @@ jobs:
 
       - name: Verify Crowns engine WASM build
         working-directory: engine/crowns
+        run: GOOS=js GOARCH=wasm go build ./...
+
+      - name: Verify Cards engine WASM build
+        working-directory: engine/cards
         run: GOOS=js GOARCH=wasm go build ./...
 
       - name: Build WASM artifacts and manifest
@@ -140,6 +144,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: engine/crowns
+          args: --config ../../.golangci.yml
+
+      - name: Lint engine/cards
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: engine/cards
           args: --config ../../.golangci.yml
 
       - name: Lint services/api

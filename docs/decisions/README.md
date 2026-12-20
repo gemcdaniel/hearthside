@@ -68,6 +68,7 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D62 | Clearings rules, no-guess & H2H         | Confirmed                          | 2026-12-19 | [0062-clearings-rules-no-guess-and-h2h.md](./0062-clearings-rules-no-guess-and-h2h.md)                                 |
 | D63 | Crowns rules, unique regions & H2H      | Confirmed                          | 2026-12-19 | [0063-crowns-rules-unique-regions-and-h2h.md](./0063-crowns-rules-unique-regions-and-h2h.md)                           |
 | D64 | v3.0.0 1-account-1-player OIDC auth     | Confirmed                          | 2026-12-20 | [0064-v3-simplified-accounts-google-oidc-and-just-play.md](./0064-v3-simplified-accounts-google-oidc-and-just-play.md) |
+| D65 | Shared card engine, CPU cast & secrecy  | Confirmed                          | 2026-12-20 | [0065-shared-card-engine-cpu-cast-and-hand-secrecy.md](./0065-shared-card-engine-cpu-cast-and-hand-secrecy.md)         |
 
 ## Phase 0 Spike Reports
 

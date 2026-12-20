@@ -422,7 +422,11 @@ Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/
 
 ### Phase 17: Card Table & CPU Cast Foundation (`v3.0.0`)
 
-Shared pure-Go card deck/hand engine, felt-and-wood tactile card table UI, card provenance, and friendly CPU cast for solo/fill-in play.
+Shared pure-Go card deck/hand engine, felt-and-wood tactile card table UI, card provenance, and 8-character CPU cast for solo/fill-in play (D65).
+
+1. Run 1 (Completed): ADR D65, `engine/cards` pure-Go module (52/24 decks, deterministic SplitMix64 shuffle, seat/turn order, hidden-hand redaction, 8 CPU characters × Easy/Medium/Hard, expression & banter engine), `cards-go.wasm` build, CI integration, and `-race` tests.
+2. Run 2 (Next): Shared `packages/card-table` felt-and-wood UI, accessible card rendering, 8-character portrait sprites, expression/banter bubbles, and offline WASM worker.
+3. Run 3 (Planned): Asset manifest provenance audit, Card Table sandbox/demo harness, WCAG 2.1 AA 4-theme audit, and Phase 17 sign-off.
 
 ### Phase 18: Crazy Eights (`v3.0.0` Card Game 1)
 
@@ -1032,6 +1036,29 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 2: Frontend Just Play, Google Sign-In, Pending/Denied, Avatar switcher, Admin UI, and unified Leaderboards complete.
 - [x] Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off complete.
 
-## 28. Next step
+## 28. Phase 17 in detail (Card Table & CPU Cast Foundation)
 
-**Phase 16 complete.** Proceed next to **Phase 17, Run 1: Card Table & CPU Cast Foundation** (`engine/cards` pure-Go deck, turn manager, bot AI personalities × difficulty, and WASM build).
+### 28.1 Run 1: Pure-Go `engine/cards`, 8-character CPU cast, banter engine & WASM build (Completed)
+
+1. Added ADR D65 documenting the shared pure-Go `engine/cards` architecture, 8-character CPU cast, independent personality traits × difficulty scaling, event-driven expressions/banter, and hidden-hand secrecy.
+2. Implemented `engine/cards` (`CGO_ENABLED=0`, stdlib only): 52-card standard and 24-card Euchre decks, compact JSON card serialization, deterministic SplitMix64 shuffle/deal, sorting and hand helpers, `TurnOrder` (clockwise/counter-clockwise, skip, reverse, 2v2 partner pairing), and `json:"-"` hand redaction (`PublicSeatView` / `PrivateSeatView`).
+3. Implemented canonical 8-character roster (`zorp`, `pip`, `aurelia`, `barnaby`, `nana_ruth`, `leo`, `captain_sal`, `maya`), `Difficulty` × `Traits` `BotConfig`, and seeded `BanterEngine` with 3 family-friendly quips per character per event, per-seat cooldowns, and 1-speaker-per-beat rate limiting.
+4. Added `engine/cards/cmd/wasm` (`window.hearthsideCards`), updated `scripts/build-wasm.sh` to emit `cards-go.wasm`, added `engine/cards` to `go.work` and `.github/workflows/ci.yml`, and wrote `-race` unit tests.
+
+### 28.2 Run 2: Shared `packages/card-table` UI & CPU sprites (Next)
+
+1. Build reusable felt-and-wood card table components, accessible card faces/backs, fanned hand layout, 8-character portrait sprites with expression states, banter speech bubbles, and offline WASM worker wrapper.
+
+### 28.3 Run 3: Provenance, WCAG 2.1 AA audit & Phase 17 sign-off (Planned)
+
+1. Audit card/character asset provenance in `assets/manifest.json`, run 4-theme/mode Axe checks on the shared card table components, and sign off Phase 17.
+
+### 28.4 Phase 17 exit checklist (In progress)
+
+- [x] Run 1: ADR D65, `engine/cards` pure-Go engine, 8-character CPU cast & banter engine, `cards-go.wasm` build, CI wiring, and `-race` unit tests complete.
+- [ ] Run 2: `packages/card-table` felt-and-wood UI, CPU sprites, expression/banter bubbles, and offline WASM worker complete.
+- [ ] Run 3: Asset provenance, WCAG 2.1 AA audit, and Phase 17 sign-off complete.
+
+## 29. Next step
+
+**Phase 17, Run 1 complete.** Proceed next to **Phase 17, Run 2: Shared `packages/card-table` UI & CPU sprites** (felt-and-wood card table, accessible card faces/backs, 8-character portrait sprites, expression/banter bubbles, and offline WASM worker).
