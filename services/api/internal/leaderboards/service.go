@@ -1,5 +1,5 @@
 // Package leaderboards validates puzzle solutions authoritatively against SQLite/engine records
-// and serves household and friends leaderboard rankings without exposing user PII.
+// and serves unified Family leaderboard rankings without exposing user PII.
 package leaderboards
 
 import (
@@ -69,14 +69,14 @@ type queryRower interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// SubmitResult validates solutionGrid authoritatively, enforces bounds, locks the first
-// verified completion per (profileId, gameId, puzzleId), and returns household ranking metadata.
-func (s *Service) SubmitResult(ctx context.Context, householdID string, in SubmitResultInput) (*SubmitResultResponse, error) {
+// SubmitResult validates solution authoritatively, enforces bounds, locks the first
+// verified completion per (userId, gameId, puzzleId), and returns unified family ranking metadata.
+func (s *Service) SubmitResult(ctx context.Context, userID string, in SubmitResultInput) (*SubmitResultResponse, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("leaderboard database unavailable")
 	}
 
-	profileID := strings.TrimSpace(in.ProfileID)
+	cleanUserID := strings.TrimSpace(userID)
 	gameID := strings.TrimSpace(in.GameID)
 	if gameID == "" {
 		gameID = GameSudoku
@@ -85,7 +85,7 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 	mode := strings.TrimSpace(in.Mode)
 	dailyDate := strings.TrimSpace(in.DailyDate)
 
-	if err := authorizeProfile(ctx, s.db, householdID, profileID); err != nil {
+	if err := authorizeUser(ctx, s.db, cleanUserID); err != nil {
 		return nil, err
 	}
 	normalizedGameID, err := normalizeGameID(gameID)
@@ -315,19 +315,19 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		_ = tx.Rollback()
 	}()
 
-	if err := authorizeProfile(ctx, tx, householdID, profileID); err != nil {
+	if err := authorizeUser(ctx, tx, cleanUserID); err != nil {
 		return nil, err
 	}
 
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO leaderboard_entries (
-			id, profile_id, household_id, game_id, puzzle_id,
+			id, user_id, game_id, puzzle_id,
 			mode, daily_date, difficulty, elapsed_ms, hints_used,
 			guesses_used, hard_mode, score, words_found, completed_at, submitted_at
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (profile_id, game_id, puzzle_id) DO NOTHING
-	`, auth.NewID(), profileID, householdID, gameID, resolvedPuzzleID, mode, dailyDateArg, resolvedDifficulty, in.ElapsedMs, hintsUsedVal, guessesUsedArg, hardModeInt, scoreArg, wordsFoundArg, completedAt, submittedAt)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (user_id, game_id, puzzle_id) DO NOTHING
+	`, auth.NewID(), cleanUserID, gameID, resolvedPuzzleID, mode, dailyDateArg, resolvedDifficulty, in.ElapsedMs, hintsUsedVal, guessesUsedArg, hardModeInt, scoreArg, wordsFoundArg, completedAt, submittedAt)
 	if err != nil {
 		return nil, fmt.Errorf("insert leaderboard entry: %w", err)
 	}
@@ -337,15 +337,15 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 		return nil, fmt.Errorf("check inserted leaderboard rows: %w", err)
 	}
 
-	householdEntries, err := queryRankedEntries(ctx, tx, householdID, gameID, `le.game_id = ? AND le.puzzle_id = ? AND le.household_id = ?`, gameID, resolvedPuzzleID, householdID)
+	rankedEntries, err := queryRankedEntries(ctx, tx, gameID, `u.status = 'approved' AND le.game_id = ? AND le.puzzle_id = ?`, gameID, resolvedPuzzleID)
 	if err != nil {
 		return nil, err
 	}
 
 	var canonical LeaderboardEntry
 	var found bool
-	for _, entry := range householdEntries {
-		if entry.ProfileID == profileID {
+	for _, entry := range rankedEntries {
+		if entry.UserID == cleanUserID {
 			canonical = entry
 			found = true
 			break
@@ -360,15 +360,15 @@ func (s *Service) SubmitResult(ctx context.Context, householdID string, in Submi
 	}
 
 	return &SubmitResultResponse{
-		Created:               affected == 1,
-		Entry:                 canonical,
-		HouseholdRank:         canonical.Rank,
-		TotalHouseholdEntries: len(householdEntries),
+		Created:      affected == 1,
+		Entry:        canonical,
+		Rank:         canonical.Rank,
+		TotalEntries: len(rankedEntries),
 	}, nil
 }
 
-// GetDailyLeaderboard returns the ranked Daily leaderboard filtered by gameId, date, difficulty, scope, and hints/hardMode.
-func (s *Service) GetDailyLeaderboard(ctx context.Context, householdID string, opts DailyQueryOptions) (*DailyLeaderboardResponse, error) {
+// GetDailyLeaderboard returns the ranked unified Family Daily leaderboard.
+func (s *Service) GetDailyLeaderboard(ctx context.Context, opts DailyQueryOptions) (*DailyLeaderboardResponse, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("leaderboard database unavailable")
 	}
@@ -408,21 +408,14 @@ func (s *Service) GetDailyLeaderboard(ctx context.Context, householdID string, o
 		diffStr = string(diff)
 	}
 
-	scope, err := validateScope(opts.Scope)
-	if err != nil {
-		return nil, err
-	}
-
-	whereClause, args := buildScopedWhere(
-		`le.game_id = ? AND le.mode = ? AND le.daily_date = ? AND le.difficulty = ?`,
+	whereClause, args := buildWhere(
+		`u.status = 'approved' AND le.game_id = ? AND le.mode = ? AND le.daily_date = ? AND le.difficulty = ?`,
 		[]any{gameID, ModeDaily, dateStr, diffStr},
-		householdID,
-		scope,
 		gameID == GameSudoku && opts.NoHintsOnly,
 		gameID == GameWordtiles && opts.HardModeOnly,
 	)
 
-	entries, err := queryRankedEntries(ctx, s.db, householdID, gameID, whereClause, args...)
+	entries, err := queryRankedEntries(ctx, s.db, gameID, whereClause, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -431,15 +424,14 @@ func (s *Service) GetDailyLeaderboard(ctx context.Context, householdID string, o
 		GameID:       gameID,
 		Date:         dateStr,
 		Difficulty:   diffStr,
-		Scope:        scope,
 		NoHintsOnly:  opts.NoHintsOnly,
 		HardModeOnly: opts.HardModeOnly,
 		Entries:      entries,
 	}, nil
 }
 
-// GetPuzzleLeaderboard returns the ranked leaderboard for puzzleID under scope and hint/hardMode filtering.
-func (s *Service) GetPuzzleLeaderboard(ctx context.Context, householdID, puzzleID string, opts QueryOptions) (*PuzzleLeaderboardResponse, error) {
+// GetPuzzleLeaderboard returns the ranked unified Family leaderboard for puzzleID.
+func (s *Service) GetPuzzleLeaderboard(ctx context.Context, puzzleID string, opts QueryOptions) (*PuzzleLeaderboardResponse, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("leaderboard database unavailable")
 	}
@@ -454,21 +446,14 @@ func (s *Service) GetPuzzleLeaderboard(ctx context.Context, householdID, puzzleI
 		return nil, fmt.Errorf("%w: puzzleId is required", ErrInvalidInput)
 	}
 
-	scope, err := validateScope(opts.Scope)
-	if err != nil {
-		return nil, err
-	}
-
-	whereClause, args := buildScopedWhere(
-		`le.game_id = ? AND le.puzzle_id = ?`,
+	whereClause, args := buildWhere(
+		`u.status = 'approved' AND le.game_id = ? AND le.puzzle_id = ?`,
 		[]any{gameID, cleanPuzzleID},
-		householdID,
-		scope,
 		gameID == GameSudoku && opts.NoHintsOnly,
 		gameID == GameWordtiles && opts.HardModeOnly,
 	)
 
-	entries, err := queryRankedEntries(ctx, s.db, householdID, gameID, whereClause, args...)
+	entries, err := queryRankedEntries(ctx, s.db, gameID, whereClause, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -476,15 +461,14 @@ func (s *Service) GetPuzzleLeaderboard(ctx context.Context, householdID, puzzleI
 	return &PuzzleLeaderboardResponse{
 		GameID:       gameID,
 		PuzzleID:     cleanPuzzleID,
-		Scope:        scope,
 		NoHintsOnly:  opts.NoHintsOnly,
 		HardModeOnly: opts.HardModeOnly,
 		Entries:      entries,
 	}, nil
 }
 
-// GetHouseholdDailySummary returns Today's Family Daily grid covering all profiles in householdID.
-func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dateYYYYMMDD, rawGameID string) (*HouseholdDailySummaryResponse, error) {
+// GetDailySummary returns Today's Family Daily grid covering all approved users.
+func (s *Service) GetDailySummary(ctx context.Context, dateYYYYMMDD, rawGameID string) (*DailySummaryResponse, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("leaderboard database unavailable")
 	}
@@ -502,72 +486,64 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 		return nil, err
 	}
 
-	var householdName string
-	if err := s.db.QueryRowContext(ctx, `SELECT name FROM households WHERE id = ?`, householdID).Scan(&householdName); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("query household name: %w", err)
-	}
-
-	profileRows, err := s.db.QueryContext(ctx, `
-		SELECT id, name, avatar_id, accent_color, is_child, friends_visible
-		FROM profiles
-		WHERE household_id = ?
-		ORDER BY is_child ASC, name COLLATE NOCASE ASC, id ASC
-	`, householdID)
+	userRows, err := s.db.QueryContext(ctx, `
+		SELECT id, nickname, avatar_source, google_avatar_url, preset_avatar_id, accent, is_child
+		FROM users
+		WHERE status = 'approved'
+		ORDER BY is_child ASC, nickname COLLATE NOCASE ASC, id ASC
+	`)
 	if err != nil {
-		return nil, fmt.Errorf("query household summary profiles: %w", err)
+		return nil, fmt.Errorf("query daily summary users: %w", err)
 	}
 	defer func() {
-		_ = profileRows.Close()
+		_ = userRows.Close()
 	}()
 
-	profiles := make([]HouseholdDailyProfileSummary, 0)
+	users := make([]DailyUserSummary, 0)
 	indexByID := make(map[string]int)
-	for profileRows.Next() {
-		var p HouseholdDailyProfileSummary
-		var isChildInt, friendsVisibleInt int
-		if err := profileRows.Scan(&p.ProfileID, &p.ProfileName, &p.AvatarID, &p.AccentColor, &isChildInt, &friendsVisibleInt); err != nil {
-			return nil, fmt.Errorf("scan household summary profile: %w", err)
+	for userRows.Next() {
+		var u DailyUserSummary
+		var googleAvatar string
+		var isChildInt int
+		if err := userRows.Scan(&u.UserID, &u.Nickname, &u.AvatarSource, &googleAvatar, &u.PresetAvatarID, &u.Accent, &isChildInt); err != nil {
+			return nil, fmt.Errorf("scan daily summary user: %w", err)
 		}
-		p.IsChild = isChildInt == 1
-		p.FriendsVisible = friendsVisibleInt == 1
-		switch gameID {
-		case GameWordtiles:
-			p.Tiers = make(map[string]DailyTierStatus, len(allWordtilesModes))
+		u.IsChild = isChildInt == 1
+		u.AvatarURL = formatAvatarURL(u.UserID, u.AvatarSource, googleAvatar)
+		if gameID == GameWordtiles {
+			u.Tiers = make(map[string]DailyTierStatus, len(allWordtilesModes))
 			for _, m := range allWordtilesModes {
-				p.Tiers[string(m)] = DailyTierStatus{}
+				u.Tiers[string(m)] = DailyTierStatus{}
 			}
 		}
-		indexByID[p.ProfileID] = len(profiles)
-		profiles = append(profiles, p)
+		indexByID[u.UserID] = len(users)
+		users = append(users, u)
 	}
-	if err := profileRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate household summary profiles: %w", err)
+	if err := userRows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate daily summary users: %w", err)
 	}
 
 	entryRows, err := s.db.QueryContext(ctx, `
-		SELECT profile_id, difficulty, elapsed_ms, hints_used, guesses_used, hard_mode, score, words_found, completed_at
+		SELECT user_id, difficulty, elapsed_ms, hints_used, guesses_used, hard_mode, score, words_found, completed_at
 		FROM leaderboard_entries
-		WHERE household_id = ? AND game_id = ? AND mode = ? AND daily_date = ?
-	`, householdID, gameID, ModeDaily, dateStr)
+		WHERE game_id = ? AND mode = ? AND daily_date = ?
+	`, gameID, ModeDaily, dateStr)
 	if err != nil {
-		return nil, fmt.Errorf("query household daily entries: %w", err)
+		return nil, fmt.Errorf("query family daily entries: %w", err)
 	}
 	defer func() {
 		_ = entryRows.Close()
 	}()
 
 	for entryRows.Next() {
-		var pid, diffStr, completedAt string
+		var uid, diffStr, completedAt string
 		var elapsedMs int64
 		var hintsUsed, hardModeInt int
 		var guessesUsed, scoreVal, wordsFoundVal sql.NullInt64
-		if err := entryRows.Scan(&pid, &diffStr, &elapsedMs, &hintsUsed, &guessesUsed, &hardModeInt, &scoreVal, &wordsFoundVal, &completedAt); err != nil {
-			return nil, fmt.Errorf("scan household daily entry: %w", err)
+		if err := entryRows.Scan(&uid, &diffStr, &elapsedMs, &hintsUsed, &guessesUsed, &hardModeInt, &scoreVal, &wordsFoundVal, &completedAt); err != nil {
+			return nil, fmt.Errorf("scan family daily entry: %w", err)
 		}
-		idx, ok := indexByID[pid]
+		idx, ok := indexByID[uid]
 		if !ok {
 			continue
 		}
@@ -591,7 +567,7 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 			}
 			hm := hardModeInt == 1
 			status.HardMode = &hm
-			profiles[idx].Tiers[diffStr] = status
+			users[idx].Tiers[diffStr] = status
 			continue
 		case GameLettergrid:
 			if scoreVal.Valid {
@@ -606,22 +582,21 @@ func (s *Service) GetHouseholdDailySummary(ctx context.Context, householdID, dat
 
 		switch sudoku.Difficulty(diffStr) {
 		case sudoku.DifficultyEasy:
-			profiles[idx].Easy = status
+			users[idx].Easy = status
 		case sudoku.DifficultyMedium:
-			profiles[idx].Medium = status
+			users[idx].Medium = status
 		case sudoku.DifficultyHard:
-			profiles[idx].Hard = status
+			users[idx].Hard = status
 		}
 	}
 	if err := entryRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate household daily entries: %w", err)
+		return nil, fmt.Errorf("iterate family daily entries: %w", err)
 	}
 
-	return &HouseholdDailySummaryResponse{
-		GameID:        gameID,
-		Date:          dateStr,
-		HouseholdName: householdName,
-		Profiles:      profiles,
+	return &DailySummaryResponse{
+		GameID: gameID,
+		Date:   dateStr,
+		Users:  users,
 	}, nil
 }
 
@@ -732,38 +707,34 @@ func puzzleFromEngineRecord(rec sudoku.PuzzleRecord) puzzles.Puzzle {
 	}
 }
 
-func authorizeProfile(ctx context.Context, q queryRower, householdID, profileID string) error {
-	trimmedHousehold := strings.TrimSpace(householdID)
-	trimmedProfile := strings.TrimSpace(profileID)
-	if trimmedHousehold == "" || trimmedProfile == "" {
+func formatAvatarURL(userID, avatarSource, googleAvatarURL string) string {
+	if avatarSource == "google" && googleAvatarURL != "" {
+		return "/api/v1/users/" + userID + "/avatar"
+	}
+	return ""
+}
+
+func authorizeUser(ctx context.Context, q queryRower, userID string) error {
+	trimmedUser := strings.TrimSpace(userID)
+	if trimmedUser == "" {
 		return ErrNotFound
 	}
 
-	var ownerHouseholdID string
-	err := q.QueryRowContext(ctx, `SELECT household_id FROM profiles WHERE id = ?`, trimmedProfile).Scan(&ownerHouseholdID)
-	if errors.Is(err, sql.ErrNoRows) {
+	var status string
+	err := q.QueryRowContext(ctx, `SELECT status FROM users WHERE id = ?`, trimmedUser).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) || status != "approved" {
 		return ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("query profile household: %w", err)
-	}
-	if ownerHouseholdID != trimmedHousehold {
-		return ErrNotFound
+		return fmt.Errorf("query user status: %w", err)
 	}
 	return nil
 }
 
-func buildScopedWhere(baseWhere string, baseArgs []any, householdID, scope string, noHintsOnly, hardModeOnly bool) (string, []any) {
+func buildWhere(baseWhere string, baseArgs []any, noHintsOnly, hardModeOnly bool) (string, []any) {
 	var b strings.Builder
 	b.WriteString(baseWhere)
 	args := append([]any(nil), baseArgs...)
-
-	if scope == ScopeHousehold {
-		b.WriteString(` AND le.household_id = ?`)
-		args = append(args, householdID)
-	} else {
-		b.WriteString(` AND p.friends_visible = 1`)
-	}
 
 	if noHintsOnly {
 		b.WriteString(` AND le.hints_used = 0`)
@@ -775,7 +746,7 @@ func buildScopedWhere(baseWhere string, baseArgs []any, householdID, scope strin
 	return b.String(), args
 }
 
-func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, gameID, whereClause string, args ...any) ([]LeaderboardEntry, error) {
+func queryRankedEntries(ctx context.Context, q queryRower, gameID, whereClause string, args ...any) ([]LeaderboardEntry, error) {
 	orderBy := `le.elapsed_ms ASC, le.hints_used ASC, le.completed_at ASC, le.submitted_at ASC, le.id ASC`
 	switch gameID {
 	case GameWordtiles:
@@ -785,12 +756,11 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 	}
 
 	query := `
-		SELECT le.profile_id, p.name, p.avatar_id, p.accent_color, p.is_child,
-		       h.id, h.name, le.difficulty, le.elapsed_ms, le.hints_used,
+		SELECT le.user_id, u.nickname, u.avatar_source, u.google_avatar_url, u.preset_avatar_id, u.accent, u.is_child,
+		       le.difficulty, le.elapsed_ms, le.hints_used,
 		       le.guesses_used, le.hard_mode, le.score, le.words_found, le.completed_at
 		FROM leaderboard_entries le
-		JOIN profiles p ON p.id = le.profile_id
-		JOIN households h ON h.id = le.household_id
+		JOIN users u ON u.id = le.user_id
 		WHERE ` + whereClause + `
 		ORDER BY ` + orderBy
 
@@ -807,16 +777,16 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 	for rows.Next() {
 		var entry LeaderboardEntry
 		var isChildInt, hardModeInt int
-		var entryHouseholdID, diffStr string
+		var googleAvatar, diffStr string
 		var guessesUsed, scoreVal, wordsFoundVal sql.NullInt64
 		if err := rows.Scan(
-			&entry.ProfileID,
-			&entry.ProfileName,
-			&entry.AvatarID,
-			&entry.AccentColor,
+			&entry.UserID,
+			&entry.Nickname,
+			&entry.AvatarSource,
+			&googleAvatar,
+			&entry.PresetAvatarID,
+			&entry.Accent,
 			&isChildInt,
-			&entryHouseholdID,
-			&entry.HouseholdName,
 			&diffStr,
 			&entry.ElapsedMs,
 			&entry.HintsUsed,
@@ -830,7 +800,7 @@ func queryRankedEntries(ctx context.Context, q queryRower, callerHouseholdID, ga
 		}
 		entry.Rank = rank
 		entry.IsChild = isChildInt == 1
-		entry.IsOwnHousehold = entryHouseholdID == callerHouseholdID
+		entry.AvatarURL = formatAvatarURL(entry.UserID, entry.AvatarSource, googleAvatar)
 		switch gameID {
 		case GameWordtiles:
 			if guessesUsed.Valid {
@@ -902,17 +872,6 @@ func validateDifficulty(raw string) (sudoku.Difficulty, error) {
 	default:
 		return "", fmt.Errorf("%w: difficulty must be easy, medium, or hard", ErrInvalidInput)
 	}
-}
-
-func validateScope(raw string) (string, error) {
-	scope := strings.TrimSpace(raw)
-	if scope == "" {
-		return ScopeHousehold, nil
-	}
-	if scope != ScopeHousehold && scope != ScopeFriends {
-		return "", fmt.Errorf("%w: scope must be household or friends", ErrInvalidInput)
-	}
-	return scope, nil
 }
 
 func normalizeCompletedAt(raw string, serverNow time.Time) (string, error) {

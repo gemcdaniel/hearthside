@@ -4,134 +4,229 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/gemcdaniel/hearthside/services/api/internal/db"
 )
 
-func openTestStore(t *testing.T, clock *time.Time) *Store {
+func openTestAuthStore(t *testing.T, now time.Time) *Store {
 	t.Helper()
 	ctx := context.Background()
-	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "auth.db"))
 	if err != nil {
-		t.Fatalf("db.Open failed: %v", err)
+		t.Fatalf("db.Open: %v", err)
 	}
 	t.Cleanup(func() {
 		_ = database.Close()
 	})
 	if err := db.Migrate(ctx, database); err != nil {
-		t.Fatalf("db.Migrate failed: %v", err)
+		t.Fatalf("db.Migrate: %v", err)
 	}
-
-	nowFn := time.Now
-	if clock != nil {
-		nowFn = func() time.Time { return *clock }
-	}
-	return NewStore(database, nowFn)
+	return NewStore(database, func() time.Time { return now })
 }
 
-func TestPasswordHashAndVerify(t *testing.T) {
-	if err := ValidatePassword("short"); !errors.Is(err, ErrInvalidInput) {
-		t.Fatalf("expected ErrInvalidInput for short password, got %v", err)
-	}
-
-	encoded, err := HashPassword("correct-horse-battery-staple")
-	if err != nil {
-		t.Fatalf("HashPassword failed: %v", err)
-	}
-	if !strings.HasPrefix(encoded, "$argon2id$v=19$m=19456,t=2,p=1$") {
-		t.Fatalf("unexpected PHC string format: %q", encoded)
-	}
-
-	ok, err := VerifyPassword("correct-horse-battery-staple", encoded)
-	if err != nil || !ok {
-		t.Fatalf("VerifyPassword valid failed: ok=%v err=%v", ok, err)
-	}
-
-	bad, err := VerifyPassword("wrong-password-1234", encoded)
-	if err != nil || bad {
-		t.Fatalf("VerifyPassword invalid returned ok=%v err=%v", bad, err)
-	}
-
-	// Dummy verify should not panic.
-	DummyVerifyPassword("does-not-exist")
-}
-
-func TestTokensAndHashing(t *testing.T) {
-	tokA, err := GenerateToken()
-	if err != nil {
-		t.Fatalf("GenerateToken failed: %v", err)
-	}
-	tokB, err := GenerateToken()
-	if err != nil {
-		t.Fatalf("GenerateToken failed: %v", err)
-	}
-	if tokA == tokB || len(tokA) < 40 {
-		t.Fatalf("expected distinct long random tokens, got %q and %q", tokA, tokB)
-	}
-	if HashToken(tokA) == tokA || len(HashToken(tokA)) != 64 {
-		t.Fatalf("expected 64-char sha256 hex digest")
-	}
-	if !ConstantTimeEqualSecret("secret-1", "secret-1") || ConstantTimeEqualSecret("secret-1", "secret-2") {
-		t.Fatalf("ConstantTimeEqualSecret behaved unexpectedly")
-	}
-}
-
-func TestStoreSessionAndInviteExpiry(t *testing.T) {
-	now := time.Date(2026, 11, 27, 15, 0, 0, 0, time.UTC)
-	store := openTestStore(t, &now)
+func TestGoogleOIDCBootstrapPreapprovePendingAndRefresh(t *testing.T) {
 	ctx := context.Background()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	store := openTestAuthStore(t, now)
+	const adminEmail = "admin@family.example"
 
-	res, err := store.BootstrapWithPassword(ctx, BootstrapInput{
-		HouseholdName: "Test Home",
-		DisplayName:   "Parent",
-		Email:         "Parent@Example.COM",
-		Password:      "super-secure-pw",
-	}, "")
+	// 1. Admin email bootstrap -> admin + approved + google avatar.
+	adminRes, err := store.LoginWithGoogleOIDC(ctx, &OIDCClaims{
+		Issuer:        "https://accounts.google.com",
+		Subject:       "google-sub-admin",
+		Email:         "Admin@Family.Example",
+		EmailVerified: true,
+		DisplayName:   "Parent One",
+		Picture:       "https://lh3.googleusercontent.com/admin-pic-1",
+	}, adminEmail, "test-agent")
 	if err != nil {
-		t.Fatalf("BootstrapWithPassword failed: %v", err)
+		t.Fatalf("admin login: %v", err)
+	}
+	if adminRes.User.Role != RoleAdmin || adminRes.User.Status != StatusApproved {
+		t.Fatalf("unexpected admin role/status: %+v", adminRes.User)
+	}
+	if adminRes.User.Email != adminEmail {
+		t.Fatalf("expected lowercased email %q, got %q", adminEmail, adminRes.User.Email)
+	}
+	if adminRes.User.AvatarSource != AvatarSourceGoogle || adminRes.User.AvatarURL == "" {
+		t.Fatalf("expected google avatar source and proxy url, got %+v", adminRes.User)
 	}
 
-	sc, err := store.AuthenticateSession(ctx, res.RawSessionToken)
+	// Authenticate session token.
+	sc, err := store.AuthenticateSession(ctx, adminRes.Token)
 	if err != nil {
-		t.Fatalf("AuthenticateSession failed: %v", err)
+		t.Fatalf("AuthenticateSession: %v", err)
 	}
-	if sc.User.Email != "parent@example.com" {
-		t.Fatalf("normalized email = %q, want parent@example.com", sc.User.Email)
+	if sc.User.ID != adminRes.User.ID {
+		t.Fatalf("session user mismatch: got %q want %q", sc.User.ID, adminRes.User.ID)
 	}
 
-	inv, rawInvite, err := store.CreateInvite(ctx, *sc, CreateInviteInput{
-		Mode:           InviteModeJoinHousehold,
-		ExpiresInHours: 1,
+	// 2. Pre-approve child email, verify consumed on first sign-in.
+	if _, err := store.UpsertPreapprovedEmail(ctx, "Kid@Family.Example", true, adminRes.User.ID); err != nil {
+		t.Fatalf("UpsertPreapprovedEmail: %v", err)
+	}
+	kidRes, err := store.LoginWithGoogleOIDC(ctx, &OIDCClaims{
+		Subject:       "google-sub-kid",
+		Email:         "kid@family.example",
+		EmailVerified: true,
+		DisplayName:   "Sunny Kid",
+	}, adminEmail, "test-agent")
+	if err != nil {
+		t.Fatalf("kid login: %v", err)
+	}
+	if kidRes.User.Role != RoleMember || kidRes.User.Status != StatusApproved || !kidRes.User.IsChild {
+		t.Fatalf("unexpected kid user: %+v", kidRes.User)
+	}
+	if kidRes.User.AvatarSource != AvatarSourcePreset {
+		t.Fatalf("expected preset avatar when no picture claim, got %q", kidRes.User.AvatarSource)
+	}
+
+	adminList, err := store.ListAdminUsers(ctx)
+	if err != nil {
+		t.Fatalf("ListAdminUsers: %v", err)
+	}
+	if len(adminList.Preapproved) != 0 {
+		t.Fatalf("expected preapproved email to be consumed on login, got %+v", adminList.Preapproved)
+	}
+
+	// 3. Unknown email -> pending.
+	pendingRes, err := store.LoginWithGoogleOIDC(ctx, &OIDCClaims{
+		Subject:       "google-sub-guest",
+		Email:         "cousin@example.com",
+		EmailVerified: true,
+		DisplayName:   "Cousin",
+		Picture:       "https://lh3.googleusercontent.com/cousin-pic",
+	}, adminEmail, "test-agent")
+	if err != nil {
+		t.Fatalf("pending login: %v", err)
+	}
+	if pendingRes.User.Role != RoleMember || pendingRes.User.Status != StatusPending {
+		t.Fatalf("expected pending member, got %+v", pendingRes.User)
+	}
+
+	// 4. Repeat login refreshes google_avatar_url without overwriting custom nickname or avatar_source.
+	customNick := "Captain Fox"
+	presetSrc := AvatarSourcePreset
+	presetID := "fox"
+	accent := "teal"
+	updated, err := store.UpdateSelf(ctx, adminRes.User.ID, SelfUpdateInput{
+		Nickname:       &customNick,
+		AvatarSource:   &presetSrc,
+		PresetAvatarID: &presetID,
+		Accent:         &accent,
 	})
 	if err != nil {
-		t.Fatalf("CreateInvite failed: %v", err)
+		t.Fatalf("UpdateSelf: %v", err)
 	}
-	if inv.Status != "active" {
-		t.Fatalf("invite status = %q, want active", inv.Status)
-	}
-
-	// Advance clock by 2 hours: invite should expire, session still valid.
-	now = now.Add(2 * time.Hour)
-	if _, err := store.RegisterWithInvitePassword(ctx, RegisterInviteInput{
-		InviteToken: rawInvite,
-		DisplayName: "Partner",
-		Email:       "partner@example.com",
-		Password:    "another-secure-pw",
-	}); !errors.Is(err, ErrInvalidInvite) {
-		t.Fatalf("expected ErrInvalidInvite for expired invite, got %v", err)
+	if updated.Nickname != customNick || updated.AvatarSource != AvatarSourcePreset || updated.AvatarURL != "" {
+		t.Fatalf("unexpected UpdateSelf result: %+v", updated)
 	}
 
-	listed, err := store.ListInvites(ctx, sc.Household.ID)
-	if err != nil || len(listed) != 1 || listed[0].Status != "expired" {
-		t.Fatalf("expected expired status in ListInvites, got %+v err=%v", listed, err)
+	repeatRes, err := store.LoginWithGoogleOIDC(ctx, &OIDCClaims{
+		Subject:       "google-sub-admin",
+		Email:         adminEmail,
+		EmailVerified: true,
+		DisplayName:   "Different Google Name",
+		Picture:       "https://lh3.googleusercontent.com/admin-pic-2",
+	}, adminEmail, "test-agent")
+	if err != nil {
+		t.Fatalf("repeat admin login: %v", err)
+	}
+	if repeatRes.User.Nickname != customNick {
+		t.Fatalf("nickname should not be overwritten on repeat login: got %q want %q", repeatRes.User.Nickname, customNick)
+	}
+	if repeatRes.User.AvatarSource != AvatarSourcePreset {
+		t.Fatalf("avatar_source should not be overwritten on repeat login: got %q", repeatRes.User.AvatarSource)
+	}
+	if repeatRes.User.GoogleAvatarURL != "https://lh3.googleusercontent.com/admin-pic-2" {
+		t.Fatalf("google_avatar_url should refresh on repeat login: got %q", repeatRes.User.GoogleAvatarURL)
+	}
+}
+
+func TestAdminUpdateUserAndLastAdminProtection(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	store := openTestAuthStore(t, now)
+	const adminEmail = "admin@family.example"
+
+	adminRes, err := store.LoginWithGoogleOIDC(ctx, &OIDCClaims{
+		Subject:       "sub-admin-1",
+		Email:         adminEmail,
+		EmailVerified: true,
+		DisplayName:   "Admin",
+	}, adminEmail, "ua")
+	if err != nil {
+		t.Fatalf("admin login: %v", err)
 	}
 
-	// Advance past 30-day session TTL.
-	now = now.Add(SessionTTL)
-	if _, err := store.AuthenticateSession(ctx, res.RawSessionToken); !errors.Is(err, ErrInvalidCredentials) {
-		t.Fatalf("expected ErrInvalidCredentials for expired session, got %v", err)
+	memberRes, err := store.LoginWithGoogleOIDC(ctx, &OIDCClaims{
+		Subject:       "sub-member-1",
+		Email:         "member@family.example",
+		EmailVerified: true,
+		DisplayName:   "Member",
+	}, adminEmail, "ua")
+	if err != nil {
+		t.Fatalf("member login: %v", err)
+	}
+
+	// Cannot demote or deny the sole admin.
+	roleMember := RoleMember
+	if _, err := store.AdminUpdateUser(ctx, adminRes.User.ID, AdminUpdateUserInput{Role: &roleMember}); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("expected ErrLastAdmin when demoting sole admin, got %v", err)
+	}
+	statusDenied := StatusDenied
+	if _, err := store.AdminUpdateUser(ctx, adminRes.User.ID, AdminUpdateUserInput{Status: &statusDenied}); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("expected ErrLastAdmin when denying sole admin, got %v", err)
+	}
+
+	// Approve member and promote to admin, then demoting first admin succeeds.
+	statusApproved := StatusApproved
+	roleAdmin := RoleAdmin
+	promoted, err := store.AdminUpdateUser(ctx, memberRes.User.ID, AdminUpdateUserInput{
+		Status: &statusApproved,
+		Role:   &roleAdmin,
+	})
+	if err != nil {
+		t.Fatalf("approve+promote member: %v", err)
+	}
+	if promoted.Status != StatusApproved || promoted.Role != RoleAdmin {
+		t.Fatalf("unexpected promoted user: %+v", promoted)
+	}
+
+	if _, err := store.AdminUpdateUser(ctx, adminRes.User.ID, AdminUpdateUserInput{Role: &roleMember}); err != nil {
+		t.Fatalf("demote admin when another admin exists failed: %v", err)
+	}
+
+	// Preapprove upsert & delete.
+	if _, err := store.UpsertPreapprovedEmail(ctx, "uncle@example.com", false, memberRes.User.ID); err != nil {
+		t.Fatalf("upsert preapprove: %v", err)
+	}
+	if err := store.DeletePreapprovedEmail(ctx, "uncle@example.com"); err != nil {
+		t.Fatalf("delete preapprove: %v", err)
+	}
+	if err := store.DeletePreapprovedEmail(ctx, "uncle@example.com"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound deleting missing preapprove, got %v", err)
+	}
+}
+
+func TestOIDCStateSaveAndConsumeOnce(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	store := openTestAuthStore(t, now)
+
+	if err := store.SaveOIDCState(ctx, "state-123", "nonce-1", "verifier-1", "/play", now.Add(5*time.Minute)); err != nil {
+		t.Fatalf("SaveOIDCState: %v", err)
+	}
+	got, err := store.ConsumeOIDCState(ctx, "state-123")
+	if err != nil {
+		t.Fatalf("ConsumeOIDCState: %v", err)
+	}
+	if got.Nonce != "nonce-1" || got.CodeVerifier != "verifier-1" || got.RedirectTo != "/play" {
+		t.Fatalf("unexpected OIDC state: %+v", got)
+	}
+	if _, err := store.ConsumeOIDCState(ctx, "state-123"); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState on replay, got %v", err)
 	}
 }

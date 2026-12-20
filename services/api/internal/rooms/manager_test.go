@@ -620,9 +620,9 @@ func TestListVisibleRoomsPrivacyAndSeated(t *testing.T) {
 	})
 	defer mgr.Close()
 
-	hostA := PlayerIdentity{ProfileID: "p-a1", HouseholdID: "hh-a", Nickname: "Alex", AvatarID: "fox", AccentColor: "terracotta"}
-	memberA := PlayerIdentity{ProfileID: "p-a2", HouseholdID: "hh-a", Nickname: "Sam", AvatarID: "otter", AccentColor: "cobalt"}
-	outsiderB := PlayerIdentity{ProfileID: "p-b1", HouseholdID: "hh-b", Nickname: "Blair", AvatarID: "owl", AccentColor: "forest"}
+	hostA := PlayerIdentity{ProfileID: "p-a1", Nickname: "Alex", AvatarID: "fox", AccentColor: "terracotta"}
+	memberA := PlayerIdentity{ProfileID: "p-a2", Nickname: "Sam", AvatarID: "otter", AccentColor: "cobalt"}
+	outsiderB := PlayerIdentity{ProfileID: "p-b1", Nickname: "Blair", AvatarID: "owl", AccentColor: "forest"}
 
 	roomA, err := mgr.CreateRoomWithOptions(hostA, CreateRoomOptions{
 		GameID:        GameWordtiles,
@@ -632,16 +632,17 @@ func TestListVisibleRoomsPrivacyAndSeated(t *testing.T) {
 		t.Fatalf("create roomA: %v", err)
 	}
 
-	// Same household sees the open lobby room; different household does not.
-	visA := mgr.ListVisibleRooms("hh-a", memberA.ProfileID)
+	// Unified family pool (D64): all approved members see open lobbies.
+	visA := mgr.ListVisibleRooms(memberA.ProfileID)
 	if len(visA) != 1 || visA[0].Code != roomA.Code || visA[0].Seated || visA[0].HostAvatarID != "fox" {
-		t.Fatalf("expected household A member to see roomA lobby, got %+v", visA)
+		t.Fatalf("expected memberA to see open roomA lobby, got %+v", visA)
 	}
-	if visB := mgr.ListVisibleRooms("hh-b", outsiderB.ProfileID); len(visB) != 0 {
-		t.Fatalf("expected household B not to see unjoined roomA, got %+v", visB)
+	visB := mgr.ListVisibleRooms(outsiderB.ProfileID)
+	if len(visB) != 1 || visB[0].Code != roomA.Code || visB[0].Seated {
+		t.Fatalf("expected approved member B to see open roomA lobby, got %+v", visB)
 	}
 
-	// Once outsiderB joins via code, outsiderB sees it with Seated: true even after match starts.
+	// Once outsiderB joins, outsiderB sees it with Seated: true even after match starts.
 	subA, err := mgr.JoinOrReconnect(roomA.Code, hostA)
 	if err != nil {
 		t.Fatalf("join hostA: %v", err)
@@ -659,10 +660,10 @@ func TestListVisibleRoomsPrivacyAndSeated(t *testing.T) {
 	}
 
 	// Non-seated memberA no longer sees roomA once playing; seated outsiderB does with Seated: true.
-	if visAPlaying := mgr.ListVisibleRooms("hh-a", memberA.ProfileID); len(visAPlaying) != 0 {
+	if visAPlaying := mgr.ListVisibleRooms(memberA.ProfileID); len(visAPlaying) != 0 {
 		t.Fatalf("expected non-seated memberA not to see playing roomA, got %+v", visAPlaying)
 	}
-	visBSeated := mgr.ListVisibleRooms("hh-b", outsiderB.ProfileID)
+	visBSeated := mgr.ListVisibleRooms(outsiderB.ProfileID)
 	if len(visBSeated) != 1 || !visBSeated[0].Seated || !visBSeated[0].Joinable {
 		t.Fatalf("expected seated outsiderB to see playing roomA for rejoin, got %+v", visBSeated)
 	}
@@ -680,8 +681,8 @@ func TestWordsearchRoomLifecycleSpoilerFreeProgressReconnectAndRematch(t *testin
 	})
 	defer mgr.Close()
 
-	host := PlayerIdentity{ProfileID: "p-ws-1", HouseholdID: "hh-1", Nickname: "Alex", AvatarID: "fox", AccentColor: "terracotta"}
-	guest := PlayerIdentity{ProfileID: "p-ws-2", HouseholdID: "hh-1", Nickname: "Sam", AvatarID: "otter", AccentColor: "cobalt"}
+	host := PlayerIdentity{ProfileID: "p-ws-1", Nickname: "Alex", AvatarID: "fox", AccentColor: "terracotta"}
+	guest := PlayerIdentity{ProfileID: "p-ws-2", Nickname: "Sam", AvatarID: "otter", AccentColor: "cobalt"}
 
 	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
 		GameID:          GameWordsearch,
@@ -852,8 +853,8 @@ func TestLettergridRoomLifecycleScoringBreakdownAndReconnect(t *testing.T) {
 	})
 	defer mgr.Close()
 
-	host := PlayerIdentity{ProfileID: "lg-h", HouseholdID: "hh-1", Nickname: "Host"}
-	guest := PlayerIdentity{ProfileID: "lg-g", HouseholdID: "hh-2", Nickname: "Guest"}
+	host := PlayerIdentity{ProfileID: "lg-h", Nickname: "Host"}
+	guest := PlayerIdentity{ProfileID: "lg-g", Nickname: "Guest"}
 
 	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
 		GameID:     GameLettergrid,
@@ -1007,8 +1008,8 @@ func TestNonogramsH2HRoomLifecycleSpoilerFreeAndRematch(t *testing.T) {
 	})
 	defer mgr.Close()
 
-	host := PlayerIdentity{ProfileID: "p-ng-1", HouseholdID: "hh-1", Nickname: "Fox", AvatarID: "fox", AccentColor: "terracotta"}
-	guest := PlayerIdentity{ProfileID: "p-ng-2", HouseholdID: "hh-1", Nickname: "Owl", AvatarID: "owl", AccentColor: "sage"}
+	host := PlayerIdentity{ProfileID: "p-ng-1", Nickname: "Fox", AvatarID: "fox", AccentColor: "terracotta"}
+	guest := PlayerIdentity{ProfileID: "p-ng-2", Nickname: "Owl", AvatarID: "owl", AccentColor: "sage"}
 
 	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
 		GameID:     GameNonograms,
@@ -1158,8 +1159,8 @@ func TestClearingsH2HRoomLifecycleSpoilerFreeDNFAndReconnect(t *testing.T) {
 	})
 	defer mgr.Close()
 
-	host := PlayerIdentity{ProfileID: "cl-h", HouseholdID: "hh-1", Nickname: "Host"}
-	guest := PlayerIdentity{ProfileID: "cl-g", HouseholdID: "hh-2", Nickname: "Guest"}
+	host := PlayerIdentity{ProfileID: "cl-h", Nickname: "Host"}
+	guest := PlayerIdentity{ProfileID: "cl-g", Nickname: "Guest"}
 
 	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
 		GameID:     GameClearings,
@@ -1316,8 +1317,8 @@ func TestCrownsH2HRoomLifecycleSpoilerFreeAndRematch(t *testing.T) {
 	})
 	defer mgr.Close()
 
-	host := PlayerIdentity{ProfileID: "cr-h", HouseholdID: "hh-1", Nickname: "Host"}
-	guest := PlayerIdentity{ProfileID: "cr-g", HouseholdID: "hh-2", Nickname: "Guest"}
+	host := PlayerIdentity{ProfileID: "cr-h", Nickname: "Host"}
+	guest := PlayerIdentity{ProfileID: "cr-g", Nickname: "Guest"}
 
 	created, err := mgr.CreateRoomWithOptions(host, CreateRoomOptions{
 		GameID:     GameCrowns,

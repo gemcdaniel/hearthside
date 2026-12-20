@@ -32,17 +32,14 @@ func TestBackupLiveWALAndRestore(t *testing.T) {
 	}
 
 	if _, err := srcDB.ExecContext(ctx, `
-		INSERT INTO households (id, name) VALUES ('hh-1', 'Oakwood');
-		INSERT INTO users (id, household_id, email, display_name, role)
-		VALUES ('usr-1', 'hh-1', 'parent@example.com', 'Alex', 'owner');
-		INSERT INTO profiles (id, household_id, user_id, name, avatar_id, accent_color, is_child, friends_visible)
-		VALUES ('prof-1', 'hh-1', 'usr-1', 'Alex', 'fox', 'terracotta', 0, 1);
-		INSERT INTO game_saves (profile_id, game_id, slot, schema_version, revision, puzzle_id, completed, deleted, elapsed_ms, filled_cells, payload_json, client_updated_at)
-		VALUES ('prof-1', 'sudoku', 'medium', 1, 3, 'puz-med-1', 0, 0, 42000, 18, '{"state":{}}', '2026-12-12T10:00:00Z');
-		INSERT INTO game_puzzle_records (profile_id, game_id, puzzle_id, difficulty, mode, daily_date, status, elapsed_ms, hints_used, started_at, completed_at)
-		VALUES ('prof-1', 'sudoku', 'puz-daily-1', 'easy', 'daily', '2026-12-12', 'completed', 95000, 0, '2026-12-12T09:00:00Z', '2026-12-12T09:01:35Z');
-		INSERT INTO leaderboard_entries (id, profile_id, household_id, game_id, puzzle_id, mode, daily_date, difficulty, elapsed_ms, hints_used, completed_at, submitted_at)
-		VALUES ('lb-1', 'prof-1', 'hh-1', 'sudoku', 'puz-daily-1', 'daily', '2026-12-12', 'easy', 95000, 0, '2026-12-12T09:01:35Z', '2026-12-12T09:01:36Z');
+		INSERT INTO users (id, email, google_sub, nickname, role, status, is_child, avatar_source, preset_avatar_id, accent, created_at, updated_at)
+		VALUES ('usr-1', 'parent@example.com', 'sub-1', 'Alex', 'admin', 'approved', 0, 'preset', 'fox', 'terracotta', '2026-12-12T09:00:00Z', '2026-12-12T09:00:00Z');
+		INSERT INTO game_saves (user_id, game_id, slot, schema_version, revision, puzzle_id, completed, deleted, elapsed_ms, filled_cells, payload_json, client_updated_at)
+		VALUES ('usr-1', 'sudoku', 'medium', 1, 3, 'puz-med-1', 0, 0, 42000, 18, '{"state":{}}', '2026-12-12T10:00:00Z');
+		INSERT INTO game_puzzle_records (user_id, game_id, puzzle_id, difficulty, mode, daily_date, status, elapsed_ms, hints_used, started_at, completed_at)
+		VALUES ('usr-1', 'sudoku', 'puz-daily-1', 'easy', 'daily', '2026-12-12', 'completed', 95000, 0, '2026-12-12T09:00:00Z', '2026-12-12T09:01:35Z');
+		INSERT INTO leaderboard_entries (id, user_id, game_id, puzzle_id, mode, daily_date, difficulty, elapsed_ms, hints_used, completed_at, submitted_at)
+		VALUES ('lb-1', 'usr-1', 'sudoku', 'puz-daily-1', 'daily', '2026-12-12', 'easy', 95000, 0, '2026-12-12T09:01:35Z', '2026-12-12T09:01:36Z');
 	`); err != nil {
 		t.Fatalf("seed live WAL rows: %v", err)
 	}
@@ -106,11 +103,9 @@ func TestBackupLiveWALAndRestore(t *testing.T) {
 		query string
 		want  int
 	}{
-		{`SELECT COUNT(*) FROM households WHERE id = 'hh-1' AND name = 'Oakwood'`, 1},
-		{`SELECT COUNT(*) FROM users WHERE id = 'usr-1'`, 1},
-		{`SELECT COUNT(*) FROM profiles WHERE id = 'prof-1' AND friends_visible = 1`, 1},
-		{`SELECT COUNT(*) FROM game_saves WHERE profile_id = 'prof-1' AND slot = 'medium' AND revision = 3 AND filled_cells = 18`, 1},
-		{`SELECT COUNT(*) FROM game_puzzle_records WHERE profile_id = 'prof-1' AND puzzle_id = 'puz-daily-1' AND status = 'completed'`, 1},
+		{`SELECT COUNT(*) FROM users WHERE id = 'usr-1' AND role = 'admin' AND status = 'approved'`, 1},
+		{`SELECT COUNT(*) FROM game_saves WHERE user_id = 'usr-1' AND slot = 'medium' AND revision = 3 AND filled_cells = 18`, 1},
+		{`SELECT COUNT(*) FROM game_puzzle_records WHERE user_id = 'usr-1' AND puzzle_id = 'puz-daily-1' AND status = 'completed'`, 1},
 		{`SELECT COUNT(*) FROM leaderboard_entries WHERE id = 'lb-1' AND elapsed_ms = 95000`, 1},
 	}
 	for _, tc := range checks {

@@ -60,6 +60,7 @@ type Config struct {
 	PublicBaseURL    string
 	CookieSecure     bool
 	LogLevel         slog.Level
+	AdminEmail       string
 	BootstrapToken   string
 	TrustedProxies   []netip.Prefix
 	RateLimitEnabled bool
@@ -121,6 +122,10 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 			return Config{}, fmt.Errorf("invalid HEARTHSIDE_LOG_LEVEL: %w", err)
 		}
 		cfg.LogLevel = lvl
+	}
+
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_ADMIN_EMAIL"); ok {
+		cfg.AdminEmail = strings.ToLower(strings.TrimSpace(v))
 	}
 
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_BOOTSTRAP_TOKEN"); ok {

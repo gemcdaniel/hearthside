@@ -271,6 +271,7 @@ func TestOIDCEndToEndWithMockProvider(t *testing.T) {
 	cfg := config.Config{
 		Addr:          config.DefaultAddr,
 		PublicBaseURL: testPublicBaseURL,
+		AdminEmail:    "sso-owner@example.com",
 		CookieSecure:  false,
 		LogLevel:      config.DefaultLogLevel,
 		OIDC: config.OIDCConfig{
@@ -294,16 +295,16 @@ func TestOIDCEndToEndWithMockProvider(t *testing.T) {
 		t.Fatalf("unexpected providers body: %s", provRec.Body.String())
 	}
 
-	// 2. OIDC bootstrap creates household + owner + session cookie.
+	// 2. First sign-in with HEARTHSIDE_ADMIN_EMAIL bootstraps approved admin.
 	idp.setIdentity(mockOIDCIdentity{
 		Subject:       "sub-owner",
 		Email:         "sso-owner@example.com",
 		EmailVerified: true,
 		Name:          "SSO Owner",
 	})
-	cbRec, cbURL := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start?bootstrap=1")
+	cbRec, cbURL := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start")
 	if cbRec.Code != http.StatusFound || cbRec.Header().Get("Location") != "/" {
-		t.Fatalf("OIDC bootstrap callback status=%d loc=%q body=%s", cbRec.Code, cbRec.Header().Get("Location"), cbRec.Body.String())
+		t.Fatalf("OIDC admin callback status=%d loc=%q body=%s", cbRec.Code, cbRec.Header().Get("Location"), cbRec.Body.String())
 	}
 	ownerCookie := extractSessionCookie(t, cbRec)
 
@@ -314,30 +315,22 @@ func TestOIDCEndToEndWithMockProvider(t *testing.T) {
 		t.Fatalf("replayed OIDC callback status = %d, want 400", replayRec.Code)
 	}
 
-	// Verify /me succeeds as owner.
-	meReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	// Verify /me succeeds as approved admin.
+	meReq := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
 	meReq.AddCookie(ownerCookie)
 	meRec := httptest.NewRecorder()
 	handler.ServeHTTP(meRec, meReq)
-	if meRec.Code != http.StatusOK || !strings.Contains(meRec.Body.String(), `"role":"owner"`) {
-		t.Fatalf("GET /me after OIDC bootstrap failed: %d %s", meRec.Code, meRec.Body.String())
+	if meRec.Code != http.StatusOK || !strings.Contains(meRec.Body.String(), `"role":"admin"`) || !strings.Contains(meRec.Body.String(), `"status":"approved"`) {
+		t.Fatalf("GET /me after OIDC admin login failed: %d %s", meRec.Code, meRec.Body.String())
 	}
 
-	// 3. Second bootstrap via OIDC fails with 409 Conflict.
-	secondBootReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/oidc/start?bootstrap=1", nil)
-	secondBootRec := httptest.NewRecorder()
-	handler.ServeHTTP(secondBootRec, secondBootReq)
-	if secondBootRec.Code != http.StatusConflict {
-		t.Fatalf("repeat OIDC bootstrap start = %d, want 409", secondBootRec.Code)
+	// 3. Returning OIDC user signs in cleanly.
+	retRec, _ := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start?redirect=/play")
+	if retRec.Code != http.StatusFound || retRec.Header().Get("Location") != "/play" {
+		t.Fatalf("returning OIDC login = %d loc=%q, want 302 /play", retRec.Code, retRec.Header().Get("Location"))
 	}
 
-	// 4. Returning OIDC user signs in without invite.
-	retRec, _ := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start")
-	if retRec.Code != http.StatusFound {
-		t.Fatalf("returning OIDC login = %d, want 302", retRec.Code)
-	}
-
-	// 5. Mismatched nonce is rejected with 401.
+	// 4. Mismatched nonce is rejected with 401.
 	idp.setIdentity(mockOIDCIdentity{
 		Subject:       "sub-owner",
 		Email:         "sso-owner@example.com",
@@ -350,28 +343,37 @@ func TestOIDCEndToEndWithMockProvider(t *testing.T) {
 		t.Fatalf("mismatched nonce status = %d, want 401", badNonceRec.Code)
 	}
 
-	// 6. Invite signup via OIDC works and rejects unknown uninvited OIDC users.
-	invReq := httptest.NewRequest(http.MethodPost, "/api/v1/invites", strings.NewReader(`{"mode":"join_household"}`))
-	invReq.Header.Set("Origin", testPublicBaseURL)
-	invReq.Header.Set("Content-Type", "application/json")
-	invReq.AddCookie(ownerCookie)
-	invRec := httptest.NewRecorder()
-	handler.ServeHTTP(invRec, invReq)
-	var invResp createInviteResponse
-	_ = json.NewDecoder(invRec.Body).Decode(&invResp)
-
-	idp.setIdentity(mockOIDCIdentity{
-		Subject:       "sub-invited-partner",
-		Email:         "sso-partner@example.com",
-		EmailVerified: true,
-		Name:          "SSO Partner",
-	})
-	inviteCBRec, _ := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start?invite="+url.QueryEscape(invResp.Token))
-	if inviteCBRec.Code != http.StatusFound {
-		t.Fatalf("OIDC invite signup = %d (%s)", inviteCBRec.Code, inviteCBRec.Body.String())
+	// 5. Pre-approved email signs in as approved member with isChild=true.
+	preReq := httptest.NewRequest(http.MethodPost, "/api/v1/admin/preapprove", strings.NewReader(`{"email":"kid@example.com","isChild":true}`))
+	preReq.Header.Set("Origin", testPublicBaseURL)
+	preReq.Header.Set("Content-Type", "application/json")
+	preReq.AddCookie(ownerCookie)
+	preRec := httptest.NewRecorder()
+	handler.ServeHTTP(preRec, preReq)
+	if preRec.Code != http.StatusCreated {
+		t.Fatalf("preapprove failed: %d %s", preRec.Code, preRec.Body.String())
 	}
 
-	// Uninvited stranger is rejected.
+	idp.setIdentity(mockOIDCIdentity{
+		Subject:       "sub-kid",
+		Email:         "kid@example.com",
+		EmailVerified: true,
+		Name:          "Kid Player",
+	})
+	kidCBRec, _ := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start")
+	if kidCBRec.Code != http.StatusFound {
+		t.Fatalf("OIDC preapproved kid login = %d (%s)", kidCBRec.Code, kidCBRec.Body.String())
+	}
+	kidCookie := extractSessionCookie(t, kidCBRec)
+	kidMeReq := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
+	kidMeReq.AddCookie(kidCookie)
+	kidMeRec := httptest.NewRecorder()
+	handler.ServeHTTP(kidMeRec, kidMeReq)
+	if !strings.Contains(kidMeRec.Body.String(), `"status":"approved"`) || !strings.Contains(kidMeRec.Body.String(), `"isChild":true`) {
+		t.Fatalf("unexpected kid /me body: %s", kidMeRec.Body.String())
+	}
+
+	// 6. Unknown email signs in with status=pending and gets 403 account_pending on gated routes.
 	idp.setIdentity(mockOIDCIdentity{
 		Subject:       "sub-stranger",
 		Email:         "stranger@example.com",
@@ -379,51 +381,15 @@ func TestOIDCEndToEndWithMockProvider(t *testing.T) {
 		Name:          "Stranger",
 	})
 	strangerRec, _ := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start")
-	if strangerRec.Code != http.StatusBadRequest {
-		t.Fatalf("uninvited stranger OIDC login = %d, want 400", strangerRec.Code)
+	if strangerRec.Code != http.StatusFound {
+		t.Fatalf("stranger OIDC login = %d, want 302", strangerRec.Code)
 	}
-
-	// 7. Create an uninvited second password adult via invite, then test auto-linking guard:
-	//    email_verified=false is rejected (403); email_verified=true auto-links and logs in (302).
-	inv2Req := httptest.NewRequest(http.MethodPost, "/api/v1/invites", strings.NewReader(`{"mode":"join_household"}`))
-	inv2Req.Header.Set("Origin", testPublicBaseURL)
-	inv2Req.Header.Set("Content-Type", "application/json")
-	inv2Req.AddCookie(ownerCookie)
-	inv2Rec := httptest.NewRecorder()
-	handler.ServeHTTP(inv2Rec, inv2Req)
-	var inv2Resp createInviteResponse
-	_ = json.NewDecoder(inv2Rec.Body).Decode(&inv2Resp)
-
-	regReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(
-		`{"inviteToken":"`+inv2Resp.Token+`","displayName":"Pw User","email":"pw-user@example.com","password":"pw-user-long-password"}`,
-	))
-	regReq.Header.Set("Origin", testPublicBaseURL)
-	regReq.Header.Set("Content-Type", "application/json")
-	regRec := httptest.NewRecorder()
-	handler.ServeHTTP(regRec, regReq)
-	if regRec.Code != http.StatusCreated {
-		t.Fatalf("password register = %d", regRec.Code)
-	}
-
-	idp.setIdentity(mockOIDCIdentity{
-		Subject:       "sub-pw-user",
-		Email:         "pw-user@example.com",
-		EmailVerified: false,
-		Name:          "Pw User",
-	})
-	unverifiedRec, _ := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start")
-	if unverifiedRec.Code != http.StatusForbidden {
-		t.Fatalf("unverified email auto-link status = %d, want 403", unverifiedRec.Code)
-	}
-
-	idp.setIdentity(mockOIDCIdentity{
-		Subject:       "sub-pw-user",
-		Email:         "pw-user@example.com",
-		EmailVerified: true,
-		Name:          "Pw User",
-	})
-	verifiedRec, _ := runOIDCBrowserFlow(t, handler, "/api/v1/auth/oidc/start")
-	if verifiedRec.Code != http.StatusFound {
-		t.Fatalf("verified email auto-link status = %d, want 302 (%s)", verifiedRec.Code, verifiedRec.Body.String())
+	strangerCookie := extractSessionCookie(t, strangerRec)
+	roomsReq := httptest.NewRequest(http.MethodGet, "/api/v1/rooms", nil)
+	roomsReq.AddCookie(strangerCookie)
+	roomsRec := httptest.NewRecorder()
+	handler.ServeHTTP(roomsRec, roomsReq)
+	if roomsRec.Code != http.StatusForbidden || !strings.Contains(roomsRec.Body.String(), "account_pending") {
+		t.Fatalf("expected 403 account_pending for stranger, got %d %s", roomsRec.Code, roomsRec.Body.String())
 	}
 }

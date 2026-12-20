@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
+	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/db"
 	"github.com/gemcdaniel/hearthside/services/api/internal/puzzles"
@@ -48,6 +49,7 @@ func TestPuzzleEndpointsAuthDailyBankAndByID(t *testing.T) {
 	cfg := config.Config{
 		Addr:          config.DefaultAddr,
 		PublicBaseURL: testPublicBaseURL,
+		AdminEmail:    testAdminEmail,
 		CookieSecure:  false,
 		LogLevel:      config.DefaultLogLevel,
 		Puzzles: config.PuzzleConfig{
@@ -77,17 +79,18 @@ func TestPuzzleEndpointsAuthDailyBankAndByID(t *testing.T) {
 		}
 	}
 
-	// Bootstrap user to get a valid session cookie.
-	bootBody := `{"householdName":"Test Home","displayName":"Owner","email":"owner@example.com","password":"owner-password-123"}`
-	bootReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/bootstrap", strings.NewReader(bootBody))
-	bootReq.Header.Set("Origin", testPublicBaseURL)
-	bootReq.Header.Set("Content-Type", "application/json")
-	bootRec := httptest.NewRecorder()
-	handler.ServeHTTP(bootRec, bootReq)
-	if bootRec.Code != http.StatusCreated {
-		t.Fatalf("bootstrap = %d (%s)", bootRec.Code, bootRec.Body.String())
+	// Seed approved admin session via Google OIDC store.
+	store := auth.NewStore(database, func() time.Time { return now })
+	authRes, err := store.LoginWithGoogleOIDC(ctx, &auth.OIDCClaims{
+		Subject:       "sub-puzzles-admin",
+		Email:         testAdminEmail,
+		EmailVerified: true,
+		DisplayName:   "Owner",
+	}, testAdminEmail, "ua")
+	if err != nil {
+		t.Fatalf("seed admin session: %v", err)
 	}
-	cookie := extractSessionCookie(t, bootRec)
+	cookie := &http.Cookie{Name: auth.SessionCookieName, Value: authRes.Token}
 
 	doAuthGet := func(path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

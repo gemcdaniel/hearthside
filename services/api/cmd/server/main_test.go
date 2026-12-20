@@ -25,9 +25,12 @@ func TestRunBackupSuccessAndGuards(t *testing.T) {
 		_ = database.Close()
 		t.Fatalf("db.Migrate failed: %v", err)
 	}
-	if _, err := database.ExecContext(ctx, `INSERT INTO households (id, name) VALUES ('hh-cli', 'CanaryHousehold')`); err != nil {
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO users (id, email, google_sub, nickname, role, status, is_child, avatar_source, preset_avatar_id, accent, created_at, updated_at)
+		VALUES ('u-cli', 'canary@example.com', 'sub-cli', 'CanaryUser', 'admin', 'approved', 0, 'preset', 'fox', 'terracotta', '2026-12-20T00:00:00Z', '2026-12-20T00:00:00Z')
+	`); err != nil {
 		_ = database.Close()
-		t.Fatalf("seed household: %v", err)
+		t.Fatalf("seed user: %v", err)
 	}
 	_ = database.Close()
 
@@ -47,7 +50,7 @@ func TestRunBackupSuccessAndGuards(t *testing.T) {
 	if !strings.Contains(logged, `"database backup completed"`) || !strings.Contains(logged, `"sizeBytes"`) {
 		t.Fatalf("expected structured backup completion log, got: %s", logged)
 	}
-	if strings.Contains(logged, "CanaryHousehold") {
+	if strings.Contains(logged, "CanaryUser") || strings.Contains(logged, "canary@example.com") {
 		t.Fatalf("backup log must remain PII-free, got: %s", logged)
 	}
 

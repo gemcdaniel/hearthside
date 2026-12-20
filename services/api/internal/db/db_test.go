@@ -47,25 +47,22 @@ func TestOpenPragmasAndMigrateIdempotent(t *testing.T) {
 	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migrationCount); err != nil {
 		t.Fatalf("count schema_migrations failed: %v", err)
 	}
-	if migrationCount != 8 {
-		t.Fatalf("migrationCount = %d, want 8", migrationCount)
+	if migrationCount != 9 {
+		t.Fatalf("migrationCount = %d, want 9", migrationCount)
 	}
 
 	tables := []string{
 		"app_meta",
-		"households",
 		"users",
-		"user_identities",
-		"profiles",
-		"invites",
+		"preapproved_emails",
 		"sessions",
-		"oidc_auth_flows",
+		"oidc_states",
 		"puzzles",
 		"daily_puzzles",
 		"puzzle_generator_state",
 		"game_saves",
 		"game_puzzle_records",
-		"profile_preferences",
+		"preferences",
 		"leaderboard_entries",
 		"family_word_challenges",
 		"family_word_challenge_attempts",
@@ -88,20 +85,12 @@ func TestOpenPragmasAndMigrateIdempotent(t *testing.T) {
 		}
 	}
 
-	var hasFriendsVisible int
-	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('profiles') WHERE name = 'friends_visible'`).Scan(&hasFriendsVisible); err != nil {
-		t.Fatalf("inspect profiles.friends_visible column failed: %v", err)
-	}
-	if hasFriendsVisible != 1 {
-		t.Fatalf("expected profiles.friends_visible column to exist")
-	}
-
-	// Verify foreign key constraint is active on auth tables.
+	// Verify foreign key constraint is active on v3 tables.
 	if _, err := database.ExecContext(ctx, `
-		INSERT INTO users (id, household_id, email, display_name, role)
-		VALUES ('u1', 'missing-household', 'parent@example.com', 'Parent', 'owner')
+		INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at)
+		VALUES ('s1', 'missing-user', 'hash-1', '2026-12-20T00:00:00Z', '2027-01-20T00:00:00Z', '2026-12-20T00:00:00Z')
 	`); err == nil {
-		t.Fatalf("expected foreign key violation inserting user with missing household")
+		t.Fatalf("expected foreign key violation inserting session with missing user")
 	}
 
 	var phase string

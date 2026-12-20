@@ -85,58 +85,59 @@ func NewHandler(deps Dependencies) http.Handler {
 		})
 	}
 	oidcClient := auth.NewOIDCClient(cfg.OIDC, cfg.PublicBaseURL, deps.OIDCHTTPClient)
+	avatars := newAvatarCache()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/healthz", healthHandler(deps.DB))
 
-	// Public authentication routes.
-	mux.HandleFunc("GET /api/v1/auth/providers", providersHandler(store, oidcClient))
-	mux.HandleFunc("POST /api/v1/auth/bootstrap", bootstrapHandler(store, cfg, logger))
-	mux.HandleFunc("POST /api/v1/auth/register", registerHandler(store, cfg, logger))
-	mux.HandleFunc("POST /api/v1/auth/login", loginHandler(store, cfg, logger))
+	// Public authentication routes (v3.0.0 Google OIDC-only, D64).
+	mux.HandleFunc("GET /api/v1/auth/providers", providersHandler(oidcClient))
 	mux.HandleFunc("POST /api/v1/auth/logout", logoutHandler(store, cfg))
-	mux.HandleFunc("GET /api/v1/auth/oidc/start", oidcStartHandler(store, oidcClient, cfg, deps.Now, logger))
+	mux.HandleFunc("GET /api/v1/auth/oidc/start", oidcStartHandler(store, oidcClient, deps.Now, logger))
 	mux.HandleFunc("GET /api/v1/auth/oidc/callback", oidcCallbackHandler(store, oidcClient, cfg, logger))
 
-	// Authenticated household and session routes.
+	// Authenticated session profile routes (accessible while pending/denied).
+	mux.Handle("GET /api/v1/me", requireAuth(store, meHandler(store)))
+	mux.Handle("PATCH /api/v1/me", requireAuth(store, updateMeHandler(store, logger)))
 	mux.Handle("GET /api/v1/auth/me", requireAuth(store, meHandler(store)))
-	mux.Handle("POST /api/v1/invites", requireAuth(store, createInviteHandler(store, logger)))
-	mux.Handle("GET /api/v1/invites", requireAuth(store, listInvitesHandler(store, logger)))
-	mux.Handle("DELETE /api/v1/invites/{id}", requireAuth(store, revokeInviteHandler(store, logger)))
-	mux.Handle("GET /api/v1/household/profiles", requireAuth(store, listProfilesHandler(store, logger)))
-	mux.Handle("POST /api/v1/household/profiles", requireAuth(store, createProfileHandler(store, logger)))
-	mux.Handle("PATCH /api/v1/household/profiles/{id}", requireAuth(store, updateProfileHandler(store, logger)))
-	mux.Handle("DELETE /api/v1/household/profiles/{id}", requireAuth(store, deleteProfileHandler(store, logger)))
+	mux.Handle("GET /api/v1/users/{id}/avatar", requireAuth(store, userAvatarHandler(store, deps.OIDCHTTPClient, avatars, deps.Now, logger)))
 
-	// Authenticated puzzle bank & Daily Puzzle routes.
-	mux.Handle("GET /api/v1/puzzles/daily", requireAuth(store, dailyPuzzleHandler(puzzleSvc, deps.Now, logger)))
-	mux.Handle("GET /api/v1/puzzles/bank", requireAuth(store, bankPuzzlesHandler(puzzleSvc, logger)))
-	mux.Handle("GET /api/v1/puzzles/{id}", requireAuth(store, getPuzzleByIDHandler(puzzleSvc, logger)))
+	// Admin-only family access control routes (D64).
+	mux.Handle("GET /api/v1/admin/users", requireAdmin(store, adminListUsersHandler(store, logger)))
+	mux.Handle("POST /api/v1/admin/preapprove", requireAdmin(store, adminPreapproveHandler(store, logger)))
+	mux.Handle("DELETE /api/v1/admin/preapprove/{email}", requireAdmin(store, adminDeletePreapproveHandler(store, logger)))
+	mux.Handle("PATCH /api/v1/admin/users/{id}", requireAdmin(store, adminUpdateUserHandler(store, logger)))
 
-	// Authenticated household-scoped cloud sync routes (Phase 5).
-	mux.Handle("GET /api/v1/sync/profiles/{profileId}", requireAuth(store, pullProfileSyncHandler(syncSvc, logger)))
-	mux.Handle("PUT /api/v1/sync/profiles/{profileId}/saves/{gameId}/{slot}", requireAuth(store, upsertSaveHandler(syncSvc, logger)))
-	mux.Handle("POST /api/v1/sync/profiles/{profileId}/records/batch", requireAuth(store, upsertRecordsBatchHandler(syncSvc, logger)))
-	mux.Handle("PUT /api/v1/sync/profiles/{profileId}/preferences", requireAuth(store, upsertPreferencesHandler(syncSvc, logger)))
+	// Approved-user puzzle bank & Daily Puzzle routes.
+	mux.Handle("GET /api/v1/puzzles/daily", requireApproved(store, dailyPuzzleHandler(puzzleSvc, deps.Now, logger)))
+	mux.Handle("GET /api/v1/puzzles/bank", requireApproved(store, bankPuzzlesHandler(puzzleSvc, logger)))
+	mux.Handle("GET /api/v1/puzzles/{id}", requireApproved(store, getPuzzleByIDHandler(puzzleSvc, logger)))
 
-	// Authenticated leaderboard routes (Phase 6).
-	mux.Handle("POST /api/v1/leaderboards/submissions", requireAuth(store, submitLeaderboardResultHandler(lbSvc, logger)))
-	mux.Handle("GET /api/v1/leaderboards/daily", requireAuth(store, dailyLeaderboardHandler(lbSvc, logger)))
-	mux.Handle("GET /api/v1/leaderboards/puzzles/{puzzleId}", requireAuth(store, puzzleLeaderboardHandler(lbSvc, logger)))
-	mux.Handle("GET /api/v1/leaderboards/household/daily-summary", requireAuth(store, householdDailySummaryHandler(lbSvc, logger)))
+	// Approved-user cloud sync routes (Phase 5, re-keyed to user_id in v3.0.0).
+	mux.Handle("GET /api/v1/sync/me", requireApproved(store, pullSyncHandler(syncSvc, logger)))
+	mux.Handle("PUT /api/v1/sync/me/saves/{gameId}/{slot}", requireApproved(store, upsertSaveHandler(syncSvc, logger)))
+	mux.Handle("POST /api/v1/sync/me/records/batch", requireApproved(store, upsertRecordsBatchHandler(syncSvc, logger)))
+	mux.Handle("PUT /api/v1/sync/me/preferences", requireApproved(store, upsertPreferencesHandler(syncSvc, logger)))
 
-	// Authenticated Custom Family Word Challenge routes (Phase 10, Run 4).
-	mux.Handle("POST /api/v1/challenges", requireAuth(store, createChallengeHandler(challengeSvc, logger)))
-	mux.Handle("GET /api/v1/challenges", requireAuth(store, listChallengesHandler(challengeSvc, logger)))
-	mux.Handle("GET /api/v1/challenges/{id}", requireAuth(store, getChallengeHandler(challengeSvc, logger)))
-	mux.Handle("POST /api/v1/challenges/{id}/guesses", requireAuth(store, submitChallengeGuessHandler(challengeSvc, logger)))
-	mux.Handle("DELETE /api/v1/challenges/{id}", requireAuth(store, archiveChallengeHandler(challengeSvc, logger)))
+	// Approved-user unified Family leaderboard routes (D64).
+	mux.Handle("POST /api/v1/leaderboards/submissions", requireApproved(store, submitLeaderboardResultHandler(lbSvc, logger)))
+	mux.Handle("GET /api/v1/leaderboards/daily", requireApproved(store, dailyLeaderboardHandler(lbSvc, logger)))
+	mux.Handle("GET /api/v1/leaderboards/puzzles/{puzzleId}", requireApproved(store, puzzleLeaderboardHandler(lbSvc, logger)))
+	mux.Handle("GET /api/v1/leaderboards/daily-summary", requireApproved(store, dailySummaryHandler(lbSvc, logger)))
+	mux.Handle("GET /api/v1/leaderboards/household/daily-summary", requireApproved(store, dailySummaryHandler(lbSvc, logger)))
 
-	// Authenticated real-time head-to-head room routes (Phase 9).
-	mux.Handle("GET /api/v1/rooms", requireAuth(store, listRoomsHandler(store, roomMgr, logger)))
-	mux.Handle("POST /api/v1/rooms", requireAuth(store, createRoomHandler(store, roomMgr, logger)))
-	mux.Handle("GET /api/v1/rooms/{code}", requireAuth(store, getRoomSummaryHandler(store, roomMgr, logger)))
-	mux.Handle("GET /api/v1/ws/rooms/{code}", requireAuth(store, wsRoomHandler(store, roomMgr, cfg.PublicBaseURL, logger)))
+	// Approved-user Custom Family Word Challenge routes (Phase 10, Run 4).
+	mux.Handle("POST /api/v1/challenges", requireApproved(store, createChallengeHandler(challengeSvc, logger)))
+	mux.Handle("GET /api/v1/challenges", requireApproved(store, listChallengesHandler(challengeSvc, logger)))
+	mux.Handle("GET /api/v1/challenges/{id}", requireApproved(store, getChallengeHandler(challengeSvc, logger)))
+	mux.Handle("POST /api/v1/challenges/{id}/guesses", requireApproved(store, submitChallengeGuessHandler(challengeSvc, logger)))
+	mux.Handle("DELETE /api/v1/challenges/{id}", requireApproved(store, archiveChallengeHandler(challengeSvc, logger)))
+
+	// Approved-user real-time head-to-head room routes (Phase 9).
+	mux.Handle("GET /api/v1/rooms", requireApproved(store, listRoomsHandler(roomMgr)))
+	mux.Handle("POST /api/v1/rooms", requireApproved(store, createRoomHandler(roomMgr, logger)))
+	mux.Handle("GET /api/v1/rooms/{code}", requireApproved(store, getRoomSummaryHandler(roomMgr, logger)))
+	mux.Handle("GET /api/v1/ws/rooms/{code}", requireApproved(store, wsRoomHandler(roomMgr, cfg.PublicBaseURL, logger)))
 
 	// Strict /api boundary so unmatched API paths never fall through to SPA index.html.
 	mux.HandleFunc("/api", apiNotFoundHandler)

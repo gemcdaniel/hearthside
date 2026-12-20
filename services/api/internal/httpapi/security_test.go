@@ -123,7 +123,7 @@ func TestRateLimitAuthAndStandardTiers(t *testing.T) {
 
 	// 4. Standard API tier uses its own 40-burst bucket even when auth bucket for clientA is empty.
 	for i := range standardBurst {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/sync/profiles/p1", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/sync/me", nil)
 		req.RemoteAddr = clientA
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -131,7 +131,7 @@ func TestRateLimitAuthAndStandardTiers(t *testing.T) {
 			t.Fatalf("standard request %d unexpectedly rate-limited", i+1)
 		}
 	}
-	stdLimitedReq := httptest.NewRequest(http.MethodGet, "/api/v1/sync/profiles/p1", nil)
+	stdLimitedReq := httptest.NewRequest(http.MethodGet, "/api/v1/sync/me", nil)
 	stdLimitedReq.RemoteAddr = clientA
 	stdLimitedRec := httptest.NewRecorder()
 	handler.ServeHTTP(stdLimitedRec, stdLimitedReq)
@@ -347,71 +347,34 @@ func TestPIIFreeLogAudit(t *testing.T) {
 	}
 
 	const (
-		canaryEmail         = "canary-secret-email@example.com"
-		canaryPassword      = "CanaryPass123!"
-		canaryHousehold     = "CanaryOakwoodFamily"
-		canaryDisplayName   = "CanaryPlayerName"
-		canaryInviteEmail   = "canary-invited-person@example.com"
-		canaryQueryEmail    = "canary-query-leak@example.com"
-		canaryWrongPassword = "CanaryWrongPassword789!"
+		canaryEmail       = "canary-secret-email@example.com"
+		canaryDisplayName = "CanaryPlayerName"
+		canaryInviteEmail = "canary-invited-person@example.com"
+		canaryQueryEmail  = "canary-query-leak@example.com"
 	)
 
-	// 1. Bootstrap household owner
-	bootRec := env.doJSON(t, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
-		"householdName":  canaryHousehold,
-		"displayName":    canaryDisplayName,
-		"email":          canaryEmail,
-		"password":       canaryPassword,
-		"bootstrapToken": "CanaryBootstrapToken999",
-	}, nil, nil)
-	if bootRec.Code != http.StatusCreated {
-		t.Fatalf("bootstrap = %d (%s)", bootRec.Code, bootRec.Body.String())
+	store := auth.NewStore(database, func() time.Time { return now })
+	authRes, err := store.LoginWithGoogleOIDC(ctx, &auth.OIDCClaims{
+		Subject:       "sub-canary-admin",
+		Email:         canaryEmail,
+		EmailVerified: true,
+		DisplayName:   canaryDisplayName,
+	}, canaryEmail, "canary-ua")
+	if err != nil {
+		t.Fatalf("seed canary admin: %v", err)
 	}
-	var bootPayload struct {
-		Profiles []auth.Profile `json:"profiles"`
-	}
-	if err := json.NewDecoder(bootRec.Body).Decode(&bootPayload); err != nil {
-		t.Fatalf("decode bootstrap: %v", err)
-	}
-	if len(bootPayload.Profiles) == 0 {
-		t.Fatalf("expected profile in bootstrap response")
-	}
+	sessionCookie := &http.Cookie{Name: auth.SessionCookieName, Value: authRes.Token}
 
-	// 2. Failed login attempt
-	badLogin := env.doJSON(t, http.MethodPost, "/api/v1/auth/login", map[string]string{
-		"email":    canaryEmail,
-		"password": canaryWrongPassword,
-	}, nil, nil)
-	if badLogin.Code != http.StatusUnauthorized {
-		t.Fatalf("bad login = %d, want 401", badLogin.Code)
-	}
-
-	// 3. Successful login + capture session cookie canary
-	loginRec := env.doJSON(t, http.MethodPost, "/api/v1/auth/login", map[string]string{
-		"email":    canaryEmail,
-		"password": canaryPassword,
-	}, nil, nil)
-	if loginRec.Code != http.StatusOK {
-		t.Fatalf("login = %d (%s)", loginRec.Code, loginRec.Body.String())
-	}
-	sessionCookie := extractSessionCookie(t, loginRec)
-
-	// 4. Create invite + capture invite token canary
-	invRec := env.doJSON(t, http.MethodPost, "/api/v1/invites", map[string]string{
-		"mode":      "join_household",
-		"emailHint": canaryInviteEmail,
+	// Preapprove email canary
+	preRec := env.doJSON(t, http.MethodPost, "/api/v1/admin/preapprove", map[string]any{
+		"email":   canaryInviteEmail,
+		"isChild": true,
 	}, sessionCookie, nil)
-	if invRec.Code != http.StatusCreated {
-		t.Fatalf("create invite = %d (%s)", invRec.Code, invRec.Body.String())
-	}
-	var invPayload struct {
-		Token string `json:"token"`
-	}
-	if err := json.NewDecoder(invRec.Body).Decode(&invPayload); err != nil {
-		t.Fatalf("decode invite: %v", err)
+	if preRec.Code != http.StatusCreated {
+		t.Fatalf("preapprove = %d (%s)", preRec.Code, preRec.Body.String())
 	}
 
-	// 5. Submit daily leaderboard solution (valid + tampered 422) and query standings
+	// Submit daily leaderboard solution (valid + tampered 422)
 	today := now.Format("2006-01-02")
 	dailyRec := env.doJSON(t, http.MethodGet, "/api/v1/puzzles/daily?date="+today+"&difficulty=easy", nil, sessionCookie, nil)
 	if dailyRec.Code != http.StatusOK {
@@ -436,7 +399,6 @@ func TestPIIFreeLogAudit(t *testing.T) {
 	}
 
 	subOK := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
-		"profileId":    bootPayload.Profiles[0].ID,
 		"gameId":       "sudoku",
 		"puzzleId":     dailyPayload.Puzzle.ID,
 		"mode":         "daily",
@@ -450,7 +412,6 @@ func TestPIIFreeLogAudit(t *testing.T) {
 	}
 
 	subBad := env.doJSON(t, http.MethodPost, "/api/v1/leaderboards/submissions", map[string]any{
-		"profileId":    bootPayload.Profiles[0].ID,
 		"gameId":       "sudoku",
 		"puzzleId":     dailyPayload.Puzzle.ID,
 		"mode":         "daily",
@@ -463,7 +424,7 @@ func TestPIIFreeLogAudit(t *testing.T) {
 		t.Fatalf("tampered submission = %d, want 422", subBad.Code)
 	}
 
-	// 6. Request with PII in query string
+	// Request with PII in query string
 	qRec := env.doJSON(t, http.MethodGet, "/api/v1/healthz?email="+canaryQueryEmail, nil, nil, nil)
 	if qRec.Code != http.StatusOK {
 		t.Fatalf("healthz = %d", qRec.Code)
@@ -476,15 +437,10 @@ func TestPIIFreeLogAudit(t *testing.T) {
 
 	canaries := []string{
 		canaryEmail,
-		canaryPassword,
-		canaryWrongPassword,
-		canaryHousehold,
 		canaryDisplayName,
 		canaryInviteEmail,
 		canaryQueryEmail,
-		"CanaryBootstrapToken999",
 		sessionCookie.Value,
-		invPayload.Token,
 	}
 	for _, canary := range canaries {
 		if canary == "" {

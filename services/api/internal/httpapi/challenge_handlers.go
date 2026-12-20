@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/gemcdaniel/hearthside/services/api/internal/challenges"
 )
@@ -26,7 +25,7 @@ func createChallengeHandler(svc *challenges.Service, logger *slog.Logger) http.H
 			return
 		}
 
-		created, err := svc.CreateChallenge(r.Context(), sc.Household.ID, req)
+		created, err := svc.CreateChallenge(r.Context(), sc.User.ID, req)
 		if err != nil {
 			writeChallengeError(w, r, logger, "create challenge failed", err)
 			return
@@ -47,13 +46,7 @@ func listChallengesHandler(svc *challenges.Service, logger *slog.Logger) http.Ha
 			return
 		}
 
-		profileID := strings.TrimSpace(r.URL.Query().Get("profileId"))
-		if profileID == "" {
-			WriteError(w, r, http.StatusBadRequest, "invalid_input", "profileId query parameter is required")
-			return
-		}
-
-		items, err := svc.ListChallenges(r.Context(), sc.Household.ID, profileID)
+		items, err := svc.ListChallenges(r.Context(), sc.User.ID)
 		if err != nil {
 			writeChallengeError(w, r, logger, "list challenges failed", err)
 			return
@@ -74,14 +67,8 @@ func getChallengeHandler(svc *challenges.Service, logger *slog.Logger) http.Hand
 			return
 		}
 
-		profileID := strings.TrimSpace(r.URL.Query().Get("profileId"))
-		if profileID == "" {
-			WriteError(w, r, http.StatusBadRequest, "invalid_input", "profileId query parameter is required")
-			return
-		}
-
 		challengeID := r.PathValue("id")
-		detail, err := svc.GetChallenge(r.Context(), sc.Household.ID, challengeID, profileID)
+		detail, err := svc.GetChallenge(r.Context(), sc.User.ID, challengeID)
 		if err != nil {
 			writeChallengeError(w, r, logger, "get challenge failed", err)
 			return
@@ -108,7 +95,7 @@ func submitChallengeGuessHandler(svc *challenges.Service, logger *slog.Logger) h
 		}
 
 		challengeID := r.PathValue("id")
-		detail, err := svc.SubmitGuess(r.Context(), sc.Household.ID, challengeID, req)
+		detail, err := svc.SubmitGuess(r.Context(), sc.User.ID, challengeID, req)
 		if err != nil {
 			writeChallengeError(w, r, logger, "submit challenge guess failed", err)
 			return
@@ -129,14 +116,8 @@ func archiveChallengeHandler(svc *challenges.Service, logger *slog.Logger) http.
 			return
 		}
 
-		profileID := strings.TrimSpace(r.URL.Query().Get("profileId"))
-		if profileID == "" {
-			WriteError(w, r, http.StatusBadRequest, "invalid_input", "profileId query parameter is required")
-			return
-		}
-
 		challengeID := r.PathValue("id")
-		if err := svc.ArchiveChallenge(r.Context(), sc.Household.ID, challengeID, profileID); err != nil {
+		if err := svc.ArchiveChallenge(r.Context(), sc.User.ID, challengeID); err != nil {
 			writeChallengeError(w, r, logger, "archive challenge failed", err)
 			return
 		}

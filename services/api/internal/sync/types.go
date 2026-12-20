@@ -1,5 +1,5 @@
-// Package sync provides household-scoped cloud save slots, monotonic puzzle records,
-// and split LWW profile preference synchronization backed by SQLite.
+// Package sync provides user-scoped cloud save slots, monotonic puzzle records,
+// and split LWW preference synchronization backed by SQLite.
 package sync
 
 import (
@@ -30,7 +30,7 @@ const (
 
 // Domain sentinel errors returned by Service methods.
 var (
-	ErrNotFound        = errors.New("sync profile or resource not found")
+	ErrNotFound        = errors.New("sync user or resource not found")
 	ErrInvalidInput    = errors.New("invalid sync input")
 	ErrPayloadTooLarge = errors.New("sync payload exceeds size limit")
 )
@@ -47,7 +47,7 @@ func (e *ConflictError) Error() string {
 
 // Save represents a server-persisted per-game save slot snapshot.
 type Save struct {
-	ProfileID       string          `json:"profileId"`
+	UserID          string          `json:"userId"`
 	GameID          string          `json:"gameId"`
 	Slot            string          `json:"slot"`
 	SchemaVersion   int             `json:"schemaVersion"`
@@ -64,7 +64,7 @@ type Save struct {
 
 // PuzzleRecord represents a canonical immutable attempt/completion log entry (D31).
 type PuzzleRecord struct {
-	ProfileID   string  `json:"profileId"`
+	UserID      string  `json:"userId"`
 	GameID      string  `json:"gameId"`
 	PuzzleID    string  `json:"puzzleId"`
 	Difficulty  string  `json:"difficulty"`
@@ -80,7 +80,7 @@ type PuzzleRecord struct {
 
 // Preferences represents synced visual theme and game-scoped gameplay settings (D32).
 type Preferences struct {
-	ProfileID       string          `json:"profileId"`
+	UserID          string          `json:"userId"`
 	Theme           string          `json:"theme"`
 	Mode            string          `json:"mode"`
 	Gameplay        json.RawMessage `json:"gameplay"`
@@ -88,15 +88,15 @@ type Preferences struct {
 	ServerUpdatedAt string          `json:"serverUpdatedAt"`
 }
 
-// PullOptions filters a profile sync pull snapshot.
+// PullOptions filters a user sync pull snapshot.
 type PullOptions struct {
 	GameID string
 	Since  string
 }
 
-// PullSnapshot contains synced saves, puzzle records, and preferences for a profile.
+// PullSnapshot contains synced saves, puzzle records, and preferences for a user.
 type PullSnapshot struct {
-	ProfileID   string         `json:"profileId"`
+	UserID      string         `json:"userId"`
 	Saves       []Save         `json:"saves"`
 	Records     []PuzzleRecord `json:"records"`
 	Preferences *Preferences   `json:"preferences"`

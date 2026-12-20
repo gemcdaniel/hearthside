@@ -1,10 +1,8 @@
 package auth
 
 import (
-	"context"
 	"errors"
 	"testing"
-	"time"
 )
 
 func TestValidateNickname(t *testing.T) {
@@ -50,68 +48,5 @@ func TestValidateNickname(t *testing.T) {
 		if got, err := ValidateNickname(raw); !errors.Is(err, ErrInvalidNickname) {
 			t.Fatalf("ValidateNickname(%q) = (%q, %v), want ErrInvalidNickname", raw, got, err)
 		}
-	}
-}
-
-func TestProfileFriendsVisibleDefaultsAndToggle(t *testing.T) {
-	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
-	store := openTestStore(t, &now)
-	ctx := context.Background()
-
-	boot, err := store.BootstrapWithPassword(ctx, BootstrapInput{
-		HouseholdName: "Maple Home",
-		DisplayName:   "Parent",
-		Email:         "parent@example.com",
-		Password:      "maple-password-123",
-	}, "")
-	if err != nil {
-		t.Fatalf("BootstrapWithPassword failed: %v", err)
-	}
-	if len(boot.Profiles) != 1 {
-		t.Fatalf("len(boot.Profiles) = %d, want 1", len(boot.Profiles))
-	}
-	adult := boot.Profiles[0]
-	if adult.IsChild || !adult.FriendsVisible {
-		t.Fatalf("adult profile defaults = (isChild=%v, friendsVisible=%v), want (false, true)", adult.IsChild, adult.FriendsVisible)
-	}
-
-	child, err := store.CreateChildProfile(ctx, boot.Household.ID, CreateProfileInput{
-		Name: "  Leo-Jr  ",
-	})
-	if err != nil {
-		t.Fatalf("CreateChildProfile failed: %v", err)
-	}
-	if child.Name != "Leo-Jr" {
-		t.Fatalf("child.Name = %q, want Leo-Jr", child.Name)
-	}
-	if !child.IsChild || child.FriendsVisible {
-		t.Fatalf("child profile defaults = (isChild=%v, friendsVisible=%v), want (true, false)", child.IsChild, child.FriendsVisible)
-	}
-
-	sc, err := store.AuthenticateSession(ctx, boot.RawSessionToken)
-	if err != nil {
-		t.Fatalf("AuthenticateSession failed: %v", err)
-	}
-
-	show := true
-	updatedChild, err := store.UpdateProfile(ctx, *sc, child.ID, UpdateProfileInput{
-		FriendsVisible: &show,
-	})
-	if err != nil {
-		t.Fatalf("UpdateProfile(child friendsVisible=true) failed: %v", err)
-	}
-	if !updatedChild.FriendsVisible {
-		t.Fatalf("expected updated child FriendsVisible=true")
-	}
-
-	hide := false
-	updatedAdult, err := store.UpdateProfile(ctx, *sc, adult.ID, UpdateProfileInput{
-		FriendsVisible: &hide,
-	})
-	if err != nil {
-		t.Fatalf("UpdateProfile(adult friendsVisible=false) failed: %v", err)
-	}
-	if updatedAdult.FriendsVisible {
-		t.Fatalf("expected updated adult FriendsVisible=false")
 	}
 }

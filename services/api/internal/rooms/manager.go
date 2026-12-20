@@ -114,7 +114,6 @@ type room struct {
 	gameID          string
 	state           RoomState
 	hostProfileID   string
-	hostHouseholdID string
 	difficulty      sudoku.Difficulty
 	hintsAllowed    bool
 	wordtilesMode   wordtiles.Mode
@@ -370,20 +369,19 @@ func (m *Manager) CreateRoomWithOptions(host PlayerIdentity, opts CreateRoomOpti
 
 	emptySince := now
 	r := &room{
-		code:            code,
-		gameID:          gameID,
-		state:           StateLobby,
-		hostProfileID:   host.ProfileID,
-		hostHouseholdID: host.HouseholdID,
-		difficulty:      diff,
-		hintsAllowed:    opts.HintsAllowed,
-		wordtilesMode:   wtMode,
-		hardMode:        opts.HardMode,
-		wsTheme:         wsTheme,
-		createdAt:       now,
-		lastActiveAt:    now,
-		emptySince:      &emptySince,
-		nextRank:        1,
+		code:          code,
+		gameID:        gameID,
+		state:         StateLobby,
+		hostProfileID: host.ProfileID,
+		difficulty:    diff,
+		hintsAllowed:  opts.HintsAllowed,
+		wordtilesMode: wtMode,
+		hardMode:      opts.HardMode,
+		wsTheme:       wsTheme,
+		createdAt:     now,
+		lastActiveAt:  now,
+		emptySince:    &emptySince,
+		nextRank:      1,
 		players: []*playerSeat{
 			{
 				identity: host,
@@ -428,9 +426,9 @@ func (m *Manager) GetSummary(rawCode, profileID string) (RoomSummary, error) {
 	return r.summaryLocked(profileID), nil
 }
 
-// ListVisibleRooms returns open lobby rooms hosted by householdID and any active rooms
+// ListVisibleRooms returns all open lobby rooms (unified family pool, D64) and any active rooms
 // where profileID currently holds a non-forfeited seat (for one-tap Join or Rejoin).
-func (m *Manager) ListVisibleRooms(householdID, profileID string) []RoomSummary {
+func (m *Manager) ListVisibleRooms(profileID string) []RoomSummary {
 	m.mu.RLock()
 	roomList := make([]*room, 0, len(m.rooms))
 	for _, r := range m.rooms {
@@ -446,13 +444,10 @@ func (m *Manager) ListVisibleRooms(householdID, profileID string) []RoomSummary 
 			continue
 		}
 		summary := r.summaryLocked(profileID)
-		isHouseholdLobby := householdID != "" &&
-			r.hostHouseholdID == householdID &&
-			r.state == StateLobby &&
-			len(r.players) < MaxPlayers
+		isOpenLobby := r.state == StateLobby && len(r.players) < MaxPlayers
 		r.mu.Unlock()
 
-		if summary.Seated || isHouseholdLobby {
+		if summary.Seated || isOpenLobby {
 			visible = append(visible, summary)
 		}
 	}
@@ -467,12 +462,13 @@ func (m *Manager) ListVisibleRooms(householdID, profileID string) []RoomSummary 
 }
 
 func (r *room) summaryLocked(profileID string) RoomSummary {
-	var hostNickname, hostAvatarID, hostAccentColor string
+	var hostNickname, hostAvatarID, hostAvatarURL, hostAccentColor string
 	hasEligibleSeat := false
 	for _, seat := range r.players {
 		if seat.identity.ProfileID == r.hostProfileID {
 			hostNickname = seat.identity.Nickname
 			hostAvatarID = seat.identity.AvatarID
+			hostAvatarURL = seat.identity.AvatarURL
 			hostAccentColor = seat.identity.AccentColor
 		}
 		if profileID != "" && seat.identity.ProfileID == profileID && seat.status != PlayerForfeited {
@@ -496,6 +492,7 @@ func (r *room) summaryLocked(profileID string) RoomSummary {
 		Seated:          hasEligibleSeat,
 		HostNickname:    hostNickname,
 		HostAvatarID:    hostAvatarID,
+		HostAvatarURL:   hostAvatarURL,
 		HostAccentColor: hostAccentColor,
 		CreatedAt:       r.createdAt.UTC().Format(canonicalTimestampLayout),
 	}
@@ -2185,19 +2182,16 @@ func (r *room) promoteHostLocked() {
 	for _, p := range r.players {
 		if p.connected && p.status != PlayerForfeited {
 			r.hostProfileID = p.identity.ProfileID
-			r.hostHouseholdID = p.identity.HouseholdID
 			return
 		}
 	}
 	for _, p := range r.players {
 		if p.status != PlayerForfeited {
 			r.hostProfileID = p.identity.ProfileID
-			r.hostHouseholdID = p.identity.HouseholdID
 			return
 		}
 	}
 	r.hostProfileID = r.players[0].identity.ProfileID
-	r.hostHouseholdID = r.players[0].identity.HouseholdID
 }
 
 func (r *room) hasConnectedPlayerLocked() bool {
@@ -2305,6 +2299,7 @@ func (r *room) snapshotForPlayerLocked(now time.Time, recipientProfileID string)
 			ProfileID:         p.identity.ProfileID,
 			Nickname:          p.identity.Nickname,
 			AvatarID:          p.identity.AvatarID,
+			AvatarURL:         p.identity.AvatarURL,
 			AccentColor:       p.identity.AccentColor,
 			IsChild:           p.identity.IsChild,
 			IsHost:            p.identity.ProfileID == r.hostProfileID,

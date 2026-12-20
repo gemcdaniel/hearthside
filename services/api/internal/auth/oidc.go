@@ -25,6 +25,7 @@ type OIDCClaims struct {
 	Email         string
 	EmailVerified bool
 	DisplayName   string
+	Picture       string
 }
 
 // OIDCClient performs lazy OIDC Discovery, PKCE authorization URL generation, and token verification.
@@ -121,6 +122,7 @@ func (c *OIDCClient) ExchangeAndVerify(ctx context.Context, code, codeVerifier, 
 		EmailVerified     bool   `json:"email_verified"`
 		Name              string `json:"name"`
 		PreferredUsername string `json:"preferred_username"`
+		Picture           string `json:"picture"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
 		return nil, fmt.Errorf("decode id_token claims: %w", err)
@@ -146,6 +148,7 @@ func (c *OIDCClient) ExchangeAndVerify(ctx context.Context, code, codeVerifier, 
 		Email:         email,
 		EmailVerified: claims.EmailVerified,
 		DisplayName:   displayName,
+		Picture:       strings.TrimSpace(claims.Picture),
 	}, nil
 }
 

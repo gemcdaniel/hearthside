@@ -10,7 +10,7 @@ var (
 	ErrInvalidSolution = errors.New("submitted solution does not match puzzle solution")
 )
 
-// Leaderboard constraints, scopes, and game modes (D35–D37).
+// Leaderboard constraints and game modes (D35–D37, D64).
 const (
 	GameSudoku     = "sudoku"
 	GameWordtiles  = "wordtiles"
@@ -22,9 +22,6 @@ const (
 
 	ModeStandard = "standard"
 	ModeDaily    = "daily"
-
-	ScopeHousehold = "household"
-	ScopeFriends   = "friends"
 
 	MinElapsedMs int64 = 1_000
 	MaxElapsedMs int64 = 86_400_000
@@ -52,7 +49,6 @@ type LettergridSubmission struct {
 
 // SubmitResultInput describes a completed puzzle submission to verify and record.
 type SubmitResultInput struct {
-	ProfileID       string                 `json:"profileId"`
 	GameID          string                 `json:"gameId"`
 	PuzzleID        string                 `json:"puzzleId"`
 	Mode            string                 `json:"mode"`
@@ -71,16 +67,16 @@ type SubmitResultInput struct {
 	CompletedAt     string                 `json:"completedAt,omitempty"`
 }
 
-// LeaderboardEntry is a zero-PII ranked entry row (never exposing emails or user IDs).
+// LeaderboardEntry is a zero-PII ranked entry row (never exposing emails or Google subjects).
 type LeaderboardEntry struct {
 	Rank           int    `json:"rank"`
-	ProfileID      string `json:"profileId"`
-	ProfileName    string `json:"profileName"`
-	AvatarID       string `json:"avatarId"`
-	AccentColor    string `json:"accentColor"`
+	UserID         string `json:"userId"`
+	Nickname       string `json:"nickname"`
+	AvatarSource   string `json:"avatarSource"`
+	PresetAvatarID string `json:"presetAvatarId"`
+	AvatarURL      string `json:"avatarUrl,omitempty"`
+	Accent         string `json:"accent"`
 	IsChild        bool   `json:"isChild"`
-	HouseholdName  string `json:"householdName"`
-	IsOwnHousehold bool   `json:"isOwnHousehold"`
 	ElapsedMs      int64  `json:"elapsedMs"`
 	HintsUsed      int    `json:"hintsUsed"`
 	GuessesUsed    *int   `json:"guessesUsed,omitempty"`
@@ -93,16 +89,15 @@ type LeaderboardEntry struct {
 
 // SubmitResultResponse reports whether a verified completion created the canonical lock entry.
 type SubmitResultResponse struct {
-	Created               bool             `json:"created"`
-	Entry                 LeaderboardEntry `json:"entry"`
-	HouseholdRank         int              `json:"householdRank"`
-	TotalHouseholdEntries int              `json:"totalHouseholdEntries"`
+	Created      bool             `json:"created"`
+	Entry        LeaderboardEntry `json:"entry"`
+	Rank         int              `json:"rank"`
+	TotalEntries int              `json:"totalEntries"`
 }
 
-// QueryOptions configures scope and filter options on leaderboard queries.
+// QueryOptions configures filter options on leaderboard queries.
 type QueryOptions struct {
 	GameID       string
-	Scope        string
 	NoHintsOnly  bool
 	HardModeOnly bool
 }
@@ -112,33 +107,30 @@ type DailyQueryOptions struct {
 	GameID       string
 	Date         string
 	Difficulty   string
-	Scope        string
 	NoHintsOnly  bool
 	HardModeOnly bool
 }
 
-// DailyLeaderboardResponse returns the ranked Daily leaderboard for a date, difficulty, and scope.
+// DailyLeaderboardResponse returns the ranked unified Family Daily leaderboard.
 type DailyLeaderboardResponse struct {
 	GameID       string             `json:"gameId"`
 	Date         string             `json:"date"`
 	Difficulty   string             `json:"difficulty"`
-	Scope        string             `json:"scope"`
 	NoHintsOnly  bool               `json:"noHintsOnly"`
 	HardModeOnly bool               `json:"hardModeOnly,omitempty"`
 	Entries      []LeaderboardEntry `json:"entries"`
 }
 
-// PuzzleLeaderboardResponse returns the ranked leaderboard for a specific puzzleId and scope.
+// PuzzleLeaderboardResponse returns the ranked leaderboard for a specific puzzleId.
 type PuzzleLeaderboardResponse struct {
 	GameID       string             `json:"gameId"`
 	PuzzleID     string             `json:"puzzleId"`
-	Scope        string             `json:"scope"`
 	NoHintsOnly  bool               `json:"noHintsOnly"`
 	HardModeOnly bool               `json:"hardModeOnly,omitempty"`
 	Entries      []LeaderboardEntry `json:"entries"`
 }
 
-// DailyTierStatus holds one profile's Daily completion status for a difficulty or mode tier.
+// DailyTierStatus holds one user's Daily completion status for a difficulty or mode tier.
 type DailyTierStatus struct {
 	Solved      bool   `json:"solved"`
 	ElapsedMs   *int64 `json:"elapsedMs,omitempty"`
@@ -151,24 +143,24 @@ type DailyTierStatus struct {
 	CompletedAt string `json:"completedAt,omitempty"`
 }
 
-// HouseholdDailyProfileSummary summarizes one household member's Today's Family Daily progress.
-type HouseholdDailyProfileSummary struct {
-	ProfileID      string                     `json:"profileId"`
-	ProfileName    string                     `json:"profileName"`
-	AvatarID       string                     `json:"avatarId"`
-	AccentColor    string                     `json:"accentColor"`
+// DailyUserSummary summarizes one approved family member's Today's Family Daily progress.
+type DailyUserSummary struct {
+	UserID         string                     `json:"userId"`
+	Nickname       string                     `json:"nickname"`
+	AvatarSource   string                     `json:"avatarSource"`
+	PresetAvatarID string                     `json:"presetAvatarId"`
+	AvatarURL      string                     `json:"avatarUrl,omitempty"`
+	Accent         string                     `json:"accent"`
 	IsChild        bool                       `json:"isChild"`
-	FriendsVisible bool                       `json:"friendsVisible"`
 	Easy           DailyTierStatus            `json:"easy"`
 	Medium         DailyTierStatus            `json:"medium"`
 	Hard           DailyTierStatus            `json:"hard"`
 	Tiers          map[string]DailyTierStatus `json:"tiers,omitempty"`
 }
 
-// HouseholdDailySummaryResponse summarizes Daily Puzzle progress across all household profiles.
-type HouseholdDailySummaryResponse struct {
-	GameID        string                         `json:"gameId"`
-	Date          string                         `json:"date"`
-	HouseholdName string                         `json:"householdName"`
-	Profiles      []HouseholdDailyProfileSummary `json:"profiles"`
+// DailySummaryResponse summarizes Daily Puzzle progress across all approved family accounts.
+type DailySummaryResponse struct {
+	GameID string             `json:"gameId"`
+	Date   string             `json:"date"`
+	Users  []DailyUserSummary `json:"users"`
 }

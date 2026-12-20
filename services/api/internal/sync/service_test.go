@@ -13,12 +13,10 @@ import (
 )
 
 type syncTestHarness struct {
-	svc        *Service
-	householdA string
-	profileA   string
-	householdB string
-	profileB   string
-	now        time.Time
+	svc     *Service
+	userA   string
+	userPnd string
+	now     time.Time
 }
 
 func newSyncTestHarness(t *testing.T) *syncTestHarness {
@@ -36,12 +34,8 @@ func newSyncTestHarness(t *testing.T) *syncTestHarness {
 	}
 
 	statements := []string{
-		`INSERT INTO households (id, name) VALUES ('hh-a', 'Family A')`,
-		`INSERT INTO households (id, name) VALUES ('hh-b', 'Family B')`,
-		`INSERT INTO users (id, household_id, email, display_name, role) VALUES ('u-a', 'hh-a', 'a@example.com', 'Owner A', 'owner')`,
-		`INSERT INTO users (id, household_id, email, display_name, role) VALUES ('u-b', 'hh-b', 'b@example.com', 'Owner B', 'owner')`,
-		`INSERT INTO profiles (id, household_id, user_id, name, avatar_id, accent_color, is_child) VALUES ('prof-a', 'hh-a', 'u-a', 'Parent A', 'hearth', 'terracotta', 0)`,
-		`INSERT INTO profiles (id, household_id, user_id, name, avatar_id, accent_color, is_child) VALUES ('prof-b', 'hh-b', 'u-b', 'Parent B', 'hearth', 'teal', 0)`,
+		`INSERT INTO users (id, email, google_sub, nickname, role, status, is_child, avatar_source, preset_avatar_id, accent, created_at, updated_at) VALUES ('u-a', 'a@example.com', 'sub-a', 'Parent A', 'admin', 'approved', 0, 'preset', 'fox', 'terracotta', '2026-11-27T15:00:00Z', '2026-11-27T15:00:00Z')`,
+		`INSERT INTO users (id, email, google_sub, nickname, role, status, is_child, avatar_source, preset_avatar_id, accent, created_at, updated_at) VALUES ('u-pending', 'p@example.com', 'sub-p', 'Pending', 'member', 'pending', 0, 'preset', 'owl', 'teal', '2026-11-27T15:00:00Z', '2026-11-27T15:00:00Z')`,
 	}
 	for _, stmt := range statements {
 		if _, execErr := database.ExecContext(ctx, stmt); execErr != nil {
@@ -50,11 +44,9 @@ func newSyncTestHarness(t *testing.T) *syncTestHarness {
 	}
 
 	h := &syncTestHarness{
-		householdA: "hh-a",
-		profileA:   "prof-a",
-		householdB: "hh-b",
-		profileB:   "prof-b",
-		now:        time.Date(2026, 11, 27, 16, 0, 0, 0, time.UTC),
+		userA:   "u-a",
+		userPnd: "u-pending",
+		now:     time.Date(2026, 11, 27, 16, 0, 0, 0, time.UTC),
 	}
 	h.svc = NewService(database, func() time.Time { return h.now })
 	return h
@@ -65,7 +57,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 	h := newSyncTestHarness(t)
 
 	// 1. Fast-forward creation (0 -> 1) and update (1 -> 2).
-	res1, err := h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "easy", UpsertSaveInput{
+	res1, err := h.svc.UpsertSave(ctx, h.userA, "sudoku", "easy", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    0,
 		PuzzleID:        "puz-1",
@@ -82,7 +74,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 	}
 
 	h.now = h.now.Add(5 * time.Second)
-	res2, err := h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "easy", UpsertSaveInput{
+	res2, err := h.svc.UpsertSave(ctx, h.userA, "sudoku", "easy", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    1,
 		PuzzleID:        "puz-1",
@@ -99,7 +91,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 	}
 
 	// 2. Active divergence on different puzzleId returns ConflictError carrying serverSave.
-	_, err = h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "easy", UpsertSaveInput{
+	_, err = h.svc.UpsertSave(ctx, h.userA, "sudoku", "easy", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    1,
 		PuzzleID:        "puz-other",
@@ -117,7 +109,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 	}
 
 	// 3. Same puzzleId active divergence (neither completed) still returns ConflictError.
-	_, err = h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "easy", UpsertSaveInput{
+	_, err = h.svc.UpsertSave(ctx, h.userA, "sudoku", "easy", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    1,
 		PuzzleID:        "puz-1",
@@ -133,7 +125,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 
 	// 4. D30 auto-resolve: same puzzleId diverged where local is completed wins & increments revision.
 	h.now = h.now.Add(5 * time.Second)
-	resLocalWin, err := h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "easy", UpsertSaveInput{
+	resLocalWin, err := h.svc.UpsertSave(ctx, h.userA, "sudoku", "easy", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    1,
 		PuzzleID:        "puz-1",
@@ -151,7 +143,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 	}
 
 	// 5. D30 auto-resolve: server already completed wins without overwriting server row.
-	resRemoteWin, err := h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "easy", UpsertSaveInput{
+	resRemoteWin, err := h.svc.UpsertSave(ctx, h.userA, "sudoku", "easy", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    1,
 		PuzzleID:        "puz-1",
@@ -170,7 +162,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 
 	// 6. Force overwrite + tombstone deletion.
 	h.now = h.now.Add(5 * time.Second)
-	resTombstone, err := h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "easy", UpsertSaveInput{
+	resTombstone, err := h.svc.UpsertSave(ctx, h.userA, "sudoku", "easy", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    1,
 		Force:           true,
@@ -188,7 +180,7 @@ func TestSaveFastForwardTombstoneConflictForceAndD30AutoResolve(t *testing.T) {
 
 	// 7. Oversized payload returns ErrPayloadTooLarge.
 	oversized := json.RawMessage(`{"blob":"` + strings.Repeat("a", MaxSavePayloadBytes+10) + `"}`)
-	_, err = h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "medium", UpsertSaveInput{
+	_, err = h.svc.UpsertSave(ctx, h.userA, "sudoku", "medium", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    0,
 		PuzzleID:        "puz-big",
@@ -209,7 +201,7 @@ func TestRecordsBatchMonotonicMergeAndIdempotency(t *testing.T) {
 	completedEarlier := "2026-11-27T16:03:00Z"
 
 	// Initial started record.
-	batch1, err := h.svc.UpsertRecordsBatch(ctx, h.householdA, h.profileA, []PuzzleRecordInput{
+	batch1, err := h.svc.UpsertRecordsBatch(ctx, h.userA, []PuzzleRecordInput{
 		{
 			GameID:     "sudoku",
 			PuzzleID:   "hs-daily-1",
@@ -231,7 +223,7 @@ func TestRecordsBatchMonotonicMergeAndIdempotency(t *testing.T) {
 
 	// Upgrade started -> completed with earlier started_at.
 	h.now = h.now.Add(1 * time.Minute)
-	batch2, err := h.svc.UpsertRecordsBatch(ctx, h.householdA, h.profileA, []PuzzleRecordInput{
+	batch2, err := h.svc.UpsertRecordsBatch(ctx, h.userA, []PuzzleRecordInput{
 		{
 			GameID:      "sudoku",
 			PuzzleID:    "hs-daily-1",
@@ -254,7 +246,7 @@ func TestRecordsBatchMonotonicMergeAndIdempotency(t *testing.T) {
 
 	// Attempt downgrade completed -> started and replay identical record: never downgrades and reports 0 applied changes.
 	h.now = h.now.Add(1 * time.Minute)
-	batch3, err := h.svc.UpsertRecordsBatch(ctx, h.householdA, h.profileA, []PuzzleRecordInput{
+	batch3, err := h.svc.UpsertRecordsBatch(ctx, h.userA, []PuzzleRecordInput{
 		{
 			GameID:     "sudoku",
 			PuzzleID:   "hs-daily-1",
@@ -276,7 +268,7 @@ func TestRecordsBatchMonotonicMergeAndIdempotency(t *testing.T) {
 
 	// Earlier completion beats later completion; replay afterward yields 0 changes.
 	h.now = h.now.Add(1 * time.Minute)
-	batch4, err := h.svc.UpsertRecordsBatch(ctx, h.householdA, h.profileA, []PuzzleRecordInput{
+	batch4, err := h.svc.UpsertRecordsBatch(ctx, h.userA, []PuzzleRecordInput{
 		{
 			GameID:      "sudoku",
 			PuzzleID:    "hs-daily-1",
@@ -297,7 +289,7 @@ func TestRecordsBatchMonotonicMergeAndIdempotency(t *testing.T) {
 		t.Fatalf("expected earlier completion to win, got %+v", batch4)
 	}
 
-	replay, err := h.svc.UpsertRecordsBatch(ctx, h.householdA, h.profileA, []PuzzleRecordInput{
+	replay, err := h.svc.UpsertRecordsBatch(ctx, h.userA, []PuzzleRecordInput{
 		{
 			GameID:      "sudoku",
 			PuzzleID:    "hs-daily-1",
@@ -324,7 +316,7 @@ func TestPreferencesLWWAudioExclusionPullSinceAndIsolation(t *testing.T) {
 	h := newSyncTestHarness(t)
 
 	// Empty pull returns initialized slices.
-	emptySnap, err := h.svc.PullProfileSync(ctx, h.householdA, h.profileA, PullOptions{})
+	emptySnap, err := h.svc.PullUserSync(ctx, h.userA, PullOptions{})
 	if err != nil {
 		t.Fatalf("empty pull: %v", err)
 	}
@@ -333,7 +325,7 @@ func TestPreferencesLWWAudioExclusionPullSinceAndIsolation(t *testing.T) {
 	}
 
 	// Upsert preferences strips device-local audio keys cleanly.
-	pref1, err := h.svc.UpsertPreferences(ctx, h.householdA, h.profileA, UpsertPreferencesInput{
+	pref1, err := h.svc.UpsertPreferences(ctx, h.userA, UpsertPreferencesInput{
 		Theme:     "warm-hearthside",
 		Mode:      PreferenceModeDark,
 		Gameplay:  json.RawMessage(`{"sudoku":{"flagDuplicateConflicts":true,"flagWrongValues":false},"audio":{"sfxMuted":false,"musicVolume":0.8},"sfxVolume":0.5}`),
@@ -347,7 +339,7 @@ func TestPreferencesLWWAudioExclusionPullSinceAndIsolation(t *testing.T) {
 	}
 
 	// Older client timestamp loses LWW cleanly.
-	prefStale, err := h.svc.UpsertPreferences(ctx, h.householdA, h.profileA, UpsertPreferencesInput{
+	prefStale, err := h.svc.UpsertPreferences(ctx, h.userA, UpsertPreferencesInput{
 		Theme:     "clean-minimal",
 		Mode:      PreferenceModeLight,
 		Gameplay:  json.RawMessage(`{"sudoku":{"flagDuplicateConflicts":false,"flagWrongValues":true}}`),
@@ -363,7 +355,7 @@ func TestPreferencesLWWAudioExclusionPullSinceAndIsolation(t *testing.T) {
 	// Incremental pull via since filters out older items and includes newer ones.
 	sinceCutoff := h.now.Format(time.RFC3339Nano)
 	h.now = h.now.Add(10 * time.Second)
-	_, err = h.svc.UpsertSave(ctx, h.householdA, h.profileA, "sudoku", "hard", UpsertSaveInput{
+	_, err = h.svc.UpsertSave(ctx, h.userA, "sudoku", "hard", UpsertSaveInput{
 		SchemaVersion:   1,
 		BaseRevision:    0,
 		PuzzleID:        "puz-hard",
@@ -376,7 +368,7 @@ func TestPreferencesLWWAudioExclusionPullSinceAndIsolation(t *testing.T) {
 		t.Fatalf("save after cutoff: %v", err)
 	}
 
-	incSnap, err := h.svc.PullProfileSync(ctx, h.householdA, h.profileA, PullOptions{
+	incSnap, err := h.svc.PullUserSync(ctx, h.userA, PullOptions{
 		GameID: "sudoku",
 		Since:  sinceCutoff,
 	})
@@ -387,16 +379,16 @@ func TestPreferencesLWWAudioExclusionPullSinceAndIsolation(t *testing.T) {
 		t.Fatalf("unexpected incremental snapshot: %+v", incSnap)
 	}
 
-	// Cross-household access always returns ErrNotFound.
-	if _, err := h.svc.PullProfileSync(ctx, h.householdB, h.profileA, PullOptions{}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("cross-household PullProfileSync = %v, want ErrNotFound", err)
+	// Unapproved/pending users cannot access sync endpoints.
+	if _, err := h.svc.PullUserSync(ctx, h.userPnd, PullOptions{}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("pending PullUserSync = %v, want ErrNotFound", err)
 	}
-	if _, err := h.svc.UpsertPreferences(ctx, h.householdB, h.profileA, UpsertPreferencesInput{
+	if _, err := h.svc.UpsertPreferences(ctx, h.userPnd, UpsertPreferencesInput{
 		Theme:     "clean-minimal",
 		Mode:      PreferenceModeLight,
 		Gameplay:  json.RawMessage(`{}`),
 		UpdatedAt: "2026-11-27T16:05:00Z",
 	}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("cross-household UpsertPreferences = %v, want ErrNotFound", err)
+		t.Fatalf("pending UpsertPreferences = %v, want ErrNotFound", err)
 	}
 }

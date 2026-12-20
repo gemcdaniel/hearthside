@@ -26,7 +26,7 @@ func submitLeaderboardResultHandler(svc *leaderboards.Service, logger *slog.Logg
 			return
 		}
 
-		result, err := svc.SubmitResult(r.Context(), sc.Household.ID, req)
+		result, err := svc.SubmitResult(r.Context(), sc.User.ID, req)
 		if err != nil {
 			writeLeaderboardError(w, r, logger, "submit leaderboard result failed", err)
 			return
@@ -46,7 +46,7 @@ func dailyLeaderboardHandler(svc *leaderboards.Service, logger *slog.Logger) htt
 			WriteError(w, r, http.StatusServiceUnavailable, "db_unavailable", "database unavailable")
 			return
 		}
-		sc, ok := sessionFromContext(r.Context())
+		_, ok := sessionFromContext(r.Context())
 		if !ok {
 			WriteError(w, r, http.StatusUnauthorized, "unauthorized", "authentication required")
 			return
@@ -64,11 +64,10 @@ func dailyLeaderboardHandler(svc *leaderboards.Service, logger *slog.Logger) htt
 			return
 		}
 
-		resp, err := svc.GetDailyLeaderboard(r.Context(), sc.Household.ID, leaderboards.DailyQueryOptions{
+		resp, err := svc.GetDailyLeaderboard(r.Context(), leaderboards.DailyQueryOptions{
 			GameID:       strings.TrimSpace(q.Get("gameId")),
 			Date:         strings.TrimSpace(q.Get("date")),
 			Difficulty:   strings.TrimSpace(q.Get("difficulty")),
-			Scope:        strings.TrimSpace(q.Get("scope")),
 			NoHintsOnly:  noHintsOnly,
 			HardModeOnly: hardModeOnly,
 		})
@@ -87,7 +86,7 @@ func puzzleLeaderboardHandler(svc *leaderboards.Service, logger *slog.Logger) ht
 			WriteError(w, r, http.StatusServiceUnavailable, "db_unavailable", "database unavailable")
 			return
 		}
-		sc, ok := sessionFromContext(r.Context())
+		_, ok := sessionFromContext(r.Context())
 		if !ok {
 			WriteError(w, r, http.StatusUnauthorized, "unauthorized", "authentication required")
 			return
@@ -106,9 +105,8 @@ func puzzleLeaderboardHandler(svc *leaderboards.Service, logger *slog.Logger) ht
 		}
 
 		puzzleID := r.PathValue("puzzleId")
-		resp, err := svc.GetPuzzleLeaderboard(r.Context(), sc.Household.ID, puzzleID, leaderboards.QueryOptions{
+		resp, err := svc.GetPuzzleLeaderboard(r.Context(), puzzleID, leaderboards.QueryOptions{
 			GameID:       strings.TrimSpace(q.Get("gameId")),
-			Scope:        strings.TrimSpace(q.Get("scope")),
 			NoHintsOnly:  noHintsOnly,
 			HardModeOnly: hardModeOnly,
 		})
@@ -121,13 +119,13 @@ func puzzleLeaderboardHandler(svc *leaderboards.Service, logger *slog.Logger) ht
 	}
 }
 
-func householdDailySummaryHandler(svc *leaderboards.Service, logger *slog.Logger) http.HandlerFunc {
+func dailySummaryHandler(svc *leaderboards.Service, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if svc == nil {
 			WriteError(w, r, http.StatusServiceUnavailable, "db_unavailable", "database unavailable")
 			return
 		}
-		sc, ok := sessionFromContext(r.Context())
+		_, ok := sessionFromContext(r.Context())
 		if !ok {
 			WriteError(w, r, http.StatusUnauthorized, "unauthorized", "authentication required")
 			return
@@ -136,9 +134,9 @@ func householdDailySummaryHandler(svc *leaderboards.Service, logger *slog.Logger
 		q := r.URL.Query()
 		dateStr := strings.TrimSpace(q.Get("date"))
 		gameID := strings.TrimSpace(q.Get("gameId"))
-		resp, err := svc.GetHouseholdDailySummary(r.Context(), sc.Household.ID, dateStr, gameID)
+		resp, err := svc.GetDailySummary(r.Context(), dateStr, gameID)
 		if err != nil {
-			writeLeaderboardError(w, r, logger, "get household daily summary failed", err)
+			writeLeaderboardError(w, r, logger, "get daily summary failed", err)
 			return
 		}
 

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -165,7 +166,7 @@ func TestFamilyScaleConcurrentLoad(t *testing.T) {
 	}
 	t.Cleanup(httpClient.CloseIdleConnections)
 
-	clients := seedFamilyLoadClients(t, httpClient, baseURL, householdCount, profilesPerHouse)
+	clients := seedFamilyLoadClients(t, database, nowFn, householdCount*profilesPerHouse)
 	if len(clients) != householdCount*profilesPerHouse {
 		t.Fatalf("seeded %d clients, want %d", len(clients), householdCount*profilesPerHouse)
 	}
@@ -257,146 +258,39 @@ func TestFamilyScaleConcurrentLoad(t *testing.T) {
 
 func seedFamilyLoadClients(
 	t *testing.T,
-	client *http.Client,
-	baseURL string,
-	householdCount int,
-	profilesPerHouse int,
+	database *sql.DB,
+	nowFn func() time.Time,
+	totalClients int,
 ) []loadProfileClient {
 	t.Helper()
-	var out []loadProfileClient
+	ctx := context.Background()
+	store := auth.NewStore(database, nowFn)
+	out := make([]loadProfileClient, 0, totalClients)
 
-	bootStatus, bootBody, bootCookie := callSeedJSON(t, client, baseURL, http.MethodPost, "/api/v1/auth/bootstrap", map[string]any{
-		"householdName": "Load Household 0",
-		"displayName":   "Adult 0",
-		"email":         "adult0@example.com",
-		"password":      "hearthside-load-pass-0",
-	}, nil)
-	if bootStatus != http.StatusCreated || bootCookie == nil {
-		t.Fatalf("bootstrap household 0 failed: status=%d body=%s", bootStatus, bootBody)
-	}
-
-	var bootRes auth.Result
-	if err := json.Unmarshal([]byte(bootBody), &bootRes); err != nil {
-		t.Fatalf("decode bootstrap response: %v", err)
-	}
-	ownerCookie := bootCookie
-	householdCookies := []*http.Cookie{bootCookie}
-	out = append(out, loadProfileClient{
-		profileID: bootRes.Profiles[0].ID,
-		cookie:    bootCookie,
-		index:     0,
-	})
-
-	for h := 1; h < householdCount; h++ {
-		invStatus, invBody, _ := callSeedJSON(t, client, baseURL, http.MethodPost, "/api/v1/invites", map[string]any{
-			"mode": "new_household",
-		}, ownerCookie)
-		if invStatus != http.StatusCreated {
-			t.Fatalf("create invite %d failed: status=%d body=%s", h, invStatus, invBody)
+	const adminEmail = "adult0@example.com"
+	for i := range totalClients {
+		email := fmt.Sprintf("adult%d@example.com", i)
+		if i > 0 {
+			if _, err := store.UpsertPreapprovedEmail(ctx, email, i%2 == 0, "load-seed"); err != nil {
+				t.Fatalf("preapprove %s: %v", email, err)
+			}
 		}
-		var inv struct {
-			Token string `json:"token"`
+		res, err := store.LoginWithGoogleOIDC(ctx, &auth.OIDCClaims{
+			Subject:       fmt.Sprintf("sub-load-%d", i),
+			Email:         email,
+			EmailVerified: true,
+			DisplayName:   fmt.Sprintf("Player %d", i),
+		}, adminEmail, "load-ua")
+		if err != nil {
+			t.Fatalf("login %s: %v", email, err)
 		}
-		if err := json.Unmarshal([]byte(invBody), &inv); err != nil {
-			t.Fatalf("decode invite %d: %v", h, err)
-		}
-
-		regStatus, regBody, regCookie := callSeedJSON(t, client, baseURL, http.MethodPost, "/api/v1/auth/register", map[string]any{
-			"inviteToken":   inv.Token,
-			"householdName": fmt.Sprintf("Load Household %d", h),
-			"displayName":   fmt.Sprintf("Adult %d", h),
-			"email":         fmt.Sprintf("adult%d@example.com", h),
-			"password":      fmt.Sprintf("hearthside-load-pass-%d", h),
-		}, nil)
-		if regStatus != http.StatusCreated || regCookie == nil {
-			t.Fatalf("register household %d failed: status=%d body=%s", h, regStatus, regBody)
-		}
-		var regRes auth.Result
-		if err := json.Unmarshal([]byte(regBody), &regRes); err != nil {
-			t.Fatalf("decode register %d: %v", h, err)
-		}
-		householdCookies = append(householdCookies, regCookie)
 		out = append(out, loadProfileClient{
-			profileID: regRes.Profiles[0].ID,
-			cookie:    regCookie,
-			index:     len(out),
+			profileID: res.User.ID,
+			cookie:    &http.Cookie{Name: auth.SessionCookieName, Value: res.Token},
+			index:     i,
 		})
 	}
-
-	for h, hhCookie := range householdCookies {
-		for c := 1; c < profilesPerHouse; c++ {
-			friendsVisible := c%2 == 0
-			pStatus, pBody, _ := callSeedJSON(t, client, baseURL, http.MethodPost, "/api/v1/household/profiles", map[string]any{
-				"name":           fmt.Sprintf("Kid %d-%d", h, c),
-				"avatarId":       "fox",
-				"accentColor":    "amber",
-				"friendsVisible": friendsVisible,
-			}, hhCookie)
-			if pStatus != http.StatusCreated {
-				t.Fatalf("create child profile (%d,%d) failed: status=%d body=%s", h, c, pStatus, pBody)
-			}
-			var wrap struct {
-				Profile auth.Profile `json:"profile"`
-			}
-			if err := json.Unmarshal([]byte(pBody), &wrap); err != nil {
-				t.Fatalf("decode child profile: %v", err)
-			}
-			out = append(out, loadProfileClient{
-				profileID: wrap.Profile.ID,
-				cookie:    hhCookie,
-				index:     len(out),
-			})
-		}
-	}
-
 	return out
-}
-
-func callSeedJSON(
-	t *testing.T,
-	client *http.Client,
-	baseURL string,
-	method string,
-	path string,
-	body any,
-	cookie *http.Cookie,
-) (int, string, *http.Cookie) {
-	t.Helper()
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal seed body: %v", err)
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequest(method, baseURL+path, reader)
-	if err != nil {
-		t.Fatalf("new request %s %s: %v", method, path, err)
-	}
-	req.Header.Set("Origin", baseURL)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if cookie != nil {
-		req.AddCookie(cookie)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatalf("seed request %s %s failed: %v", method, path, err)
-	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-	rawBody, _ := io.ReadAll(resp.Body)
-	var sessionCookie *http.Cookie
-	for _, c := range resp.Cookies() {
-		if c.Name == auth.SessionCookieName && c.Value != "" {
-			sessionCookie = c
-			break
-		}
-	}
-	return resp.StatusCode, string(rawBody), sessionCookie
 }
 
 func buildLoadRequest(
@@ -415,7 +309,7 @@ func buildLoadRequest(
 			[]int{http.StatusOK}
 	case 1:
 		return http.MethodPut,
-			"/api/v1/sync/profiles/" + wc.profileID + "/saves/sudoku/standard-medium",
+			"/api/v1/sync/me/saves/sudoku/standard-medium",
 			map[string]any{
 				"schemaVersion":   1,
 				"baseRevision":    *saveRevision,
@@ -449,7 +343,7 @@ func buildLoadRequest(
 			record["completedAt"] = completedAt
 		}
 		return http.MethodPost,
-			"/api/v1/sync/profiles/" + wc.profileID + "/records/batch",
+			"/api/v1/sync/me/records/batch",
 			map[string]any{"records": []map[string]any{record}},
 			[]int{http.StatusOK}
 	case 3:
@@ -457,7 +351,6 @@ func buildLoadRequest(
 			return http.MethodPost,
 				"/api/v1/leaderboards/submissions",
 				map[string]any{
-					"profileId":    wc.profileID,
 					"gameId":       "sudoku",
 					"puzzleId":     dailyEasy.ID,
 					"mode":         "daily",
@@ -473,7 +366,6 @@ func buildLoadRequest(
 		return http.MethodPost,
 			"/api/v1/leaderboards/submissions",
 			map[string]any{
-				"profileId":    wc.profileID,
 				"gameId":       "sudoku",
 				"puzzleId":     bank.ID,
 				"mode":         "standard",
@@ -485,12 +377,12 @@ func buildLoadRequest(
 			[]int{http.StatusCreated, http.StatusOK}
 	case 4:
 		return http.MethodGet,
-			"/api/v1/leaderboards/daily?date=" + dailyDate + "&difficulty=easy&scope=friends",
+			"/api/v1/leaderboards/daily?date=" + dailyDate + "&difficulty=easy",
 			nil,
 			[]int{http.StatusOK}
 	default:
 		return http.MethodGet,
-			"/api/v1/leaderboards/household/daily-summary?date=" + dailyDate,
+			"/api/v1/leaderboards/daily-summary?date=" + dailyDate,
 			nil,
 			[]int{http.StatusOK}
 	}

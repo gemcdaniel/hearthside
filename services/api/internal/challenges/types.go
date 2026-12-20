@@ -1,4 +1,4 @@
-// Package challenges implements Custom Family Word Challenges (D56) scoped to a household.
+// Package challenges implements Custom Family Word Challenges (D56, D64) for approved family accounts.
 package challenges
 
 import (
@@ -33,16 +33,18 @@ func (e *HardModeError) Unwrap() error {
 	return ErrHardModeViolation
 }
 
-// PlayerInfo holds zero-PII profile metadata for challenge creators and participants.
+// PlayerInfo holds zero-PII user metadata for challenge creators and participants.
 type PlayerInfo struct {
-	ProfileID   string `json:"profileId"`
-	ProfileName string `json:"profileName"`
-	AvatarID    string `json:"avatarId"`
-	AccentColor string `json:"accentColor"`
-	IsChild     bool   `json:"isChild"`
+	UserID         string `json:"userId"`
+	Nickname       string `json:"nickname"`
+	AvatarSource   string `json:"avatarSource"`
+	PresetAvatarID string `json:"presetAvatarId"`
+	AvatarURL      string `json:"avatarUrl,omitempty"`
+	Accent         string `json:"accent"`
+	IsChild        bool   `json:"isChild"`
 }
 
-// ResultRow represents one finished household member's outcome on a challenge.
+// ResultRow represents one finished family member's outcome on a challenge.
 type ResultRow struct {
 	PlayerInfo
 	Status      string `json:"status"`
@@ -51,7 +53,7 @@ type ResultRow struct {
 	CompletedAt string `json:"completedAt"`
 }
 
-// ChallengeSummary describes an active household challenge and the requesting profile's progress.
+// ChallengeSummary describes an active family challenge and the requesting user's progress.
 type ChallengeSummary struct {
 	ID            string      `json:"id"`
 	Creator       PlayerInfo  `json:"creator"`
@@ -69,7 +71,7 @@ type ChallengeSummary struct {
 	SecretWord    string      `json:"secretWord,omitempty"`
 }
 
-// ChallengeDetail includes the requesting profile's evaluated guess rows for resume/play.
+// ChallengeDetail includes the requesting user's evaluated guess rows for resume/play.
 type ChallengeDetail struct {
 	ChallengeSummary
 	Rows []wordtiles.EvaluatedGuess `json:"rows"`
@@ -77,7 +79,6 @@ type ChallengeDetail struct {
 
 // CreateInput holds parameters for creating a Family Word Challenge.
 type CreateInput struct {
-	ProfileID  string `json:"profileId"`
 	Mode       string `json:"mode"`
 	SecretWord string `json:"secretWord"`
 	HardMode   bool   `json:"hardMode"`
@@ -85,7 +86,6 @@ type CreateInput struct {
 
 // SubmitGuessInput holds parameters for submitting a guess on a Family Word Challenge.
 type SubmitGuessInput struct {
-	ProfileID string `json:"profileId"`
 	Word      string `json:"word"`
 	ElapsedMs int64  `json:"elapsedMs"`
 }

@@ -13,7 +13,7 @@ import (
 
 const canonicalTimestampLayout = "2006-01-02T15:04:05.000000Z"
 
-// Service coordinates household-scoped cloud sync operations against SQLite.
+// Service coordinates user-scoped cloud sync operations against SQLite.
 type Service struct {
 	db  *sql.DB
 	now func() time.Time
@@ -38,30 +38,30 @@ func (s *Service) nowUTCFormatted() string {
 	return s.now().UTC().Format(canonicalTimestampLayout)
 }
 
-func authorizeProfile(ctx context.Context, q queryRower, householdID, profileID string) error {
-	trimmedHousehold := strings.TrimSpace(householdID)
-	trimmedProfile := strings.TrimSpace(profileID)
-	if trimmedHousehold == "" || trimmedProfile == "" {
+func authorizeUser(ctx context.Context, q queryRower, userID string) error {
+	trimmedUser := strings.TrimSpace(userID)
+	if trimmedUser == "" {
 		return ErrNotFound
 	}
 
-	var ownerHouseholdID string
-	err := q.QueryRowContext(ctx, `SELECT household_id FROM profiles WHERE id = ?`, trimmedProfile).Scan(&ownerHouseholdID)
+	var status string
+	err := q.QueryRowContext(ctx, `SELECT status FROM users WHERE id = ?`, trimmedUser).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("query profile household: %w", err)
+		return fmt.Errorf("query user status: %w", err)
 	}
-	if ownerHouseholdID != trimmedHousehold {
+	if status != "approved" {
 		return ErrNotFound
 	}
 	return nil
 }
 
-// PullProfileSync returns synced saves, puzzle records, and preferences for profileID within householdID.
-func (s *Service) PullProfileSync(ctx context.Context, householdID, profileID string, opts PullOptions) (*PullSnapshot, error) {
-	if err := authorizeProfile(ctx, s.db, householdID, profileID); err != nil {
+// PullUserSync returns synced saves, puzzle records, and preferences for userID.
+func (s *Service) PullUserSync(ctx context.Context, userID string, opts PullOptions) (*PullSnapshot, error) {
+	trimmedUser := strings.TrimSpace(userID)
+	if err := authorizeUser(ctx, s.db, trimmedUser); err != nil {
 		return nil, err
 	}
 
@@ -79,23 +79,23 @@ func (s *Service) PullProfileSync(ctx context.Context, householdID, profileID st
 		sinceNorm = parsedSince.UTC().Format(canonicalTimestampLayout)
 	}
 
-	saves, err := s.querySaves(ctx, profileID, gameID, sinceNorm)
+	saves, err := s.querySaves(ctx, trimmedUser, gameID, sinceNorm)
 	if err != nil {
 		return nil, err
 	}
 
-	records, err := s.queryRecords(ctx, profileID, gameID, sinceNorm)
+	records, err := s.queryRecords(ctx, trimmedUser, gameID, sinceNorm)
 	if err != nil {
 		return nil, err
 	}
 
-	prefs, err := s.queryPreferences(ctx, profileID, sinceNorm)
+	prefs, err := s.queryPreferences(ctx, trimmedUser, sinceNorm)
 	if err != nil {
 		return nil, err
 	}
 
 	return &PullSnapshot{
-		ProfileID:   strings.TrimSpace(profileID),
+		UserID:      trimmedUser,
 		Saves:       saves,
 		Records:     records,
 		Preferences: prefs,
@@ -103,14 +103,14 @@ func (s *Service) PullProfileSync(ctx context.Context, householdID, profileID st
 	}, nil
 }
 
-func (s *Service) querySaves(ctx context.Context, profileID, gameID, sinceNorm string) ([]Save, error) {
+func (s *Service) querySaves(ctx context.Context, userID, gameID, sinceNorm string) ([]Save, error) {
 	query := `
-		SELECT profile_id, game_id, slot, schema_version, revision, puzzle_id,
+		SELECT user_id, game_id, slot, schema_version, revision, puzzle_id,
 		       completed, deleted, elapsed_ms, filled_cells, payload_json, client_updated_at, updated_at
 		FROM game_saves
-		WHERE profile_id = ?
+		WHERE user_id = ?
 	`
-	args := []any{profileID}
+	args := []any{userID}
 	if gameID != "" {
 		query += ` AND game_id = ?`
 		args = append(args, gameID)
@@ -143,14 +143,14 @@ func (s *Service) querySaves(ctx context.Context, profileID, gameID, sinceNorm s
 	return saves, nil
 }
 
-func (s *Service) queryRecords(ctx context.Context, profileID, gameID, sinceNorm string) ([]PuzzleRecord, error) {
+func (s *Service) queryRecords(ctx context.Context, userID, gameID, sinceNorm string) ([]PuzzleRecord, error) {
 	query := `
-		SELECT profile_id, game_id, puzzle_id, difficulty, mode, daily_date,
+		SELECT user_id, game_id, puzzle_id, difficulty, mode, daily_date,
 		       status, elapsed_ms, hints_used, started_at, completed_at, updated_at
 		FROM game_puzzle_records
-		WHERE profile_id = ?
+		WHERE user_id = ?
 	`
-	args := []any{profileID}
+	args := []any{userID}
 	if gameID != "" {
 		query += ` AND game_id = ?`
 		args = append(args, gameID)
@@ -183,13 +183,13 @@ func (s *Service) queryRecords(ctx context.Context, profileID, gameID, sinceNorm
 	return records, nil
 }
 
-func (s *Service) queryPreferences(ctx context.Context, profileID, sinceNorm string) (*Preferences, error) {
+func (s *Service) queryPreferences(ctx context.Context, userID, sinceNorm string) (*Preferences, error) {
 	query := `
-		SELECT profile_id, theme, mode, gameplay_json, updated_at, server_updated_at
-		FROM profile_preferences
-		WHERE profile_id = ?
+		SELECT user_id, theme, mode, gameplay_json, updated_at, server_updated_at
+		FROM preferences
+		WHERE user_id = ?
 	`
-	args := []any{profileID}
+	args := []any{userID}
 	if sinceNorm != "" {
 		query += ` AND server_updated_at > ?`
 		args = append(args, sinceNorm)
@@ -198,7 +198,7 @@ func (s *Service) queryPreferences(ctx context.Context, profileID, sinceNorm str
 	var pref Preferences
 	var gameplayJSON string
 	err := s.db.QueryRowContext(ctx, query, args...).Scan(
-		&pref.ProfileID,
+		&pref.UserID,
 		&pref.Theme,
 		&pref.Mode,
 		&gameplayJSON,
@@ -209,14 +209,15 @@ func (s *Service) queryPreferences(ctx context.Context, profileID, sinceNorm str
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("query profile_preferences: %w", err)
+		return nil, fmt.Errorf("query preferences: %w", err)
 	}
 	pref.Gameplay = json.RawMessage(gameplayJSON)
 	return &pref, nil
 }
 
-// UpsertSave writes or tombstones a profile save slot using D30 revision checks and completion auto-resolution.
-func (s *Service) UpsertSave(ctx context.Context, householdID, profileID, gameID, slot string, in UpsertSaveInput) (*UpsertSaveResult, error) {
+// UpsertSave writes or tombstones a user save slot using D30 revision checks and completion auto-resolution.
+func (s *Service) UpsertSave(ctx context.Context, userID, gameID, slot string, in UpsertSaveInput) (*UpsertSaveResult, error) {
+	trimmedUser := strings.TrimSpace(userID)
 	cleanGameID := strings.TrimSpace(gameID)
 	cleanSlot := strings.TrimSpace(slot)
 	cleanPuzzleID := strings.TrimSpace(in.PuzzleID)
@@ -256,11 +257,11 @@ func (s *Service) UpsertSave(ctx context.Context, householdID, profileID, gameID
 		_ = tx.Rollback()
 	}()
 
-	if err := authorizeProfile(ctx, tx, householdID, profileID); err != nil {
+	if err := authorizeUser(ctx, tx, trimmedUser); err != nil {
 		return nil, err
 	}
 
-	existing, found, err := loadSaveTx(ctx, tx, profileID, cleanGameID, cleanSlot)
+	existing, found, err := loadSaveTx(ctx, tx, trimmedUser, cleanGameID, cleanSlot)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +275,7 @@ func (s *Service) UpsertSave(ctx context.Context, householdID, profileID, gameID
 			return nil, fmt.Errorf("%w: baseRevision must be 0 when creating a save slot", ErrInvalidInput)
 		}
 		saved, insertErr := insertSaveTx(ctx, tx, Save{
-			ProfileID:       profileID,
+			UserID:          trimmedUser,
 			GameID:          cleanGameID,
 			Slot:            cleanSlot,
 			SchemaVersion:   in.SchemaVersion,
@@ -314,7 +315,7 @@ func (s *Service) UpsertSave(ctx context.Context, householdID, profileID, gameID
 
 	nextRev := existing.Revision + 1
 	updated, updateErr := updateSaveTx(ctx, tx, Save{
-		ProfileID:       profileID,
+		UserID:          trimmedUser,
 		GameID:          cleanGameID,
 		Slot:            cleanSlot,
 		SchemaVersion:   in.SchemaVersion,
@@ -370,13 +371,13 @@ func validateSavePayload(raw json.RawMessage, deleted bool, puzzleID string) (js
 	return json.RawMessage(compacted.Bytes()), nil
 }
 
-func loadSaveTx(ctx context.Context, tx *sql.Tx, profileID, gameID, slot string) (Save, bool, error) {
+func loadSaveTx(ctx context.Context, tx *sql.Tx, userID, gameID, slot string) (Save, bool, error) {
 	row := tx.QueryRowContext(ctx, `
-		SELECT profile_id, game_id, slot, schema_version, revision, puzzle_id,
+		SELECT user_id, game_id, slot, schema_version, revision, puzzle_id,
 		       completed, deleted, elapsed_ms, filled_cells, payload_json, client_updated_at, updated_at
 		FROM game_saves
-		WHERE profile_id = ? AND game_id = ? AND slot = ?
-	`, profileID, gameID, slot)
+		WHERE user_id = ? AND game_id = ? AND slot = ?
+	`, userID, gameID, slot)
 	save, err := scanSave(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Save{}, false, nil
@@ -390,10 +391,10 @@ func loadSaveTx(ctx context.Context, tx *sql.Tx, profileID, gameID, slot string)
 func insertSaveTx(ctx context.Context, tx *sql.Tx, save Save, completedInt, deletedInt int) (Save, error) {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO game_saves (
-			profile_id, game_id, slot, schema_version, revision, puzzle_id,
+			user_id, game_id, slot, schema_version, revision, puzzle_id,
 			completed, deleted, elapsed_ms, filled_cells, payload_json, client_updated_at, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, save.ProfileID, save.GameID, save.Slot, save.SchemaVersion, save.Revision, save.PuzzleID,
+	`, save.UserID, save.GameID, save.Slot, save.SchemaVersion, save.Revision, save.PuzzleID,
 		completedInt, deletedInt, save.ElapsedMs, save.FilledCells, string(save.Payload),
 		save.ClientUpdatedAt, save.UpdatedAt)
 	if err != nil {
@@ -407,18 +408,19 @@ func updateSaveTx(ctx context.Context, tx *sql.Tx, save Save, completedInt, dele
 		UPDATE game_saves
 		SET schema_version = ?, revision = ?, puzzle_id = ?, completed = ?, deleted = ?,
 		    elapsed_ms = ?, filled_cells = ?, payload_json = ?, client_updated_at = ?, updated_at = ?
-		WHERE profile_id = ? AND game_id = ? AND slot = ?
+		WHERE user_id = ? AND game_id = ? AND slot = ?
 	`, save.SchemaVersion, save.Revision, save.PuzzleID, completedInt, deletedInt,
 		save.ElapsedMs, save.FilledCells, string(save.Payload), save.ClientUpdatedAt, save.UpdatedAt,
-		save.ProfileID, save.GameID, save.Slot)
+		save.UserID, save.GameID, save.Slot)
 	if err != nil {
 		return Save{}, fmt.Errorf("update game_save: %w", err)
 	}
 	return save, nil
 }
 
-// UpsertRecordsBatch atomically merges up to 500 immutable puzzle records for profileID (D31).
-func (s *Service) UpsertRecordsBatch(ctx context.Context, householdID, profileID string, inputs []PuzzleRecordInput) (*BatchRecordsResult, error) {
+// UpsertRecordsBatch atomically merges up to 500 immutable puzzle records for userID (D31).
+func (s *Service) UpsertRecordsBatch(ctx context.Context, userID string, inputs []PuzzleRecordInput) (*BatchRecordsResult, error) {
+	trimmedUser := strings.TrimSpace(userID)
 	if len(inputs) > MaxRecordsBatchSize {
 		return nil, fmt.Errorf("%w: batch size exceeds limit of %d", ErrInvalidInput, MaxRecordsBatchSize)
 	}
@@ -426,7 +428,7 @@ func (s *Service) UpsertRecordsBatch(ctx context.Context, householdID, profileID
 	normalized := make([]PuzzleRecord, 0, len(inputs))
 	nowNorm := s.nowUTCFormatted()
 	for _, item := range inputs {
-		rec, err := validateRecordInput(profileID, item, nowNorm)
+		rec, err := validateRecordInput(trimmedUser, item, nowNorm)
 		if err != nil {
 			return nil, err
 		}
@@ -441,7 +443,7 @@ func (s *Service) UpsertRecordsBatch(ctx context.Context, householdID, profileID
 		_ = tx.Rollback()
 	}()
 
-	if err := authorizeProfile(ctx, tx, householdID, profileID); err != nil {
+	if err := authorizeUser(ctx, tx, trimmedUser); err != nil {
 		return nil, err
 	}
 
@@ -459,7 +461,7 @@ func (s *Service) UpsertRecordsBatch(ctx context.Context, householdID, profileID
 			order = append(order, key)
 		}
 
-		existing, found, loadErr := loadRecordTx(ctx, tx, profileID, incoming.GameID, incoming.PuzzleID)
+		existing, found, loadErr := loadRecordTx(ctx, tx, trimmedUser, incoming.GameID, incoming.PuzzleID)
 		if loadErr != nil {
 			return nil, loadErr
 		}
@@ -500,7 +502,7 @@ func (s *Service) UpsertRecordsBatch(ctx context.Context, householdID, profileID
 	}, nil
 }
 
-func validateRecordInput(profileID string, item PuzzleRecordInput, nowNorm string) (PuzzleRecord, error) {
+func validateRecordInput(userID string, item PuzzleRecordInput, nowNorm string) (PuzzleRecord, error) {
 	gameID := strings.TrimSpace(item.GameID)
 	puzzleID := strings.TrimSpace(item.PuzzleID)
 	difficulty := strings.TrimSpace(item.Difficulty)
@@ -561,7 +563,7 @@ func validateRecordInput(profileID string, item PuzzleRecordInput, nowNorm strin
 	}
 
 	return PuzzleRecord{
-		ProfileID:   strings.TrimSpace(profileID),
+		UserID:      strings.TrimSpace(userID),
 		GameID:      gameID,
 		PuzzleID:    puzzleID,
 		Difficulty:  difficulty,
@@ -576,13 +578,13 @@ func validateRecordInput(profileID string, item PuzzleRecordInput, nowNorm strin
 	}, nil
 }
 
-func loadRecordTx(ctx context.Context, tx *sql.Tx, profileID, gameID, puzzleID string) (PuzzleRecord, bool, error) {
+func loadRecordTx(ctx context.Context, tx *sql.Tx, userID, gameID, puzzleID string) (PuzzleRecord, bool, error) {
 	row := tx.QueryRowContext(ctx, `
-		SELECT profile_id, game_id, puzzle_id, difficulty, mode, daily_date,
+		SELECT user_id, game_id, puzzle_id, difficulty, mode, daily_date,
 		       status, elapsed_ms, hints_used, started_at, completed_at, updated_at
 		FROM game_puzzle_records
-		WHERE profile_id = ? AND game_id = ? AND puzzle_id = ?
-	`, profileID, gameID, puzzleID)
+		WHERE user_id = ? AND game_id = ? AND puzzle_id = ?
+	`, userID, gameID, puzzleID)
 	rec, err := scanPuzzleRecord(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PuzzleRecord{}, false, nil
@@ -596,10 +598,10 @@ func loadRecordTx(ctx context.Context, tx *sql.Tx, profileID, gameID, puzzleID s
 func insertRecordTx(ctx context.Context, tx *sql.Tx, rec PuzzleRecord) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO game_puzzle_records (
-			profile_id, game_id, puzzle_id, difficulty, mode, daily_date,
+			user_id, game_id, puzzle_id, difficulty, mode, daily_date,
 			status, elapsed_ms, hints_used, started_at, completed_at, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, rec.ProfileID, rec.GameID, rec.PuzzleID, rec.Difficulty, rec.Mode, rec.DailyDate,
+	`, rec.UserID, rec.GameID, rec.PuzzleID, rec.Difficulty, rec.Mode, rec.DailyDate,
 		rec.Status, rec.ElapsedMs, rec.HintsUsed, rec.StartedAt, rec.CompletedAt, rec.UpdatedAt)
 	if err != nil {
 		return fmt.Errorf("insert game_puzzle_record: %w", err)
@@ -612,10 +614,10 @@ func updateRecordTx(ctx context.Context, tx *sql.Tx, rec PuzzleRecord) error {
 		UPDATE game_puzzle_records
 		SET difficulty = ?, mode = ?, daily_date = ?, status = ?, elapsed_ms = ?,
 		    hints_used = ?, started_at = ?, completed_at = ?, updated_at = ?
-		WHERE profile_id = ? AND game_id = ? AND puzzle_id = ?
+		WHERE user_id = ? AND game_id = ? AND puzzle_id = ?
 	`, rec.Difficulty, rec.Mode, rec.DailyDate, rec.Status, rec.ElapsedMs,
 		rec.HintsUsed, rec.StartedAt, rec.CompletedAt, rec.UpdatedAt,
-		rec.ProfileID, rec.GameID, rec.PuzzleID)
+		rec.UserID, rec.GameID, rec.PuzzleID)
 	if err != nil {
 		return fmt.Errorf("update game_puzzle_record: %w", err)
 	}
@@ -724,7 +726,8 @@ func equalStringPtr(a, b *string) bool {
 }
 
 // UpsertPreferences updates synced visual/gameplay preferences using client LWW (D32).
-func (s *Service) UpsertPreferences(ctx context.Context, householdID, profileID string, in UpsertPreferencesInput) (*UpsertPreferencesResult, error) {
+func (s *Service) UpsertPreferences(ctx context.Context, userID string, in UpsertPreferencesInput) (*UpsertPreferencesResult, error) {
+	trimmedUser := strings.TrimSpace(userID)
 	cleanTheme := strings.TrimSpace(in.Theme)
 	cleanMode := strings.TrimSpace(in.Mode)
 	if !isValidSlug(cleanTheme, 64) {
@@ -756,18 +759,18 @@ func (s *Service) UpsertPreferences(ctx context.Context, householdID, profileID 
 		_ = tx.Rollback()
 	}()
 
-	if err := authorizeProfile(ctx, tx, householdID, profileID); err != nil {
+	if err := authorizeUser(ctx, tx, trimmedUser); err != nil {
 		return nil, err
 	}
 
 	var existing Preferences
 	var existingGameplayJSON string
 	err = tx.QueryRowContext(ctx, `
-		SELECT profile_id, theme, mode, gameplay_json, updated_at, server_updated_at
-		FROM profile_preferences
-		WHERE profile_id = ?
-	`, profileID).Scan(
-		&existing.ProfileID,
+		SELECT user_id, theme, mode, gameplay_json, updated_at, server_updated_at
+		FROM preferences
+		WHERE user_id = ?
+	`, trimmedUser).Scan(
+		&existing.UserID,
 		&existing.Theme,
 		&existing.Mode,
 		&existingGameplayJSON,
@@ -779,7 +782,7 @@ func (s *Service) UpsertPreferences(ctx context.Context, householdID, profileID 
 	if errors.Is(err, sql.ErrNoRows) {
 		found = false
 	} else if err != nil {
-		return nil, fmt.Errorf("query existing profile_preferences: %w", err)
+		return nil, fmt.Errorf("query existing preferences: %w", err)
 	}
 
 	if found {
@@ -795,17 +798,17 @@ func (s *Service) UpsertPreferences(ctx context.Context, householdID, profileID 
 
 	serverUpdatedAt := s.nowUTCFormatted()
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO profile_preferences (profile_id, theme, mode, gameplay_json, updated_at, server_updated_at)
+		INSERT INTO preferences (user_id, theme, mode, gameplay_json, updated_at, server_updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(profile_id) DO UPDATE SET
+		ON CONFLICT(user_id) DO UPDATE SET
 			theme = excluded.theme,
 			mode = excluded.mode,
 			gameplay_json = excluded.gameplay_json,
 			updated_at = excluded.updated_at,
 			server_updated_at = excluded.server_updated_at
-	`, profileID, cleanTheme, cleanMode, string(sanitizedGameplay), incomingNorm, serverUpdatedAt)
+	`, trimmedUser, cleanTheme, cleanMode, string(sanitizedGameplay), incomingNorm, serverUpdatedAt)
 	if err != nil {
-		return nil, fmt.Errorf("upsert profile_preferences: %w", err)
+		return nil, fmt.Errorf("upsert preferences: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -814,7 +817,7 @@ func (s *Service) UpsertPreferences(ctx context.Context, householdID, profileID 
 
 	return &UpsertPreferencesResult{
 		Preferences: Preferences{
-			ProfileID:       strings.TrimSpace(profileID),
+			UserID:          trimmedUser,
 			Theme:           cleanTheme,
 			Mode:            cleanMode,
 			Gameplay:        sanitizedGameplay,
@@ -880,7 +883,7 @@ func scanSave(scanner rowScanner) (Save, error) {
 	var completedInt, deletedInt int
 	var payloadJSON string
 	err := scanner.Scan(
-		&save.ProfileID,
+		&save.UserID,
 		&save.GameID,
 		&save.Slot,
 		&save.SchemaVersion,
@@ -908,7 +911,7 @@ func scanPuzzleRecord(scanner rowScanner) (PuzzleRecord, error) {
 	var dailyDate sql.NullString
 	var completedAt sql.NullString
 	err := scanner.Scan(
-		&rec.ProfileID,
+		&rec.UserID,
 		&rec.GameID,
 		&rec.PuzzleID,
 		&rec.Difficulty,

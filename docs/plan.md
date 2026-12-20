@@ -412,6 +412,42 @@ Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/
 2. Run 2 (Completed): `games/crowns` plugin, tactile ceramic board, X/Crown toggle, optional Auto-Cross & Highlight Conflicts assists, cover art, and local/cloud sync.
 3. Run 3 (Completed): Authoritative Crowns Daily leaderboards (`elapsedMs ASC`), spoiler-free H2H Crowns races (`validCrownsPlaced / size`), Playwright E2E suite, 4-theme/mode WCAG 2.1 AA audit, Phase 15 sign-off, and `v2.3.0` release preparation.
 
+### Phase 16: v3.0.0 Accounts & Auth Overhaul
+
+1-Account-1-Player Google OIDC-only auth, `HEARTHSIDE_ADMIN_EMAIL` bootstrap, admin approval queue & pre-approved allowlist, cached Google avatar endpoint, offline **Just Play**, and unified Family Leaderboards/H2H (D64).
+
+1. Run 1 (Completed): ADR D64, `0009_v3_accounts.sql` migration, Google OIDC-only auth store, `/api/v1/me`, `/api/v1/users/{id}/avatar` caching proxy, `/api/v1/admin/*` approval/allowlist endpoints, unified Family Leaderboards/Sync/Challenges/Rooms, and `-race` Go tests.
+2. Run 2 (Planned): Frontend **Just Play** offline guest flow, Google Sign-In & Pending/Denied screens, Profile/Avatar switcher (`google` vs `preset`), Admin Approval UI, and unified Family Leaderboards.
+3. Run 3 (Planned): Full Playwright E2E & WCAG 2.1 AA migration for v3 accounts and Phase 16 sign-off.
+
+### Phase 17: Card Table & CPU Cast Foundation (`v3.0.0`)
+
+Shared pure-Go card deck/hand engine, felt-and-wood tactile card table UI, card provenance, and friendly CPU cast for solo/fill-in play.
+
+### Phase 18: Crazy Eights (`v3.0.0` Card Game 1)
+
+Pure-Go/WASM rules, solo vs CPU, and H2H WebSocket rooms.
+
+### Phase 19: Go Fish (`v3.0.0` Card Game 2)
+
+Pure-Go/WASM rules, solo vs CPU, and H2H WebSocket rooms.
+
+### Phase 20: Hearts (`v3.0.0` Card Game 3)
+
+Pure-Go/WASM rules (pass, shooting the moon), solo vs CPU, and H2H WebSocket rooms.
+
+### Phase 21: Euchre (`v3.0.0` Card Game 4)
+
+Pure-Go/WASM rules (trump/bidding, right/left bower, alone), solo vs CPU, and H2H WebSocket rooms.
+
+### Phase 22: Spades (`v3.0.0` Card Game 5)
+
+Pure-Go/WASM rules (bidding, nil, bags), solo vs CPU, and H2H WebSocket rooms.
+
+### Phase 23: Gin Rummy & `v3.0.0` Sign-Off
+
+Pure-Go/WASM Gin Rummy rules (melds, deadwood, knock/gin/undercut), solo vs CPU, H2H WebSocket rooms, full verification gate, and `v3.0.0` release.
+
 ## 9. Testing and quality
 
 - Engine: unit, property-based and fuzz tests, benchmarks, golden puzzles.
@@ -968,6 +1004,31 @@ Done when: `bun run format:check && bun run typecheck && bun run lint && bun run
 - [x] Run 2: `games/crowns` plugin, ceramic X/crown board, assists, cover art, and local/cloud sync complete.
 - [x] Run 3: Crowns leaderboards, H2H races, Playwright E2E, WCAG 2.1 AA audit, Phase 15 sign-off, and `v2.3.0` prep complete.
 
-## 27. Next step
+## 27. Phase 16 in detail (v3.0.0 Accounts & Auth Overhaul)
 
-**Phase 15 & `v2.3.0` 7-game roadmap complete!** Ready to tag and release `v2.3.0` once CI is green on `main`.
+### 27.1 Run 1: Google OIDC-only backend, approval queue, avatar proxy & unified Family API (Completed)
+
+1. Added `0009_v3_accounts.sql` replacing legacy household/profile/password tables with `users`, `preapproved_emails`, and `user_id`-keyed `sessions`, `game_saves`, `game_puzzle_records`, `preferences`, `leaderboard_entries`, `family_word_challenges`, and `family_word_challenge_attempts`.
+2. Added `HEARTHSIDE_ADMIN_EMAIL` config bootstrap, Google OIDC-only callback logic (admin auto-approval, pre-approved allowlist consumption with `is_child`, unknown emails -> `pending`, picture claim refresh without overwriting user customizations).
+3. Enforced `status == "approved"` middleware (`403` `account_pending` / `account_denied`), added `GET/PATCH /api/v1/me`, `GET /api/v1/users/{id}/avatar` caching proxy, and admin-only `/api/v1/admin/*` endpoints with last-admin self-lockout protection.
+4. Simplified `sync`, `challenges`, `leaderboards`, and `rooms` to one unified Family pool across all approved users while preserving all 7 games' authoritative verification and ranking rules.
+
+Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/... ./services/api/...`, and `golangci-lint run --config ../../.golangci.yml` (inside `services/api`) pass cleanly.
+
+### 27.2 Run 2: Frontend Just Play, Google Sign-In, Pending/Denied & Admin UI (Next)
+
+1. Replace household/password/sub-profile screens with Google Sign-In, **Just Play** offline guest mode, Pending/Denied screens, self-profile avatar switcher (`google` vs `preset`), Admin Approval Queue & Pre-Approved Allowlist UI, and unified Family Leaderboards.
+
+### 27.3 Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off (Planned)
+
+1. Migrate Playwright E2E and 4-theme/mode Axe audits to v3 accounts and sign off Phase 16.
+
+### 27.4 Phase 16 exit checklist (In progress)
+
+- [x] Run 1: ADR D64, `0009_v3_accounts.sql`, Google OIDC-only auth, `/api/v1/me`, avatar caching proxy, `/api/v1/admin/*`, unified Family Leaderboards/Sync/Challenges/Rooms, and `-race` Go tests complete.
+- [ ] Run 2: Frontend Just Play, Google Sign-In, Pending/Denied, Avatar switcher, Admin UI, and unified Leaderboards complete.
+- [ ] Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off complete.
+
+## 28. Next step
+
+**Phase 16, Run 1 complete.** Proceed next to **Phase 16, Run 2: Frontend Accounts & Auth Overhaul** (Just Play offline guest flow, Google Sign-In, Pending/Denied screens, Profile/Avatar switcher, Admin Approval UI, and unified Family Leaderboards).

@@ -24,7 +24,7 @@ type queryRower interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// Service manages household-scoped Custom Family Word Challenges (D56).
+// Service manages family-wide Custom Family Word Challenges (D56, D64).
 type Service struct {
 	db  *sql.DB
 	now func() time.Time
@@ -41,34 +41,52 @@ func NewService(database *sql.DB, nowFn func() time.Time) *Service {
 	}
 }
 
-type profileRecord struct {
+type userRecord struct {
 	info    PlayerInfo
+	role    string
 	isChild bool
 }
 
-func lookupProfile(ctx context.Context, q queryRower, householdID, profileID string) (profileRecord, error) {
-	trimmedHH := strings.TrimSpace(householdID)
-	trimmedPID := strings.TrimSpace(profileID)
-	if trimmedHH == "" || trimmedPID == "" {
-		return profileRecord{}, ErrNotFound
+func formatAvatarURL(userID, avatarSource, googleAvatarURL string) string {
+	if avatarSource == "google" && googleAvatarURL != "" {
+		return "/api/v1/users/" + userID + "/avatar"
+	}
+	return ""
+}
+
+func lookupUser(ctx context.Context, q queryRower, userID string) (userRecord, error) {
+	trimmedUID := strings.TrimSpace(userID)
+	if trimmedUID == "" {
+		return userRecord{}, ErrNotFound
 	}
 
-	var rec profileRecord
-	var ownerHH string
+	var rec userRecord
+	var status, googleAvatarURL string
 	var isChildInt int
 	err := q.QueryRowContext(ctx, `
-		SELECT household_id, id, name, avatar_id, accent_color, is_child
-		FROM profiles
+		SELECT id, nickname, role, status, is_child, avatar_source, google_avatar_url, preset_avatar_id, accent
+		FROM users
 		WHERE id = ?
-	`, trimmedPID).Scan(&ownerHH, &rec.info.ProfileID, &rec.info.ProfileName, &rec.info.AvatarID, &rec.info.AccentColor, &isChildInt)
-	if errors.Is(err, sql.ErrNoRows) || ownerHH != trimmedHH {
-		return profileRecord{}, ErrNotFound
+	`, trimmedUID).Scan(
+		&rec.info.UserID,
+		&rec.info.Nickname,
+		&rec.role,
+		&status,
+		&isChildInt,
+		&rec.info.AvatarSource,
+		&googleAvatarURL,
+		&rec.info.PresetAvatarID,
+		&rec.info.Accent,
+	)
+	if errors.Is(err, sql.ErrNoRows) || status != "approved" {
+		return userRecord{}, ErrNotFound
 	}
 	if err != nil {
-		return profileRecord{}, fmt.Errorf("query profile: %w", err)
+		return userRecord{}, fmt.Errorf("query user: %w", err)
 	}
 	rec.isChild = isChildInt == 1
 	rec.info.IsChild = rec.isChild
+	rec.info.AvatarURL = formatAvatarURL(rec.info.UserID, rec.info.AvatarSource, googleAvatarURL)
 	return rec, nil
 }
 
@@ -97,12 +115,12 @@ func validateDictionaryWord(cfg wordtiles.ModeConfig, raw string) (string, error
 	return norm, nil
 }
 
-// CreateChallenge validates the secret word against the mode's dictionary and stores a household challenge.
-func (s *Service) CreateChallenge(ctx context.Context, householdID string, in CreateInput) (*ChallengeSummary, error) {
+// CreateChallenge validates the secret word against the mode's dictionary and stores a family challenge.
+func (s *Service) CreateChallenge(ctx context.Context, userID string, in CreateInput) (*ChallengeSummary, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("challenges database unavailable")
 	}
-	creator, err := lookupProfile(ctx, s.db, householdID, in.ProfileID)
+	creator, err := lookupUser(ctx, s.db, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -124,9 +142,9 @@ func (s *Service) CreateChallenge(ctx context.Context, householdID string, in Cr
 
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO family_word_challenges (
-			id, household_id, creator_profile_id, mode, secret_word, hard_mode, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, id, householdID, creator.info.ProfileID, string(mode), secretWord, hardModeInt, createdAt); err != nil {
+			id, creator_user_id, mode, secret_word, hard_mode, created_at
+		) VALUES (?, ?, ?, ?, ?, ?)
+	`, id, creator.info.UserID, string(mode), secretWord, hardModeInt, createdAt); err != nil {
 		return nil, fmt.Errorf("insert family word challenge: %w", err)
 	}
 
@@ -146,24 +164,24 @@ func (s *Service) CreateChallenge(ctx context.Context, householdID string, in Cr
 	}, nil
 }
 
-// ListChallenges returns active household challenges newest-first, hiding secretWord from unfinished players.
-func (s *Service) ListChallenges(ctx context.Context, householdID, profileID string) ([]ChallengeSummary, error) {
+// ListChallenges returns active family challenges newest-first, hiding secretWord from unfinished players.
+func (s *Service) ListChallenges(ctx context.Context, userID string) ([]ChallengeSummary, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("challenges database unavailable")
 	}
-	caller, err := lookupProfile(ctx, s.db, householdID, profileID)
+	caller, err := lookupUser(ctx, s.db, userID)
 	if err != nil {
 		return nil, err
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT c.id, c.mode, c.secret_word, c.hard_mode, c.created_at,
-		       p.id, p.name, p.avatar_id, p.accent_color, p.is_child
+		       u.id, u.nickname, u.avatar_source, u.google_avatar_url, u.preset_avatar_id, u.accent, u.is_child
 		FROM family_word_challenges c
-		JOIN profiles p ON p.id = c.creator_profile_id
-		WHERE c.household_id = ? AND c.archived_at IS NULL
+		JOIN users u ON u.id = c.creator_user_id
+		WHERE c.archived_at IS NULL
 		ORDER BY c.created_at DESC, c.id DESC
-	`, householdID)
+	`)
 	if err != nil {
 		return nil, fmt.Errorf("query family challenges: %w", err)
 	}
@@ -181,16 +199,19 @@ func (s *Service) ListChallenges(ctx context.Context, householdID, profileID str
 	for rows.Next() {
 		var item rawChallenge
 		var hardInt, creatorIsChildInt int
+		var creatorGoogleAvatar string
 		if err := rows.Scan(
 			&item.summary.ID,
 			&item.summary.Mode,
 			&item.secretWord,
 			&hardInt,
 			&item.summary.CreatedAt,
-			&item.summary.Creator.ProfileID,
-			&item.summary.Creator.ProfileName,
-			&item.summary.Creator.AvatarID,
-			&item.summary.Creator.AccentColor,
+			&item.summary.Creator.UserID,
+			&item.summary.Creator.Nickname,
+			&item.summary.Creator.AvatarSource,
+			&creatorGoogleAvatar,
+			&item.summary.Creator.PresetAvatarID,
+			&item.summary.Creator.Accent,
 			&creatorIsChildInt,
 		); err != nil {
 			return nil, fmt.Errorf("scan family challenge: %w", err)
@@ -200,11 +221,12 @@ func (s *Service) ListChallenges(ctx context.Context, householdID, profileID str
 			continue
 		}
 		item.summary.Creator.IsChild = creatorIsChildInt == 1
+		item.summary.Creator.AvatarURL = formatAvatarURL(item.summary.Creator.UserID, item.summary.Creator.AvatarSource, creatorGoogleAvatar)
 		item.summary.WordLength = cfg.WordLength
 		item.summary.MaxGuesses = cfg.MaxGuesses
 		item.summary.HardMode = hardInt == 1
-		item.summary.IsCreator = item.summary.Creator.ProfileID == caller.info.ProfileID
-		item.summary.CanArchive = item.summary.IsCreator || !caller.isChild
+		item.summary.IsCreator = item.summary.Creator.UserID == caller.info.UserID
+		item.summary.CanArchive = item.summary.IsCreator || caller.role == "admin"
 		item.summary.MyStatus = "not_started"
 		item.summary.Results = []ResultRow{}
 
@@ -220,13 +242,13 @@ func (s *Service) ListChallenges(ctx context.Context, householdID, profileID str
 	}
 
 	attRows, err := s.db.QueryContext(ctx, `
-		SELECT a.challenge_id, a.profile_id, a.status, a.guesses_used, a.elapsed_ms,
-		       COALESCE(a.completed_at, ''), p.name, p.avatar_id, p.accent_color, p.is_child
+		SELECT a.challenge_id, a.user_id, a.status, a.guesses_used, a.elapsed_ms,
+		       COALESCE(a.completed_at, ''), u.nickname, u.avatar_source, u.google_avatar_url, u.preset_avatar_id, u.accent, u.is_child
 		FROM family_word_challenge_attempts a
 		JOIN family_word_challenges c ON c.id = a.challenge_id
-		JOIN profiles p ON p.id = a.profile_id
-		WHERE c.household_id = ? AND c.archived_at IS NULL
-	`, householdID)
+		JOIN users u ON u.id = a.user_id
+		WHERE c.archived_at IS NULL
+	`)
 	if err != nil {
 		return nil, fmt.Errorf("query family challenge attempts: %w", err)
 	}
@@ -235,32 +257,35 @@ func (s *Service) ListChallenges(ctx context.Context, householdID, profileID str
 	}()
 
 	for attRows.Next() {
-		var challengeID, status, completedAt string
+		var challengeID, status, completedAt, googleAvatar string
 		var player PlayerInfo
 		var guessesUsed int
 		var elapsedMs int64
 		var isChildInt int
 		if err := attRows.Scan(
 			&challengeID,
-			&player.ProfileID,
+			&player.UserID,
 			&status,
 			&guessesUsed,
 			&elapsedMs,
 			&completedAt,
-			&player.ProfileName,
-			&player.AvatarID,
-			&player.AccentColor,
+			&player.Nickname,
+			&player.AvatarSource,
+			&googleAvatar,
+			&player.PresetAvatarID,
+			&player.Accent,
 			&isChildInt,
 		); err != nil {
 			return nil, fmt.Errorf("scan challenge attempt: %w", err)
 		}
 		player.IsChild = isChildInt == 1
+		player.AvatarURL = formatAvatarURL(player.UserID, player.AvatarSource, googleAvatar)
 
 		idx, ok := indexByID[challengeID]
 		if !ok {
 			continue
 		}
-		if player.ProfileID == caller.info.ProfileID {
+		if player.UserID == caller.info.UserID {
 			list[idx].summary.MyStatus = status
 			list[idx].summary.MyGuessesUsed = guessesUsed
 			list[idx].summary.MyElapsedMs = elapsedMs
@@ -290,24 +315,24 @@ func (s *Service) ListChallenges(ctx context.Context, householdID, profileID str
 	return out, nil
 }
 
-// GetChallenge returns the full challenge state and evaluated guess rows for profileID.
-func (s *Service) GetChallenge(ctx context.Context, householdID, challengeID, profileID string) (*ChallengeDetail, error) {
+// GetChallenge returns the full challenge state and evaluated guess rows for userID.
+func (s *Service) GetChallenge(ctx context.Context, userID, challengeID string) (*ChallengeDetail, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("challenges database unavailable")
 	}
-	caller, err := lookupProfile(ctx, s.db, householdID, profileID)
+	caller, err := lookupUser(ctx, s.db, userID)
 	if err != nil {
 		return nil, err
 	}
-	return s.loadChallengeDetail(ctx, s.db, householdID, challengeID, caller)
+	return s.loadChallengeDetail(ctx, s.db, challengeID, caller)
 }
 
 // SubmitGuess validates a guess against the dictionary and Hard Mode, evaluates it, and persists the attempt.
-func (s *Service) SubmitGuess(ctx context.Context, householdID, challengeID string, in SubmitGuessInput) (*ChallengeDetail, error) {
+func (s *Service) SubmitGuess(ctx context.Context, userID, challengeID string, in SubmitGuessInput) (*ChallengeDetail, error) {
 	if s.db == nil {
 		return nil, fmt.Errorf("challenges database unavailable")
 	}
-	caller, err := lookupProfile(ctx, s.db, householdID, in.ProfileID)
+	caller, err := lookupUser(ctx, s.db, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -323,17 +348,17 @@ func (s *Service) SubmitGuess(ctx context.Context, householdID, challengeID stri
 	var modeStr, secretWord, creatorID string
 	var hardInt int
 	err = tx.QueryRowContext(ctx, `
-		SELECT mode, secret_word, creator_profile_id, hard_mode
+		SELECT mode, secret_word, creator_user_id, hard_mode
 		FROM family_word_challenges
-		WHERE id = ? AND household_id = ? AND archived_at IS NULL
-	`, strings.TrimSpace(challengeID), householdID).Scan(&modeStr, &secretWord, &creatorID, &hardInt)
+		WHERE id = ? AND archived_at IS NULL
+	`, strings.TrimSpace(challengeID)).Scan(&modeStr, &secretWord, &creatorID, &hardInt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query challenge for guess: %w", err)
 	}
-	if creatorID == caller.info.ProfileID {
+	if creatorID == caller.info.UserID {
 		return nil, ErrCreatorCannotPlay
 	}
 
@@ -351,8 +376,8 @@ func (s *Service) SubmitGuess(ctx context.Context, householdID, challengeID stri
 	err = tx.QueryRowContext(ctx, `
 		SELECT status, guesses_json, elapsed_ms
 		FROM family_word_challenge_attempts
-		WHERE challenge_id = ? AND profile_id = ?
-	`, challengeID, caller.info.ProfileID).Scan(&existingStatus, &existingGuessesJSON, &prevElapsedMs)
+		WHERE challenge_id = ? AND user_id = ?
+	`, challengeID, caller.info.UserID).Scan(&existingStatus, &existingGuessesJSON, &prevElapsedMs)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("query existing attempt: %w", err)
 	}
@@ -431,20 +456,20 @@ func (s *Service) SubmitGuess(ctx context.Context, householdID, challengeID stri
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO family_word_challenge_attempts (
-			challenge_id, profile_id, guesses_json, status, guesses_used, elapsed_ms, updated_at, completed_at
+			challenge_id, user_id, guesses_json, status, guesses_used, elapsed_ms, updated_at, completed_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (challenge_id, profile_id) DO UPDATE SET
+		ON CONFLICT (challenge_id, user_id) DO UPDATE SET
 			guesses_json = excluded.guesses_json,
 			status = excluded.status,
 			guesses_used = excluded.guesses_used,
 			elapsed_ms = excluded.elapsed_ms,
 			updated_at = excluded.updated_at,
 			completed_at = excluded.completed_at
-	`, challengeID, caller.info.ProfileID, string(encodedGuesses), nextStatus, len(allWords), clampedElapsed, nowStr, completedAtArg); err != nil {
+	`, challengeID, caller.info.UserID, string(encodedGuesses), nextStatus, len(allWords), clampedElapsed, nowStr, completedAtArg); err != nil {
 		return nil, fmt.Errorf("upsert challenge attempt: %w", err)
 	}
 
-	detail, err := s.loadChallengeDetail(ctx, tx, householdID, challengeID, caller)
+	detail, err := s.loadChallengeDetail(ctx, tx, challengeID, caller)
 	if err != nil {
 		return nil, err
 	}
@@ -454,22 +479,22 @@ func (s *Service) SubmitGuess(ctx context.Context, householdID, challengeID stri
 	return detail, nil
 }
 
-// ArchiveChallenge soft-deletes a household challenge when requested by its creator or a household adult.
-func (s *Service) ArchiveChallenge(ctx context.Context, householdID, challengeID, profileID string) error {
+// ArchiveChallenge soft-deletes a family challenge when requested by its creator or an admin.
+func (s *Service) ArchiveChallenge(ctx context.Context, userID, challengeID string) error {
 	if s.db == nil {
 		return fmt.Errorf("challenges database unavailable")
 	}
-	caller, err := lookupProfile(ctx, s.db, householdID, profileID)
+	caller, err := lookupUser(ctx, s.db, userID)
 	if err != nil {
 		return err
 	}
 
 	var creatorID string
 	err = s.db.QueryRowContext(ctx, `
-		SELECT creator_profile_id
+		SELECT creator_user_id
 		FROM family_word_challenges
-		WHERE id = ? AND household_id = ? AND archived_at IS NULL
-	`, strings.TrimSpace(challengeID), householdID).Scan(&creatorID)
+		WHERE id = ? AND archived_at IS NULL
+	`, strings.TrimSpace(challengeID)).Scan(&creatorID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -477,7 +502,7 @@ func (s *Service) ArchiveChallenge(ctx context.Context, householdID, challengeID
 		return fmt.Errorf("query challenge for archive: %w", err)
 	}
 
-	if creatorID != caller.info.ProfileID && caller.isChild {
+	if creatorID != caller.info.UserID && caller.role != "admin" {
 		return ErrForbidden
 	}
 
@@ -485,33 +510,35 @@ func (s *Service) ArchiveChallenge(ctx context.Context, householdID, challengeID
 	if _, err := s.db.ExecContext(ctx, `
 		UPDATE family_word_challenges
 		SET archived_at = ?
-		WHERE id = ? AND household_id = ? AND archived_at IS NULL
-	`, nowStr, strings.TrimSpace(challengeID), householdID); err != nil {
+		WHERE id = ? AND archived_at IS NULL
+	`, nowStr, strings.TrimSpace(challengeID)); err != nil {
 		return fmt.Errorf("archive challenge: %w", err)
 	}
 	return nil
 }
 
-func (s *Service) loadChallengeDetail(ctx context.Context, q queryRower, householdID, challengeID string, caller profileRecord) (*ChallengeDetail, error) {
+func (s *Service) loadChallengeDetail(ctx context.Context, q queryRower, challengeID string, caller userRecord) (*ChallengeDetail, error) {
 	var detail ChallengeDetail
-	var secretWord string
+	var secretWord, creatorGoogleAvatar string
 	var hardInt, creatorIsChildInt int
 	err := q.QueryRowContext(ctx, `
 		SELECT c.id, c.mode, c.secret_word, c.hard_mode, c.created_at,
-		       p.id, p.name, p.avatar_id, p.accent_color, p.is_child
+		       u.id, u.nickname, u.avatar_source, u.google_avatar_url, u.preset_avatar_id, u.accent, u.is_child
 		FROM family_word_challenges c
-		JOIN profiles p ON p.id = c.creator_profile_id
-		WHERE c.id = ? AND c.household_id = ? AND c.archived_at IS NULL
-	`, strings.TrimSpace(challengeID), householdID).Scan(
+		JOIN users u ON u.id = c.creator_user_id
+		WHERE c.id = ? AND c.archived_at IS NULL
+	`, strings.TrimSpace(challengeID)).Scan(
 		&detail.ID,
 		&detail.Mode,
 		&secretWord,
 		&hardInt,
 		&detail.CreatedAt,
-		&detail.Creator.ProfileID,
-		&detail.Creator.ProfileName,
-		&detail.Creator.AvatarID,
-		&detail.Creator.AccentColor,
+		&detail.Creator.UserID,
+		&detail.Creator.Nickname,
+		&detail.Creator.AvatarSource,
+		&creatorGoogleAvatar,
+		&detail.Creator.PresetAvatarID,
+		&detail.Creator.Accent,
 		&creatorIsChildInt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -526,20 +553,21 @@ func (s *Service) loadChallengeDetail(ctx context.Context, q queryRower, househo
 		return nil, err
 	}
 	detail.Creator.IsChild = creatorIsChildInt == 1
+	detail.Creator.AvatarURL = formatAvatarURL(detail.Creator.UserID, detail.Creator.AvatarSource, creatorGoogleAvatar)
 	detail.WordLength = cfg.WordLength
 	detail.MaxGuesses = cfg.MaxGuesses
 	detail.HardMode = hardInt == 1
-	detail.IsCreator = detail.Creator.ProfileID == caller.info.ProfileID
-	detail.CanArchive = detail.IsCreator || !caller.isChild
+	detail.IsCreator = detail.Creator.UserID == caller.info.UserID
+	detail.CanArchive = detail.IsCreator || caller.role == "admin"
 	detail.MyStatus = "not_started"
 	detail.Results = []ResultRow{}
 	detail.Rows = []wordtiles.EvaluatedGuess{}
 
 	attRows, err := q.QueryContext(ctx, `
-		SELECT a.profile_id, a.guesses_json, a.status, a.guesses_used, a.elapsed_ms,
-		       COALESCE(a.completed_at, ''), p.name, p.avatar_id, p.accent_color, p.is_child
+		SELECT a.user_id, a.guesses_json, a.status, a.guesses_used, a.elapsed_ms,
+		       COALESCE(a.completed_at, ''), u.nickname, u.avatar_source, u.google_avatar_url, u.preset_avatar_id, u.accent, u.is_child
 		FROM family_word_challenge_attempts a
-		JOIN profiles p ON p.id = a.profile_id
+		JOIN users u ON u.id = a.user_id
 		WHERE a.challenge_id = ?
 	`, detail.ID)
 	if err != nil {
@@ -552,27 +580,30 @@ func (s *Service) loadChallengeDetail(ctx context.Context, q queryRower, househo
 	var callerGuessesJSON string
 	for attRows.Next() {
 		var player PlayerInfo
-		var guessesJSON, status, completedAt string
+		var guessesJSON, status, completedAt, googleAvatar string
 		var guessesUsed int
 		var elapsedMs int64
 		var isChildInt int
 		if err := attRows.Scan(
-			&player.ProfileID,
+			&player.UserID,
 			&guessesJSON,
 			&status,
 			&guessesUsed,
 			&elapsedMs,
 			&completedAt,
-			&player.ProfileName,
-			&player.AvatarID,
-			&player.AccentColor,
+			&player.Nickname,
+			&player.AvatarSource,
+			&googleAvatar,
+			&player.PresetAvatarID,
+			&player.Accent,
 			&isChildInt,
 		); err != nil {
 			return nil, fmt.Errorf("scan challenge detail attempt: %w", err)
 		}
 		player.IsChild = isChildInt == 1
+		player.AvatarURL = formatAvatarURL(player.UserID, player.AvatarSource, googleAvatar)
 
-		if player.ProfileID == caller.info.ProfileID {
+		if player.UserID == caller.info.UserID {
 			detail.MyStatus = status
 			detail.MyGuessesUsed = guessesUsed
 			detail.MyElapsedMs = elapsedMs

@@ -23,7 +23,7 @@ type batchRecordsRequest struct {
 	Records []cloudsync.PuzzleRecordInput `json:"records"`
 }
 
-func pullProfileSyncHandler(svc *cloudsync.Service, logger *slog.Logger) http.HandlerFunc {
+func pullSyncHandler(svc *cloudsync.Service, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if svc == nil {
 			WriteError(w, r, http.StatusServiceUnavailable, "db_unavailable", "database unavailable")
@@ -35,14 +35,13 @@ func pullProfileSyncHandler(svc *cloudsync.Service, logger *slog.Logger) http.Ha
 			return
 		}
 
-		profileID := r.PathValue("profileId")
 		q := r.URL.Query()
-		snapshot, err := svc.PullProfileSync(r.Context(), sc.Household.ID, profileID, cloudsync.PullOptions{
+		snapshot, err := svc.PullUserSync(r.Context(), sc.User.ID, cloudsync.PullOptions{
 			GameID: strings.TrimSpace(q.Get("gameId")),
 			Since:  strings.TrimSpace(q.Get("since")),
 		})
 		if err != nil {
-			writeSyncError(w, r, logger, "pull profile sync failed", err)
+			writeSyncError(w, r, logger, "pull sync failed", err)
 			return
 		}
 
@@ -67,11 +66,10 @@ func upsertSaveHandler(svc *cloudsync.Service, logger *slog.Logger) http.Handler
 			return
 		}
 
-		profileID := r.PathValue("profileId")
 		gameID := r.PathValue("gameId")
 		slot := r.PathValue("slot")
 
-		result, err := svc.UpsertSave(r.Context(), sc.Household.ID, profileID, gameID, slot, req)
+		result, err := svc.UpsertSave(r.Context(), sc.User.ID, gameID, slot, req)
 		if err != nil {
 			writeSyncError(w, r, logger, "upsert save failed", err)
 			return
@@ -98,8 +96,7 @@ func upsertRecordsBatchHandler(svc *cloudsync.Service, logger *slog.Logger) http
 			return
 		}
 
-		profileID := r.PathValue("profileId")
-		result, err := svc.UpsertRecordsBatch(r.Context(), sc.Household.ID, profileID, req.Records)
+		result, err := svc.UpsertRecordsBatch(r.Context(), sc.User.ID, req.Records)
 		if err != nil {
 			writeSyncError(w, r, logger, "upsert records batch failed", err)
 			return
@@ -126,8 +123,7 @@ func upsertPreferencesHandler(svc *cloudsync.Service, logger *slog.Logger) http.
 			return
 		}
 
-		profileID := r.PathValue("profileId")
-		result, err := svc.UpsertPreferences(r.Context(), sc.Household.ID, profileID, req)
+		result, err := svc.UpsertPreferences(r.Context(), sc.User.ID, req)
 		if err != nil {
 			writeSyncError(w, r, logger, "upsert preferences failed", err)
 			return

@@ -259,12 +259,12 @@ type WordtilesPlayerView struct {
 	Targets []string                      `json:"targets,omitempty"`
 }
 
-// PlayerIdentity describes a verified household profile joining or hosting a room (zero PII).
+// PlayerIdentity describes a verified approved user joining or hosting a room (zero PII).
 type PlayerIdentity struct {
 	ProfileID   string
-	HouseholdID string
 	Nickname    string
 	AvatarID    string
+	AvatarURL   string
 	AccentColor string
 	IsChild     bool
 }
@@ -282,6 +282,7 @@ type PlayerSnapshot struct {
 	ProfileID         string                  `json:"profileId"`
 	Nickname          string                  `json:"nickname"`
 	AvatarID          string                  `json:"avatarId"`
+	AvatarURL         string                  `json:"avatarUrl,omitempty"`
 	AccentColor       string                  `json:"accentColor"`
 	IsChild           bool                    `json:"isChild"`
 	IsHost            bool                    `json:"isHost"`
@@ -351,6 +352,7 @@ type RoomSummary struct {
 	Seated          bool              `json:"seated,omitempty"`
 	HostNickname    string            `json:"hostNickname"`
 	HostAvatarID    string            `json:"hostAvatarId,omitempty"`
+	HostAvatarURL   string            `json:"hostAvatarUrl,omitempty"`
 	HostAccentColor string            `json:"hostAccentColor,omitempty"`
 	CreatedAt       string            `json:"createdAt,omitempty"`
 }
