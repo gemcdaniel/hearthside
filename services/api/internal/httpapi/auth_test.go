@@ -295,3 +295,92 @@ func TestAdminEndpointsLastAdminAndAvatarProxyCache(t *testing.T) {
 		t.Fatalf("member ID should not be empty")
 	}
 }
+
+func TestTestAuthEndpointGating(t *testing.T) {
+	// Disabled by default -> 404 on /api/v1/auth/test-login and oidcEnabled=false.
+	disabledEnv := newTestAPIEnv(t, nil)
+	rec := disabledEnv.doJSON(t, http.MethodPost, "/api/v1/auth/test-login", map[string]any{
+		"email": testAdminEmail,
+		"name":  "Admin",
+	}, nil, map[string]string{"Origin": testPublicBaseURL})
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 when HEARTHSIDE_TEST_AUTH is disabled, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	provDisabled := disabledEnv.doJSON(t, http.MethodGet, "/api/v1/auth/providers", nil, nil, nil)
+	if provDisabled.Code != http.StatusOK || !strings.Contains(provDisabled.Body.String(), `"oidcEnabled":false`) {
+		t.Fatalf("expected oidcEnabled=false when test auth disabled, got %d body=%s", provDisabled.Code, provDisabled.Body.String())
+	}
+
+	// Enabled -> signs in admin, preapproved child, and pending user with session cookies.
+	enabledEnv := newTestAPIEnv(t, func(cfg *config.Config) {
+		cfg.TestAuthEnabled = true
+	})
+	provEnabled := enabledEnv.doJSON(t, http.MethodGet, "/api/v1/auth/providers", nil, nil, nil)
+	if provEnabled.Code != http.StatusOK || !strings.Contains(provEnabled.Body.String(), `"oidcEnabled":true`) {
+		t.Fatalf("expected oidcEnabled=true when test auth enabled, got %d body=%s", provEnabled.Code, provEnabled.Body.String())
+	}
+
+	adminRec := enabledEnv.doJSON(t, http.MethodPost, "/api/v1/auth/test-login", map[string]any{
+		"email": testAdminEmail,
+		"name":  "Admin",
+	}, nil, map[string]string{"Origin": testPublicBaseURL})
+	if adminRec.Code != http.StatusOK {
+		t.Fatalf("test-login admin = %d body=%s", adminRec.Code, adminRec.Body.String())
+	}
+	var adminPayload struct {
+		User auth.User `json:"user"`
+	}
+	if err := json.Unmarshal(adminRec.Body.Bytes(), &adminPayload); err != nil {
+		t.Fatalf("decode admin user: %v", err)
+	}
+	if adminPayload.User.Role != auth.RoleAdmin || adminPayload.User.Status != auth.StatusApproved {
+		t.Fatalf("unexpected admin user: %+v", adminPayload.User)
+	}
+	adminCookies := adminRec.Result().Cookies()
+	if len(adminCookies) == 0 {
+		t.Fatalf("expected session cookie from test-login")
+	}
+
+	// Pre-approve a child email, then sign in via test-login.
+	preRec := enabledEnv.doJSON(t, http.MethodPost, "/api/v1/admin/preapprove", map[string]any{
+		"email":   "child@family.example",
+		"isChild": true,
+	}, adminCookies[0], map[string]string{"Origin": testPublicBaseURL})
+	if preRec.Code != http.StatusCreated && preRec.Code != http.StatusOK {
+		t.Fatalf("preapprove = %d body=%s", preRec.Code, preRec.Body.String())
+	}
+	childRec := enabledEnv.doJSON(t, http.MethodPost, "/api/v1/auth/test-login", map[string]any{
+		"email": "child@family.example",
+		"name":  "Kid",
+	}, nil, map[string]string{"Origin": testPublicBaseURL})
+	if childRec.Code != http.StatusOK {
+		t.Fatalf("test-login child = %d body=%s", childRec.Code, childRec.Body.String())
+	}
+	var childPayload struct {
+		User auth.User `json:"user"`
+	}
+	if err := json.Unmarshal(childRec.Body.Bytes(), &childPayload); err != nil {
+		t.Fatalf("decode child user: %v", err)
+	}
+	if childPayload.User.Status != auth.StatusApproved || !childPayload.User.IsChild {
+		t.Fatalf("expected approved child user, got %+v", childPayload.User)
+	}
+
+	// Unknown email -> pending user.
+	pendingRec := enabledEnv.doJSON(t, http.MethodPost, "/api/v1/auth/test-login", map[string]any{
+		"email": "guest@other.example",
+		"name":  "Guest",
+	}, nil, map[string]string{"Origin": testPublicBaseURL})
+	if pendingRec.Code != http.StatusOK {
+		t.Fatalf("test-login pending = %d body=%s", pendingRec.Code, pendingRec.Body.String())
+	}
+	var pendingPayload struct {
+		User auth.User `json:"user"`
+	}
+	if err := json.Unmarshal(pendingRec.Body.Bytes(), &pendingPayload); err != nil {
+		t.Fatalf("decode pending user: %v", err)
+	}
+	if pendingPayload.User.Status != auth.StatusPending {
+		t.Fatalf("expected pending status, got %+v", pendingPayload.User)
+	}
+}

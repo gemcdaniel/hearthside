@@ -1,4 +1,3 @@
-import { CHARACTER_AVATAR_IDS } from '@hearthside/game-core';
 import { expect, test } from '@playwright/test';
 import {
   completeOfflineOnboarding,
@@ -114,22 +113,9 @@ test.describe('Responsive 4-Tab Shell, Artwork Integrity & Zero-Scroll Gameplay'
     await expect(page.locator('header .hs-emblem-img')).toBeVisible();
     await expectAllVisibleImagesLoaded(page, 'Mobile Play');
 
-    // Navigate all 4 tabs verifying aria-current="page" and 0px horizontal overflow
-    for (const tab of [
-      'Leaderboards',
-      'Family',
-      'Settings',
-      'Play',
-    ] as const satisfies ShellTab[]) {
+    // Navigate guest tabs verifying aria-current="page" and 0px horizontal overflow
+    for (const tab of ['Settings', 'Play'] as const satisfies ShellTab[]) {
       await goToTab(page, tab);
-      if (tab === 'Family') {
-        await page.getByRole('button', { name: '+ Add Local Profile' }).click();
-        const addProfileForm = page.getByRole('form', { name: 'Add Local Profile' });
-        await expect(addProfileForm.locator('img.hs-avatar-img')).toHaveCount(
-          CHARACTER_AVATAR_IDS.length,
-        );
-        await expectAllVisibleImagesLoaded(page, 'Mobile Family avatar picker');
-      }
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
@@ -187,12 +173,7 @@ test.describe('Responsive 4-Tab Shell, Artwork Integrity & Zero-Scroll Gameplay'
     await expect(nav.locator('.hs-emblem-img')).toBeVisible();
     await expectAllVisibleImagesLoaded(page, 'Desktop Play');
 
-    for (const tab of [
-      'Leaderboards',
-      'Family',
-      'Settings',
-      'Play',
-    ] as const satisfies ShellTab[]) {
+    for (const tab of ['Settings', 'Play'] as const satisfies ShellTab[]) {
       await goToTab(page, tab);
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,

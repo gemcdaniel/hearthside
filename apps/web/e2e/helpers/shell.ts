@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
-export type ShellTab = 'Play' | 'Leaderboards' | 'Family' | 'Settings';
+export type ShellTab = 'Play' | 'Leaderboards' | 'Settings';
 
 export const THEME_MODES = [
   {
@@ -34,16 +34,13 @@ export const THEME_MODES = [
   },
 ] as const;
 
-export async function completeOfflineOnboarding(
-  page: Page,
-  expectedName = 'Player 1',
-): Promise<void> {
-  const quickStart = page.getByRole('button', { name: 'Quick Start Offline' });
+export async function completeOfflineOnboarding(page: Page, expectedName = 'Guest'): Promise<void> {
+  const justPlay = page.getByRole('button', { name: 'Just Play (Offline)' });
   const welcomePlayer = page.getByText(`Welcome, ${expectedName}`);
 
-  await expect(quickStart.or(welcomePlayer)).toBeVisible({ timeout: 15_000 });
-  if (await quickStart.isVisible()) {
-    await quickStart.click();
+  await expect(justPlay.or(welcomePlayer)).toBeVisible({ timeout: 15_000 });
+  if (await justPlay.isVisible()) {
+    await justPlay.click();
   }
   await expect(welcomePlayer).toBeVisible({ timeout: 15_000 });
 }
@@ -78,6 +75,37 @@ export async function expectNoSevereAxeViolations(page: Page, label: string): Pr
     )
     .join('\n');
   expect(severe, `${label} axe violations:\n${summary}`).toEqual([]);
+}
+
+export async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
+  const original = await page.evaluate(() => ({
+    theme: document.documentElement.getAttribute('data-theme') ?? 'clean-minimal',
+    mode: document.documentElement.getAttribute('data-mode') ?? 'light',
+  }));
+  try {
+    for (const variant of THEME_MODES) {
+      await page.evaluate(
+        ([theme, mode]) => {
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.setAttribute('data-mode', mode);
+        },
+        [variant.themeId, variant.modeId],
+      );
+      await expect(page.locator('body')).toHaveCSS('background-color', variant.bodyBgRgb);
+      await expectNoSevereAxeViolations(
+        page,
+        `${labelPrefix} (${variant.themeId}/${variant.modeId})`,
+      );
+    }
+  } finally {
+    await page.evaluate(
+      ([theme, mode]) => {
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-mode', mode);
+      },
+      [original.theme, original.mode],
+    );
+  }
 }
 
 export async function expectAllVisibleImagesLoaded(page: Page, label = 'page'): Promise<void> {

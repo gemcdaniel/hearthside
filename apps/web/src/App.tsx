@@ -701,7 +701,7 @@ export function App() {
       return;
     }
     void getRoom(stored.code).then((res) => {
-      if (res.status === 'ok' && res.data.joinable) {
+      if (res.status === 'ok' && (res.data.joinable || res.data.seated)) {
         startRoomClient(res.data.code, remoteUser.id);
       } else if (res.status === 'error') {
         clearActiveH2HRoom();
@@ -887,28 +887,23 @@ export function App() {
   }
 
   const shellContent = (
-    <div
-      className="hs-app-content"
-      data-game-active={isInGameView || isInRoomView ? 'true' : 'false'}
-    >
-      {!isInGameView && !isInRoomView ? (
-        <ShellHeader
-          activeProfile={activeProfile}
-          activeGameName={activeGameName}
-          isGuest={isGuest}
-          dailyStreak={primaryDailyStreak}
-          showSyncStatus={isApproved}
-          syncState={syncState}
-          conflictButtonRef={conflictButtonRef}
-          onOpenSettings={() => navigateToDestination('settings')}
-          onOpenConflicts={() => {
-            setConflictTargetSlot(null);
-            setPendingLaunchAfterConflict(null);
-            setConflictModalOpen(true);
-          }}
-          onNavigateHome={() => navigateToDestination('play')}
-        />
-      ) : null}
+    <div className="hs-shell" data-view={isInGameView || isInRoomView ? 'game' : 'shell'}>
+      <ShellHeader
+        activeProfile={activeProfile}
+        activeGameName={activeGameName}
+        isGuest={isGuest}
+        dailyStreak={primaryDailyStreak}
+        showSyncStatus={isApproved}
+        syncState={syncState}
+        conflictButtonRef={conflictButtonRef}
+        onOpenSettings={() => navigateToDestination('settings')}
+        onOpenConflicts={() => {
+          setConflictTargetSlot(null);
+          setPendingLaunchAfterConflict(null);
+          setConflictModalOpen(true);
+        }}
+        onNavigateHome={() => navigateToDestination('play')}
+      />
 
       <main className="hs-main">
         {pendingRoomError ? (

@@ -1,53 +1,16 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import {
+  preapproveEmailAsAdmin,
+  signInAndOpenApp,
+  startE2EServer,
+  type E2EServerHandle,
+} from './helpers/server';
 import {
   completeOfflineOnboarding,
   expectNoSevereAxeViolations,
   goToTab,
   THEME_MODES,
 } from './helpers/shell';
-
-const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(CURRENT_DIR, '../../..');
-const WEB_DIST_DIR = path.resolve(REPO_ROOT, 'apps/web/dist');
-
-async function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      if (!addr || typeof addr === 'string') {
-        server.close(() => reject(new Error('Failed to allocate ephemeral port')));
-        return;
-      }
-      const { port } = addr;
-      server.close((err) => (err ? reject(err) : resolve(port)));
-    });
-  });
-}
-
-async function waitForHealth(baseUrl: string, timeoutMs = 15_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/v1/healthz`);
-      if (res.ok) {
-        return;
-      }
-    } catch {
-      // Server still starting up.
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`Timed out waiting for Go server healthz at ${baseUrl}`);
-}
 
 async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
   const original = await page.evaluate(() => ({
@@ -259,91 +222,20 @@ async function fillSolutionCells(
   return filled;
 }
 
-async function bootstrapHouseholdAndLink(
-  page: Page,
-  householdName: string,
-  displayName: string,
-  email: string,
-): Promise<void> {
-  await page.goto('/');
-  await completeOfflineOnboarding(page);
-  await goToTab(page, 'Settings');
-  const account = page.getByRole('region', { name: 'Account and Sync' });
-  const bootForm = account.getByRole('form', { name: 'Set Up Household' });
-  await bootForm.getByLabel('Household name').fill(householdName);
-  await bootForm.getByLabel('Your display name').fill(displayName);
-  await bootForm.getByLabel('Email address').fill(email);
-  await bootForm.getByLabel('Password (min 10 characters)').fill('hearthside-pass-123');
-  await bootForm.getByRole('button', { name: 'Set Up Household' }).click();
-  await expect(account.getByText(householdName)).toBeVisible({ timeout: 15_000 });
-
-  await goToTab(page, 'Family');
-  const family = page.getByRole('region', { name: 'Family' });
-  await family.getByRole('button', { name: 'Link Local' }).click();
-  await expect(family.getByText(`On device (${displayName})`)).toBeVisible({ timeout: 10_000 });
-}
-
 test.describe('Phase 13 Nonograms E2E & WCAG 2.1 AA Suite', () => {
   test.describe.configure({ mode: 'serial' });
 
-  let tmpDir = '';
-  let serverProc: ChildProcess | null = null;
+  let server: E2EServerHandle;
   let serverOrigin = '';
 
   test.beforeAll(async () => {
     test.setTimeout(120_000);
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hearthside-nonograms-e2e-'));
-    const goEnv = {
-      ...process.env,
-      PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:${os.homedir()}/go/bin`,
-    };
-    const prebuiltBin = process.env.HEARTHSIDE_E2E_SERVER_BIN?.trim();
-    const binaryPath =
-      prebuiltBin && fs.existsSync(prebuiltBin)
-        ? prebuiltBin
-        : path.join(tmpDir, 'hearthside-server');
-    if (binaryPath !== prebuiltBin) {
-      execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
-        cwd: REPO_ROOT,
-        env: goEnv,
-        stdio: 'inherit',
-      });
-    }
-
-    const port = await getFreePort();
-    serverOrigin = `http://127.0.0.1:${port}`;
-    const dbPath = path.join(tmpDir, 'nonograms-e2e.db');
-
-    serverProc = spawn(binaryPath, [], {
-      cwd: REPO_ROOT,
-      env: {
-        ...goEnv,
-        HEARTHSIDE_ADDR: `127.0.0.1:${port}`,
-        HEARTHSIDE_DB_PATH: dbPath,
-        HEARTHSIDE_WEB_DIR: WEB_DIST_DIR,
-        HEARTHSIDE_PUBLIC_BASE_URL: serverOrigin,
-        HEARTHSIDE_COOKIE_SECURE: 'false',
-        HEARTHSIDE_LOG_LEVEL: 'warn',
-        HEARTHSIDE_PUZZLE_SCHEDULER_ENABLED: 'false',
-        HEARTHSIDE_RATE_LIMIT_ENABLED: 'false',
-      },
-      stdio: 'pipe',
-    });
-
-    await waitForHealth(serverOrigin);
+    server = await startE2EServer();
+    serverOrigin = server.serverOrigin;
   });
 
   test.afterAll(async () => {
-    if (serverProc && !serverProc.killed) {
-      serverProc.kill('SIGTERM');
-      await new Promise<void>((resolve) => {
-        serverProc?.once('exit', () => resolve());
-        setTimeout(() => resolve(), 3000);
-      });
-    }
-    if (tmpDir) {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    }
+    await server?.stop();
   });
 
   test('plays 5x5 Nonograms with zero overflow, persistence, Victory reveal, and 4-theme Axe audit', async ({
@@ -432,24 +324,18 @@ test.describe('Phase 13 Nonograms E2E & WCAG 2.1 AA Suite', () => {
     const page = await context.newPage();
 
     try {
-      await bootstrapHouseholdAndLink(page, 'Ceramic Home', 'Alex', 'ng-lb-alex@example.com');
+      await signInAndOpenApp(page, serverOrigin, {
+        email: server.adminEmail,
+        name: 'Alex',
+      });
 
       const today = new Date();
       const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
       // Tamper rejection check via authenticated API call -> 422.
-      const meRes = await context.request.get(`${serverOrigin}/api/v1/auth/me`);
-      expect(meRes.ok()).toBe(true);
-      const meJson = (await meRes.json()) as {
-        profiles: Array<{ id: string; name: string }>;
-      };
-      const adultId = meJson.profiles.find((p) => p.name === 'Alex')?.id;
-      expect(adultId).toBeTruthy();
-
       const badRes = await context.request.post(`${serverOrigin}/api/v1/leaderboards/submissions`, {
         headers: { Origin: serverOrigin },
         data: {
-          profileId: adultId,
           gameId: 'nonograms',
           puzzleId: `nonograms-daily-${todayKey}-easy-v1`,
           mode: 'daily',
@@ -526,41 +412,16 @@ test.describe('Phase 13 Nonograms E2E & WCAG 2.1 AA Suite', () => {
     });
 
     try {
-      // 0. Sign into Household A (Alex, bootstrapped in prior test) and invite Household B (Blair)
-      await hostPage.goto('/');
-      await completeOfflineOnboarding(hostPage);
-      await goToTab(hostPage, 'Settings');
-      const accountHost = hostPage.getByRole('region', { name: 'Account and Sync' });
-      const signInForm = accountHost.getByRole('form', { name: 'Sign In' });
-      await signInForm.getByLabel('Email address').fill('ng-lb-alex@example.com');
-      await signInForm.getByLabel('Password').fill('hearthside-pass-123');
-      await signInForm.getByRole('button', { name: 'Sign In' }).click();
-      await expect(accountHost.getByText('Ceramic Home')).toBeVisible({ timeout: 15_000 });
-
-      await goToTab(hostPage, 'Family');
-      const familyRegion = hostPage.getByRole('region', { name: 'Family' });
-      await familyRegion.getByRole('button', { name: 'Link Local' }).first().click();
-      await expect(familyRegion.getByText('On device (Alex)')).toBeVisible({ timeout: 10_000 });
-
-      const inviteForm = familyRegion.getByRole('form', { name: 'Create Invite' });
-      await inviteForm.getByLabel('Invite type').selectOption('new_household');
-      await inviteForm.getByLabel('Email hint (optional)').fill('blair-ng-h2h@example.com');
-      await inviteForm.getByRole('button', { name: 'Create Invite' }).click();
-      const inviteUrl = await familyRegion.getByLabel('One-time invite link').inputValue();
-
-      // Guest redeems invite & creates Oak Family + Blair
-      await guestPage.goto(inviteUrl);
-      await expect(guestPage).toHaveURL(`${serverOrigin}/`);
-      const accountGuest = guestPage.getByRole('region', { name: 'Sign In or Create Account' });
-      const redeemForm = accountGuest.getByRole('form', { name: 'Redeem Invite' });
-      await redeemForm.getByLabel('Your display name').fill('Blair');
-      await redeemForm.getByLabel('Email address').fill('blair-ng-h2h@example.com');
-      await redeemForm.getByLabel('Password (min 10 characters)').fill('oak-pass-123');
-      await redeemForm
-        .getByLabel('New household name (only for new-household invites)')
-        .fill('Oak Family');
-      await redeemForm.getByRole('button', { name: 'Create Account from Invite' }).click();
-      await expect(guestPage.getByText('Welcome, Blair')).toBeVisible({ timeout: 15_000 });
+      // 0. Sign in Host (Alex) and pre-approve Guest (Blair)
+      await signInAndOpenApp(hostPage, serverOrigin, {
+        email: server.adminEmail,
+        name: 'Alex',
+      });
+      await preapproveEmailAsAdmin(hostCtx, serverOrigin, 'blair-ng-h2h@hearthside.test', false);
+      await signInAndOpenApp(guestPage, serverOrigin, {
+        email: 'blair-ng-h2h@hearthside.test',
+        name: 'Blair',
+      });
 
       // Host creates a Nonograms Easy (5x5) H2H room.
       await goToTab(hostPage, 'Play');

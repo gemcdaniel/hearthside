@@ -1,10 +1,10 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  preapproveEmailAsAdmin,
+  signInAndOpenApp,
+  startE2EServer,
+  type E2EServerHandle,
+} from './helpers/server';
 import {
   completeOfflineOnboarding,
   expectAllVisibleImagesLoaded,
@@ -12,43 +12,6 @@ import {
   goToTab,
   THEME_MODES,
 } from './helpers/shell';
-
-const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(CURRENT_DIR, '../../..');
-const WEB_DIST_DIR = path.resolve(REPO_ROOT, 'apps/web/dist');
-
-async function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      if (!addr || typeof addr === 'string') {
-        server.close(() => reject(new Error('Failed to allocate ephemeral port')));
-        return;
-      }
-      const { port } = addr;
-      server.close((err) => (err ? reject(err) : resolve(port)));
-    });
-  });
-}
-
-async function waitForHealth(baseUrl: string, timeoutMs = 15_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/v1/healthz`);
-      if (res.ok) {
-        return;
-      }
-    } catch {
-      // Server still starting up.
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`Timed out waiting for Go server healthz at ${baseUrl}`);
-}
 
 async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
   const original = await page.evaluate(() => ({
@@ -115,70 +78,17 @@ async function clearWordViaKeyboard(page: Page, length: number): Promise<void> {
 test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
   test.describe.configure({ mode: 'serial' });
 
-  let tmpDir = '';
-  let serverProc: ChildProcess | null = null;
+  let server: E2EServerHandle;
   let serverOrigin = '';
 
   test.beforeAll(async () => {
     test.setTimeout(120_000);
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hearthside-wordtiles-e2e-'));
-    const goEnv = {
-      ...process.env,
-      PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:${os.homedir()}/go/bin`,
-    };
-    const prebuiltBin = process.env.HEARTHSIDE_E2E_SERVER_BIN?.trim();
-    const binaryPath =
-      prebuiltBin && fs.existsSync(prebuiltBin)
-        ? prebuiltBin
-        : path.join(tmpDir, 'hearthside-server');
-    if (binaryPath !== prebuiltBin) {
-      execFileSync('go', ['build', '-o', binaryPath, './services/api/cmd/server'], {
-        cwd: REPO_ROOT,
-        env: goEnv,
-        stdio: 'inherit',
-      });
-    }
-
-    const port = await getFreePort();
-    serverOrigin = `http://127.0.0.1:${port}`;
-    const dbPath = path.join(tmpDir, 'wordtiles-e2e.db');
-
-    serverProc = spawn(binaryPath, [], {
-      cwd: REPO_ROOT,
-      env: {
-        ...goEnv,
-        HEARTHSIDE_ADDR: `127.0.0.1:${port}`,
-        HEARTHSIDE_DB_PATH: dbPath,
-        HEARTHSIDE_WEB_DIR: WEB_DIST_DIR,
-        HEARTHSIDE_PUBLIC_BASE_URL: serverOrigin,
-        HEARTHSIDE_COOKIE_SECURE: 'false',
-        HEARTHSIDE_LOG_LEVEL: 'warn',
-        HEARTHSIDE_PUZZLE_SCHEDULER_ENABLED: 'false',
-        HEARTHSIDE_RATE_LIMIT_ENABLED: 'false',
-      },
-      stdio: 'pipe',
-    });
-
-    await waitForHealth(serverOrigin);
+    server = await startE2EServer();
+    serverOrigin = server.serverOrigin;
   });
 
   test.afterAll(async () => {
-    if (serverProc && !serverProc.killed) {
-      serverProc.kill('SIGTERM');
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => {
-          serverProc?.kill('SIGKILL');
-          resolve();
-        }, 3000);
-        serverProc?.once('exit', () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
-    }
-    if (tmpDir) {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    }
+    await server?.stop();
   });
 
   test('plays 4/5/6-letter Wordtiles offline with Hard Mode, 100dvh zero-scroll, and 4-theme Axe', async ({
@@ -193,7 +103,11 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
 
     page.on('pageerror', (err) => pageErrors.push(err.message));
     page.on('console', (msg) => {
-      if (msg.type() === 'error' && !allowOfflineNoise) {
+      if (
+        msg.type() === 'error' &&
+        !allowOfflineNoise &&
+        !msg.text().includes('401 (Unauthorized)')
+      ) {
         consoleErrors.push(msg.text());
       }
     });
@@ -248,6 +162,12 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       // Mobile viewport 390x844 zero-scroll check
       await page.setViewportSize({ width: 390, height: 844 });
       await expectZeroOverflowAndHiddenNav(page, 'Wordtiles 5-Letter Mobile 390x844');
+
+      // Ensure async IndexedDB save is committed before offline cold-reload
+      await page.getByRole('button', { name: 'Back to Library' }).click();
+      await expect(page.getByRole('region', { name: 'Continue Playing' })).toBeVisible({
+        timeout: 10_000,
+      });
 
       // Offline cold-reload resilience
       allowOfflineNoise = true;
@@ -317,38 +237,23 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
     browser,
   }) => {
     test.setTimeout(120_000);
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const page = await context.newPage();
+    const creatorCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const solverCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await creatorCtx.newPage();
+    const solverPage = await solverCtx.newPage();
 
     try {
-      await page.goto(serverOrigin);
-      await completeOfflineOnboarding(page);
+      await signInAndOpenApp(page, serverOrigin, {
+        email: server.adminEmail,
+        name: 'Morgan',
+      });
+      await preapproveEmailAsAdmin(creatorCtx, serverOrigin, 'sam-wt@hearthside.test', false);
+      await signInAndOpenApp(solverPage, serverOrigin, {
+        email: 'sam-wt@hearthside.test',
+        name: 'Sam',
+      });
 
-      // Bootstrap Household A and link local profile
-      await goToTab(page, 'Settings');
-      const account = page.getByRole('region', { name: 'Account and Sync' });
-      const bootForm = account.getByRole('form', { name: 'Set Up Household' });
-      await bootForm.getByLabel('Household name').fill('Cedar Family');
-      await bootForm.getByLabel('Your display name').fill('Morgan');
-      await bootForm.getByLabel('Email address').fill('morgan@example.com');
-      await bootForm.getByLabel('Password (min 10 characters)').fill('cedar-pass-123');
-      await bootForm.getByRole('button', { name: 'Set Up Household' }).click();
-      await expect(account.getByText('Cedar Family')).toBeVisible({ timeout: 15_000 });
-
-      await goToTab(page, 'Family');
-      const family = page.getByRole('region', { name: 'Family' });
-      await family.getByRole('button', { name: 'Link Local' }).click();
-      await expect(family.getByText('On device (Morgan)')).toBeVisible({ timeout: 10_000 });
-
-      // Create a second household profile (Sam) and add to device
-      const addChildForm = family.getByRole('form', { name: 'Add Child Profile' });
-      await addChildForm.getByLabel('Add child profile (no email or password needed)').fill('Sam');
-      await addChildForm.getByRole('button', { name: 'Add Child Profile' }).click();
-      await expect(family.getByText('Sam', { exact: true })).toBeVisible({ timeout: 10_000 });
-      await family.getByRole('button', { name: 'Add to Device' }).first().click();
-
-      // Back on Play as Morgan -> Create Challenge
-      await goToTab(page, 'Play');
+      // Morgan creates Family Word Challenge
       const challengesCard = page.getByRole('region', { name: 'Family Word Challenges' });
       await expect(challengesCard).toBeVisible();
       await challengesCard.getByRole('button', { name: '+ Create Challenge' }).click();
@@ -367,42 +272,40 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await createDialog.getByRole('button', { name: 'Post Challenge' }).click();
       await expect(createDialog).toBeHidden({ timeout: 10_000 });
 
-      // Switch to Morgan on Family tab and solve Sam's challenge
-      await goToTab(page, 'Family');
-      await family
-        .getByRole('region', { name: "Who's Playing" })
-        .getByRole('button', { name: /Morgan/ })
-        .first()
-        .click();
-      await goToTab(page, 'Play');
-      await expect(page.getByText('Welcome, Morgan')).toBeVisible({ timeout: 10_000 });
-      await challengesCard.getByRole('button', { name: 'Play', exact: true }).click();
-      await expect(page.getByRole('grid', { name: '6 by 5 Wordtiles board' })).toBeVisible({
+      // Sam reloads Play and solves Morgan's challenge
+      await solverPage.reload();
+      await expect(solverPage.getByText('Welcome, Sam')).toBeVisible({ timeout: 15_000 });
+      const solverChallengesCard = solverPage.getByRole('region', {
+        name: 'Family Word Challenges',
+      });
+      await solverChallengesCard.getByRole('button', { name: 'Play', exact: true }).click();
+      await expect(solverPage.getByRole('grid', { name: '6 by 5 Wordtiles board' })).toBeVisible({
         timeout: 20_000,
       });
 
       // Secret word must not leak in DOM while playing
-      const bodyTextWhilePlaying = await page.evaluate(() => document.body.innerText);
+      const bodyTextWhilePlaying = await solverPage.evaluate(() => document.body.innerText);
       expect(bodyTextWhilePlaying.toUpperCase()).not.toContain('CRANE');
 
-      await submitWordViaKeyboard(page, 'SLATE');
+      await submitWordViaKeyboard(solverPage, 'SLATE');
       await expect(
-        page.getByRole('gridcell', {
+        solverPage.getByRole('gridcell', {
           name: /^Row 1, letter 1: S, (?:correct spot|in word, wrong spot|not in word)/,
         }),
       ).toBeVisible({ timeout: 10_000 });
 
-      await submitWordViaKeyboard(page, 'CRANE');
-      const solvedHeading = page.getByRole('heading', { name: 'Word Solved!' });
+      await submitWordViaKeyboard(solverPage, 'CRANE');
+      const solvedHeading = solverPage.getByRole('heading', { name: 'Word Solved!' });
       await expect(solvedHeading).toBeVisible({ timeout: 10_000 });
 
-      const summaryModal = page.getByRole('dialog');
+      const summaryModal = solverPage.getByRole('dialog');
       await expect(summaryModal).toContainText('CRANE');
       const resultsList = summaryModal.getByRole('list', { name: 'Household Challenge Results' });
-      await expect(resultsList).toContainText('Morgan');
+      await expect(resultsList).toContainText('Sam');
       await expect(resultsList).toContainText('2/6');
     } finally {
-      await context.close();
+      await creatorCtx.close();
+      await solverCtx.close();
     }
   });
 
@@ -444,41 +347,16 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
     });
 
     try {
-      // 1. Sign into Household A (Host, bootstrapped in prior test) and invite Household B (Guest)
-      await hostPage.goto(serverOrigin);
-      await completeOfflineOnboarding(hostPage);
-      await goToTab(hostPage, 'Settings');
-      const accountHost = hostPage.getByRole('region', { name: 'Account and Sync' });
-      const signInForm = accountHost.getByRole('form', { name: 'Sign In' });
-      await signInForm.getByLabel('Email address').fill('morgan@example.com');
-      await signInForm.getByLabel('Password').fill('cedar-pass-123');
-      await signInForm.getByRole('button', { name: 'Sign In' }).click();
-      await expect(accountHost.getByText('Cedar Family')).toBeVisible({ timeout: 15_000 });
-
-      await goToTab(hostPage, 'Family');
-      const familyHost = hostPage.getByRole('region', { name: 'Family' });
-      await familyHost.getByRole('button', { name: 'Link Local' }).first().click();
-      await expect(familyHost.getByText('On device (Morgan)')).toBeVisible({ timeout: 10_000 });
-
-      const inviteForm = familyHost.getByRole('form', { name: 'Create Invite' });
-      await inviteForm.getByLabel('Invite type').selectOption('new_household');
-      await inviteForm.getByLabel('Email hint (optional)').fill('blair-wt@example.com');
-      await inviteForm.getByRole('button', { name: 'Create Invite' }).click();
-      const inviteUrl = await familyHost.getByLabel('One-time invite link').inputValue();
-      await goToTab(hostPage, 'Play');
-
-      await guestPage.goto(inviteUrl);
-      await expect(guestPage).toHaveURL(`${serverOrigin}/`);
-      const accountGuest = guestPage.getByRole('region', { name: 'Sign In or Create Account' });
-      const redeemForm = accountGuest.getByRole('form', { name: 'Redeem Invite' });
-      await redeemForm.getByLabel('Your display name').fill('Blair');
-      await redeemForm.getByLabel('Email address').fill('blair-wt@example.com');
-      await redeemForm.getByLabel('Password (min 10 characters)').fill('pine-pass-123');
-      await redeemForm
-        .getByLabel('New household name (only for new-household invites)')
-        .fill('Pine Family');
-      await redeemForm.getByRole('button', { name: 'Create Account from Invite' }).click();
-      await expect(guestPage.getByText('Welcome, Blair')).toBeVisible({ timeout: 15_000 });
+      // 1. Sign in Host (Morgan) and pre-approve Guest (Blair)
+      await signInAndOpenApp(hostPage, serverOrigin, {
+        email: server.adminEmail,
+        name: 'Morgan',
+      });
+      await preapproveEmailAsAdmin(hostContext, serverOrigin, 'blair-wt@hearthside.test', false);
+      await signInAndOpenApp(guestPage, serverOrigin, {
+        email: 'blair-wt@hearthside.test',
+        name: 'Blair',
+      });
 
       // 2. Host creates Wordtiles 5-Letter race; Guest joins via /?room=<CODE>
       const h2hEntryHost = hostPage.getByRole('region', { name: 'Head-to-Head Race' });
@@ -575,7 +453,8 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
         }),
       ).toBeVisible({ timeout: 10_000 });
 
-      await guestPage.reload({ waitUntil: 'domcontentloaded' });
+      await guestPage.waitForTimeout(300);
+      await guestPage.reload();
       await expect(guestPage).toHaveURL(`${serverOrigin}/`);
       await expect(
         guestPage.getByRole('gridcell', {

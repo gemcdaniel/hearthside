@@ -58,7 +58,7 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     expect(externalUrls).toEqual([]);
   });
 
-  test('precaches .webp art + PWA icons in sw.js and cold-starts offline across all 4 tabs', async ({
+  test('precaches .webp art + PWA icons in sw.js and cold-starts offline in Guest mode', async ({
     page,
   }) => {
     const swSource = fs.readFileSync(DIST_SW_PATH, 'utf8');
@@ -75,7 +75,7 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     await page.goto('/');
     await completeOfflineOnboarding(page);
     await ensureServiceWorkerReady(page);
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible();
+    await expect(page.getByText('Welcome, Guest')).toBeVisible();
     await expectAllVisibleImagesLoaded(page, 'Pre-offline Play artwork');
 
     const consoleErrors: string[] = [];
@@ -94,29 +94,22 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
       failedRequests.push(`${req.method()} ${req.url()} (${req.failure()?.errorText ?? 'failed'})`);
     });
 
-    // Cut network completely and cold-reload across all 4 tabs
+    // Cut network completely and cold-reload in Guest mode
     await page.context().setOffline(true);
     await page.reload();
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Welcome, Guest')).toBeVisible({ timeout: 15_000 });
     await expectAllVisibleImagesLoaded(page, 'Offline Play artwork');
 
-    await goToTab(page, 'Leaderboards');
-    await expect(
-      page.getByText(/Sign in to a household account in Settings to view Household/),
-    ).toBeVisible();
-
-    await goToTab(page, 'Family');
-    await page.getByRole('button', { name: '+ Add Local Profile' }).click();
-    await expect(
-      page.getByRole('form', { name: 'Add Local Profile' }).locator('img.hs-avatar-img'),
-    ).toHaveCount(CHARACTER_AVATAR_IDS.length);
-    await expectAllVisibleImagesLoaded(page, 'Offline Family avatars');
+    // Guest mode hides Leaderboards tab and Family tab is removed in v3.0.0.
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    await expect(nav.getByRole('button', { name: 'Leaderboards' })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: 'Family' })).toHaveCount(0);
 
     await goToTab(page, 'Settings');
     const dataCard = page.getByRole('region', { name: 'Data and Diagnostics' });
     await dataCard.getByText('Data & Diagnostics').click();
     await dataCard.getByText('Developer Diagnostics').click();
-    await expect(dataCard.getByText('Hearthside v2.2.0')).toBeVisible();
+    await expect(dataCard.getByText(/Hearthside v/)).toBeVisible();
 
     await goToTab(page, 'Play');
     await launchStandardSudoku(page, 'Easy');

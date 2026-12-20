@@ -64,6 +64,7 @@ type Config struct {
 	BootstrapToken   string
 	TrustedProxies   []netip.Prefix
 	RateLimitEnabled bool
+	TestAuthEnabled  bool
 	OIDC             OIDCConfig
 	Puzzles          PuzzleConfig
 }
@@ -146,6 +147,14 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 			return Config{}, fmt.Errorf("invalid HEARTHSIDE_RATE_LIMIT_ENABLED %q: %w", v, err)
 		}
 		cfg.RateLimitEnabled = b
+	}
+
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_TEST_AUTH"); ok {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid HEARTHSIDE_TEST_AUTH %q: %w", v, err)
+		}
+		cfg.TestAuthEnabled = b
 	}
 
 	oidcCfg, err := loadOIDC(lookup)

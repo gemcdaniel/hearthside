@@ -418,7 +418,7 @@ Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/
 
 1. Run 1 (Completed): ADR D64, `0009_v3_accounts.sql` migration, Google OIDC-only auth store, `/api/v1/me`, `/api/v1/users/{id}/avatar` caching proxy, `/api/v1/admin/*` approval/allowlist endpoints, unified Family Leaderboards/Sync/Challenges/Rooms, and `-race` Go tests.
 2. Run 2 (Completed): Frontend **Just Play** offline guest flow, Google Sign-In & Pending/Denied screens, Profile/Avatar switcher (`google` vs `preset`), Admin Approval UI, and unified Family Leaderboards.
-3. Run 3 (Next): Full Playwright E2E & WCAG 2.1 AA migration for v3 accounts and Phase 16 sign-off.
+3. Run 3 (Completed): Full Playwright E2E & WCAG 2.1 AA migration for v3 accounts, `HEARTHSIDE_TEST_AUTH` harness, `accounts-v3.spec.ts`, and Phase 16 sign-off.
 
 ### Phase 17: Card Table & CPU Cast Foundation (`v3.0.0`)
 
@@ -1019,16 +1019,19 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 
 1. Replaced household/password/sub-profile screens with Google Sign-In, **Just Play** offline guest mode, Waiting-for-Approval/Access-Denied screens, offline boot from cached `GET /api/v1/me` snapshot, self-profile avatar switcher (`google` vs `preset`) with Workbox `StaleWhileRevalidate` avatar caching, Admin Approval Queue & Pre-Approved Allowlist UI, and unified Family Leaderboards.
 
-### 27.3 Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off (Next)
+### 27.3 Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off (Completed)
 
-1. Migrate Playwright E2E and 4-theme/mode Axe audits to v3 accounts and sign off Phase 16.
+1. Added `HEARTHSIDE_TEST_AUTH=1`-gated `POST /api/v1/auth/test-login` harness in `services/api` (unregistered `404` by default) with Go unit tests.
+2. Migrated shared E2E helpers (`shell.ts`, `server.ts`), offline specs, backend/sync/leaderboards/H2H specs, and all 7 game E2E suites to v3.0.0 `1 Account = 1 Player` auth and unified Family Leaderboards.
+3. Added `apps/web/e2e/accounts-v3.spec.ts` covering Sign-In Gate + Just Play offline mode, Pending -> Admin Approval, Pre-Approved allowlist, Profile avatar switcher & offline boot, and 4-theme/mode WCAG 2.1 AA Axe audits.
+4. Enabled `HEARTHSIDE_TEST_AUTH: '1'` in `.github/workflows/ci.yml` E2E job and signed off Phase 16.
 
-### 27.4 Phase 16 exit checklist (In progress)
+### 27.4 Phase 16 exit checklist (Completed)
 
 - [x] Run 1: ADR D64, `0009_v3_accounts.sql`, Google OIDC-only auth, `/api/v1/me`, avatar caching proxy, `/api/v1/admin/*`, unified Family Leaderboards/Sync/Challenges/Rooms, and `-race` Go tests complete.
 - [x] Run 2: Frontend Just Play, Google Sign-In, Pending/Denied, Avatar switcher, Admin UI, and unified Leaderboards complete.
-- [ ] Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off complete.
+- [x] Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off complete.
 
 ## 28. Next step
 
-**Phase 16, Run 2 complete.** Proceed next to **Phase 16, Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off**.
+**Phase 16 complete.** Proceed next to **Phase 17, Run 1: Card Table & CPU Cast Foundation** (`engine/cards` pure-Go deck, turn manager, bot AI personalities × difficulty, and WASM build).

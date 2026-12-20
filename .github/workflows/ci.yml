@@ -184,6 +184,7 @@ jobs:
       - name: Run Playwright E2E suite
         env:
           HEARTHSIDE_E2E_SERVER_BIN: /tmp/hearthside-e2e-server
+          HEARTHSIDE_TEST_AUTH: '1'
         run: bun run test:e2e
 
       - name: Upload Playwright report on failure

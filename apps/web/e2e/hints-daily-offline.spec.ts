@@ -123,7 +123,7 @@ test.describe('WASM 4-Tier Hints & Offline Daily Puzzle Persistence', () => {
     await page.context().setOffline(true);
     await page.reload();
 
-    await expect(page.getByText('Welcome, Player 1')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Welcome, Guest')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('region', { name: 'Continue Playing' })).toBeVisible();
     await expect(
       page

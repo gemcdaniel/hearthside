@@ -80,12 +80,67 @@ type authProvidersResponse struct {
 	OIDCProviderName string `json:"oidcProviderName"`
 }
 
-func providersHandler(oidcClient *auth.OIDCClient) http.HandlerFunc {
+func providersHandler(oidcClient *auth.OIDCClient, testAuthEnabled bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
+		enabled := oidcClient.Enabled()
+		providerName := oidcClient.ProviderName()
+		if !enabled && testAuthEnabled {
+			enabled = true
+			providerName = "Google"
+		}
 		WriteJSON(w, http.StatusOK, authProvidersResponse{
-			OIDCEnabled:      oidcClient.Enabled(),
-			OIDCProviderName: oidcClient.ProviderName(),
+			OIDCEnabled:      enabled,
+			OIDCProviderName: providerName,
 		})
+	}
+}
+
+type testLoginRequest struct {
+	Email      string `json:"email"`
+	Sub        string `json:"sub"`
+	Name       string `json:"name"`
+	PictureURL string `json:"pictureUrl"`
+}
+
+func testLoginHandler(store *auth.Store, cfg config.Config, logger *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if store == nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "db_unavailable", "database unavailable")
+			return
+		}
+		var req testLoginRequest
+		if !decodeJSON(w, r, &req) {
+			return
+		}
+		email := strings.ToLower(strings.TrimSpace(req.Email))
+		if email == "" || !strings.Contains(email, "@") {
+			WriteError(w, r, http.StatusBadRequest, "invalid_input", "valid email is required")
+			return
+		}
+		sub := strings.TrimSpace(req.Sub)
+		if sub == "" {
+			sub = "test-sub-" + email
+		}
+		name := strings.TrimSpace(req.Name)
+		if name == "" {
+			local, _, _ := strings.Cut(email, "@")
+			name = local
+		}
+		claims := &auth.OIDCClaims{
+			Issuer:        "https://accounts.google.com",
+			Subject:       sub,
+			Email:         email,
+			EmailVerified: true,
+			DisplayName:   name,
+			Picture:       strings.TrimSpace(req.PictureURL),
+		}
+		result, err := store.LoginWithGoogleOIDC(r.Context(), claims, cfg.AdminEmail, r.UserAgent())
+		if err != nil {
+			writeAuthError(w, r, logger, "test login failed", err)
+			return
+		}
+		auth.SetSessionCookie(w, result.Token, cfg.CookieSecure, result.ExpiresAt)
+		WriteJSON(w, http.StatusOK, map[string]any{"user": result.User})
 	}
 }
 

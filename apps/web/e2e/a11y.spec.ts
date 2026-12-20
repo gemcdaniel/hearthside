@@ -10,13 +10,13 @@ import {
 
 test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () => {
   for (const variant of THEME_MODES) {
-    test(`passes WCAG 2.1 AA across all 4 shell tabs, active board, and modals in ${variant.themeLabel} (${variant.modeLabel})`, async ({
+    test(`passes WCAG 2.1 AA across guest shell tabs, active board, and modals in ${variant.themeLabel} (${variant.modeLabel})`, async ({
       page,
     }) => {
       await page.goto('/');
       if (variant.themeId === 'clean-minimal' && variant.modeId === 'light') {
         await expect(page.getByRole('heading', { name: 'Welcome to Hearthside' })).toBeVisible();
-        await expectNoSevereAxeViolations(page, 'Welcome Onboarding View (Light)');
+        await expectNoSevereAxeViolations(page, 'Welcome Sign-In Gate (Light)');
       }
       await completeOfflineOnboarding(page);
 
@@ -37,22 +37,7 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
         `Settings tab (${variant.themeId}/${variant.modeId})`,
       );
 
-      // 2. Audit Leaderboards screen
-      await goToTab(page, 'Leaderboards');
-      await expect(page.getByRole('region', { name: 'Leaderboard Standings' })).toBeVisible();
-      await expectNoSevereAxeViolations(
-        page,
-        `Leaderboards tab (${variant.themeId}/${variant.modeId})`,
-      );
-
-      // 3. Audit Family screen (Who's Playing? + expanded Add Local Profile + Player Stats)
-      await goToTab(page, 'Family');
-      await expect(page.getByRole('region', { name: "Who's Playing" })).toBeVisible();
-      await page.getByRole('button', { name: '+ Add Local Profile' }).click();
-      await expect(page.getByRole('form', { name: 'Add Local Profile' })).toBeVisible();
-      await expectNoSevereAxeViolations(page, `Family tab (${variant.themeId}/${variant.modeId})`);
-
-      // 4. Create an in-progress save on Play so Continue Playing renders, then audit Play
+      // 2. Create an in-progress save on Play so Continue Playing renders, then audit Play
       await goToTab(page, 'Play');
       await launchStandardSudoku(page, 'Easy');
       const grid = page.getByRole('grid', { name: '9 by 9 Sudoku board' });
@@ -160,20 +145,15 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
     });
   }
 
-  test('supports keyboard-only 4-tab navigation, roving grid focus, and modal focus trapping/restoration', async ({
+  test('supports keyboard-only guest shell navigation, roving grid focus, and modal focus trapping/restoration', async ({
     page,
   }) => {
     await page.goto('/');
     await completeOfflineOnboarding(page);
 
-    // Keyboard activation across all 4 Primary navigation destinations
+    // Keyboard activation across Guest Primary navigation destinations (Play, Settings)
     const nav = page.getByRole('navigation', { name: 'Primary' });
-    for (const tab of [
-      'Leaderboards',
-      'Family',
-      'Settings',
-      'Play',
-    ] as const satisfies ShellTab[]) {
+    for (const tab of ['Settings', 'Play'] as const satisfies ShellTab[]) {
       const tabBtn = nav.getByRole('button', { name: tab, exact: true });
       await tabBtn.focus();
       await page.keyboard.press('Enter');
