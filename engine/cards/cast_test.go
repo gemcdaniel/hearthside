@@ -88,7 +88,7 @@ func TestParseDifficultyAndBotConfig(t *testing.T) {
 		t.Fatalf("NoiseRate should strictly decrease with difficulty: %f, %f, %f",
 			easy.NoiseRate, med.NoiseRate, hard.NoiseRate)
 	}
-	if !(easy.LookaheadDepth < med.LookaheadDepth && med.LookaheadDepth < hard.LookaheadDepth) {
+	if easy.LookaheadDepth >= med.LookaheadDepth || med.LookaheadDepth >= hard.LookaheadDepth {
 		t.Fatalf("LookaheadDepth should strictly increase with difficulty: %d, %d, %d",
 			easy.LookaheadDepth, med.LookaheadDepth, hard.LookaheadDepth)
 	}
