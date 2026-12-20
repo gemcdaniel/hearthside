@@ -144,6 +144,7 @@ export interface RoomPlayerSnapshot {
   readonly profileId: string;
   readonly nickname: string;
   readonly avatarId: string;
+  readonly avatarUrl?: string;
   readonly accentColor: string;
   readonly isChild: boolean;
   readonly isHost: boolean;
@@ -211,6 +212,7 @@ export interface RoomSummary {
   readonly seated?: boolean;
   readonly hostNickname: string;
   readonly hostAvatarId?: string;
+  readonly hostAvatarUrl?: string;
   readonly hostAccentColor?: string;
   readonly createdAt?: string;
 }

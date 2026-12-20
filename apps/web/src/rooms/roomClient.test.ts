@@ -82,13 +82,13 @@ describe('RoomClient', () => {
   it('derives ws:// and wss:// room WebSocket URLs cleanly', () => {
     expect(
       buildRoomWebSocketUrl('k7m-4p2', 'rp-1', { protocol: 'http:', host: '127.0.0.1:8080' }),
-    ).toBe('ws://127.0.0.1:8080/api/v1/ws/rooms/K7M4P2?profileId=rp-1');
+    ).toBe('ws://127.0.0.1:8080/api/v1/ws/rooms/K7M4P2');
     expect(
       buildRoomWebSocketUrl('K7M4P2', 'rp-2', {
         protocol: 'https:',
         host: 'hearthside.example.com',
       }),
-    ).toBe('wss://hearthside.example.com/api/v1/ws/rooms/K7M4P2?profileId=rp-2');
+    ).toBe('wss://hearthside.example.com/api/v1/ws/rooms/K7M4P2');
   });
 
   it('connects, handles room_state/error messages, and throttles progress while flushing 81 immediately', () => {

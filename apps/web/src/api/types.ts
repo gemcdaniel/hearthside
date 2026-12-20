@@ -1,4 +1,5 @@
 import type {
+  AvatarSource,
   CloudSaveRecord,
   LeaderboardSubmissionPayload,
   LeaderboardSubmissionResult,
@@ -9,6 +10,8 @@ import type {
   RoomSummary,
   RoomWordtilesMode,
   SyncedProfilePreferences,
+  UserRole,
+  UserStatus,
 } from '@hearthside/game-core';
 
 export type ApiResult<T> =
@@ -24,65 +27,48 @@ export type ApiResult<T> =
   | { readonly status: 'unavailable' };
 
 export interface AuthProvidersInfo {
-  readonly bootstrapRequired: boolean;
-  readonly emailEnabled: boolean;
   readonly oidcEnabled: boolean;
   readonly oidcProviderName: string;
 }
 
-export interface RemoteHousehold {
-  readonly id: string;
-  readonly name: string;
-  readonly createdAt: string;
-}
-
 export interface RemoteUser {
   readonly id: string;
-  readonly householdId: string;
   readonly email: string;
-  readonly displayName: string;
-  readonly role: 'owner' | 'adult';
-  readonly createdAt: string;
-}
-
-export interface RemoteHouseholdProfile {
-  readonly id: string;
-  readonly householdId: string;
-  readonly userId: string | null;
-  readonly name: string;
-  readonly avatarId: string;
-  readonly accentColor: string;
+  readonly nickname: string;
+  readonly role: UserRole;
+  readonly status: UserStatus;
   readonly isChild: boolean;
-  readonly friendsVisible?: boolean;
+  readonly avatarSource: AvatarSource;
+  readonly presetAvatarId: string;
+  readonly avatarUrl?: string;
+  readonly accent: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
-export interface AuthSessionPayload {
-  readonly user: RemoteUser;
-  readonly household: RemoteHousehold;
-  readonly profiles: readonly RemoteHouseholdProfile[];
+export interface SelfUpdateRequest {
+  readonly nickname?: string;
+  readonly avatarSource?: AvatarSource;
+  readonly presetAvatarId?: string;
+  readonly accent?: string;
 }
 
-export type InviteMode = 'join_household' | 'new_household';
-export type InviteStatus = 'active' | 'used' | 'revoked' | 'expired';
-
-export interface RemoteInvite {
-  readonly id: string;
-  readonly householdId: string;
-  readonly createdByUserId: string;
-  readonly mode: InviteMode;
-  readonly emailHint?: string;
-  readonly status: InviteStatus;
-  readonly expiresAt: string;
-  readonly usedAt?: string | null;
-  readonly revokedAt?: string | null;
+export interface PreapprovedEmail {
+  readonly email: string;
+  readonly isChild: boolean;
+  readonly addedBy: string;
   readonly createdAt: string;
 }
 
-export interface CreateInviteResponse {
-  readonly invite: RemoteInvite;
-  readonly token: string;
+export interface AdminUsersResponse {
+  readonly users: readonly RemoteUser[];
+  readonly preapproved: readonly PreapprovedEmail[];
+}
+
+export interface AdminUpdateUserRequest {
+  readonly status?: UserStatus;
+  readonly isChild?: boolean;
+  readonly role?: UserRole;
 }
 
 export interface RemotePuzzleRecord {
@@ -118,13 +104,13 @@ export interface BankPageResponse {
   readonly hasMore: boolean;
 }
 
-export interface PullProfileSyncResponse {
-  readonly profileId: string;
+export interface PullSyncResponse {
+  readonly userId: string;
   readonly saves: readonly CloudSaveRecord[];
   readonly records: readonly PuzzleRecordLogEntry[];
   readonly preferences:
     | (SyncedProfilePreferences & {
-        readonly profileId: string;
+        readonly userId: string;
         readonly serverUpdatedAt: string;
       })
     | null;
@@ -183,7 +169,7 @@ export interface PushRecordsBatchResponse {
 
 export interface PushPreferencesResponse {
   readonly preferences: SyncedProfilePreferences & {
-    readonly profileId: string;
+    readonly userId: string;
     readonly serverUpdatedAt: string;
   };
   readonly applied: boolean;
@@ -204,7 +190,6 @@ export type SubmitLeaderboardResultOutcome =
     };
 
 export interface CreateRoomRequest {
-  readonly profileId: string;
   readonly gameId?: RoomGameId;
   readonly difficulty?: RoomDifficulty;
   readonly hintsAllowed?: boolean;
@@ -222,24 +207,21 @@ export interface RoomSummaryResponse {
 }
 
 export interface SyncApiClient {
-  pullProfileSync(
-    remoteProfileId: string,
-    options?: { readonly gameId?: string; readonly since?: string },
-  ): Promise<ApiResult<PullProfileSyncResponse>>;
+  pullSync(options?: {
+    readonly gameId?: string;
+    readonly since?: string;
+  }): Promise<ApiResult<PullSyncResponse>>;
   pushSaveSlot<TPayload = unknown>(
-    remoteProfileId: string,
     gameId: string,
     slot: string,
     body: PushSaveSlotRequest<TPayload>,
     options?: { readonly keepalive?: boolean },
   ): Promise<PushSaveSlotResult<TPayload>>;
   pushRecordsBatch(
-    remoteProfileId: string,
     records: readonly PushRecordsBatchItem[],
     options?: { readonly keepalive?: boolean },
   ): Promise<ApiResult<PushRecordsBatchResponse>>;
   pushPreferences(
-    remoteProfileId: string,
     prefs: SyncedProfilePreferences,
     options?: { readonly keepalive?: boolean },
   ): Promise<ApiResult<PushPreferencesResponse>>;
@@ -247,5 +229,4 @@ export interface SyncApiClient {
     payload: LeaderboardSubmissionPayload,
     options?: { readonly keepalive?: boolean },
   ): Promise<SubmitLeaderboardResultOutcome>;
-  listHouseholdProfiles?: () => Promise<ApiResult<readonly RemoteHouseholdProfile[]>>;
 }

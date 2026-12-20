@@ -77,7 +77,7 @@ export function FamilyChallengesCard({
     }
     setLoadState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
     setErrorMessage(null);
-    const res = await listFamilyChallenges(remoteProfileId);
+    const res = await listFamilyChallenges();
     if (res.status === 'ok') {
       setChallenges(res.data);
       setLoadState('ready');
@@ -114,7 +114,6 @@ export function FamilyChallengesCard({
     setCreateError(null);
     try {
       const res = await createFamilyChallenge({
-        profileId: remoteProfileId,
         mode: input.mode,
         secretWord: input.secretWord,
         hardMode: input.hardMode,
@@ -138,7 +137,7 @@ export function FamilyChallengesCard({
     }
     setArchivingId(challengeId);
     try {
-      const res = await archiveFamilyChallenge(challengeId, remoteProfileId);
+      const res = await archiveFamilyChallenge(challengeId);
       if (res.status === 'ok') {
         setChallenges((prev) => prev.filter((c) => c.id !== challengeId));
       }
@@ -216,10 +215,10 @@ export function FamilyChallengesCard({
       ) : (
         <ul className="hs-challenge-list" aria-label="Active family word challenges">
           {challenges.map((item) => {
-            const avatarId = isAvatarId(item.creator.avatarId) ? item.creator.avatarId : 'hearth';
-            const accent = isProfileAccentId(item.creator.accentColor)
-              ? item.creator.accentColor
-              : 'cobalt';
+            const avatarId = isAvatarId(item.creator.presetAvatarId)
+              ? item.creator.presetAvatarId
+              : 'fox';
+            const accent = isProfileAccentId(item.creator.accent) ? item.creator.accent : 'cobalt';
             const solvedCount = item.results.filter((r) => r.status === 'won').length;
             const actionLabel = actionLabelForChallenge(item);
             const isPlayable =
@@ -228,10 +227,17 @@ export function FamilyChallengesCard({
             return (
               <li key={item.id} className="hs-challenge-row">
                 <div className="hs-challenge-row-info">
-                  <ProfileAvatar avatarId={avatarId} accentColor={accent} size="sm" />
+                  <ProfileAvatar
+                    avatarId={avatarId}
+                    accentColor={accent}
+                    avatarSource={item.creator.avatarSource}
+                    avatarUrl={item.creator.avatarUrl}
+                    name={item.creator.nickname}
+                    size="sm"
+                  />
                   <div className="hs-challenge-row-text">
                     <span className="hs-profile-row-name">
-                      {item.isCreator ? 'Your Challenge' : `From ${item.creator.profileName}`}
+                      {item.isCreator ? 'Your Challenge' : `From ${item.creator.nickname}`}
                     </span>
                     <div className="hs-challenge-row-badges">
                       <span className="hs-badge">{formatModeBadge(item.mode)}</span>
@@ -257,7 +263,7 @@ export function FamilyChallengesCard({
                     <button
                       type="button"
                       className="hs-btn hs-btn-secondary"
-                      aria-label={`Archive challenge from ${item.creator.profileName}`}
+                      aria-label={`Archive challenge from ${item.creator.nickname}`}
                       disabled={archivingId === item.id}
                       onClick={() => void handleArchive(item.id)}
                     >

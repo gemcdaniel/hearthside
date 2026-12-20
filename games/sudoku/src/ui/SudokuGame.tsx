@@ -848,8 +848,8 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
                       ...prev,
                       leaderboardState: {
                         kind: 'submitted',
-                        rank: outcome.result.householdRank,
-                        total: outcome.result.totalHouseholdEntries,
+                        rank: outcome.result.rank,
+                        total: outcome.result.totalEntries,
                       },
                     }
                   : prev,

@@ -417,8 +417,8 @@ Region-and-adjacency Queen/Crown logic puzzle with pure-Go uniqueness solver, X/
 1-Account-1-Player Google OIDC-only auth, `HEARTHSIDE_ADMIN_EMAIL` bootstrap, admin approval queue & pre-approved allowlist, cached Google avatar endpoint, offline **Just Play**, and unified Family Leaderboards/H2H (D64).
 
 1. Run 1 (Completed): ADR D64, `0009_v3_accounts.sql` migration, Google OIDC-only auth store, `/api/v1/me`, `/api/v1/users/{id}/avatar` caching proxy, `/api/v1/admin/*` approval/allowlist endpoints, unified Family Leaderboards/Sync/Challenges/Rooms, and `-race` Go tests.
-2. Run 2 (Planned): Frontend **Just Play** offline guest flow, Google Sign-In & Pending/Denied screens, Profile/Avatar switcher (`google` vs `preset`), Admin Approval UI, and unified Family Leaderboards.
-3. Run 3 (Planned): Full Playwright E2E & WCAG 2.1 AA migration for v3 accounts and Phase 16 sign-off.
+2. Run 2 (Completed): Frontend **Just Play** offline guest flow, Google Sign-In & Pending/Denied screens, Profile/Avatar switcher (`google` vs `preset`), Admin Approval UI, and unified Family Leaderboards.
+3. Run 3 (Next): Full Playwright E2E & WCAG 2.1 AA migration for v3 accounts and Phase 16 sign-off.
 
 ### Phase 17: Card Table & CPU Cast Foundation (`v3.0.0`)
 
@@ -1015,20 +1015,20 @@ Done when: `bun run format:check && bun run typecheck && bun run lint && bun run
 
 Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/... ./services/api/...`, and `golangci-lint run --config ../../.golangci.yml` (inside `services/api`) pass cleanly.
 
-### 27.2 Run 2: Frontend Just Play, Google Sign-In, Pending/Denied & Admin UI (Next)
+### 27.2 Run 2: Frontend Just Play, Google Sign-In, Pending/Denied & Admin UI (Completed)
 
-1. Replace household/password/sub-profile screens with Google Sign-In, **Just Play** offline guest mode, Pending/Denied screens, self-profile avatar switcher (`google` vs `preset`), Admin Approval Queue & Pre-Approved Allowlist UI, and unified Family Leaderboards.
+1. Replaced household/password/sub-profile screens with Google Sign-In, **Just Play** offline guest mode, Waiting-for-Approval/Access-Denied screens, offline boot from cached `GET /api/v1/me` snapshot, self-profile avatar switcher (`google` vs `preset`) with Workbox `StaleWhileRevalidate` avatar caching, Admin Approval Queue & Pre-Approved Allowlist UI, and unified Family Leaderboards.
 
-### 27.3 Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off (Planned)
+### 27.3 Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off (Next)
 
 1. Migrate Playwright E2E and 4-theme/mode Axe audits to v3 accounts and sign off Phase 16.
 
 ### 27.4 Phase 16 exit checklist (In progress)
 
 - [x] Run 1: ADR D64, `0009_v3_accounts.sql`, Google OIDC-only auth, `/api/v1/me`, avatar caching proxy, `/api/v1/admin/*`, unified Family Leaderboards/Sync/Challenges/Rooms, and `-race` Go tests complete.
-- [ ] Run 2: Frontend Just Play, Google Sign-In, Pending/Denied, Avatar switcher, Admin UI, and unified Leaderboards complete.
+- [x] Run 2: Frontend Just Play, Google Sign-In, Pending/Denied, Avatar switcher, Admin UI, and unified Leaderboards complete.
 - [ ] Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off complete.
 
 ## 28. Next step
 
-**Phase 16, Run 1 complete.** Proceed next to **Phase 16, Run 2: Frontend Accounts & Auth Overhaul** (Just Play offline guest flow, Google Sign-In, Pending/Denied screens, Profile/Avatar switcher, Admin Approval UI, and unified Family Leaderboards).
+**Phase 16, Run 2 complete.** Proceed next to **Phase 16, Run 3: E2E & WCAG 2.1 AA migration and Phase 16 sign-off**.

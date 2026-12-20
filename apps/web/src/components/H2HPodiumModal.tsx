@@ -215,7 +215,14 @@ export function H2HPodiumModal({
                             ? '—'
                             : '•••'}
                     </span>
-                    <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="sm" />
+                    <ProfileAvatar
+                      avatarId={avatarId}
+                      accentColor={accentColor}
+                      avatarUrl={player.avatarUrl}
+                      avatarSource={player.avatarUrl ? 'google' : 'preset'}
+                      name={player.nickname}
+                      size="sm"
+                    />
                     <span className="hs-h2h-podium-name">
                       {player.nickname}
                       {isSelf ? ' (You)' : ''}

@@ -3,10 +3,12 @@ export type FamilyWordChallengeAttemptStatus = 'not_started' | 'playing' | 'won'
 export type FamilyWordChallengeTileState = 'absent' | 'present' | 'correct';
 
 export interface FamilyWordChallengePlayer {
-  readonly profileId: string;
-  readonly profileName: string;
-  readonly avatarId: string;
-  readonly accentColor: string;
+  readonly userId: string;
+  readonly nickname: string;
+  readonly avatarSource: 'google' | 'preset';
+  readonly presetAvatarId: string;
+  readonly avatarUrl?: string;
+  readonly accent: string;
   readonly isChild: boolean;
 }
 

@@ -3,11 +3,12 @@ import { getAppTitle } from '../appInfo';
 import { HEARTHSIDE_MARK_URL } from '../assets/art';
 import { ProfileAvatar } from './ProfileAvatar';
 
-export type ShellDestination = 'play' | 'leaderboards' | 'family' | 'settings';
+export type ShellDestination = 'play' | 'leaderboards' | 'settings';
 
 export interface ShellNavProps {
   readonly activeDestination: ShellDestination;
   readonly activeProfile: Profile;
+  readonly isGuest?: boolean;
   readonly dailyStreak?: number;
   readonly conflictCount?: number;
   readonly onSelectDestination: (destination: ShellDestination) => void;
@@ -21,7 +22,6 @@ interface NavItemConfig {
 const NAV_ITEMS: readonly NavItemConfig[] = [
   { id: 'play', label: 'Play' },
   { id: 'leaderboards', label: 'Leaderboards' },
-  { id: 'family', label: 'Family' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -85,27 +85,6 @@ function renderNavIcon(id: ShellDestination) {
           />
         </svg>
       );
-    case 'family':
-      return (
-        <svg viewBox="0 0 24 24" className="hs-nav-icon" aria-hidden="true" focusable="false">
-          <circle cx="9" cy="8.5" r="3" fill="none" stroke="currentColor" strokeWidth="1.9" />
-          <path
-            d="M3.5 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-          />
-          <circle cx="16.5" cy="9.5" r="2.25" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <path
-            d="M15.5 14.8c2.4.4 4.5 2 4.5 4.7"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
     case 'settings':
       return (
         <svg viewBox="0 0 24 24" className="hs-nav-icon" aria-hidden="true" focusable="false">
@@ -143,11 +122,13 @@ export const HearthsideEmblemSvg = HearthsideEmblem;
 export function ShellNav({
   activeDestination,
   activeProfile,
+  isGuest = false,
   dailyStreak = 0,
   conflictCount = 0,
   onSelectDestination,
 }: ShellNavProps) {
   const appTitle = getAppTitle();
+  const visibleItems = isGuest ? NAV_ITEMS.filter((item) => item.id !== 'leaderboards') : NAV_ITEMS;
 
   return (
     <nav className="hs-nav" aria-label="Primary">
@@ -163,7 +144,7 @@ export function ShellNav({
       </div>
 
       <div className="hs-nav-items">
-        {NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const isCurrent = activeDestination === item.id;
           return (
             <button
@@ -189,17 +170,24 @@ export function ShellNav({
         <button
           type="button"
           className="hs-nav-profile-btn"
-          onClick={() => onSelectDestination('family')}
+          onClick={() => onSelectDestination('settings')}
         >
           <ProfileAvatar
             avatarId={activeProfile.avatarId}
             accentColor={activeProfile.accentColor}
+            avatarSource={activeProfile.avatarSource}
+            avatarUrl={activeProfile.avatarUrl}
+            name={activeProfile.name}
             size="sm"
           />
           <span className="hs-nav-profile-meta">
             <span className="hs-nav-profile-name">{activeProfile.name}</span>
             <span className="hs-nav-profile-streak">
-              {dailyStreak > 0 ? `${dailyStreak} day streak` : 'Switch player'}
+              {isGuest
+                ? 'Guest (Offline)'
+                : dailyStreak > 0
+                  ? `${dailyStreak} day streak`
+                  : 'Profile & Settings'}
             </span>
           </span>
         </button>

@@ -1,89 +1,42 @@
-import {
-  CHARACTER_AVATAR_IDS,
-  MAX_NICKNAME_LENGTH,
-  PROFILE_ACCENT_IDS,
-  validateNickname,
-  type AvatarId,
-  type ProfileAccentId,
-} from '@hearthside/game-core';
 import type { ThemeMode } from '@hearthside/ui';
-import { useState, type FormEvent } from 'react';
 import { getAppTitle } from '../appInfo';
-import type { AuthProvidersInfo, AuthSessionPayload } from '../api/types';
-import { DEFAULT_PROFILE_NAME } from '../storage/hearthsideDb';
-import { AccountHouseholdSection, type AccountBackendState } from './AccountHouseholdSection';
-import { NicknamePicker } from './NicknamePicker';
+import { buildOidcStartUrl } from '../api/client';
+import type { AuthProvidersInfo, RemoteUser } from '../api/types';
 import { ProfileAvatar } from './ProfileAvatar';
 import { HearthsideEmblem } from './ShellNav';
+import { isAvatarId, isProfileAccentId } from '@hearthside/game-core';
 
 export interface WelcomeViewProps {
   readonly themeMode: ThemeMode;
   readonly onToggleMode: (next: ThemeMode) => void;
-  readonly onCreateLocalProfile: (input: {
-    readonly name: string;
-    readonly avatarId: AvatarId;
-    readonly accentColor: ProfileAccentId;
-  }) => Promise<void>;
-  readonly session: AuthSessionPayload | null;
   readonly providers: AuthProvidersInfo | null;
-  readonly backendState: AccountBackendState;
-  readonly pendingInviteToken?: string | null;
-  readonly onRefreshAccountStatus: () => Promise<void>;
-  readonly onSessionChanged: (next: AuthSessionPayload | null) => Promise<void>;
-  readonly onClearPendingInvite: () => void;
+  readonly backendOnline: boolean;
+  readonly pendingUser: RemoteUser | null;
+  readonly busy?: boolean;
+  readonly error?: string | null;
+  readonly onJustPlayOffline: () => void;
+  readonly onCheckAgain: () => Promise<void>;
+  readonly onSignOut: () => Promise<void>;
 }
-
-const noopAsync = async () => {};
 
 export function WelcomeView({
   themeMode,
   onToggleMode,
-  onCreateLocalProfile,
-  session,
   providers,
-  backendState,
-  pendingInviteToken,
-  onRefreshAccountStatus,
-  onSessionChanged,
-  onClearPendingInvite,
+  backendOnline,
+  pendingUser,
+  busy = false,
+  error = null,
+  onJustPlayOffline,
+  onCheckAgain,
+  onSignOut,
 }: WelcomeViewProps) {
-  const [name, setName] = useState('');
-  const [avatarId, setAvatarId] = useState<AvatarId>('fox');
-  const [accentColor, setAccentColor] = useState<ProfileAccentId>('terracotta');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const appTitle = getAppTitle();
-
-  async function submitLocalProfile(useQuickDefault: boolean) {
-    setError(null);
-    let resolvedName = DEFAULT_PROFILE_NAME;
-    if (!useQuickDefault && name.trim().length > 0) {
-      const check = validateNickname(name);
-      if (!check.ok) {
-        setError(check.reason);
-        return;
-      }
-      resolvedName = check.normalized;
-    }
-
-    setBusy(true);
-    try {
-      await onCreateLocalProfile({
-        name: resolvedName,
-        avatarId,
-        accentColor,
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create local profile.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void submitLocalProfile(false);
-  }
+  const oidcUrl = buildOidcStartUrl();
+  const oidcEnabled = providers?.oidcEnabled !== false;
+  const providerName = providers?.oidcProviderName?.trim() || 'Google';
+  const isDenied = pendingUser?.status === 'denied';
+  const isPending = pendingUser?.status === 'pending';
 
   return (
     <div className="hs-welcome-shell" data-view="welcome">
@@ -91,10 +44,8 @@ export function WelcomeView({
         <div className="hs-welcome-brand">
           <HearthsideEmblem />
           <div>
-            <h1 className="hs-title">Welcome to {appTitle}</h1>
-            <p className="hs-subtitle">
-              Choose a profile to play offline right away, or sign in to connect your household.
-            </p>
+            <h1 className="hs-title">{appTitle}</h1>
+            <p className="hs-subtitle">Offline-first family puzzles and card games</p>
           </div>
         </div>
 
@@ -118,91 +69,40 @@ export function WelcomeView({
         </div>
       </header>
 
-      <main className="hs-welcome-grid">
-        <section className="hs-card hs-welcome-card" aria-label="Create Local Profile">
-          <div>
-            <h2 className="hs-section-title">Play Offline</h2>
-            <p className="hs-library-caption">
-              Create your player profile on this device. No email or internet required, and you can
-              link a household account anytime in Settings.
-            </p>
-          </div>
-
-          <form
-            className="hs-account-panel"
-            onSubmit={handleFormSubmit}
-            aria-label="Create Initial Profile"
+      <main className="hs-welcome-single">
+        {isPending || isDenied ? (
+          <section
+            className="hs-card hs-welcome-card"
+            aria-label={isDenied ? 'Access Denied' : 'Waiting for Approval'}
           >
             <div className="hs-welcome-preview">
-              <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="lg" />
+              <ProfileAvatar
+                avatarId={
+                  isAvatarId(pendingUser.presetAvatarId) ? pendingUser.presetAvatarId : 'fox'
+                }
+                accentColor={
+                  isProfileAccentId(pendingUser.accent) ? pendingUser.accent : 'terracotta'
+                }
+                avatarSource={pendingUser.avatarSource}
+                avatarUrl={pendingUser.avatarUrl}
+                name={pendingUser.nickname}
+                size="lg"
+              />
               <div className="hs-household-member-meta">
-                <span className="hs-profile-row-name">
-                  {name.trim() ? name.trim() : DEFAULT_PROFILE_NAME}
-                </span>
-                <span className="hs-account-meta">Saved locally on this device</span>
+                <span className="hs-profile-row-name">{pendingUser.nickname}</span>
+                <span className="hs-account-meta">{pendingUser.email}</span>
               </div>
             </div>
 
-            <div className="hs-form-row">
-              <label className="hs-field-label" htmlFor="hs-welcome-profile-name">
-                Nickname (optional)
-              </label>
-              <input
-                id="hs-welcome-profile-name"
-                type="text"
-                className="hs-input"
-                placeholder={`e.g. Cozy Fox (defaults to ${DEFAULT_PROFILE_NAME})`}
-                maxLength={MAX_NICKNAME_LENGTH}
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setError(null);
-                }}
-              />
-              <NicknamePicker
-                label="Fun Nicknames"
-                currentValue={name}
-                onSelectNickname={(picked) => {
-                  setName(picked);
-                  setError(null);
-                }}
-              />
-            </div>
-
-            <div className="hs-picker-row">
-              <span className="hs-field-label">Profile picture</span>
-              <div className="hs-btn-group" role="group" aria-label="Choose welcome avatar">
-                {CHARACTER_AVATAR_IDS.map((candidate) => (
-                  <button
-                    key={candidate}
-                    type="button"
-                    className="hs-picker-btn"
-                    aria-label={`Welcome avatar ${candidate}`}
-                    aria-pressed={avatarId === candidate}
-                    onClick={() => setAvatarId(candidate)}
-                  >
-                    <ProfileAvatar avatarId={candidate} accentColor={accentColor} size="sm" />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="hs-picker-row">
-              <span className="hs-field-label">Accent color</span>
-              <div className="hs-btn-group" role="group" aria-label="Choose welcome accent">
-                {PROFILE_ACCENT_IDS.map((candidate) => (
-                  <button
-                    key={candidate}
-                    type="button"
-                    className="hs-btn hs-btn-secondary"
-                    aria-label={`Welcome accent ${candidate}`}
-                    aria-pressed={accentColor === candidate}
-                    onClick={() => setAccentColor(candidate)}
-                  >
-                    {candidate}
-                  </button>
-                ))}
-              </div>
+            <div>
+              <h2 className="hs-section-title">
+                {isDenied ? 'Access Denied' : 'Waiting for Approval'}
+              </h2>
+              <p className="hs-library-caption">
+                {isDenied
+                  ? 'This account does not have permission to access this Hearthside server. You can sign out or play offline on this device.'
+                  : 'Your account is signed in and waiting for a family admin to approve access. Once approved, you can sync saves, join leaderboards, and play Head-to-Head.'}
+              </p>
             </div>
 
             {error ? (
@@ -212,47 +112,85 @@ export function WelcomeView({
             ) : null}
 
             <div className="hs-btn-group">
-              <button type="submit" className="hs-btn hs-btn-primary" disabled={busy}>
-                {busy ? 'Starting...' : 'Create Profile & Play'}
+              {!isDenied ? (
+                <button
+                  type="button"
+                  className="hs-btn hs-btn-primary"
+                  disabled={busy}
+                  onClick={() => void onCheckAgain()}
+                >
+                  {busy ? 'Checking...' : 'Check Again'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="hs-btn hs-btn-secondary"
+                disabled={busy}
+                onClick={onJustPlayOffline}
+              >
+                Just Play (Offline)
               </button>
               <button
                 type="button"
                 className="hs-btn hs-btn-secondary"
                 disabled={busy}
-                onClick={() => void submitLocalProfile(true)}
+                onClick={() => void onSignOut()}
               >
-                Quick Start Offline
+                Sign Out
               </button>
             </div>
-          </form>
-        </section>
+          </section>
+        ) : (
+          <section className="hs-card hs-welcome-card" aria-label={`Sign in to ${appTitle}`}>
+            <div>
+              <h2 className="hs-section-title">Welcome to {appTitle}</h2>
+              <p className="hs-library-caption">
+                Sign in with {providerName} to sync progress, play on the family leaderboard, and
+                race Head-to-Head — or jump straight in offline.
+              </p>
+            </div>
 
-        <section className="hs-card hs-welcome-card" aria-label="Sign In or Create Account">
-          <div>
-            <h2 className="hs-section-title">Sign In or Create Account</h2>
-            <p className="hs-library-caption">
-              Connect to your family&rsquo;s Hearthside server to sync saves across devices and join
-              household leaderboards.
+            {error ? (
+              <p className="hs-diag-output" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            {!backendOnline ? (
+              <p className="hs-account-meta">
+                Server is currently unreachable. You can play all games offline right now.
+              </p>
+            ) : !oidcEnabled ? (
+              <p className="hs-account-meta">
+                {providerName} sign-in is not configured on this server yet.
+              </p>
+            ) : null}
+
+            <div className="hs-welcome-actions">
+              {oidcEnabled && backendOnline ? (
+                <a className="hs-btn hs-btn-primary hs-welcome-cta" href={oidcUrl}>
+                  Sign in with {providerName}
+                </a>
+              ) : (
+                <button type="button" className="hs-btn hs-btn-primary hs-welcome-cta" disabled>
+                  Sign in with {providerName}
+                </button>
+              )}
+              <button
+                type="button"
+                className="hs-btn hs-btn-secondary hs-welcome-cta"
+                disabled={busy}
+                onClick={onJustPlayOffline}
+              >
+                Just Play (Offline)
+              </button>
+            </div>
+
+            <p className="hs-account-meta">
+              Guest progress stays on this device. You can sign in anytime from Settings.
             </p>
-          </div>
-
-          <AccountHouseholdSection
-            variant="onboarding"
-            session={session}
-            providers={providers}
-            backendState={backendState}
-            cachedBankCount={0}
-            localProfiles={[]}
-            initialInviteToken={pendingInviteToken}
-            onRefreshStatus={onRefreshAccountStatus}
-            onSessionChanged={onSessionChanged}
-            onLinkLocalProfile={noopAsync}
-            onUnlinkLocalProfile={noopAsync}
-            onAddRemoteProfileToDevice={noopAsync}
-            onSyncNow={noopAsync}
-            onClearPendingInvite={onClearPendingInvite}
-          />
-        </section>
+          </section>
+        )}
       </main>
     </div>
   );

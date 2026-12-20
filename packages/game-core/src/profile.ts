@@ -54,19 +54,30 @@ export const PROFILE_ACCENT_IDS: readonly ProfileAccentId[] = [
   'teal',
 ];
 
+export type AvatarSource = 'google' | 'preset';
+export type UserRole = 'admin' | 'member';
+export type UserStatus = 'approved' | 'pending' | 'denied';
+
 export interface Profile {
   readonly id: string;
   readonly name: string;
   readonly avatarId: AvatarId;
   readonly accentColor: ProfileAccentId;
   readonly createdAt: string;
+  /** v3.0.0 account fields (D64). */
+  readonly email?: string;
+  readonly role?: UserRole;
+  readonly status?: UserStatus;
+  readonly avatarSource?: AvatarSource;
+  readonly avatarUrl?: string;
+  readonly isGuest?: boolean;
   /** Optional Phase 4+ linked server household profile ID (omitted for local-only profiles). */
   readonly remoteProfileId?: string;
   /** Optional Phase 4+ linked server household ID. */
   readonly householdId?: string;
-  /** True when linked to a login-free household child profile (D9). */
+  /** True when marked as a child account (D9/D64). */
   readonly isChild?: boolean;
-  /** Whether invited friend households can see this profile on Friends leaderboards (D37). */
+  /** @deprecated Legacy v2 friends visibility flag kept optional during migration. */
   readonly friendsVisible?: boolean;
 }
 

@@ -15,15 +15,14 @@ export { APP_DISPLAY_NAME, APP_VERSION } from './config';
 export type {
   AnyLeaderboardDifficulty,
   DailyLeaderboardResponse,
+  DailySummaryResponse,
   DailyTierStatus,
-  HouseholdDailyProfileSummary,
-  HouseholdDailySummary,
+  DailyUserSummary,
   LeaderboardDifficulty,
   LeaderboardEntry,
   LeaderboardMode,
   LeaderboardOpenTarget,
   LeaderboardResponse,
-  LeaderboardScope,
   LeaderboardService,
   LeaderboardSubmissionPayload,
   LeaderboardSubmissionResult,
@@ -73,6 +72,7 @@ export {
   isThemeId,
   updateGameSettings,
   type AvatarId,
+  type AvatarSource,
   type CharacterAvatarId,
   type ColorMode,
   type LegacyAvatarId,
@@ -81,6 +81,8 @@ export {
   type ProfileSettings,
   type SudokuProfileSettings,
   type ThemeId,
+  type UserRole,
+  type UserStatus,
 } from './profile';
 export { GameRegistry, createGameRegistry } from './registry';
 export {

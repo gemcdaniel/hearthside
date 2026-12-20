@@ -1,4 +1,3 @@
-export type LeaderboardScope = 'household' | 'friends';
 export type LeaderboardMode = 'standard' | 'daily';
 export type LeaderboardDifficulty = 'easy' | 'medium' | 'hard';
 export type WordtilesLeaderboardDifficulty = '4-letter' | '5-letter' | '6-letter' | 'quordle';
@@ -6,13 +5,13 @@ export type AnyLeaderboardDifficulty = LeaderboardDifficulty | WordtilesLeaderbo
 
 export interface LeaderboardEntry {
   readonly rank: number;
-  readonly profileId: string;
-  readonly profileName: string;
-  readonly avatarId: string;
-  readonly accentColor: string;
+  readonly userId: string;
+  readonly nickname: string;
+  readonly avatarSource: 'google' | 'preset';
+  readonly presetAvatarId: string;
+  readonly avatarUrl?: string;
+  readonly accent: string;
   readonly isChild: boolean;
-  readonly householdName: string;
-  readonly isOwnHousehold: boolean;
   readonly elapsedMs: number;
   readonly hintsUsed: number;
   readonly guessesUsed?: number;
@@ -27,7 +26,6 @@ export interface DailyLeaderboardResponse {
   readonly gameId: string;
   readonly date: string;
   readonly difficulty: AnyLeaderboardDifficulty;
-  readonly scope: LeaderboardScope;
   readonly noHintsOnly: boolean;
   readonly hardModeOnly?: boolean;
   readonly entries: readonly LeaderboardEntry[];
@@ -36,7 +34,6 @@ export interface DailyLeaderboardResponse {
 export interface PuzzleLeaderboardResponse {
   readonly gameId: string;
   readonly puzzleId: string;
-  readonly scope: LeaderboardScope;
   readonly noHintsOnly: boolean;
   readonly hardModeOnly?: boolean;
   readonly entries: readonly LeaderboardEntry[];
@@ -56,24 +53,24 @@ export interface DailyTierStatus {
   readonly completedAt?: string;
 }
 
-export interface HouseholdDailyProfileSummary {
-  readonly profileId: string;
-  readonly profileName: string;
-  readonly avatarId: string;
-  readonly accentColor: string;
+export interface DailyUserSummary {
+  readonly userId: string;
+  readonly nickname: string;
+  readonly avatarSource: 'google' | 'preset';
+  readonly presetAvatarId: string;
+  readonly avatarUrl?: string;
+  readonly accent: string;
   readonly isChild: boolean;
-  readonly friendsVisible: boolean;
   readonly easy: DailyTierStatus;
   readonly medium: DailyTierStatus;
   readonly hard: DailyTierStatus;
   readonly tiers?: Readonly<Record<string, DailyTierStatus>>;
 }
 
-export interface HouseholdDailySummary {
+export interface DailySummaryResponse {
   readonly gameId: string;
   readonly date: string;
-  readonly householdName: string;
-  readonly profiles: readonly HouseholdDailyProfileSummary[];
+  readonly users: readonly DailyUserSummary[];
 }
 
 export interface WordsearchFoundSelection {
@@ -94,7 +91,7 @@ export interface LettergridLeaderboardSubmission {
 }
 
 export interface LeaderboardSubmissionPayload {
-  readonly profileId: string;
+  readonly profileId?: string;
   readonly gameId: string;
   readonly puzzleId: string;
   readonly mode: LeaderboardMode;
@@ -116,8 +113,8 @@ export interface LeaderboardSubmissionPayload {
 export interface LeaderboardSubmissionResult {
   readonly created: boolean;
   readonly entry: LeaderboardEntry;
-  readonly householdRank: number;
-  readonly totalHouseholdEntries: number;
+  readonly rank: number;
+  readonly totalEntries: number;
 }
 
 export type LeaderboardSubmitOutcome =

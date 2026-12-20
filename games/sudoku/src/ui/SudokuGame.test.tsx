@@ -636,8 +636,8 @@ describe('SudokuGame UI', () => {
           hintsUsed: 0,
           completedAt: '2026-11-28T10:00:00.000Z',
         },
-        householdRank: 1,
-        totalHouseholdEntries: 3,
+        rank: 1,
+        totalEntries: 3,
       },
     });
 
@@ -657,7 +657,7 @@ describe('SudokuGame UI', () => {
     fireEvent.click(screen.getByRole('button', { name: /Enter 7,/ }));
 
     const victory1 = await screen.findByRole('dialog', { name: /Puzzle Solved/i });
-    expect(await within(victory1).findByText(/#1 of 3 in Household/)).toBeInTheDocument();
+    expect(await within(victory1).findByText(/#1 of 3/)).toBeInTheDocument();
     fireEvent.click(within(victory1).getByRole('button', { name: 'View Leaderboard' }));
     expect(openLeaderboard).toHaveBeenCalledWith({
       kind: 'daily',

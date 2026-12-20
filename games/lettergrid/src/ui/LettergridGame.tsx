@@ -222,8 +222,8 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
           });
           if (outcome.status === 'submitted') {
             setLeaderboardStatus('submitted');
-            setHouseholdRank(outcome.result.householdRank);
-            setTotalHouseholdEntries(outcome.result.totalHouseholdEntries);
+            setHouseholdRank(outcome.result.rank);
+            setTotalHouseholdEntries(outcome.result.totalEntries);
           } else if (outcome.status === 'queued') {
             setLeaderboardStatus('queued');
           } else {

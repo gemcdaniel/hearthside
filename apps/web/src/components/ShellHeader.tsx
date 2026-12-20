@@ -7,11 +7,11 @@ import { HearthsideEmblem } from './ShellNav';
 interface ShellHeaderProps {
   readonly activeProfile: Profile;
   readonly activeGameName: string | null;
+  readonly isGuest?: boolean;
   readonly dailyStreak?: number;
   readonly showSyncStatus?: boolean;
   readonly syncState?: SyncStatusState;
   readonly conflictButtonRef?: RefObject<HTMLButtonElement | null>;
-  readonly onOpenFamily: () => void;
   readonly onOpenSettings: () => void;
   readonly onOpenConflicts?: () => void;
   readonly onNavigateHome: () => void;
@@ -20,11 +20,11 @@ interface ShellHeaderProps {
 export function ShellHeader({
   activeProfile,
   activeGameName,
+  isGuest = false,
   dailyStreak = 0,
   showSyncStatus = false,
   syncState,
   conflictButtonRef,
-  onOpenFamily,
   onOpenSettings,
   onOpenConflicts,
   onNavigateHome,
@@ -52,7 +52,11 @@ export function ShellHeader({
       </div>
 
       <div className="hs-header-actions">
-        {showSyncStatus && syncState && syncState.conflicts.length > 0 && onOpenConflicts ? (
+        {!isGuest &&
+        showSyncStatus &&
+        syncState &&
+        syncState.conflicts.length > 0 &&
+        onOpenConflicts ? (
           <button
             ref={conflictButtonRef}
             type="button"
@@ -64,7 +68,7 @@ export function ShellHeader({
               ? 'Resolve Conflict'
               : `Resolve Conflicts (${syncState.conflicts.length})`}
           </button>
-        ) : showSyncStatus && syncState?.status === 'error' ? (
+        ) : !isGuest && showSyncStatus && syncState?.status === 'error' ? (
           <button
             type="button"
             className="hs-sync-pill"
@@ -81,6 +85,9 @@ export function ShellHeader({
             <ProfileAvatar
               avatarId={activeProfile.avatarId}
               accentColor={activeProfile.accentColor}
+              avatarSource={activeProfile.avatarSource}
+              avatarUrl={activeProfile.avatarUrl}
+              name={activeProfile.name}
               size="sm"
             />
             <span className="hs-profile-trigger-name">{activeProfile.name}</span>
@@ -89,11 +96,14 @@ export function ShellHeader({
           <button
             type="button"
             className="hs-btn hs-btn-secondary hs-profile-trigger"
-            onClick={onOpenFamily}
+            onClick={onOpenSettings}
           >
             <ProfileAvatar
               avatarId={activeProfile.avatarId}
               accentColor={activeProfile.accentColor}
+              avatarSource={activeProfile.avatarSource}
+              avatarUrl={activeProfile.avatarUrl}
+              name={activeProfile.name}
               size="sm"
             />
             <span className="hs-sr-only">Active profile: </span>

@@ -100,7 +100,14 @@ export function H2HOpponentStrip({
 
           return (
             <div key={opponent.profileId} className="hs-h2h-opponent-chip">
-              <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="sm" />
+              <ProfileAvatar
+                avatarId={avatarId}
+                accentColor={accentColor}
+                avatarUrl={opponent.avatarUrl}
+                avatarSource={opponent.avatarUrl ? 'google' : 'preset'}
+                name={opponent.nickname}
+                size="sm"
+              />
               <div className="hs-h2h-opponent-info">
                 <div className="hs-h2h-opponent-head">
                   <span className="hs-h2h-opponent-name">{opponent.nickname}</span>

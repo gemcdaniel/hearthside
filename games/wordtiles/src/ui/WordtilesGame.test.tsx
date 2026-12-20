@@ -264,8 +264,8 @@ describe('WordtilesGame component', () => {
       status: 'submitted',
       result: {
         created: true,
-        householdRank: 1,
-        totalHouseholdEntries: 2,
+        rank: 1,
+        totalEntries: 2,
         entry: {
           rank: 1,
           profileId: 'p1',
@@ -373,10 +373,11 @@ describe('WordtilesGame component', () => {
     const getChallenge = vi.fn().mockResolvedValue({
       id: 'ch-1',
       creator: {
-        profileId: 'remote-robin',
-        profileName: 'Robin',
-        avatarId: 'fox',
-        accentColor: 'amber',
+        userId: 'remote-robin',
+        nickname: 'Robin',
+        avatarSource: 'preset',
+        presetAvatarId: 'fox',
+        accent: 'amber',
         isChild: false,
       },
       mode: '4-letter',
@@ -405,10 +406,11 @@ describe('WordtilesGame component', () => {
         detail: {
           id: 'ch-1',
           creator: {
-            profileId: 'remote-robin',
-            profileName: 'Robin',
-            avatarId: 'fox',
-            accentColor: 'amber',
+            userId: 'remote-robin',
+            nickname: 'Robin',
+            avatarSource: 'preset',
+            presetAvatarId: 'fox',
+            accent: 'amber',
             isChild: false,
           },
           mode: '4-letter',
@@ -425,9 +427,10 @@ describe('WordtilesGame component', () => {
           rows: [{ word: 'BEAR', states: ['correct', 'correct', 'correct', 'correct'] }],
           results: [
             {
-              profileId: 'p1',
-              profileName: 'Alex',
-              avatarId: 'hearth',
+              userId: 'p1',
+              nickname: 'Alex',
+              avatarSource: 'preset',
+              presetAvatarId: 'hearth',
               accentColor: 'cobalt',
               isChild: false,
               status: 'won',

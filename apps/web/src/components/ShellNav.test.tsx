@@ -1,42 +1,50 @@
 import type { Profile } from '@hearthside/game-core';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ShellNav } from './ShellNav';
 
-const TEST_PROFILE: Profile = {
-  id: 'p1',
+const SAMPLE_PROFILE: Profile = {
+  id: 'p-1',
   name: 'Alex',
-  avatarId: 'hearth',
-  accentColor: 'cobalt',
-  createdAt: '2026-12-08T00:00:00.000Z',
+  avatarId: 'fox',
+  accentColor: 'terracotta',
+  createdAt: '2026-11-27T00:00:00.000Z',
 };
 
 describe('ShellNav', () => {
-  it('renders 4 destinations with aria-current="page", conflict badge, and player shortcut', () => {
+  it('renders Play, Leaderboards, and Settings tabs for signed-in users', () => {
     const onSelect = vi.fn();
     render(
       <ShellNav
-        activeDestination="leaderboards"
-        activeProfile={TEST_PROFILE}
-        dailyStreak={4}
-        conflictCount={2}
+        activeDestination="play"
+        activeProfile={SAMPLE_PROFILE}
+        dailyStreak={3}
+        conflictCount={1}
         onSelectDestination={onSelect}
       />,
     );
 
-    const nav = screen.getByRole('navigation', { name: 'Primary' });
-    expect(within(nav).getByRole('button', { name: 'Leaderboards' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Leaderboards' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Family' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Settings/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leaderboards' }));
+    expect(onSelect).toHaveBeenCalledWith('leaderboards');
+  });
+
+  it('hides Leaderboards tab in guest mode', () => {
+    render(
+      <ShellNav
+        activeDestination="play"
+        activeProfile={{ ...SAMPLE_PROFILE, isGuest: true }}
+        isGuest
+        onSelectDestination={vi.fn()}
+      />,
     );
-    expect(within(nav).getByRole('button', { name: 'Play' })).not.toHaveAttribute('aria-current');
-    expect(within(nav).getByText('2')).toBeInTheDocument();
-    expect(within(nav).getByText('4 day streak')).toBeInTheDocument();
 
-    fireEvent.click(within(nav).getByRole('button', { name: 'Family' }));
-    expect(onSelect).toHaveBeenCalledWith('family');
-
-    fireEvent.click(within(nav).getByRole('button', { name: /Alex/ }));
-    expect(onSelect).toHaveBeenCalledWith('family');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Leaderboards' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Settings/ })).toBeInTheDocument();
   });
 });

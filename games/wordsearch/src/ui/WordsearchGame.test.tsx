@@ -160,8 +160,8 @@ describe('WordsearchGame component', () => {
           hintsUsed: 0,
           completedAt: '2026-12-13T00:00:00Z',
         },
-        householdRank: 1,
-        totalHouseholdEntries: 2,
+        rank: 1,
+        totalEntries: 2,
       },
     });
     const openLeaderboard = vi.fn();

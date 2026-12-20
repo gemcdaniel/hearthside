@@ -6,7 +6,8 @@ import type {
 } from '@hearthside/game-core';
 import { ThemeSwitcher, type ThemeMode, type ThemeName } from '@hearthside/ui';
 import { Suspense, lazy, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import type { AuthProvidersInfo, AuthSessionPayload, RemoteHouseholdProfile } from '../api/types';
+import { buildOidcStartUrl } from '../api/client';
+import type { AuthProvidersInfo, RemoteUser } from '../api/types';
 import { getAppTitle, getAppVersion } from '../appInfo';
 import type { StoragePersistenceStatus } from '../diagnostics/indexedDb';
 import { shellGameRegistry } from '../games/shellRegistry';
@@ -16,36 +17,28 @@ import {
   importAllData,
   requestStoragePersistence,
 } from '../storage/hearthsideDb';
-import { AccountHouseholdSection, type AccountBackendState } from './AccountHouseholdSection';
+import { AdminSettingsSection } from './AdminSettingsSection';
+import { ProfileSettingsSection } from './ProfileSettingsSection';
 
 const LazyDiagnosticsPanel = lazy(() =>
   import('./DiagnosticsPanel').then((mod) => ({ default: mod.DiagnosticsPanel })),
 );
 
 export interface SettingsViewProps {
-  readonly profiles: readonly Profile[];
   readonly activeProfile: Profile;
+  readonly isGuest: boolean;
+  readonly remoteUser: RemoteUser | null;
+  readonly providers: AuthProvidersInfo | null;
+  readonly backendOnline: boolean;
   readonly settings: ProfileSettings;
   readonly audio: AudioService;
+  readonly syncState?: SyncStatusState;
   readonly onUpdateSettings: (next: ProfileSettings) => void;
   readonly onDataImported: () => Promise<void>;
-  readonly session: AuthSessionPayload | null;
-  readonly providers: AuthProvidersInfo | null;
-  readonly backendState: AccountBackendState;
-  readonly cachedBankCount: number;
-  readonly syncState?: SyncStatusState;
-  readonly pendingInviteToken?: string | null;
-  readonly onRefreshAccountStatus: () => Promise<void>;
-  readonly onSessionChanged: (next: AuthSessionPayload | null) => Promise<void>;
-  readonly onLinkLocalProfile: (
-    localProfileId: string,
-    remote: RemoteHouseholdProfile,
-  ) => Promise<void>;
-  readonly onUnlinkLocalProfile: (localProfileId: string) => Promise<void>;
-  readonly onAddRemoteProfileToDevice: (remote: RemoteHouseholdProfile) => Promise<void>;
+  readonly onUserUpdated: (user: RemoteUser) => Promise<void>;
   readonly onSyncNow: () => Promise<void>;
+  readonly onSignOut: () => Promise<void>;
   readonly onOpenConflicts?: () => void;
-  readonly onClearPendingInvite: () => void;
 }
 
 function formatPersistenceLabel(status: StoragePersistenceStatus | 'checking'): string {
@@ -62,26 +55,20 @@ function formatPersistenceLabel(status: StoragePersistenceStatus | 'checking'): 
 }
 
 export function SettingsView({
-  profiles,
   activeProfile,
+  isGuest,
+  remoteUser,
+  providers,
+  backendOnline,
   settings,
   audio,
+  syncState,
   onUpdateSettings,
   onDataImported,
-  session,
-  providers,
-  backendState,
-  cachedBankCount,
-  syncState,
-  pendingInviteToken,
-  onRefreshAccountStatus,
-  onSessionChanged,
-  onLinkLocalProfile,
-  onUnlinkLocalProfile,
-  onAddRemoteProfileToDevice,
+  onUserUpdated,
   onSyncNow,
+  onSignOut,
   onOpenConflicts,
-  onClearPendingInvite,
 }: SettingsViewProps) {
   const [persistStatus, setPersistStatus] = useState<StoragePersistenceStatus | 'checking'>(
     'checking',
@@ -172,10 +159,46 @@ export function SettingsView({
         <div>
           <h2 className="hs-section-title">Settings</h2>
           <p className="hs-library-caption">
-            Appearance, sound, gameplay defaults, and home-server sync for {activeProfile.name}.
+            Appearance, sound, gameplay defaults, and account controls for {activeProfile.name}.
           </p>
         </div>
       </div>
+
+      {isGuest ? (
+        <section className="hs-card hs-settings-card" aria-label="Sign in with Google">
+          <div className="hs-settings-card-header">
+            <div>
+              <h3 className="hs-section-title">Playing as Guest (Offline)</h3>
+              <p className="hs-account-meta">
+                Sign in with {providers?.oidcProviderName || 'Google'} to sync saves, join the
+                family leaderboard, and race Head-to-Head.
+              </p>
+            </div>
+            {backendOnline && providers?.oidcEnabled !== false ? (
+              <a className="hs-btn hs-btn-primary" href={buildOidcStartUrl('/settings')}>
+                Sign in with {providers?.oidcProviderName || 'Google'}
+              </a>
+            ) : (
+              <button type="button" className="hs-btn hs-btn-primary" disabled>
+                Sign in with {providers?.oidcProviderName || 'Google'}
+              </button>
+            )}
+          </div>
+        </section>
+      ) : remoteUser ? (
+        <ProfileSettingsSection
+          user={remoteUser}
+          syncState={syncState}
+          onUserUpdated={onUserUpdated}
+          onSyncNow={onSyncNow}
+          onSignOut={onSignOut}
+          onOpenConflicts={onOpenConflicts}
+        />
+      ) : null}
+
+      {!isGuest && remoteUser?.role === 'admin' ? (
+        <AdminSettingsSection currentUserId={remoteUser.id} />
+      ) : null}
 
       <section className="hs-card hs-settings-card" aria-label="Look and Sound">
         <h3 className="hs-settings-heading">Look &amp; Sound ({activeProfile.name})</h3>
@@ -282,28 +305,6 @@ export function SettingsView({
             );
           })}
         </div>
-      </section>
-
-      <section className="hs-card hs-settings-card" aria-label="Account and Sync">
-        <AccountHouseholdSection
-          variant="account-sync"
-          session={session}
-          providers={providers}
-          backendState={backendState}
-          cachedBankCount={cachedBankCount}
-          localProfiles={profiles}
-          activeProfile={activeProfile}
-          syncState={syncState}
-          initialInviteToken={pendingInviteToken}
-          onRefreshStatus={onRefreshAccountStatus}
-          onSessionChanged={onSessionChanged}
-          onLinkLocalProfile={onLinkLocalProfile}
-          onUnlinkLocalProfile={onUnlinkLocalProfile}
-          onAddRemoteProfileToDevice={onAddRemoteProfileToDevice}
-          onSyncNow={onSyncNow}
-          onOpenConflicts={onOpenConflicts}
-          onClearPendingInvite={onClearPendingInvite}
-        />
       </section>
 
       <section className="hs-card hs-settings-card" aria-label="Data and Diagnostics">

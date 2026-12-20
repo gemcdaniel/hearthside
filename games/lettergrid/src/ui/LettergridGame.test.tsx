@@ -177,8 +177,8 @@ describe('LettergridGame component', () => {
       status: 'submitted' as const,
       result: {
         created: true,
-        householdRank: 1,
-        totalHouseholdEntries: 2,
+        rank: 1,
+        totalEntries: 2,
         entry: {
           rank: 1,
           profileId: 'remote-1',

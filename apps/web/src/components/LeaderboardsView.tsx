@@ -4,7 +4,6 @@ import {
   type LeaderboardDifficulty,
   type LeaderboardEntry,
   type LeaderboardOpenTarget,
-  type LeaderboardScope,
   type WordtilesLeaderboardDifficulty,
 } from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -171,7 +170,6 @@ export function LeaderboardsView({
   const [puzzleLabel, setPuzzleLabel] = useState(
     initialTarget.kind === 'puzzle' ? (initialTarget.label ?? 'Puzzle Board') : '',
   );
-  const [scope, setScope] = useState<LeaderboardScope>('household');
   const [noHintsOnly, setNoHintsOnly] = useState(false);
   const [hardModeOnly, setHardModeOnly] = useState(false);
 
@@ -220,7 +218,6 @@ export function LeaderboardsView({
             gameId: 'wordtiles',
             date: dailyDate,
             difficulty: wtMode,
-            scope,
             hardModeOnly,
           })
         : gameId === 'wordsearch'
@@ -228,42 +225,36 @@ export function LeaderboardsView({
               gameId: 'wordsearch',
               date: dailyDate,
               difficulty,
-              scope,
             })
           : gameId === 'lettergrid'
             ? await getDailyLeaderboard({
                 gameId: 'lettergrid',
                 date: dailyDate,
                 difficulty: difficulty === 'hard' ? 'hard' : 'easy',
-                scope,
               })
             : gameId === 'nonograms'
               ? await getDailyLeaderboard({
                   gameId: 'nonograms',
                   date: dailyDate,
                   difficulty,
-                  scope,
                 })
               : gameId === 'clearings'
                 ? await getDailyLeaderboard({
                     gameId: 'clearings',
                     date: dailyDate,
                     difficulty,
-                    scope,
                   })
                 : gameId === 'crowns'
                   ? await getDailyLeaderboard({
                       gameId: 'crowns',
                       date: dailyDate,
                       difficulty,
-                      scope,
                     })
                   : modeKind === 'puzzle' && puzzleId
-                    ? await getPuzzleLeaderboard(puzzleId, { scope, noHintsOnly })
+                    ? await getPuzzleLeaderboard(puzzleId, { noHintsOnly })
                     : await getDailyLeaderboard({
                         date: dailyDate,
                         difficulty,
-                        scope,
                         noHintsOnly,
                       });
 
@@ -279,7 +270,7 @@ export function LeaderboardsView({
     } else if (res.status === 'unauthorized') {
       setEntries([]);
       setLoadState('error');
-      setErrorMessage('Sign in again to view household and friends leaderboards.');
+      setErrorMessage('Sign in again to view the family leaderboard.');
     } else {
       setLoadState('error');
       setErrorMessage(res.message);
@@ -292,7 +283,6 @@ export function LeaderboardsView({
     dailyDate,
     difficulty,
     wtMode,
-    scope,
     noHintsOnly,
     hardModeOnly,
   ]);
@@ -423,8 +413,8 @@ export function LeaderboardsView({
         <section className="hs-card hs-lb-card" aria-label="Leaderboard Standings">
           <div className="hs-lb-empty" role="status">
             <p className="hs-account-meta">
-              Sign in to a household account in Settings to view Household and Friends leaderboards.
-              Offline solo play stays saved locally on your device.
+              Sign in with Google in Settings to view the Family Leaderboard. Offline solo play
+              stays saved locally on your device.
             </p>
             {onOpenAccountSettings ? (
               <button
@@ -447,26 +437,7 @@ export function LeaderboardsView({
           ) : null}
 
           <div className="hs-lb-toolbar">
-            <div className="hs-btn-group" role="tablist" aria-label="Leaderboard scope">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === 'household'}
-                className={`hs-btn ${scope === 'household' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                onClick={() => setScope('household')}
-              >
-                Household
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === 'friends'}
-                className={`hs-btn ${scope === 'friends' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                onClick={() => setScope('friends')}
-              >
-                Friends
-              </button>
-            </div>
+            <span className="hs-settings-subheading">Family Leaderboard</span>
 
             {gameId === 'wordtiles' ? (
               <button
@@ -641,31 +612,31 @@ export function LeaderboardsView({
           ) : (
             <ol className="hs-lb-list" aria-label="Ranked verified times">
               {entries.map((entry) => {
-                const avatarId = isAvatarId(entry.avatarId) ? entry.avatarId : 'hearth';
-                const accentColor = isProfileAccentId(entry.accentColor)
-                  ? entry.accentColor
-                  : 'cobalt';
-                const isSelf = activeRemoteProfileId === entry.profileId;
+                const avatarId = isAvatarId(entry.presetAvatarId) ? entry.presetAvatarId : 'fox';
+                const accentColor = isProfileAccentId(entry.accent) ? entry.accent : 'cobalt';
+                const isSelf = activeRemoteProfileId === entry.userId;
                 return (
                   <li
-                    key={entry.profileId}
+                    key={entry.userId}
                     className="hs-lb-row"
                     data-self={isSelf ? 'true' : 'false'}
                   >
                     <div className="hs-lb-row-left">
                       <RankBadge rank={entry.rank} />
-                      <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="sm" />
+                      <ProfileAvatar
+                        avatarId={avatarId}
+                        accentColor={accentColor}
+                        avatarSource={entry.avatarSource}
+                        avatarUrl={entry.avatarUrl}
+                        name={entry.nickname}
+                        size="sm"
+                      />
                       <div className="hs-lb-row-names">
-                        <span className="hs-profile-row-name">{entry.profileName}</span>
+                        <span className="hs-profile-row-name">{entry.nickname}</span>
                         <div className="hs-lb-row-tags">
                           {entry.isChild ? (
                             <span className="hs-badge" data-tone="warning">
                               Child
-                            </span>
-                          ) : null}
-                          {scope === 'friends' && !entry.isOwnHousehold ? (
-                            <span className="hs-badge" data-tone="success">
-                              {entry.householdName}
                             </span>
                           ) : null}
                         </div>

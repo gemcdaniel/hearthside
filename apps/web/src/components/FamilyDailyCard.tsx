@@ -1,12 +1,12 @@
 import {
   isAvatarId,
   isProfileAccentId,
+  type DailySummaryResponse,
   type DailyTierStatus,
-  type HouseholdDailySummary,
   type LeaderboardOpenTarget,
 } from '@hearthside/game-core';
 import { useCallback, useEffect, useState } from 'react';
-import { getHouseholdDailySummary, isNavigatorOnline } from '../api/client';
+import { getDailySummary, isNavigatorOnline } from '../api/client';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export interface FamilyDailyCardProps {
@@ -184,7 +184,7 @@ export function FamilyDailyCard({
   hideHeaderAction = false,
   onOpenLeaderboard,
 }: FamilyDailyCardProps) {
-  const [summary, setSummary] = useState<HouseholdDailySummary | null>(null);
+  const [summary, setSummary] = useState<DailySummaryResponse | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'offline' | 'error'>('idle');
 
   const loadSummary = useCallback(async () => {
@@ -197,15 +197,9 @@ export function FamilyDailyCard({
     }
     setStatus((prev) => (prev === 'ready' ? 'ready' : 'loading'));
     const res =
-      gameId === 'wordtiles'
-        ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordtiles')
-        : gameId === 'wordsearch'
-          ? await getHouseholdDailySummary(dateYYYYMMDD, 'wordsearch')
-          : gameId === 'lettergrid'
-            ? await getHouseholdDailySummary(dateYYYYMMDD, 'lettergrid')
-            : gameId === 'nonograms'
-              ? await getHouseholdDailySummary(dateYYYYMMDD, 'nonograms')
-              : await getHouseholdDailySummary(dateYYYYMMDD);
+      gameId === 'sudoku'
+        ? await getDailySummary(dateYYYYMMDD)
+        : await getDailySummary(dateYYYYMMDD, gameId);
     if (res.status === 'ok') {
       setSummary(res.data);
       setStatus('ready');
@@ -237,7 +231,6 @@ export function FamilyDailyCard({
       <div className="hs-family-daily-header">
         <div>
           <h3 className="hs-settings-subheading">Today&rsquo;s Family Daily · {dateYYYYMMDD}</h3>
-          {summary ? <p className="hs-account-meta">{summary.householdName}</p> : null}
         </div>
         {!hideHeaderAction && onOpenLeaderboard ? (
           <button
@@ -288,21 +281,26 @@ export function FamilyDailyCard({
 
       {summary ? (
         <div className="hs-family-daily-list">
-          {summary.profiles.map((member) => {
-            const avatarId = isAvatarId(member.avatarId) ? member.avatarId : 'hearth';
-            const accentColor = isProfileAccentId(member.accentColor)
-              ? member.accentColor
-              : 'cobalt';
-            const isSelf = activeRemoteProfileId === member.profileId;
+          {summary.users.map((member) => {
+            const avatarId = isAvatarId(member.presetAvatarId) ? member.presetAvatarId : 'fox';
+            const accentColor = isProfileAccentId(member.accent) ? member.accent : 'cobalt';
+            const isSelf = activeRemoteProfileId === member.userId;
             return (
               <div
-                key={member.profileId}
+                key={member.userId}
                 className="hs-family-daily-row"
                 data-self={isSelf ? 'true' : 'false'}
               >
                 <div className="hs-profile-row-info">
-                  <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="sm" />
-                  <span className="hs-profile-row-name">{member.profileName}</span>
+                  <ProfileAvatar
+                    avatarId={avatarId}
+                    accentColor={accentColor}
+                    avatarSource={member.avatarSource}
+                    avatarUrl={member.avatarUrl}
+                    name={member.nickname}
+                    size="sm"
+                  />
+                  <span className="hs-profile-row-name">{member.nickname}</span>
                   {member.isChild ? (
                     <span className="hs-badge" data-tone="warning">
                       Child

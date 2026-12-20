@@ -1,3 +1,4 @@
+export { Avatar, getAvatarInitials, type AvatarProps } from './Avatar';
 export {
   DEFAULT_THEME_MODE,
   DEFAULT_THEME_NAME,

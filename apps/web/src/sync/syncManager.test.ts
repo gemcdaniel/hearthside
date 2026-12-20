@@ -12,7 +12,6 @@ import {
   createProfile,
   deleteSave,
   ensureInitialized,
-  getProfile,
   getProfileSettings,
   getProfileSyncState,
   getRawSave,
@@ -46,17 +45,17 @@ function makeCloudSave(overrides: Partial<CloudSaveRecord> = {}): CloudSaveRecor
 
 function createMockApi(overrides: Partial<SyncApiClient> = {}): SyncApiClient {
   return {
-    pullProfileSync: vi.fn().mockResolvedValue({
+    pullSync: vi.fn().mockResolvedValue({
       status: 'ok',
       data: {
-        profileId: 'remote-p1',
+        userId: 'remote-p1',
         saves: [],
         records: [],
         preferences: null,
         serverTime: '2026-11-27T16:00:05.000Z',
       },
     }),
-    pushSaveSlot: vi.fn().mockImplementation(async (_rid, gameId, slot, body) => ({
+    pushSaveSlot: vi.fn().mockImplementation(async (gameId, slot, body) => ({
       ok: true,
       resolution: 'applied',
       save: makeCloudSave({
@@ -74,7 +73,7 @@ function createMockApi(overrides: Partial<SyncApiClient> = {}): SyncApiClient {
     })),
     pushRecordsBatch: vi
       .fn()
-      .mockImplementation(async (_rid: string, records: readonly PushRecordsBatchItem[]) => ({
+      .mockImplementation(async (records: readonly PushRecordsBatchItem[]) => ({
         status: 'ok',
         data: {
           appliedCount: records.length,
@@ -85,13 +84,13 @@ function createMockApi(overrides: Partial<SyncApiClient> = {}): SyncApiClient {
           })),
         },
       })),
-    pushPreferences: vi.fn().mockImplementation(async (_rid, prefs) => ({
+    pushPreferences: vi.fn().mockImplementation(async (prefs) => ({
       status: 'ok',
       data: {
         applied: true,
         preferences: {
           ...prefs,
-          profileId: 'remote-p1',
+          userId: 'remote-p1',
           serverUpdatedAt: '2026-11-27T16:00:02.000Z',
         },
       },
@@ -102,19 +101,18 @@ function createMockApi(overrides: Partial<SyncApiClient> = {}): SyncApiClient {
         created: true,
         entry: {
           rank: 1,
-          profileId: payload.profileId,
-          profileName: 'Alex',
-          avatarId: 'hearth',
-          accentColor: 'cobalt',
+          userId: 'remote-p1',
+          nickname: 'Alex',
+          avatarSource: 'preset',
+          presetAvatarId: 'hearth',
+          accent: 'cobalt',
           isChild: false,
-          householdName: 'Oakwood',
-          isOwnHousehold: true,
           elapsedMs: payload.elapsedMs,
           hintsUsed: payload.hintsUsed,
           completedAt: payload.completedAt,
         },
-        householdRank: 1,
-        totalHouseholdEntries: 1,
+        rank: 1,
+        totalEntries: 1,
       },
     })),
     ...overrides,
@@ -144,7 +142,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
     manager.setSessionActive(true);
     await manager.syncNow(init.activeProfile.id);
 
-    expect(api.pullProfileSync).not.toHaveBeenCalled();
+    expect(api.pullSync).not.toHaveBeenCalled();
     expect(api.pushSaveSlot).not.toHaveBeenCalled();
     expect(api.pushRecordsBatch).not.toHaveBeenCalled();
     expect(consoleErr).not.toHaveBeenCalled();
@@ -327,7 +325,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
 
     // Keep Local sends force: true and clears conflict
     await manager.resolveConflictKeepLocal(p2.id, 'sudoku', 'hard');
-    expect(pushSaveMock.mock.calls[1]?.[3]).toMatchObject({
+    expect(pushSaveMock.mock.calls[1]?.[2]).toMatchObject({
       force: true,
       baseRevision: 3,
       puzzleId: 'puz-local',
@@ -396,7 +394,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
     });
     const pullCalls: number[] = [];
     const api = createMockApi({
-      pullProfileSync: vi.fn().mockImplementation(
+      pullSync: vi.fn().mockImplementation(
         () =>
           new Promise((resolve) => {
             pullCalls.push(pullCalls.length + 1);
@@ -406,7 +404,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
                 resolve({
                   status: 'ok',
                   data: {
-                    profileId: 'remote-p1',
+                    userId: 'remote-p1',
                     saves: [],
                     records: [],
                     preferences: null,
@@ -418,7 +416,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
             resolve({
               status: 'ok',
               data: {
-                profileId: 'remote-p1',
+                userId: 'remote-p1',
                 saves: [],
                 records: [],
                 preferences: null,
@@ -481,7 +479,6 @@ describe('SyncManager background orchestration and conflict flows', () => {
     });
     await manager.notifyGameSaved(localId, 'sudoku', 'easy', 'visibility');
     expect(pushSpy).toHaveBeenCalledWith(
-      'remote-p1',
       'sudoku',
       'easy',
       expect.anything(),
@@ -489,7 +486,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
     );
 
     // Transient error schedules backoff, and window 'online' event triggers immediate retry
-    const pullMock = api.pullProfileSync as ReturnType<typeof vi.fn>;
+    const pullMock = api.pullSync as ReturnType<typeof vi.fn>;
     pullMock.mockResolvedValueOnce({
       status: 'error',
       httpStatus: 500,
@@ -543,10 +540,10 @@ describe('SyncManager background orchestration and conflict flows', () => {
 
     const onRemoteSettingsApplied = vi.fn();
     const api = createMockApi({
-      pullProfileSync: vi.fn().mockResolvedValue({
+      pullSync: vi.fn().mockResolvedValue({
         status: 'ok',
         data: {
-          profileId: 'remote-p1',
+          userId: 'remote-p1',
           saves: [],
           records: [
             {
@@ -565,7 +562,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
             },
           ],
           preferences: {
-            profileId: 'remote-p1',
+            userId: 'remote-p1',
             theme: 'warm-hearthside',
             mode: 'dark',
             gameplay: {
@@ -630,19 +627,18 @@ describe('SyncManager background orchestration and conflict flows', () => {
         created: true,
         entry: {
           rank: 1,
-          profileId: 'remote-p1',
-          profileName: 'Alex',
-          avatarId: 'hearth',
-          accentColor: 'cobalt',
+          userId: 'remote-p1',
+          nickname: 'Alex',
+          avatarSource: 'preset',
+          presetAvatarId: 'hearth',
+          accent: 'cobalt',
           isChild: false,
-          householdName: 'Oakwood',
-          isOwnHousehold: true,
           elapsedMs: 42_000,
           hintsUsed: 0,
           completedAt: '2026-11-28T10:00:00.000Z',
         },
-        householdRank: 1,
-        totalHouseholdEntries: 2,
+        rank: 1,
+        totalEntries: 2,
       },
     });
 
@@ -666,7 +662,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
 
     expect(outcome).toMatchObject({
       status: 'submitted',
-      result: { householdRank: 1, totalHouseholdEntries: 2 },
+      result: { rank: 1, totalEntries: 2 },
     });
     expect(submitMock).toHaveBeenCalledTimes(1);
     expect(onLeaderboardSubmitted).toHaveBeenCalledTimes(1);
@@ -701,71 +697,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
     expect(manager.getState().status).toBe('idle');
   });
 
-  it('reconciles updated remote household profile avatar, name, and accent during normal sync (but skips keepalive)', async () => {
-    vi.stubGlobal('navigator', { onLine: true });
-    const init = await ensureInitialized();
-    const localId = init.activeProfile.id;
-    await linkLocalProfileToHousehold(localId, {
-      id: 'remote-alex',
-      householdId: 'hh-1',
-      name: 'Alex',
-      avatarId: 'fox',
-      accentColor: 'terracotta',
-      isChild: false,
-      friendsVisible: true,
-    });
-
-    const listHouseholdProfilesMock = vi.fn().mockResolvedValue({
-      status: 'ok' as const,
-      data: [
-        {
-          id: 'remote-alex',
-          householdId: 'hh-1',
-          userId: 'u-1',
-          name: 'Alex Owl',
-          avatarId: 'owl',
-          accentColor: 'cobalt',
-          isChild: false,
-          friendsVisible: true,
-          createdAt: '2026-11-27T12:00:00.000Z',
-        },
-      ],
-    });
-    const onRemoteProfilesSynced = vi.fn();
-
-    const api = createMockApi({
-      listHouseholdProfiles: listHouseholdProfilesMock,
-    });
-    const manager = new SyncManager({ api, onRemoteProfilesSynced });
-    manager.setSessionActive(true);
-    manager.setActiveProfileId(localId);
-
-    // Keepalive flushes skip the extra household profile list request.
-    await manager.syncNow(localId, { keepalive: true });
-    expect(listHouseholdProfilesMock).not.toHaveBeenCalled();
-
-    // Standard sync pulls remote profile edits and updates IndexedDB.
-    await manager.syncNow(localId);
-    expect(listHouseholdProfilesMock).toHaveBeenCalledTimes(1);
-    expect(onRemoteProfilesSynced).toHaveBeenCalledTimes(1);
-    const updatedLocal = onRemoteProfilesSynced.mock.calls[0]?.[1];
-    expect(updatedLocal).toHaveLength(1);
-    expect(updatedLocal?.[0]).toMatchObject({
-      id: localId,
-      name: 'Alex Owl',
-      avatarId: 'owl',
-      accentColor: 'cobalt',
-    });
-
-    const stored = await getProfile(localId);
-    expect(stored).toMatchObject({
-      name: 'Alex Owl',
-      avatarId: 'owl',
-      accentColor: 'cobalt',
-    });
-  });
-
-  it('ignores self-push echoes returned by pullProfileSync and only notifies on genuinely newer remote revisions or remote deletes', async () => {
+  it('ignores self-push echoes returned by pullSync and only notifies on genuinely newer remote revisions or remote deletes', async () => {
     vi.stubGlobal('navigator', { onLine: true });
     const init = await ensureInitialized();
     const localId = init.activeProfile.id;
@@ -796,7 +728,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
     const pullMock = vi.fn().mockImplementation(async () => ({
       status: 'ok' as const,
       data: {
-        profileId: 'remote-p1',
+        userId: 'remote-p1',
         saves: [echoedSave],
         records: [],
         preferences: null,
@@ -805,8 +737,8 @@ describe('SyncManager background orchestration and conflict flows', () => {
     }));
 
     const api = createMockApi({
-      pullProfileSync: pullMock,
-      pushSaveSlot: vi.fn().mockImplementation(async (_rid, gameId, slot, body) => {
+      pullSync: pullMock,
+      pushSaveSlot: vi.fn().mockImplementation(async (gameId, slot, body) => {
         echoedSave = makeCloudSave({
           gameId,
           slot,
@@ -896,7 +828,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
     });
 
     let pushCount = 0;
-    const pushMock = vi.fn().mockImplementation(async (_rid, gameId, slot, body) => {
+    const pushMock = vi.fn().mockImplementation(async (gameId, slot, body) => {
       pushCount += 1;
       if (pushCount === 1) {
         resolveFirstPush();
@@ -958,7 +890,6 @@ describe('SyncManager background orchestration and conflict flows', () => {
     expect(pushCount).toBe(2);
     expect(pushMock).toHaveBeenNthCalledWith(
       2,
-      'remote-p1',
       'sudoku',
       'easy',
       expect.objectContaining({ baseRevision: 1, payload: '{"move":2}' }),

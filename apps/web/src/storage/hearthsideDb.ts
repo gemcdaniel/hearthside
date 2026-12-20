@@ -22,15 +22,28 @@ import {
   type SaveSyncConflict,
 } from '@hearthside/game-core';
 import { getSystemThemeMode } from '@hearthside/ui';
+import type { RemoteUser } from '../api/types';
 
 export { getStoragePersistenceStatus, requestStoragePersistence } from '../diagnostics/indexedDb';
 
 export const HEARTHSIDE_DB_NAME = 'hearthside-db';
-export const HEARTHSIDE_DB_VERSION = 5;
+export const HEARTHSIDE_DB_VERSION = 6;
 export const EXPORT_SCHEMA_VERSION = 1;
 export const DEFAULT_PROFILE_ID = 'profile-default-1';
 export const DEFAULT_PROFILE_NAME = 'Player 1';
+export const GUEST_PROFILE_ID = 'guest';
+export const GUEST_PROFILE_NAME = 'Guest';
+export const GUEST_MODE_STORAGE_KEY = 'hearthside:guest-mode';
 export const ACTIVE_PROFILE_STORAGE_KEY = 'hearthside:active-profile-id';
+
+export const GUEST_PROFILE: Profile = {
+  id: GUEST_PROFILE_ID,
+  name: GUEST_PROFILE_NAME,
+  avatarId: 'fox',
+  accentColor: 'terracotta',
+  createdAt: '2026-12-20T00:00:00.000Z',
+  isGuest: true,
+};
 
 const STORE_PROFILES = 'profiles';
 const STORE_SETTINGS = 'settings';
@@ -44,6 +57,8 @@ const STORE_PUZZLE_RECORDS = 'puzzleRecords';
 const STORE_SYNC_CONFLICTS = 'syncConflicts';
 const STORE_PROFILE_SYNC_STATE = 'profileSyncState';
 const STORE_LEADERBOARD_OUTBOX = 'leaderboardOutbox';
+const STORE_CACHED_AUTH = 'cachedAuth';
+const CACHED_ME_KEY = 'me';
 
 export interface PendingLeaderboardSubmission {
   readonly localProfileId: string;
@@ -205,6 +220,9 @@ export function openHearthsideDb(): Promise<IDBDatabase> {
           keyPath: ['localProfileId', 'gameId', 'puzzleId'],
         });
         outbox.createIndex('by_local_profile', 'localProfileId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORE_CACHED_AUTH)) {
+        db.createObjectStore(STORE_CACHED_AUTH, { keyPath: 'key' });
       }
     };
 
@@ -2066,6 +2084,108 @@ export async function importAllData(json: string): Promise<HearthsideExportBundl
   }
 
   return bundle;
+}
+
+export function isGuestModeEnabled(): boolean {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return false;
+  }
+  try {
+    return window.localStorage.getItem(GUEST_MODE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setGuestModeEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return;
+  }
+  try {
+    if (enabled) {
+      window.localStorage.setItem(GUEST_MODE_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
+
+export function profileFromRemoteUser(user: RemoteUser): Profile {
+  const avatarId: AvatarId = isAvatarId(user.presetAvatarId) ? user.presetAvatarId : 'fox';
+  const accentColor: ProfileAccentId = isProfileAccentId(user.accent) ? user.accent : 'terracotta';
+  return {
+    id: user.id,
+    name: user.nickname,
+    avatarId,
+    accentColor,
+    createdAt: user.createdAt,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    isChild: user.isChild,
+    avatarSource: user.avatarSource,
+    ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
+    remoteProfileId: user.id,
+  };
+}
+
+export async function saveCachedMe(user: RemoteUser): Promise<void> {
+  await withDb(async (db) => {
+    const tx = db.transaction([STORE_CACHED_AUTH], 'readwrite');
+    tx.objectStore(STORE_CACHED_AUTH).put({
+      key: CACHED_ME_KEY,
+      user,
+      cachedAt: new Date().toISOString(),
+    });
+    await transactionDone(tx, 'saveCachedMe');
+  });
+}
+
+export async function loadCachedMe(): Promise<RemoteUser | null> {
+  return withDb(async (db) => {
+    const tx = db.transaction([STORE_CACHED_AUTH], 'readonly');
+    const row = (await requestToPromise(
+      tx.objectStore(STORE_CACHED_AUTH).get(CACHED_ME_KEY),
+      'Failed to read cached auth profile.',
+    )) as { readonly key: string; readonly user?: RemoteUser } | undefined;
+    await transactionDone(tx, 'loadCachedMe');
+    return row?.user ?? null;
+  });
+}
+
+export async function clearCachedMe(): Promise<void> {
+  await withDb(async (db) => {
+    const tx = db.transaction([STORE_CACHED_AUTH], 'readwrite');
+    tx.objectStore(STORE_CACHED_AUTH).delete(CACHED_ME_KEY);
+    await transactionDone(tx, 'clearCachedMe');
+  });
+}
+
+export async function ensureUserProfile(profile: Profile): Promise<ProfileSettings> {
+  const settings = await withDb(async (db) => {
+    const tx = db.transaction([STORE_PROFILES, STORE_SETTINGS], 'readwrite');
+    const profilesStore = tx.objectStore(STORE_PROFILES);
+    const settingsStore = tx.objectStore(STORE_SETTINGS);
+
+    profilesStore.put(profile);
+    const existingSettings = (await requestToPromise(
+      settingsStore.get(profile.id),
+      'Failed to load user settings.',
+    )) as StoredProfileSettingsRecord | undefined;
+
+    const resolvedSettings = existingSettings?.settings
+      ? existingSettings.settings
+      : createDefaultProfileSettings(getSystemThemeMode());
+    if (!existingSettings) {
+      settingsStore.put({ profileId: profile.id, settings: resolvedSettings });
+    }
+    await transactionDone(tx, 'ensureUserProfile');
+    return resolvedSettings;
+  });
+  setStoredActiveProfileId(profile.id);
+  return settings;
 }
 
 export async function resetHearthsideDbForTests(): Promise<void> {

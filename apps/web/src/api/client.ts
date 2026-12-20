@@ -2,11 +2,10 @@ import type {
   AnyLeaderboardDifficulty,
   CloudSaveRecord,
   DailyLeaderboardResponse,
+  DailySummaryResponse,
   FamilyWordChallengeDetail,
   FamilyWordChallengeMode,
   FamilyWordChallengeSummary,
-  HouseholdDailySummary,
-  LeaderboardScope,
   LeaderboardSubmissionPayload,
   LeaderboardSubmissionResult,
   PuzzleLeaderboardResponse,
@@ -16,29 +15,29 @@ import type {
   SyncedProfilePreferences,
 } from '@hearthside/game-core';
 import type {
+  AdminUpdateUserRequest,
+  AdminUsersResponse,
+  ApiResult,
   AuthProvidersInfo,
-  AuthSessionPayload,
   BankPageResponse,
-  CreateInviteResponse,
   CreateRoomRequest,
   DailyAllResponse,
   DailySingleResponse,
-  InviteMode,
-  PullProfileSyncResponse,
+  PreapprovedEmail,
+  PullSyncResponse,
   PushPreferencesResponse,
   PushRecordsBatchItem,
   PushRecordsBatchResponse,
   PushSaveSlotRequest,
   PushSaveSlotResult,
-  RemoteHouseholdProfile,
-  RemoteInvite,
   RemotePuzzleRecord,
+  RemoteUser,
   RoomEnvelopeResponse,
   RoomSummaryResponse,
   SavePushResolution,
+  SelfUpdateRequest,
   SubmitLeaderboardResultOutcome,
   SyncApiClient,
-  ApiResult,
 } from './types';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 8000;
@@ -233,77 +232,34 @@ export function getAuthProviders(): Promise<ApiResult<AuthProvidersInfo>> {
   });
 }
 
-export async function getMe(): Promise<ApiResult<AuthSessionPayload>> {
-  const res = await requestJson<AuthSessionPayload>('/api/v1/auth/me', {
+export function buildOidcStartUrl(redirect?: string): string {
+  if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
+    const params = new URLSearchParams({ redirect });
+    return `/api/v1/auth/oidc/start?${params.toString()}`;
+  }
+  return '/api/v1/auth/oidc/start';
+}
+
+export async function getMe(): Promise<ApiResult<RemoteUser>> {
+  const res = await requestJson<{ readonly user: RemoteUser }>('/api/v1/me', {
     treat404AsUnavailable: true,
   });
-  if (res.status === 'ok') {
-    setSessionHint();
+  if (res.status !== 'ok') {
+    return res;
   }
-  return res;
+  setSessionHint();
+  return { status: 'ok', data: res.data.user };
 }
 
-export interface BootstrapHouseholdInput {
-  readonly householdName: string;
-  readonly displayName: string;
-  readonly email: string;
-  readonly password: string;
-  readonly avatarId?: string;
-  readonly accentColor?: string;
-  readonly bootstrapToken?: string;
-}
-
-export async function bootstrapHousehold(
-  input: BootstrapHouseholdInput,
-): Promise<ApiResult<AuthSessionPayload>> {
-  const res = await requestJson<AuthSessionPayload>('/api/v1/auth/bootstrap', {
-    method: 'POST',
-    body: input,
-    treat404AsUnavailable: true,
+export async function updateMe(patch: SelfUpdateRequest): Promise<ApiResult<RemoteUser>> {
+  const res = await requestJson<{ readonly user: RemoteUser }>('/api/v1/me', {
+    method: 'PATCH',
+    body: patch,
   });
-  if (res.status === 'ok') {
-    setSessionHint();
+  if (res.status !== 'ok') {
+    return res;
   }
-  return res;
-}
-
-export interface RegisterInviteInput {
-  readonly inviteToken: string;
-  readonly householdName?: string;
-  readonly displayName: string;
-  readonly email: string;
-  readonly password: string;
-  readonly avatarId?: string;
-  readonly accentColor?: string;
-}
-
-export async function registerWithInvite(
-  input: RegisterInviteInput,
-): Promise<ApiResult<AuthSessionPayload>> {
-  const res = await requestJson<AuthSessionPayload>('/api/v1/auth/register', {
-    method: 'POST',
-    body: input,
-    treat404AsUnavailable: true,
-  });
-  if (res.status === 'ok') {
-    setSessionHint();
-  }
-  return res;
-}
-
-export async function loginWithPassword(
-  email: string,
-  password: string,
-): Promise<ApiResult<AuthSessionPayload>> {
-  const res = await requestJson<AuthSessionPayload>('/api/v1/auth/login', {
-    method: 'POST',
-    body: { email, password },
-    treat404AsUnavailable: true,
-  });
-  if (res.status === 'ok') {
-    setSessionHint();
-  }
-  return res;
+  return { status: 'ok', data: res.data.user };
 }
 
 export async function logout(): Promise<ApiResult<{ readonly ok: boolean }>> {
@@ -314,104 +270,51 @@ export async function logout(): Promise<ApiResult<{ readonly ok: boolean }>> {
   });
 }
 
-export function buildOidcStartUrl(options?: {
-  readonly bootstrap?: boolean;
-  readonly inviteToken?: string;
-}): string {
-  const params = new URLSearchParams();
-  if (options?.bootstrap) {
-    params.set('bootstrap', '1');
-  } else if (options?.inviteToken) {
-    params.set('invite', options.inviteToken);
-  }
-  const qs = params.toString();
-  return qs ? `/api/v1/auth/oidc/start?${qs}` : '/api/v1/auth/oidc/start';
+export function listAdminUsers(): Promise<ApiResult<AdminUsersResponse>> {
+  return requestJson<AdminUsersResponse>('/api/v1/admin/users');
 }
 
-export async function listInvites(): Promise<ApiResult<readonly RemoteInvite[]>> {
-  const res = await requestJson<{ readonly invites: readonly RemoteInvite[] }>('/api/v1/invites');
-  if (res.status !== 'ok') {
-    return res;
-  }
-  return { status: 'ok', data: res.data.invites };
-}
-
-export function createInvite(input: {
-  readonly mode: InviteMode;
-  readonly emailHint?: string;
-  readonly expiresInHours?: number;
-}): Promise<ApiResult<CreateInviteResponse>> {
-  return requestJson<CreateInviteResponse>('/api/v1/invites', {
-    method: 'POST',
-    body: input,
-  });
-}
-
-export function revokeInvite(inviteId: string): Promise<ApiResult<{ readonly ok: boolean }>> {
-  return requestJson<{ readonly ok: boolean }>(`/api/v1/invites/${encodeURIComponent(inviteId)}`, {
-    method: 'DELETE',
-  });
-}
-
-export async function listHouseholdProfiles(): Promise<
-  ApiResult<readonly RemoteHouseholdProfile[]>
-> {
-  const res = await requestJson<{ readonly profiles: readonly RemoteHouseholdProfile[] }>(
-    '/api/v1/household/profiles',
-  );
-  if (res.status !== 'ok') {
-    return res;
-  }
-  return { status: 'ok', data: res.data.profiles };
-}
-
-export async function createChildProfile(input: {
-  readonly name: string;
-  readonly avatarId: string;
-  readonly accentColor: string;
-}): Promise<ApiResult<RemoteHouseholdProfile>> {
-  const res = await requestJson<{ readonly profile: RemoteHouseholdProfile }>(
-    '/api/v1/household/profiles',
+export async function preapproveEmail(input: {
+  readonly email: string;
+  readonly isChild: boolean;
+}): Promise<ApiResult<PreapprovedEmail>> {
+  const res = await requestJson<{ readonly preapproved: PreapprovedEmail }>(
+    '/api/v1/admin/preapprove',
     {
       method: 'POST',
-      body: { ...input, isChild: true },
+      body: input,
     },
   );
   if (res.status !== 'ok') {
     return res;
   }
-  return { status: 'ok', data: res.data.profile };
+  return { status: 'ok', data: res.data.preapproved };
 }
 
-export async function updateHouseholdProfile(
-  profileId: string,
-  updates: {
-    readonly name?: string;
-    readonly avatarId?: string;
-    readonly accentColor?: string;
-    readonly friendsVisible?: boolean;
-  },
-): Promise<ApiResult<RemoteHouseholdProfile>> {
-  const res = await requestJson<{ readonly profile: RemoteHouseholdProfile }>(
-    `/api/v1/household/profiles/${encodeURIComponent(profileId)}`,
-    {
-      method: 'PATCH',
-      body: updates,
-    },
-  );
-  if (res.status !== 'ok') {
-    return res;
-  }
-  return { status: 'ok', data: res.data.profile };
-}
-
-export function deleteHouseholdProfile(
-  profileId: string,
+export function deletePreapprovedEmail(
+  email: string,
 ): Promise<ApiResult<{ readonly ok: boolean }>> {
   return requestJson<{ readonly ok: boolean }>(
-    `/api/v1/household/profiles/${encodeURIComponent(profileId)}`,
+    `/api/v1/admin/preapprove/${encodeURIComponent(email)}`,
     { method: 'DELETE' },
   );
+}
+
+export async function adminUpdateUser(
+  userId: string,
+  patch: AdminUpdateUserRequest,
+): Promise<ApiResult<RemoteUser>> {
+  const res = await requestJson<{ readonly user: RemoteUser }>(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}`,
+    {
+      method: 'PATCH',
+      body: patch,
+    },
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.user };
 }
 
 export function getDailyPuzzle(
@@ -450,10 +353,10 @@ export async function getPuzzleById(puzzleId: string): Promise<ApiResult<RemoteP
   return { status: 'ok', data: res.data.puzzle };
 }
 
-export function pullProfileSync(
-  remoteProfileId: string,
-  options?: { readonly gameId?: string; readonly since?: string },
-): Promise<ApiResult<PullProfileSyncResponse>> {
+export function pullSync(options?: {
+  readonly gameId?: string;
+  readonly since?: string;
+}): Promise<ApiResult<PullSyncResponse>> {
   const params = new URLSearchParams();
   if (options?.gameId) {
     params.set('gameId', options.gameId);
@@ -462,18 +365,17 @@ export function pullProfileSync(
     params.set('since', options.since);
   }
   const qs = params.toString();
-  const basePath = `/api/v1/sync/profiles/${encodeURIComponent(remoteProfileId)}`;
-  return requestJson<PullProfileSyncResponse>(qs ? `${basePath}?${qs}` : basePath);
+  const basePath = '/api/v1/sync/me';
+  return requestJson<PullSyncResponse>(qs ? `${basePath}?${qs}` : basePath);
 }
 
 export async function pushSaveSlot<TPayload = unknown>(
-  remoteProfileId: string,
   gameId: string,
   slot: string,
   body: PushSaveSlotRequest<TPayload>,
   options?: { readonly keepalive?: boolean },
 ): Promise<PushSaveSlotResult<TPayload>> {
-  const path = `/api/v1/sync/profiles/${encodeURIComponent(remoteProfileId)}/saves/${encodeURIComponent(gameId)}/${encodeURIComponent(slot)}`;
+  const path = `/api/v1/sync/me/saves/${encodeURIComponent(gameId)}/${encodeURIComponent(slot)}`;
   const outcome = await performJsonFetch(path, {
     method: 'PUT',
     body,
@@ -522,7 +424,6 @@ export async function pushSaveSlot<TPayload = unknown>(
 }
 
 export async function pushRecordsBatch(
-  remoteProfileId: string,
   records: readonly PushRecordsBatchItem[],
   options?: { readonly keepalive?: boolean },
 ): Promise<ApiResult<PushRecordsBatchResponse>> {
@@ -530,7 +431,7 @@ export async function pushRecordsBatch(
     return { status: 'ok', data: { appliedCount: 0, records: [] } };
   }
 
-  const path = `/api/v1/sync/profiles/${encodeURIComponent(remoteProfileId)}/records/batch`;
+  const path = '/api/v1/sync/me/records/batch';
   let appliedCount = 0;
   const merged: PuzzleRecordLogEntry[] = [];
 
@@ -558,12 +459,10 @@ export async function pushRecordsBatch(
 }
 
 export function pushPreferences(
-  remoteProfileId: string,
   prefs: SyncedProfilePreferences,
   options?: { readonly keepalive?: boolean },
 ): Promise<ApiResult<PushPreferencesResponse>> {
-  const path = `/api/v1/sync/profiles/${encodeURIComponent(remoteProfileId)}/preferences`;
-  return requestJson<PushPreferencesResponse>(path, {
+  return requestJson<PushPreferencesResponse>('/api/v1/sync/me/preferences', {
     method: 'PUT',
     body: prefs,
     keepalive: options?.keepalive,
@@ -611,7 +510,6 @@ export function getDailyLeaderboard(options: {
   readonly gameId?: string;
   readonly date?: string;
   readonly difficulty: AnyLeaderboardDifficulty;
-  readonly scope?: LeaderboardScope;
   readonly noHintsOnly?: boolean;
   readonly hardModeOnly?: boolean;
 }): Promise<ApiResult<DailyLeaderboardResponse>> {
@@ -621,9 +519,6 @@ export function getDailyLeaderboard(options: {
   }
   if (options.date) {
     params.set('date', options.date);
-  }
-  if (options.scope) {
-    params.set('scope', options.scope);
   }
   if (options.noHintsOnly !== undefined) {
     params.set('noHintsOnly', options.noHintsOnly ? 'true' : 'false');
@@ -638,7 +533,6 @@ export function getPuzzleLeaderboard(
   puzzleId: string,
   options?: {
     readonly gameId?: string;
-    readonly scope?: LeaderboardScope;
     readonly noHintsOnly?: boolean;
     readonly hardModeOnly?: boolean;
   },
@@ -646,9 +540,6 @@ export function getPuzzleLeaderboard(
   const params = new URLSearchParams();
   if (options?.gameId) {
     params.set('gameId', options.gameId);
-  }
-  if (options?.scope) {
-    params.set('scope', options.scope);
   }
   if (options?.noHintsOnly !== undefined) {
     params.set('noHintsOnly', options.noHintsOnly ? 'true' : 'false');
@@ -661,10 +552,10 @@ export function getPuzzleLeaderboard(
   return requestJson<PuzzleLeaderboardResponse>(qs ? `${basePath}?${qs}` : basePath);
 }
 
-export function getHouseholdDailySummary(
+export function getDailySummary(
   date?: string,
   gameId?: string,
-): Promise<ApiResult<HouseholdDailySummary>> {
+): Promise<ApiResult<DailySummaryResponse>> {
   const params = new URLSearchParams();
   if (date) {
     params.set('date', date);
@@ -673,10 +564,8 @@ export function getHouseholdDailySummary(
     params.set('gameId', gameId);
   }
   const qs = params.toString();
-  return requestJson<HouseholdDailySummary>(
-    qs
-      ? `/api/v1/leaderboards/household/daily-summary?${qs}`
-      : '/api/v1/leaderboards/household/daily-summary',
+  return requestJson<DailySummaryResponse>(
+    qs ? `/api/v1/leaderboards/daily-summary?${qs}` : '/api/v1/leaderboards/daily-summary',
   );
 }
 
@@ -684,7 +573,6 @@ export async function createRoom(input: CreateRoomRequest): Promise<ApiResult<Ro
   const res = await requestJson<RoomEnvelopeResponse>('/api/v1/rooms', {
     method: 'POST',
     body: {
-      profileId: input.profileId,
       ...(input.gameId ? { gameId: input.gameId } : {}),
       ...(input.difficulty ? { difficulty: input.difficulty } : {}),
       ...(input.hintsAllowed !== undefined ? { hintsAllowed: input.hintsAllowed } : {}),
@@ -699,29 +587,17 @@ export async function createRoom(input: CreateRoomRequest): Promise<ApiResult<Ro
   return { status: 'ok', data: res.data.room };
 }
 
-export async function listRooms(profileId?: string): Promise<ApiResult<readonly RoomSummary[]>> {
-  const params = new URLSearchParams();
-  if (profileId) {
-    params.set('profileId', profileId);
-  }
-  const qs = params.toString();
-  const res = await requestJson<{ readonly rooms: readonly RoomSummary[] }>(
-    qs ? `/api/v1/rooms?${qs}` : '/api/v1/rooms',
-  );
+export async function listRooms(): Promise<ApiResult<readonly RoomSummary[]>> {
+  const res = await requestJson<{ readonly rooms: readonly RoomSummary[] }>('/api/v1/rooms');
   if (res.status !== 'ok') {
     return res;
   }
   return { status: 'ok', data: res.data.rooms ?? [] };
 }
 
-export async function getRoom(code: string, profileId?: string): Promise<ApiResult<RoomSummary>> {
-  const params = new URLSearchParams();
-  if (profileId) {
-    params.set('profileId', profileId);
-  }
-  const qs = params.toString();
+export async function getRoom(code: string): Promise<ApiResult<RoomSummary>> {
   const basePath = `/api/v1/rooms/${encodeURIComponent(code.trim().toUpperCase())}`;
-  const res = await requestJson<RoomSummaryResponse>(qs ? `${basePath}?${qs}` : basePath);
+  const res = await requestJson<RoomSummaryResponse>(basePath);
   if (res.status !== 'ok') {
     return res;
   }
@@ -729,7 +605,6 @@ export async function getRoom(code: string, profileId?: string): Promise<ApiResu
 }
 
 export async function createFamilyChallenge(input: {
-  readonly profileId: string;
   readonly mode: FamilyWordChallengeMode;
   readonly secretWord: string;
   readonly hardMode: boolean;
@@ -747,12 +622,11 @@ export async function createFamilyChallenge(input: {
   return { status: 'ok', data: res.data.challenge };
 }
 
-export async function listFamilyChallenges(
-  profileId: string,
-): Promise<ApiResult<readonly FamilyWordChallengeSummary[]>> {
-  const params = new URLSearchParams({ profileId });
+export async function listFamilyChallenges(): Promise<
+  ApiResult<readonly FamilyWordChallengeSummary[]>
+> {
   const res = await requestJson<{ readonly challenges: readonly FamilyWordChallengeSummary[] }>(
-    `/api/v1/challenges?${params.toString()}`,
+    '/api/v1/challenges',
   );
   if (res.status !== 'ok') {
     return res;
@@ -762,11 +636,9 @@ export async function listFamilyChallenges(
 
 export async function getFamilyChallenge(
   challengeId: string,
-  profileId: string,
 ): Promise<ApiResult<FamilyWordChallengeDetail>> {
-  const params = new URLSearchParams({ profileId });
   const res = await requestJson<{ readonly challenge: FamilyWordChallengeDetail }>(
-    `/api/v1/challenges/${encodeURIComponent(challengeId)}?${params.toString()}`,
+    `/api/v1/challenges/${encodeURIComponent(challengeId)}`,
   );
   if (res.status !== 'ok') {
     return res;
@@ -777,7 +649,6 @@ export async function getFamilyChallenge(
 export async function submitFamilyChallengeGuess(
   challengeId: string,
   input: {
-    readonly profileId: string;
     readonly word: string;
     readonly elapsedMs: number;
   },
@@ -795,13 +666,9 @@ export async function submitFamilyChallengeGuess(
   return { status: 'ok', data: res.data.challenge };
 }
 
-export async function archiveFamilyChallenge(
-  challengeId: string,
-  profileId: string,
-): Promise<ApiResult<boolean>> {
-  const params = new URLSearchParams({ profileId });
+export async function archiveFamilyChallenge(challengeId: string): Promise<ApiResult<boolean>> {
   const res = await requestJson<{ readonly archived: boolean }>(
-    `/api/v1/challenges/${encodeURIComponent(challengeId)}?${params.toString()}`,
+    `/api/v1/challenges/${encodeURIComponent(challengeId)}`,
     { method: 'DELETE' },
   );
   if (res.status !== 'ok') {
@@ -811,10 +678,9 @@ export async function archiveFamilyChallenge(
 }
 
 export const defaultSyncApiClient: SyncApiClient = {
-  pullProfileSync,
+  pullSync,
   pushSaveSlot,
   pushRecordsBatch,
   pushPreferences,
   submitLeaderboardResult,
-  listHouseholdProfiles,
 };

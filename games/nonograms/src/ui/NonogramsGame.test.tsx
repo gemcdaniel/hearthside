@@ -166,8 +166,8 @@ describe('NonogramsGame component', () => {
       status: 'submitted',
       result: {
         created: true,
-        householdRank: 1,
-        totalHouseholdEntries: 2,
+        rank: 1,
+        totalEntries: 2,
       },
     });
     const openLeaderboard = vi.fn();

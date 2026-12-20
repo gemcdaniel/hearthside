@@ -560,7 +560,14 @@ export function H2HLobbyView({
                     data-self={isSelf ? 'true' : 'false'}
                   >
                     <div className="hs-h2h-player-identity">
-                      <ProfileAvatar avatarId={avatarId} accentColor={accentColor} size="md" />
+                      <ProfileAvatar
+                        avatarId={avatarId}
+                        accentColor={accentColor}
+                        avatarUrl={player.avatarUrl}
+                        avatarSource={player.avatarUrl ? 'google' : 'preset'}
+                        name={player.nickname}
+                        size="md"
+                      />
                       <div className="hs-h2h-player-text">
                         <span className="hs-h2h-player-name">
                           {player.nickname}

@@ -233,8 +233,8 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
         if (lbOutcome.status === 'submitted') {
           setLeaderboardStatus({
             kind: 'ranked',
-            householdRank: lbOutcome.result.householdRank,
-            totalHouseholdEntries: lbOutcome.result.totalHouseholdEntries,
+            householdRank: lbOutcome.result.rank,
+            totalHouseholdEntries: lbOutcome.result.totalEntries,
           });
         } else if (lbOutcome.status === 'queued') {
           setLeaderboardStatus({ kind: 'queued' });

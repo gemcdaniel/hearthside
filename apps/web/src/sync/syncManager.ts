@@ -16,7 +16,7 @@ import {
   type SyncStatusState,
 } from '@hearthside/game-core';
 import { defaultSyncApiClient, isNavigatorOnline } from '../api/client';
-import type { PushRecordsBatchItem, RemoteHouseholdProfile, SyncApiClient } from '../api/types';
+import type { PushRecordsBatchItem, SyncApiClient } from '../api/types';
 import { shellGameRegistry } from '../games/shellRegistry';
 import {
   acknowledgePushedSave,
@@ -41,7 +41,6 @@ import {
   putSyncConflict,
   putSyncedSave,
   saveProfileSettings,
-  syncRemoteProfilesToLocal,
   upsertPuzzleRecord,
 } from '../storage/hearthsideDb';
 
@@ -68,10 +67,6 @@ export interface SyncManagerOptions {
     meta?: { readonly deletedSlots?: readonly string[] },
   ) => void;
   readonly onRemoteRecordsApplied?: (profileId: string, gameId: string) => void;
-  readonly onRemoteProfilesSynced?: (
-    remoteProfiles: readonly RemoteHouseholdProfile[],
-    updatedLocalProfiles: readonly Profile[],
-  ) => void;
   readonly onLeaderboardSubmitted?: (profileId: string) => void;
   readonly onUnauthorized?: () => void;
   readonly now?: () => Date;
@@ -146,10 +141,6 @@ export class SyncManager {
     meta?: { readonly deletedSlots?: readonly string[] },
   ) => void;
   private readonly onRemoteRecordsApplied?: (profileId: string, gameId: string) => void;
-  private readonly onRemoteProfilesSynced?: (
-    remoteProfiles: readonly RemoteHouseholdProfile[],
-    updatedLocalProfiles: readonly Profile[],
-  ) => void;
   private readonly onLeaderboardSubmitted?: (profileId: string) => void;
   private readonly onUnauthorized?: () => void;
   private readonly now: () => Date;
@@ -208,7 +199,6 @@ export class SyncManager {
     this.onRemoteSettingsApplied = options.onRemoteSettingsApplied;
     this.onRemoteSavesApplied = options.onRemoteSavesApplied;
     this.onRemoteRecordsApplied = options.onRemoteRecordsApplied;
-    this.onRemoteProfilesSynced = options.onRemoteProfilesSynced;
     this.onLeaderboardSubmitted = options.onLeaderboardSubmitted;
     this.onUnauthorized = options.onUnauthorized;
     this.now = options.now ?? (() => new Date());
@@ -467,22 +457,10 @@ export class SyncManager {
       return;
     }
 
-    const pullOutcome = await this.pullRemoteSnapshotPass(profile.id, remoteProfileId);
+    const pullOutcome = await this.pullRemoteSnapshotPass(profile.id);
     if (pullOutcome !== 'ok') {
       await this.handlePassFailure(profile.id, pullOutcome);
       return;
-    }
-
-    if (!opts.keepalive && this.api.listHouseholdProfiles) {
-      const profilesRes = await this.api.listHouseholdProfiles();
-      if (profilesRes.status === 'unauthorized') {
-        await this.handlePassFailure(profile.id, 'unauthorized');
-        return;
-      }
-      if (profilesRes.status === 'ok') {
-        const updatedLocal = await syncRemoteProfilesToLocal(profilesRes.data);
-        this.onRemoteProfilesSynced?.(profilesRes.data, updatedLocal);
-      }
     }
 
     const leaderboardOutcome = await this.flushLeaderboardOutboxPass(
@@ -519,7 +497,7 @@ export class SyncManager {
 
   private async pushDirtyRecordsPass(
     profileId: string,
-    remoteProfileId: string,
+    _remoteProfileId: string,
     opts: { readonly keepalive: boolean },
   ): Promise<'ok' | 'offline' | 'unauthorized' | { readonly error: string }> {
     const dirtyRecords = await listDirtyPuzzleRecords(profileId);
@@ -540,7 +518,7 @@ export class SyncManager {
       ...(r.completedAt ? { completedAt: r.completedAt } : {}),
     }));
 
-    const res = await this.api.pushRecordsBatch(remoteProfileId, items, opts);
+    const res = await this.api.pushRecordsBatch(items, opts);
     if (res.status === 'offline' || res.status === 'unavailable') {
       return 'offline';
     }
@@ -562,7 +540,7 @@ export class SyncManager {
 
   private async pushDirtyPreferencesPass(
     profileId: string,
-    remoteProfileId: string,
+    _remoteProfileId: string,
     opts: { readonly keepalive: boolean },
   ): Promise<'ok' | 'offline' | 'unauthorized' | { readonly error: string }> {
     const syncState = await getProfileSyncState(profileId);
@@ -574,7 +552,7 @@ export class SyncManager {
     const localUpdatedAt = syncState.preferencesUpdatedAt ?? this.now().toISOString();
     const prefsPayload = extractSyncedPreferences(localSettings, localUpdatedAt);
 
-    const res = await this.api.pushPreferences(remoteProfileId, prefsPayload, opts);
+    const res = await this.api.pushPreferences(prefsPayload, opts);
     if (res.status === 'offline' || res.status === 'unavailable') {
       return 'offline';
     }
@@ -608,7 +586,7 @@ export class SyncManager {
 
   private async pushDirtySavesPass(
     profileId: string,
-    remoteProfileId: string,
+    _remoteProfileId: string,
     opts: { readonly keepalive: boolean },
   ): Promise<'ok' | 'offline' | 'unauthorized' | { readonly error: string }> {
     const [allSaves, existingConflicts] = await Promise.all([
@@ -631,7 +609,6 @@ export class SyncManager {
       }
 
       const pushRes = await this.api.pushSaveSlot(
-        remoteProfileId,
         save.gameId,
         save.slot,
         {
@@ -700,11 +677,9 @@ export class SyncManager {
 
   private async pullRemoteSnapshotPass(
     profileId: string,
-    remoteProfileId: string,
   ): Promise<'ok' | 'offline' | 'unauthorized' | { readonly error: string }> {
     const syncState = await getProfileSyncState(profileId);
-    const pullRes = await this.api.pullProfileSync(
-      remoteProfileId,
+    const pullRes = await this.api.pullSync(
       syncState?.lastSyncedAt ? { since: syncState.lastSyncedAt } : undefined,
     );
 
@@ -840,7 +815,7 @@ export class SyncManager {
 
     const summaryMeta = this.extractSaveSummaryFn(gameId, saveToPush);
     const isDeleted = Boolean(saveToPush.deleted);
-    const res = await this.api.pushSaveSlot(profile.remoteProfileId, gameId, slot, {
+    const res = await this.api.pushSaveSlot(gameId, slot, {
       schemaVersion: saveToPush.schemaVersion,
       baseRevision: conflict?.serverSave.revision ?? saveToPush.baseRevision ?? 0,
       force: true,

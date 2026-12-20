@@ -575,8 +575,8 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
               if (outcome.status === 'submitted') {
                 setLeaderboardStatus({
                   kind: 'ranked',
-                  householdRank: outcome.result.householdRank,
-                  totalHouseholdEntries: outcome.result.totalHouseholdEntries,
+                  householdRank: outcome.result.rank,
+                  totalHouseholdEntries: outcome.result.totalEntries,
                 });
               } else if (outcome.status === 'queued') {
                 setLeaderboardStatus({ kind: 'queued' });

@@ -250,7 +250,7 @@ export function PlayView({
     }
     setRoomsRefreshing(true);
     try {
-      const res = await listRooms(remoteProfileId);
+      const res = await listRooms();
       if (res.status === 'ok') {
         setOpenRooms(res.data);
       }
@@ -302,6 +302,9 @@ export function PlayView({
           <ProfileAvatar
             avatarId={activeProfile.avatarId}
             accentColor={activeProfile.accentColor}
+            avatarSource={activeProfile.avatarSource}
+            avatarUrl={activeProfile.avatarUrl}
+            name={activeProfile.name}
             size="md"
           />
           <div>

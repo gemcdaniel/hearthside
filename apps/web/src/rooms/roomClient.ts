@@ -63,7 +63,7 @@ type RoomClientListener = (state: RoomClientState) => void;
 
 export function buildRoomWebSocketUrl(
   code: string,
-  profileId: string,
+  _profileId?: string,
   loc?: Pick<Location, 'protocol' | 'host'>,
 ): string {
   const normalizedCode = normalizeRoomCode(code) ?? code.trim().toUpperCase();
@@ -73,9 +73,7 @@ export function buildRoomWebSocketUrl(
       ? window.location
       : { protocol: 'http:', host: '127.0.0.1:8080' });
   const wsProtocol = targetLoc.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${wsProtocol}//${targetLoc.host}/api/v1/ws/rooms/${encodeURIComponent(
-    normalizedCode,
-  )}?profileId=${encodeURIComponent(profileId)}`;
+  return `${wsProtocol}//${targetLoc.host}/api/v1/ws/rooms/${encodeURIComponent(normalizedCode)}`;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

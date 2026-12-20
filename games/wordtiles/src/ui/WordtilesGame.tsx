@@ -838,8 +838,8 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
               if (outcome.status === 'submitted') {
                 setLeaderboardStatus({
                   kind: 'ranked',
-                  householdRank: outcome.result.householdRank,
-                  totalHouseholdEntries: outcome.result.totalHouseholdEntries,
+                  householdRank: outcome.result.rank,
+                  totalHouseholdEntries: outcome.result.totalEntries,
                 });
               } else if (outcome.status === 'queued') {
                 setLeaderboardStatus({ kind: 'queued' });
@@ -1167,7 +1167,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
           isNewPersonalBest={isNewBest}
           stats={stats}
           leaderboardStatus={leaderboardStatus}
-          challengeCreatorName={challengeDetail?.creator.profileName}
+          challengeCreatorName={challengeDetail?.creator.nickname}
           challengeResults={challengeDetail?.results}
           activeProfileId={services.activeProfile.remoteProfileId ?? services.activeProfile.id}
           onOpenLeaderboard={

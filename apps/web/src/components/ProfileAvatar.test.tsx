@@ -1,5 +1,5 @@
 import { CHARACTER_AVATAR_IDS, LEGACY_AVATAR_IDS } from '@hearthside/game-core';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -38,5 +38,26 @@ describe('ProfileAvatar', () => {
       expect(container.querySelector('img')).not.toBeInTheDocument();
       unmount();
     }
+  });
+
+  it('renders Google profile picture when avatarSource is google and falls back to initials on error', () => {
+    const { container } = render(
+      <ProfileAvatar
+        avatarId="fox"
+        accentColor="cobalt"
+        avatarSource="google"
+        avatarUrl="/api/v1/users/u1/avatar"
+        name="Jordan Lee"
+        size="md"
+      />,
+    );
+
+    const img = container.querySelector('img.hs-avatar-img');
+    expect(img).toBeInTheDocument();
+    expect(img).toHaveAttribute('src', '/api/v1/users/u1/avatar');
+
+    fireEvent.error(img!);
+    expect(container.querySelector('img.hs-avatar-img')).not.toBeInTheDocument();
+    expect(screen.getByText('JL')).toBeInTheDocument();
   });
 });

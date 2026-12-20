@@ -209,15 +209,15 @@ export function WordtilesSummaryModal({
                   aria-label="Household Challenge Results"
                 >
                   {challengeResults.map((row, idx) => {
-                    const isSelf = activeProfileId === row.profileId;
+                    const isSelf = activeProfileId === row.userId;
                     return (
                       <li
-                        key={row.profileId}
+                        key={row.userId}
                         className="hs-wt-challenge-result-row"
                         data-self={isSelf ? 'true' : 'false'}
                       >
                         <span className="hs-wt-challenge-rank">#{idx + 1}</span>
-                        <span className="hs-wt-challenge-name">{row.profileName}</span>
+                        <span className="hs-wt-challenge-name">{row.nickname}</span>
                         <span className="hs-wt-challenge-score">
                           {row.status === 'won' ? `${row.guessesUsed}/${maxGuesses}` : 'Missed'}
                         </span>

@@ -1,10 +1,19 @@
-import { isCharacterAvatarId, type AvatarId, type ProfileAccentId } from '@hearthside/game-core';
+import {
+  isCharacterAvatarId,
+  type AvatarId,
+  type AvatarSource,
+  type ProfileAccentId,
+} from '@hearthside/game-core';
+import { Avatar } from '@hearthside/ui';
 import { CHARACTER_AVATAR_URLS } from '../assets/art';
 
 interface ProfileAvatarProps {
   readonly avatarId: AvatarId;
   readonly accentColor: ProfileAccentId;
   readonly size?: 'sm' | 'md' | 'lg';
+  readonly avatarSource?: AvatarSource;
+  readonly avatarUrl?: string;
+  readonly name?: string;
 }
 
 function renderLegacyAvatarPath(avatarId: Exclude<AvatarId, keyof typeof CHARACTER_AVATAR_URLS>) {
@@ -62,37 +71,35 @@ function renderLegacyAvatarPath(avatarId: Exclude<AvatarId, keyof typeof CHARACT
   }
 }
 
-export function ProfileAvatar({ avatarId, accentColor, size = 'md' }: ProfileAvatarProps) {
+export function ProfileAvatar({
+  avatarId,
+  accentColor,
+  size = 'md',
+  avatarSource,
+  avatarUrl,
+  name,
+}: ProfileAvatarProps) {
+  if (avatarSource === 'google' && avatarUrl) {
+    return <Avatar src={avatarUrl} name={name} accentColor={accentColor} size={size} />;
+  }
+
   if (isCharacterAvatarId(avatarId)) {
     return (
-      <span
-        className="hs-avatar"
-        data-kind="portrait"
-        data-accent={accentColor}
-        data-size={size}
-        aria-hidden="true"
-      >
-        <img
-          src={CHARACTER_AVATAR_URLS[avatarId]}
-          alt=""
-          className="hs-avatar-img"
-          decoding="async"
-        />
-      </span>
+      <Avatar
+        src={CHARACTER_AVATAR_URLS[avatarId]}
+        name={name}
+        accentColor={accentColor}
+        size={size}
+        kind="portrait"
+      />
     );
   }
 
   return (
-    <span
-      className="hs-avatar"
-      data-kind="glyph"
-      data-accent={accentColor}
-      data-size={size}
-      aria-hidden="true"
-    >
+    <Avatar name={name} accentColor={accentColor} size={size} kind="glyph">
       <svg viewBox="0 0 24 24" className="hs-avatar-svg">
         {renderLegacyAvatarPath(avatarId)}
       </svg>
-    </span>
+    </Avatar>
   );
 }
