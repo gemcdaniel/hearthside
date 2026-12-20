@@ -71,6 +71,7 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D65 | Shared card engine, CPU cast & secrecy  | Confirmed                          | 2026-12-20 | [0065-shared-card-engine-cpu-cast-and-hand-secrecy.md](./0065-shared-card-engine-cpu-cast-and-hand-secrecy.md)         |
 | D66 | Crazy Eights rules & bot AI             | Confirmed                          | 2026-12-20 | [0066-crazy-eights-rules-and-bot-ai.md](./0066-crazy-eights-rules-and-bot-ai.md)                                       |
 | D67 | Go Fish rules & bot AI                  | Confirmed                          | 2026-12-20 | [0067-go-fish-rules-and-bot-ai.md](./0067-go-fish-rules-and-bot-ai.md)                                                 |
+| D68 | Hearts rules, pass rotation & bot AI    | Confirmed                          | 2026-12-20 | [0068-hearts-rules-pass-rotation-and-bot-ai.md](./0068-hearts-rules-pass-rotation-and-bot-ai.md)                       |
 
 ## Phase 0 Spike Reports
 

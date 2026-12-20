@@ -8,6 +8,7 @@ COPY engine/clearings ./engine/clearings
 COPY engine/crazyeights ./engine/crazyeights
 COPY engine/crowns ./engine/crowns
 COPY engine/gofish ./engine/gofish
+COPY engine/hearts ./engine/hearts
 COPY engine/lettergrid ./engine/lettergrid
 COPY engine/nonograms ./engine/nonograms
 COPY engine/sudoku ./engine/sudoku
@@ -61,6 +62,7 @@ COPY engine/clearings/ ./engine/clearings/
 COPY engine/crazyeights/ ./engine/crazyeights/
 COPY engine/crowns/ ./engine/crowns/
 COPY engine/gofish/ ./engine/gofish/
+COPY engine/hearts/ ./engine/hearts/
 COPY engine/lettergrid/ ./engine/lettergrid/
 COPY engine/nonograms/ ./engine/nonograms/
 COPY engine/sudoku/ ./engine/sudoku/

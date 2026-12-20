@@ -57,10 +57,10 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/cards/... ./engine/crazyeights/... ./engine/gofish/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go vet ./engine/cards/... ./engine/crazyeights/... ./engine/gofish/... ./engine/hearts/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/cards/... ./engine/crazyeights/... ./engine/gofish/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go test -race ./engine/cards/... ./engine/crazyeights/... ./engine/gofish/... ./engine/hearts/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
@@ -100,6 +100,10 @@ jobs:
 
       - name: Verify Go Fish engine WASM build
         working-directory: engine/gofish
+        run: GOOS=js GOARCH=wasm go build ./...
+
+      - name: Verify Hearts engine WASM build
+        working-directory: engine/hearts
         run: GOOS=js GOARCH=wasm go build ./...
 
       - name: Build WASM artifacts and manifest
@@ -173,6 +177,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: engine/gofish
+          args: --config ../../.golangci.yml
+
+      - name: Lint engine/hearts
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: engine/hearts
           args: --config ../../.golangci.yml
 
       - name: Lint services/api

@@ -41,6 +41,13 @@ type GameState interface {
 	ActiveSeat() int
 }
 
+// MultiSeatGameState is an optional extension for phases where multiple seats may act
+// simultaneously (for example, Hearts pass-3 selection).
+type MultiSeatGameState interface {
+	GameState
+	CanSeatAct(seatIndex int) bool
+}
+
 // CardGameDriver defines the game-agnostic plugin contract implemented by each
 // Hearthside card game (Crazy Eights, Go Fish, Hearts, Euchre, Spades, Gin Rummy).
 type CardGameDriver interface {

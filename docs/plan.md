@@ -1105,6 +1105,24 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D67, `engine/gofish`, bot AI, `gofish-go.wasm`, `cardrooms` driver, and `-race` tests complete.
 - [x] Run 2: Go Fish plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
 
-## 31. Next step
+## 31. Phase 20 in detail (Hearts)
 
-Start **Phase 20, Run 1: Hearts** (pure-Go `engine/hearts`, pass phase, trick-taking, Shoot the Moon, Queen of Spades, bot AI, WASM build, and `cardrooms` driver).
+### 31.1 Run 1: Pure-Go engine, pass rotation, Shoot the Moon, bot AI, WASM & cardrooms driver (Completed)
+
+1. Added ADR D68 documenting fixed 4-player deal (13 cards each), `left` → `right` → `across` → `hold` simultaneous pass-3 rotation, `2♣` Trick-1 lead, Trick-1 no-points rule, follow-suit, breaking hearts, `Q♠` (13 pts) + Heart (1 pt) scoring, Shoot the Moon (`0` / `+26`), `targetScore` match end (default `100`, optional `50`), and personality × difficulty bot AI.
+2. Created standalone pure-Go `engine/hearts` (`CGO_ENABLED=0`, depending only on `engine/cards`): serializable `GameState` (`passing` | `playing` | `hand_summary` | `finished`), `NewGame`, `LegalCards`, `ApplyAction` (`submit_pass`, `play_card`, `next_hand`), `SnapshotForSeat` redaction (zero leakage of other hands or pending passes), and `ComputeBotAction` across Easy/Medium/Hard × 8 character traits.
+3. Added `engine/hearts/cmd/wasm` (`window.hearthsideHearts`), updated `scripts/build-wasm.sh` to emit `hearts-go.wasm`, added `engine/hearts` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
+4. Extended `services/api/internal/cardrooms` with optional `MultiSeatGameState` (`CanSeatAct`) for simultaneous pass submissions, registered the authoritative `"hearts"` `CardGameDriver`, and added `-race` unit, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
+
+### 31.2 Run 2: Hearts plugin UI, cover art & offline Solo/Online play (Next)
+
+1. Optimize `hearts-cover.webp`, create `games/hearts` on `@hearthside/card-table` with offline WASM worker, pass-3 selection tray, trick table animations, hand-summary/Shoot-the-Moon modal, online `useCardRoom` / `CardTableLobby`, and E2E + WCAG 2.1 AA audits.
+
+### 31.3 Phase 20 exit checklist (In progress)
+
+- [x] Run 1: ADR D68, `engine/hearts`, bot AI, `hearts-go.wasm`, `cardrooms` driver, and `-race` tests complete.
+- [ ] Run 2: Hearts plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+
+## 32. Next step
+
+Start **Phase 20, Run 2: Hearts plugin UI** (`games/hearts`, `hearts-cover.webp`, offline WASM worker, and online `cardrooms` integration).

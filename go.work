@@ -6,6 +6,7 @@ use (
 	./engine/crazyeights
 	./engine/crowns
 	./engine/gofish
+	./engine/hearts
 	./engine/lettergrid
 	./engine/nonograms
 	./engine/sudoku

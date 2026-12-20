@@ -134,6 +134,7 @@ func NewManager(opts ManagerOptions) *Manager {
 	}
 	m.drivers["crazyeights"] = NewCrazyEightsDriver()
 	m.drivers["gofish"] = NewGoFishDriver()
+	m.drivers["hearts"] = NewHeartsDriver()
 	return m
 }
 
@@ -580,7 +581,11 @@ func (m *Manager) handleActionLocked(r *room, seatIdx int, action json.RawMessag
 	if r.status != StatusPlaying || r.gameState == nil {
 		return ErrInvalidState
 	}
-	if r.gameState.ActiveSeat() != seatIdx {
+	if multi, ok := r.gameState.(MultiSeatGameState); ok {
+		if !multi.CanSeatAct(seatIdx) {
+			return fmt.Errorf("%w: not your turn", ErrInvalidAction)
+		}
+	} else if r.gameState.ActiveSeat() != seatIdx {
 		return fmt.Errorf("%w: not your turn", ErrInvalidAction)
 	}
 	return m.applyDriverActionLocked(r, seatIdx, action)
@@ -661,15 +666,30 @@ func (m *Manager) emitBanterEventsLocked(r *room, actorSeat int, events []cards.
 	m.emitBanterForActiveCPULocked(r, ev)
 }
 
+func (m *Manager) nextBotSeatLocked(r *room) int {
+	if r.gameState == nil {
+		return -1
+	}
+	if multi, ok := r.gameState.(MultiSeatGameState); ok {
+		for i, sr := range r.seats {
+			if sr.slot.Kind == cards.SeatCPU && multi.CanSeatAct(i) {
+				return i
+			}
+		}
+		return -1
+	}
+	active := r.gameState.ActiveSeat()
+	if active >= 0 && active < len(r.seats) && r.seats[active].slot.Kind == cards.SeatCPU {
+		return active
+	}
+	return -1
+}
+
 func (m *Manager) maybeScheduleBotTurnLocked(r *room) {
 	if m.closed || r.status != StatusPlaying || r.gameState == nil {
 		return
 	}
-	active := r.gameState.ActiveSeat()
-	if active < 0 || active >= len(r.seats) {
-		return
-	}
-	if r.seats[active].slot.Kind != cards.SeatCPU {
+	if m.nextBotSeatLocked(r) < 0 {
 		return
 	}
 	r.stopBotTimerLocked()
@@ -692,25 +712,22 @@ func (m *Manager) runBotTurn(code string, gen uint64) {
 	if !ok || r.botGen != gen || r.status != StatusPlaying || r.gameState == nil {
 		return
 	}
-	active := r.gameState.ActiveSeat()
-	if active < 0 || active >= len(r.seats) {
+	botSeat := m.nextBotSeatLocked(r)
+	if botSeat < 0 {
 		return
 	}
-	sr := r.seats[active]
-	if sr.slot.Kind != cards.SeatCPU {
-		return
-	}
+	sr := r.seats[botSeat]
 	cfg, err := cards.NewBotConfig(cards.CharacterID(sr.slot.CharacterID), sr.slot.Difficulty)
 	if err != nil {
 		m.logger.Warn("cardroom bot config failed", slog.String("error", err.Error()))
 		return
 	}
-	action, err := r.driver.ComputeBotAction(r.gameState, active, cfg)
+	action, err := r.driver.ComputeBotAction(r.gameState, botSeat, cfg)
 	if err != nil {
 		m.logger.Warn("cardroom bot action failed", slog.String("error", err.Error()))
 		return
 	}
-	if err := m.applyDriverActionLocked(r, active, action); err != nil {
+	if err := m.applyDriverActionLocked(r, botSeat, action); err != nil {
 		m.logger.Warn("cardroom apply bot action failed", slog.String("error", err.Error()))
 	}
 }
@@ -746,6 +763,9 @@ func (m *Manager) handleLeaveLocked(r *room, seatIdx int) error {
 	}
 	r.lastUpdated = m.now().UTC()
 	r.broadcastSnapshotsLocked()
+	if r.status == StatusPlaying {
+		m.maybeScheduleBotTurnLocked(r)
+	}
 	return nil
 }
 
