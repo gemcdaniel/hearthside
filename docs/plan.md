@@ -1074,15 +1074,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Added `engine/crazyeights/cmd/wasm` (`window.hearthsideCrazyEights`), updated `scripts/build-wasm.sh` to emit `crazyeights-go.wasm`, added `engine/crazyeights` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
 4. Registered the authoritative `"crazyeights"` `CardGameDriver` in `services/api/internal/cardrooms` and added comprehensive `-race` unit, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
 
-### 29.2 Run 2: Crazy Eights plugin UI, cover art & offline Solo/Online play (Next)
+### 29.2 Run 2: Crazy Eights plugin UI, cover art & offline Solo/Online play (Completed)
 
-1. Optimize `crazy-eights-cover.webp`, register `crazyeights` plugin using `@hearthside/card-table`, wire offline WASM worker for Solo vs. CPU and `useCardRoom` / `CardTableLobby` for mixed Human + CPU multiplayer, add suit-picker modal for wild 8s, and run E2E + WCAG 2.1 AA audits.
+1. Converted `assets/staging/Crazy Eights.jpg` to `assets/covers/crazy-eights-cover.webp` (`960×720`, quality 88) and registered it in `assets/manifest.json` and `apps/web/src/assets/art.ts`.
+2. Created `@hearthside/game-crazyeights` (`games/crazyeights`) built on `@hearthside/card-table` with a dedicated WASM Web Worker (`/wasm/crazyeights-go.wasm`), Solo vs. CPU IndexedDB save/resume, `SuitPickerModal` for wild `8`s, `RoundEndModal` with per-seat points & celebrating/shocked portraits, and online mixed Human + CPU multiplayer (`useCardRoom` + `CardTableLobby`, hidden in guest mode per D64).
+3. Added a dedicated **Card Games** shelf on **Play** (horizontally scrollable on mobile/tablet) alongside the 7 puzzle games, registered `crazyEightsPlugin`, and added `apps/web/e2e/crazyeights.spec.ts` covering offline Solo, `100dvh` zero-scroll, online 2-human + 2-CPU lobby/play, and 4-theme/mode WCAG 2.1 AA Axe audits.
 
-### 29.3 Phase 18 exit checklist (In progress)
+### 29.3 Phase 18 exit checklist (Completed)
 
 - [x] Run 1: ADR D66, `engine/crazyeights`, bot AI, `crazyeights-go.wasm`, `cardrooms` driver, and `-race` tests complete.
-- [ ] Run 2: Crazy Eights plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+- [x] Run 2: Crazy Eights plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
 
 ## 30. Next step
 
-Start **Phase 18, Run 2: Crazy Eights plugin UI** (`games/crazyeights`, `crazy-eights-cover.webp`, offline WASM worker, suit picker for wild 8s, and online `cardrooms` integration).
+Start **Phase 19, Run 1: Go Fish** (`engine/gofish` pure-Go engine, bot AI, WASM build, and `cardrooms` driver).

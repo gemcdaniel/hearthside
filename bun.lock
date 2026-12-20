@@ -39,6 +39,7 @@
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-clearings": "workspace:*",
         "@hearthside/game-core": "workspace:*",
+        "@hearthside/game-crazyeights": "workspace:*",
         "@hearthside/game-crowns": "workspace:*",
         "@hearthside/game-lettergrid": "workspace:*",
         "@hearthside/game-nonograms": "workspace:*",
@@ -55,6 +56,19 @@
       "name": "@hearthside/game-clearings",
       "version": "2.3.0",
       "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/crazyeights": {
+      "name": "@hearthside/game-crazyeights",
+      "version": "2.3.0",
+      "dependencies": {
+        "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
       },
@@ -372,6 +386,8 @@
     "@hearthside/game-clearings": ["@hearthside/game-clearings@workspace:games/clearings"],
 
     "@hearthside/game-core": ["@hearthside/game-core@workspace:packages/game-core"],
+
+    "@hearthside/game-crazyeights": ["@hearthside/game-crazyeights@workspace:games/crazyeights"],
 
     "@hearthside/game-crowns": ["@hearthside/game-crowns@workspace:games/crowns"],
 

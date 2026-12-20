@@ -86,6 +86,15 @@ import {
   recomputeCrownsStatsFromRecords,
   summarizeCrownsPlayerProgress,
 } from '@hearthside/game-crowns';
+import {
+  CRAZYEIGHTS_STATS_SCHEMA_VERSION,
+  CrazyEightsGame,
+  crazyEightsPlugin,
+  formatCrazyEightsSlotLabel,
+  normalizeCrazyEightsStats,
+  parseCrazyEightsLaunchMode,
+  recomputeCrazyEightsStatsFromRecords,
+} from '@hearthside/game-crazyeights';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -320,6 +329,34 @@ shellGameRegistry.register({
     stats: recomputeCrownsStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeCrownsStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: crazyEightsPlugin.metadata,
+  schemaVersion: crazyEightsPlugin.schemaVersion,
+  Component: CrazyEightsGame,
+  resolveSlot: (modeId) => parseCrazyEightsLaunchMode(modeId).slot,
+  formatSlotLabel: formatCrazyEightsSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} turns${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = crazyEightsPlugin.deserializeState(payload);
+      return crazyEightsPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: CRAZYEIGHTS_STATS_SCHEMA_VERSION,
+    stats: recomputeCrazyEightsStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeCrazyEightsStats(legacyBaseline) : undefined,
     ),
   }),
 });

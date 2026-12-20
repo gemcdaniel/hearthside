@@ -156,13 +156,13 @@ export function PlayingCard({
   ) : (
     <>
       <span className="hs-ct-card-corner hs-ct-card-corner-top" aria-hidden="true">
-        <span className="hs-ct-card-rank">{rankLabel}</span>
+        <span className="hs-ct-card-rank" data-rank={rankLabel} />
         <SuitGlyph suit={card.suit} className="hs-ct-card-suit-sm" />
       </span>
       <span className="hs-ct-card-center" aria-hidden="true">
         {card.rank >= 11 && card.rank <= 13 ? (
           <span className="hs-ct-card-face-glyph">
-            <span className="hs-ct-card-face-letter">{rankLabel}</span>
+            <span className="hs-ct-card-face-letter" data-rank={rankLabel} />
             <SuitGlyph suit={card.suit} className="hs-ct-card-suit-lg" />
           </span>
         ) : (
@@ -170,7 +170,7 @@ export function PlayingCard({
         )}
       </span>
       <span className="hs-ct-card-corner hs-ct-card-corner-bottom" aria-hidden="true">
-        <span className="hs-ct-card-rank">{rankLabel}</span>
+        <span className="hs-ct-card-rank" data-rank={rankLabel} />
         <SuitGlyph suit={card.suit} className="hs-ct-card-suit-sm" />
       </span>
     </>

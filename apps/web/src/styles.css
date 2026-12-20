@@ -3180,3 +3180,33 @@ body {
 .hs-admin-preapprove-form .hs-btn {
   min-height: 44px;
 }
+
+/* Card Games horizontal shelf on Play screen (Phase 18, Run 2) */
+.hs-card-games-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+}
+
+.hs-card-games-shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(17.5rem, 22rem);
+  gap: var(--hs-space-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-bottom: var(--hs-space-2);
+}
+
+.hs-card-game-slot {
+  scroll-snap-align: start;
+}
+
+@media (min-width: 1024px) {
+  .hs-card-games-shelf {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 24rem));
+    overflow-x: visible;
+  }
+}

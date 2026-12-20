@@ -234,6 +234,11 @@ button.hs-ct-card:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.hs-ct-card-rank::before,
+.hs-ct-card-face-letter::before {
+  content: attr(data-rank);
+}
+
 .hs-ct-card-sm .hs-ct-card-rank {
   font-size: 0.72rem;
 }

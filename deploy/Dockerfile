@@ -25,6 +25,7 @@ COPY packages/card-table/package.json ./packages/card-table/
 COPY packages/game-core/package.json ./packages/game-core/
 COPY packages/ui/package.json ./packages/ui/
 COPY games/clearings/package.json ./games/clearings/
+COPY games/crazyeights/package.json ./games/crazyeights/
 COPY games/crowns/package.json ./games/crowns/
 COPY games/lettergrid/package.json ./games/lettergrid/
 COPY games/nonograms/package.json ./games/nonograms/
@@ -40,6 +41,7 @@ COPY apps/web ./apps/web
 COPY assets/avatars ./assets/avatars
 COPY assets/branding ./assets/branding
 COPY assets/characters ./assets/characters
+COPY assets/covers ./assets/covers
 COPY assets/games ./assets/games
 COPY --from=wasm-builder /app/apps/web/public/wasm ./apps/web/public/wasm
 

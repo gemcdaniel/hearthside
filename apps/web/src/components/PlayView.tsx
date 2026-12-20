@@ -143,7 +143,10 @@ export function PlayView({
   familyChallenges,
   onLaunchGame,
 }: PlayViewProps) {
-  const dailyGroups: DailyGameGroup[] = games
+  const puzzleGames = games.filter((game) => game.category !== 'card');
+  const cardGames = games.filter((game) => game.category === 'card');
+
+  const dailyGroups: DailyGameGroup[] = puzzleGames
     .map((game) => {
       const summary = playerSummaryByGame[game.id];
       const fallbackTiers: GameDailyTierStatus[] = game.supportedModes.map((mode) => ({
@@ -541,7 +544,7 @@ export function PlayView({
 
       <section className="hs-games-section" aria-label="Games">
         <div className="hs-games-grid">
-          {games.map((game) => {
+          {puzzleGames.map((game) => {
             const gameSaves = savedSlotsByGame[game.id] ?? {};
             const coverArtUrl = GAME_COVER_ART_URLS[game.id];
             const CardExtras = shellGameRegistry.get(game.id)?.CardExtras;
@@ -616,6 +619,79 @@ export function PlayView({
           })}
         </div>
       </section>
+
+      {cardGames.length > 0 ? (
+        <section className="hs-games-section hs-card-games-section" aria-label="Card Games">
+          <div className="hs-screen-header">
+            <h2 className="hs-section-title">Card Games</h2>
+          </div>
+          <div className="hs-card-games-shelf">
+            {cardGames.map((game) => {
+              const gameSaves = savedSlotsByGame[game.id] ?? {};
+              const coverArtUrl = GAME_COVER_ART_URLS[game.id];
+              const visibleModes = activeProfile.isGuest
+                ? game.supportedModes.filter((mode) => mode.id !== 'online')
+                : game.supportedModes;
+              return (
+                <div key={game.id} className="hs-game-card-slot hs-card-game-slot">
+                  <article className="hs-boutique-game-card">
+                    <div
+                      className="hs-art-slot hs-art-slot-cover"
+                      data-art-slot={`${game.id}-cover`}
+                      aria-hidden="true"
+                    >
+                      {coverArtUrl ? (
+                        <img
+                          src={coverArtUrl}
+                          alt=""
+                          className="hs-art-img hs-art-img-cover"
+                          decoding="async"
+                        />
+                      ) : (
+                        renderFallbackCoverMotif()
+                      )}
+                    </div>
+
+                    <div className="hs-boutique-game-body">
+                      <div className="hs-game-card-badges">
+                        <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.supportsOffline ? (
+                          <span className="hs-badge" data-tone="success">
+                            Offline Ready
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="hs-game-card-desc">{game.description}</p>
+
+                      <div className="hs-btn-group">
+                        {visibleModes.map((mode, index) => {
+                          const saveSummary = gameSaves[mode.id];
+                          const isInProgress = Boolean(saveSummary && !saveSummary.completed);
+                          return (
+                            <button
+                              key={mode.id}
+                              type="button"
+                              className={
+                                index === 0 || isInProgress
+                                  ? 'hs-btn hs-btn-primary hs-mode-btn'
+                                  : 'hs-btn hs-btn-secondary hs-mode-btn'
+                              }
+                              onClick={() => onLaunchGame(game.id, mode.id)}
+                            >
+                              <span>{mode.label}</span>
+                              {isInProgress ? <span className="hs-mode-resume">Resume</span> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {headToHead ? (
         <section className="hs-card hs-h2h-entry-card" aria-label="Head-to-Head Race">

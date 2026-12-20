@@ -60,7 +60,12 @@ export async function expectNoSevereAxeViolations(page: Page, label: string): Pr
       }),
   );
   await page.evaluate(() =>
-    Promise.allSettled(document.getAnimations({ subtree: true }).map((anim) => anim.finished)),
+    Promise.allSettled(
+      document
+        .getAnimations({ subtree: true })
+        .filter((anim) => anim.effect?.getComputedTiming().iterations !== Infinity)
+        .map((anim) => anim.finished),
+    ),
   );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
