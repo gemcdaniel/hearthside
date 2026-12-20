@@ -10,6 +10,7 @@ NONOGRAMS_DIR="$REPO_ROOT/engine/nonograms"
 CLEARINGS_DIR="$REPO_ROOT/engine/clearings"
 CROWNS_DIR="$REPO_ROOT/engine/crowns"
 CARDS_DIR="$REPO_ROOT/engine/cards"
+CRAZYEIGHTS_DIR="$REPO_ROOT/engine/crazyeights"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -72,6 +73,11 @@ echo "Building Standard Go WASM (Cards)..."
   cd "$CARDS_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/cards-go.wasm" ./cmd/wasm
 )
+echo "Building Standard Go WASM (Crazy Eights)..."
+(
+  cd "$CRAZYEIGHTS_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/crazyeights-go.wasm" ./cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -90,6 +96,8 @@ CROWNS_WASM_BYTES=$(byte_size "$OUT_DIR/crowns-go.wasm")
 CROWNS_WASM_GZIP=$(gzip_size "$OUT_DIR/crowns-go.wasm")
 CARDS_WASM_BYTES=$(byte_size "$OUT_DIR/cards-go.wasm")
 CARDS_WASM_GZIP=$(gzip_size "$OUT_DIR/cards-go.wasm")
+CRAZYEIGHTS_WASM_BYTES=$(byte_size "$OUT_DIR/crazyeights-go.wasm")
+CRAZYEIGHTS_WASM_GZIP=$(gzip_size "$OUT_DIR/crazyeights-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -124,6 +132,10 @@ fi
 CARDS_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CARDS_DIR/engine.go" | head -n 1)
 if [ -z "$CARDS_VERSION" ]; then
   CARDS_VERSION="unknown"
+fi
+CRAZYEIGHTS_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CRAZYEIGHTS_DIR/engine.go" | head -n 1)
+if [ -z "$CRAZYEIGHTS_VERSION" ]; then
+  CRAZYEIGHTS_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -237,6 +249,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$CARDS_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$CARDS_WASM_GZIP"
+  printf '  },\n'
+  printf '  "crazyeights": {\n'
+  printf '    "engineVersion": "%s",\n' "$CRAZYEIGHTS_VERSION"
+  printf '    "wasmUrl": "/wasm/crazyeights-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$CRAZYEIGHTS_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$CRAZYEIGHTS_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -258,6 +277,8 @@ printf "  Crowns Go:     wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$CROWNS_WASM_BYTES" "$CROWNS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Cards Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$CARDS_WASM_BYTES" "$CARDS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  CrazyEights Go:wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$CRAZYEIGHTS_WASM_BYTES" "$CRAZYEIGHTS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"

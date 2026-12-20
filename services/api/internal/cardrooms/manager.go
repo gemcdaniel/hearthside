@@ -122,7 +122,7 @@ func NewManager(opts ManagerOptions) *Manager {
 	if seedFunc == nil {
 		seedFunc = cryptoSeed
 	}
-	return &Manager{
+	m := &Manager{
 		drivers:        make(map[string]CardGameDriver),
 		rooms:          make(map[string]*room),
 		maxRooms:       maxRooms,
@@ -132,6 +132,8 @@ func NewManager(opts ManagerOptions) *Manager {
 		now:            now,
 		seedFunc:       seedFunc,
 	}
+	m.drivers["crazyeights"] = NewCrazyEightsDriver()
+	return m
 }
 
 // RegisterDriver registers a CardGameDriver for gameID (normalized to lowercase).

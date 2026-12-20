@@ -5,6 +5,7 @@ WORKDIR /app
 
 COPY engine/cards ./engine/cards
 COPY engine/clearings ./engine/clearings
+COPY engine/crazyeights ./engine/crazyeights
 COPY engine/crowns ./engine/crowns
 COPY engine/lettergrid ./engine/lettergrid
 COPY engine/nonograms ./engine/nonograms
@@ -53,6 +54,7 @@ WORKDIR /src
 COPY go.work ./
 COPY engine/cards/ ./engine/cards/
 COPY engine/clearings/ ./engine/clearings/
+COPY engine/crazyeights/ ./engine/crazyeights/
 COPY engine/crowns/ ./engine/crowns/
 COPY engine/lettergrid/ ./engine/lettergrid/
 COPY engine/nonograms/ ./engine/nonograms/

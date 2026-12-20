@@ -1065,6 +1065,24 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 2: 8 optimized transparent WebP CPU sprite sheets + manifest, `--hs-ct-*` tokens across all 4 theme×mode variants, `@hearthside/card-table` components (`PlayingCard`, `CardBack`, `CharacterPortrait`, `BanterBubble`, `PlayerHand`, `CardTableShell`, `TableSetup`), and **Settings -> Gameplay -> Card Games -> CPU Banter** toggle complete.
 - [x] Run 3: Authoritative `cardrooms` manager, hidden-hand WebSocket protocol, 60s reconnect grace, `useCardRoom`, `CardTableLobby`, and `-race`/Vitest tests complete.
 
-## 29. Next step
+## 29. Phase 18 in detail (Crazy Eights)
 
-Start **Phase 18, Run 1: Crazy Eights** (pure-Go rules engine, bot AI, WASM build, and `crazy-eights-cover.webp`).
+### 29.1 Run 1: Pure-Go engine, bot AI, WASM build & cardrooms driver (Completed)
+
+1. Added ADR D66 documenting 2–4p deal sizes (7 cards for 2p, 5 for 3–4p), non-8 starter card, matching suit/rank + wild 8 `declaredSuit`, `draw_one_then_pass` / `draw_until_playable`, discard reshuffle, deadlock-safe empty-stock pass, scoring (`8`=50, `J/Q/K`=10, `A`=1, `2–10`=face), and personality × difficulty bot AI.
+2. Created standalone pure-Go `engine/crazyeights` (`CGO_ENABLED=0`, depending only on `engine/cards`): serializable `GameState`, `NewGame`, `LegalActions`, `ApplyAction` with reactive `cards.BanterEvent` emission, `SnapshotForSeat` redaction, `CardPoints`/`HandPoints`, and `ComputeBotAction` across Easy/Medium/Hard × 8 character traits.
+3. Added `engine/crazyeights/cmd/wasm` (`window.hearthsideCrazyEights`), updated `scripts/build-wasm.sh` to emit `crazyeights-go.wasm`, added `engine/crazyeights` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
+4. Registered the authoritative `"crazyeights"` `CardGameDriver` in `services/api/internal/cardrooms` and added comprehensive `-race` unit, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
+
+### 29.2 Run 2: Crazy Eights plugin UI, cover art & offline Solo/Online play (Next)
+
+1. Optimize `crazy-eights-cover.webp`, register `crazyeights` plugin using `@hearthside/card-table`, wire offline WASM worker for Solo vs. CPU and `useCardRoom` / `CardTableLobby` for mixed Human + CPU multiplayer, add suit-picker modal for wild 8s, and run E2E + WCAG 2.1 AA audits.
+
+### 29.3 Phase 18 exit checklist (In progress)
+
+- [x] Run 1: ADR D66, `engine/crazyeights`, bot AI, `crazyeights-go.wasm`, `cardrooms` driver, and `-race` tests complete.
+- [ ] Run 2: Crazy Eights plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+
+## 30. Next step
+
+Start **Phase 18, Run 2: Crazy Eights plugin UI** (`games/crazyeights`, `crazy-eights-cover.webp`, offline WASM worker, suit picker for wild 8s, and online `cardrooms` integration).
