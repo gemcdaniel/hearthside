@@ -41,6 +41,7 @@
         "@hearthside/game-core": "workspace:*",
         "@hearthside/game-crazyeights": "workspace:*",
         "@hearthside/game-crowns": "workspace:*",
+        "@hearthside/game-gofish": "workspace:*",
         "@hearthside/game-lettergrid": "workspace:*",
         "@hearthside/game-nonograms": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
@@ -81,6 +82,19 @@
       "name": "@hearthside/game-crowns",
       "version": "2.3.0",
       "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/gofish": {
+      "name": "@hearthside/game-gofish",
+      "version": "2.3.0",
+      "dependencies": {
+        "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
       },
@@ -390,6 +404,8 @@
     "@hearthside/game-crazyeights": ["@hearthside/game-crazyeights@workspace:games/crazyeights"],
 
     "@hearthside/game-crowns": ["@hearthside/game-crowns@workspace:games/crowns"],
+
+    "@hearthside/game-gofish": ["@hearthside/game-gofish@workspace:games/gofish"],
 
     "@hearthside/game-lettergrid": ["@hearthside/game-lettergrid@workspace:games/lettergrid"],
 

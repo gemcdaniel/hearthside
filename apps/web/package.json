@@ -12,6 +12,7 @@
     "@hearthside/game-core": "workspace:*",
     "@hearthside/game-crazyeights": "workspace:*",
     "@hearthside/game-crowns": "workspace:*",
+    "@hearthside/game-gofish": "workspace:*",
     "@hearthside/game-lettergrid": "workspace:*",
     "@hearthside/game-nonograms": "workspace:*",
     "@hearthside/game-sudoku": "workspace:*",

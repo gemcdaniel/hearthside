@@ -1094,15 +1094,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Added `engine/gofish/cmd/wasm` (`window.hearthsideGoFish`), updated `scripts/build-wasm.sh` to emit `gofish-go.wasm`, added `engine/gofish` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
 4. Registered the authoritative `"gofish"` `CardGameDriver` in `services/api/internal/cardrooms` and added comprehensive `-race` unit, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
 
-### 30.2 Run 2: Go Fish plugin UI, cover art & offline Solo/Online play (Next)
+### 30.2 Run 2: Go Fish plugin UI, cover art & offline Solo/Online play (Completed)
 
-1. Optimize `go-fish-cover.webp`, create `games/gofish` on `@hearthside/card-table` with offline WASM worker, animated ask/fish narration, online `useCardRoom` / `CardTableLobby`, and E2E + WCAG 2.1 AA audits.
+1. Converted `assets/staging/Go Fish.jpg` to `assets/covers/go-fish-cover.webp` (`960×720`, quality 88) and registered it in `assets/manifest.json` and `apps/web/src/assets/art.ts`.
+2. Created `@hearthside/game-gofish` (`games/gofish`) built on `@hearthside/card-table` with a dedicated CSP-safe WASM Web Worker (`/wasm/gofish-go.wasm`), Solo vs. CPU IndexedDB save/resume, sorted fanned hand with rank highlighting, two-step Ask bar + live event narration pill, completed books strip, `RoundEndModal` with tie support, and online mixed Human + CPU multiplayer (`useCardRoom` + `CardTableLobby`, hidden in guest mode per D64).
+3. Registered `goFishPlugin` in `apps/web/src/games/shellRegistry.ts`, added `games/gofish/package.json` to `deploy/Dockerfile`, and added `apps/web/e2e/gofish.spec.ts` covering offline Solo, `100dvh` zero-scroll, ask flow, online 2-human + 2-CPU lobby/play, and 4-theme/mode WCAG 2.1 AA Axe audits.
 
-### 30.3 Phase 19 exit checklist (In progress)
+### 30.3 Phase 19 exit checklist (Completed)
 
 - [x] Run 1: ADR D67, `engine/gofish`, bot AI, `gofish-go.wasm`, `cardrooms` driver, and `-race` tests complete.
-- [ ] Run 2: Go Fish plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+- [x] Run 2: Go Fish plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
 
 ## 31. Next step
 
-Start **Phase 19, Run 2: Go Fish plugin UI** (`games/gofish`, `go-fish-cover.webp`, offline WASM worker, and online `cardrooms` integration).
+Start **Phase 20, Run 1: Hearts** (pure-Go `engine/hearts`, pass phase, trick-taking, Shoot the Moon, Queen of Spades, bot AI, WASM build, and `cardrooms` driver).

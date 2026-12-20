@@ -28,6 +28,7 @@ COPY packages/ui/package.json ./packages/ui/
 COPY games/clearings/package.json ./games/clearings/
 COPY games/crazyeights/package.json ./games/crazyeights/
 COPY games/crowns/package.json ./games/crowns/
+COPY games/gofish/package.json ./games/gofish/
 COPY games/lettergrid/package.json ./games/lettergrid/
 COPY games/nonograms/package.json ./games/nonograms/
 COPY games/sudoku/package.json ./games/sudoku/

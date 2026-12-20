@@ -95,6 +95,15 @@ import {
   parseCrazyEightsLaunchMode,
   recomputeCrazyEightsStatsFromRecords,
 } from '@hearthside/game-crazyeights';
+import {
+  GOFISH_STATS_SCHEMA_VERSION,
+  GoFishGame,
+  formatGoFishSlotLabel,
+  goFishPlugin,
+  normalizeGoFishStats,
+  parseGoFishLaunchMode,
+  recomputeGoFishStatsFromRecords,
+} from '@hearthside/game-gofish';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -357,6 +366,34 @@ shellGameRegistry.register({
     stats: recomputeCrazyEightsStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeCrazyEightsStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: goFishPlugin.metadata,
+  schemaVersion: goFishPlugin.schemaVersion,
+  Component: GoFishGame,
+  resolveSlot: (modeId) => parseGoFishLaunchMode(modeId).slot,
+  formatSlotLabel: formatGoFishSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} turns${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = goFishPlugin.deserializeState(payload);
+      return goFishPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: GOFISH_STATS_SCHEMA_VERSION,
+    stats: recomputeGoFishStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeGoFishStats(legacyBaseline) : undefined,
     ),
   }),
 });
