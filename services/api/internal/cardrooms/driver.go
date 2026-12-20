@@ -29,6 +29,7 @@ var (
 // RoomStatus represents the lifecycle phase of a card room.
 type RoomStatus string
 
+// Card room lifecycle statuses.
 const (
 	StatusLobby    RoomStatus = "lobby"
 	StatusPlaying  RoomStatus = "playing"
