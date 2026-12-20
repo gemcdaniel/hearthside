@@ -31,6 +31,7 @@ export default tseslint.config(
   {
     files: [
       'apps/web/src/**/*.{ts,tsx}',
+      'packages/card-table/src/**/*.{ts,tsx}',
       'packages/ui/src/**/*.{ts,tsx}',
       'games/*/src/**/*.{ts,tsx}',
     ],

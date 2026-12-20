@@ -1,0 +1,89 @@
+import { Avatar } from '@hearthside/ui';
+import { EXPRESSION_FRAME_INDEX, getCharacterById } from './characters';
+import type { SeatDisplayInfo } from './types';
+
+export interface CharacterPortraitProps {
+  readonly seat: SeatDisplayInfo;
+  readonly size?: 'sm' | 'md';
+  readonly className?: string;
+}
+
+const DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
+
+export function CharacterPortrait({ seat, size = 'md', className }: CharacterPortraitProps) {
+  const expression = seat.expression ?? (seat.isActiveTurn ? 'thinking' : 'idle');
+  const frameIndex = EXPRESSION_FRAME_INDEX[expression];
+  const bgPosX = `${frameIndex * 25}%`;
+
+  const cpuMeta =
+    seat.kind === 'cpu' && seat.characterId ? getCharacterById(seat.characterId) : null;
+  const displayName = seat.displayName || cpuMeta?.name || 'Player';
+  const diffLabel = seat.difficulty ? DIFFICULTY_LABELS[seat.difficulty] : undefined;
+  const subtitle =
+    seat.kind === 'cpu'
+      ? [cpuMeta?.playstyleLabel, diffLabel].filter(Boolean).join(' · ')
+      : seat.statusLabel;
+
+  const classes = [
+    'hs-ct-seat',
+    `hs-ct-seat-${size}`,
+    seat.isActiveTurn && 'hs-ct-seat-active',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div
+      className={classes}
+      data-seat-index={seat.seatIndex}
+      data-seat-kind={seat.kind}
+      data-active-turn={seat.isActiveTurn ? 'true' : undefined}
+      aria-label={`${displayName}, ${seat.cardCount} ${seat.cardCount === 1 ? 'card' : 'cards'}${seat.isActiveTurn ? ', active turn' : ''}`}
+    >
+      <div className="hs-ct-portrait-wrap">
+        {seat.kind === 'cpu' && cpuMeta ? (
+          <div
+            className="hs-ct-sprite-frame"
+            role="img"
+            aria-label={`${cpuMeta.name} (${expression})`}
+            data-character-id={cpuMeta.id}
+            data-expression={expression}
+            data-frame-index={frameIndex}
+            style={{
+              backgroundImage: `url(${cpuMeta.spriteUrl})`,
+              backgroundPosition: `${bgPosX} 100%`,
+            }}
+          />
+        ) : seat.avatarUrl ? (
+          <img
+            src={seat.avatarUrl}
+            alt={displayName}
+            className="hs-ct-human-avatar-img"
+            width={48}
+            height={48}
+          />
+        ) : (
+          <Avatar
+            src={seat.avatarUrl ?? undefined}
+            name={displayName}
+            accentColor={seat.accentColor ?? 'cobalt'}
+            size={size === 'sm' ? 'sm' : 'md'}
+          />
+        )}
+        <span className="hs-ct-card-count" aria-hidden="true">
+          {seat.cardCount}
+        </span>
+      </div>
+
+      <div className="hs-ct-seat-meta">
+        <span className="hs-ct-seat-name">{displayName}</span>
+        {subtitle ? <span className="hs-ct-seat-badge">{subtitle}</span> : null}
+      </div>
+    </div>
+  );
+}

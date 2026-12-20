@@ -1,0 +1,190 @@
+import {
+  getGameSettingsSection,
+  type AvatarId,
+  type ProfileAccentId,
+  type ProfileSettings,
+} from '@hearthside/game-core';
+
+export type Suit = 'C' | 'D' | 'H' | 'S';
+export type Rank = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+
+export interface Card {
+  readonly rank: Rank;
+  readonly suit: Suit;
+}
+
+export type CardSize = 'sm' | 'md' | 'lg';
+
+export type CharacterId =
+  'zorp' | 'pip' | 'aurelia' | 'barnaby' | 'nana_ruth' | 'leo' | 'captain_sal' | 'maya';
+
+export type Expression = 'idle' | 'thinking' | 'happy' | 'shocked' | 'celebrating';
+
+export type CpuDifficulty = 'easy' | 'medium' | 'hard';
+
+export interface CpuCharacterMeta {
+  readonly id: CharacterId;
+  readonly name: string;
+  readonly species: string;
+  readonly playstyleLabel: string;
+  readonly tagline: string;
+  readonly spriteUrl: string;
+}
+
+export interface SeatDisplayInfo {
+  readonly seatIndex: number;
+  readonly kind: 'cpu' | 'human';
+  readonly displayName: string;
+  readonly cardCount: number;
+  readonly isActiveTurn?: boolean;
+  readonly expression?: Expression;
+  readonly characterId?: CharacterId;
+  readonly difficulty?: CpuDifficulty;
+  readonly avatarId?: AvatarId;
+  readonly avatarUrl?: string | null;
+  readonly accentColor?: ProfileAccentId;
+  readonly statusLabel?: string;
+}
+
+export interface BanterMessage {
+  readonly id: string;
+  readonly seatIndex: number;
+  readonly characterId: CharacterId;
+  readonly line: string;
+  readonly expression: Expression;
+}
+
+export type OpponentSlotSelection = CharacterId | 'random';
+
+export interface TableSetupConfig {
+  readonly opponentCount: number;
+  readonly difficulty: CpuDifficulty;
+  readonly opponents: readonly OpponentSlotSelection[];
+}
+
+export const CARD_GAMES_SETTINGS_KEY = 'cards';
+
+export interface CardGamesSettings {
+  readonly cpuBanterEnabled: boolean;
+}
+
+export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
+  cpuBanterEnabled: true,
+};
+
+export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettings {
+  const section = getGameSettingsSection(settings, CARD_GAMES_SETTINGS_KEY);
+  const raw = section['cpuBanterEnabled'];
+  return {
+    cpuBanterEnabled: typeof raw === 'boolean' ? raw : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled,
+  };
+}
+
+export const SUIT_NAMES: Readonly<Record<Suit, string>> = {
+  C: 'Clubs',
+  D: 'Diamonds',
+  H: 'Hearts',
+  S: 'Spades',
+};
+
+export const RANK_LABELS: Readonly<Record<Rank, string>> = {
+  2: '2',
+  3: '3',
+  4: '4',
+  5: '5',
+  6: '6',
+  7: '7',
+  8: '8',
+  9: '9',
+  10: '10',
+  11: 'J',
+  12: 'Q',
+  13: 'K',
+  14: 'A',
+};
+
+export const RANK_NAMES: Readonly<Record<Rank, string>> = {
+  2: 'Two',
+  3: 'Three',
+  4: 'Four',
+  5: 'Five',
+  6: 'Six',
+  7: 'Seven',
+  8: 'Eight',
+  9: 'Nine',
+  10: 'Ten',
+  11: 'Jack',
+  12: 'Queen',
+  13: 'King',
+  14: 'Ace',
+};
+
+export function isRedSuit(suit: Suit): boolean {
+  return suit === 'H' || suit === 'D';
+}
+
+export function formatCardCode(card: Card): string {
+  return `${RANK_LABELS[card.rank]}${card.suit}`;
+}
+
+export function formatCardLabel(card: Card): string {
+  return `${RANK_NAMES[card.rank]} of ${SUIT_NAMES[card.suit]}`;
+}
+
+export function parseCardCode(code: string): Card | null {
+  const trimmed = code.trim().toUpperCase();
+  if (trimmed.length < 2 || trimmed.length > 3) {
+    return null;
+  }
+  const suitChar = trimmed[trimmed.length - 1];
+  if (suitChar !== 'C' && suitChar !== 'D' && suitChar !== 'H' && suitChar !== 'S') {
+    return null;
+  }
+  const rankToken = trimmed.slice(0, -1);
+  let rank: Rank;
+  switch (rankToken) {
+    case '2':
+      rank = 2;
+      break;
+    case '3':
+      rank = 3;
+      break;
+    case '4':
+      rank = 4;
+      break;
+    case '5':
+      rank = 5;
+      break;
+    case '6':
+      rank = 6;
+      break;
+    case '7':
+      rank = 7;
+      break;
+    case '8':
+      rank = 8;
+      break;
+    case '9':
+      rank = 9;
+      break;
+    case '10':
+    case 'T':
+      rank = 10;
+      break;
+    case 'J':
+      rank = 11;
+      break;
+    case 'Q':
+      rank = 12;
+      break;
+    case 'K':
+      rank = 13;
+      break;
+    case 'A':
+      rank = 14;
+      break;
+    default:
+      return null;
+  }
+  return { rank, suit: suitChar };
+}

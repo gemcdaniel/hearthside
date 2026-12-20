@@ -1,8 +1,10 @@
-import type {
-  AudioService,
-  Profile,
-  ProfileSettings,
-  SyncStatusState,
+import { CARD_GAMES_SETTINGS_KEY, getCardGamesSettings } from '@hearthside/card-table';
+import {
+  updateGameSettings,
+  type AudioService,
+  type Profile,
+  type ProfileSettings,
+  type SyncStatusState,
 } from '@hearthside/game-core';
 import { ThemeSwitcher, type ThemeMode, type ThemeName } from '@hearthside/ui';
 import { Suspense, lazy, useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -304,6 +306,23 @@ export function SettingsView({
               </div>
             );
           })}
+          <div className="hs-gameplay-section">
+            <h4 className="hs-settings-subheading">Card Games</h4>
+            <label className="hs-checkbox-label">
+              <input
+                type="checkbox"
+                checked={getCardGamesSettings(settings).cpuBanterEnabled}
+                onChange={(event) =>
+                  onUpdateSettings(
+                    updateGameSettings(settings, CARD_GAMES_SETTINGS_KEY, {
+                      cpuBanterEnabled: event.target.checked,
+                    }),
+                  )
+                }
+              />
+              <span>CPU Banter</span>
+            </label>
+          </div>
         </div>
       </section>
 

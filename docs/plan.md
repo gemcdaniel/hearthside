@@ -1045,9 +1045,16 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Implemented canonical 8-character roster (`zorp`, `pip`, `aurelia`, `barnaby`, `nana_ruth`, `leo`, `captain_sal`, `maya`), `Difficulty` × `Traits` `BotConfig`, and seeded `BanterEngine` with 3 family-friendly quips per character per event, per-seat cooldowns, and 1-speaker-per-beat rate limiting.
 4. Added `engine/cards/cmd/wasm` (`window.hearthsideCards`), updated `scripts/build-wasm.sh` to emit `cards-go.wasm`, added `engine/cards` to `go.work` and `.github/workflows/ci.yml`, and wrote `-race` unit tests.
 
-### 28.2 Run 2: Shared `packages/card-table` UI & CPU sprites (Next)
+### 28.2 Run 2: Shared `packages/card-table` UI & CPU sprites (Completed)
 
-1. Build reusable felt-and-wood card table components, accessible card faces/backs, fanned hand layout, 8-character portrait sprites with expression states, banter speech bubbles, and offline WASM worker wrapper.
+1. Optimized all 8 staged RGBA CPU character sprite sheets (`zorp`, `pip`, `aurelia`, `barnaby`, `nana-ruth`, `leo`, `captain-sal`, `maya`) into `1600×320` transparent WebP sheets under `assets/characters/` and registered them in `assets/manifest.json` (offline precached via Workbox).
+2. Added semantic `--hs-ct-*` felt, card face, suit, playable/selected, card-back, seat, and banter tokens across all 4 theme×mode variants in `packages/ui/src/tokens.css`.
+3. Created `@hearthside/card-table` (`packages/card-table`) exporting `PlayingCard`, `CardBack`, `CharacterPortrait` (5-expression sprite framing with reduced-motion-safe CSS micro-animations), `BanterBubble` (`aria-live="polite"` with auto-dismiss and toggle suppression), `PlayerHand` (responsive fanned hand + Arrow/Enter/Space keyboard navigation), `CardTableShell` (`100dvh` zero-scroll 2–4 player layout), and `TableSetup` (character cast + difficulty configurator).
+4. Added **Settings -> Gameplay -> Card Games -> CPU Banter** toggle (default ON) synced via the D32 LWW preference pipeline and wired `@hearthside/card-table` into `apps/web`, `eslint.config.js`, and `deploy/Dockerfile`.
+
+### 28.3 Run 3: Card Table E2E & WCAG 2.1 AA audit (Next)
+
+1. Verify `packages/card-table` sprite rendering, card contrast, `100dvh` zero-scroll layout, and reduced-motion/keyboard accessibility across all 4 theme×mode variants during the first playable card game (Phase 18).
 
 ### 28.3 Run 3: Provenance, WCAG 2.1 AA audit & Phase 17 sign-off (Planned)
 

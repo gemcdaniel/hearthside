@@ -3,6 +3,7 @@
 FROM golang:1.27.4-alpine AS wasm-builder
 WORKDIR /app
 
+COPY engine/cards ./engine/cards
 COPY engine/clearings ./engine/clearings
 COPY engine/crowns ./engine/crowns
 COPY engine/lettergrid ./engine/lettergrid
@@ -19,6 +20,7 @@ WORKDIR /app
 
 COPY package.json bun.lock tsconfig.base.json ./
 COPY apps/web/package.json ./apps/web/
+COPY packages/card-table/package.json ./packages/card-table/
 COPY packages/game-core/package.json ./packages/game-core/
 COPY packages/ui/package.json ./packages/ui/
 COPY games/clearings/package.json ./games/clearings/
@@ -36,6 +38,7 @@ COPY games ./games
 COPY apps/web ./apps/web
 COPY assets/avatars ./assets/avatars
 COPY assets/branding ./assets/branding
+COPY assets/characters ./assets/characters
 COPY assets/games ./assets/games
 COPY --from=wasm-builder /app/apps/web/public/wasm ./apps/web/public/wasm
 
@@ -48,6 +51,7 @@ FROM golang:1.27.4-alpine AS api-builder
 WORKDIR /src
 
 COPY go.work ./
+COPY engine/cards/ ./engine/cards/
 COPY engine/clearings/ ./engine/clearings/
 COPY engine/crowns/ ./engine/crowns/
 COPY engine/lettergrid/ ./engine/lettergrid/

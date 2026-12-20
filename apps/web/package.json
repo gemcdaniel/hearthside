@@ -7,6 +7,7 @@
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@hearthside/card-table": "workspace:*",
     "@hearthside/game-clearings": "workspace:*",
     "@hearthside/game-core": "workspace:*",
     "@hearthside/game-crowns": "workspace:*",

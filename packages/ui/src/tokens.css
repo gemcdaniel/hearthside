@@ -234,6 +234,35 @@
   --hs-cr-reg-8: #ecfccb;
   --hs-cr-reg-9: #f1f5f9;
 
+  /* Card Table felt, ceramic cards, suits, seats & banter (Clean Minimal — Light) */
+  --hs-ct-felt-bg: #dbe6e0;
+  --hs-ct-felt-surface: #e7f0eb;
+  --hs-ct-felt-border: #8fa99b;
+  --hs-ct-felt-rail: #c9d8d0;
+  --hs-ct-card-bg: #ffffff;
+  --hs-ct-card-border: #94a3b8;
+  --hs-ct-card-shadow: 0 2px 6px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.08);
+  --hs-ct-card-disabled-bg: #f1f5f9;
+  --hs-ct-suit-red: #b91c1c;
+  --hs-ct-suit-black: #0f172a;
+  --hs-ct-playable-border: #1d4ed8;
+  --hs-ct-playable-glow: rgba(29, 78, 216, 0.24);
+  --hs-ct-selected-border: #1e40af;
+  --hs-ct-selected-glow: rgba(29, 78, 216, 0.38);
+  --hs-ct-back-bg: #1e3a5f;
+  --hs-ct-back-pattern: #2c5282;
+  --hs-ct-back-border: #e2e8f0;
+  --hs-ct-back-accent: #cbd5e1;
+  --hs-ct-turn-ring: #1d4ed8;
+  --hs-ct-seat-bg: #ffffff;
+  --hs-ct-seat-border: #cbd5e1;
+  --hs-ct-badge-bg: #0f172a;
+  --hs-ct-badge-text: #f8fafc;
+  --hs-ct-banter-bg: #ffffff;
+  --hs-ct-banter-border: #94a3b8;
+  --hs-ct-banter-text: #0f172a;
+  --hs-ct-banter-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+
   /* Interactive & status tokens */
   --hs-accent: #1d4ed8;
   --hs-accent-hover: #1e40af;
@@ -521,6 +550,35 @@
   --hs-cr-reg-8: #2c4a14;
   --hs-cr-reg-9: #2b3648;
 
+  /* Card Table felt, ceramic cards, suits, seats & banter (Clean Minimal — Dark) */
+  --hs-ct-felt-bg: #10211b;
+  --hs-ct-felt-surface: #173028;
+  --hs-ct-felt-border: #2e594a;
+  --hs-ct-felt-rail: #0c1914;
+  --hs-ct-card-bg: #f8fafc;
+  --hs-ct-card-border: #64748b;
+  --hs-ct-card-shadow: 0 4px 10px rgba(0, 0, 0, 0.44), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --hs-ct-card-disabled-bg: #cbd5e1;
+  --hs-ct-suit-red: #b91c1c;
+  --hs-ct-suit-black: #0f172a;
+  --hs-ct-playable-border: #60a5fa;
+  --hs-ct-playable-glow: rgba(96, 165, 250, 0.36);
+  --hs-ct-selected-border: #93c5fd;
+  --hs-ct-selected-glow: rgba(147, 197, 253, 0.5);
+  --hs-ct-back-bg: #1e3a5f;
+  --hs-ct-back-pattern: #335c8f;
+  --hs-ct-back-border: #cbd5e1;
+  --hs-ct-back-accent: #93c5fd;
+  --hs-ct-turn-ring: #60a5fa;
+  --hs-ct-seat-bg: #1e293b;
+  --hs-ct-seat-border: #475569;
+  --hs-ct-badge-bg: #f1f5f9;
+  --hs-ct-badge-text: #0f172a;
+  --hs-ct-banter-bg: #1e293b;
+  --hs-ct-banter-border: #64748b;
+  --hs-ct-banter-text: #f8fafc;
+  --hs-ct-banter-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
+
   --hs-accent: #60a5fa;
   --hs-accent-hover: #93c5fd;
   --hs-accent-contrast: #0f172a;
@@ -769,6 +827,35 @@
   --hs-cr-reg-7: #e6ead0;
   --hs-cr-reg-8: #efe6d6;
   --hs-cr-reg-9: #e2e4ec;
+
+  /* Card Table felt, ceramic cards, suits, seats & banter (Warm Hearthside — Light) */
+  --hs-ct-felt-bg: #dfe6da;
+  --hs-ct-felt-surface: #e8efe3;
+  --hs-ct-felt-border: #95a48a;
+  --hs-ct-felt-rail: #cfc3b2;
+  --hs-ct-card-bg: #fffdf9;
+  --hs-ct-card-border: #b8ab9a;
+  --hs-ct-card-shadow: 0 2px 6px rgba(36, 33, 30, 0.14), 0 1px 2px rgba(36, 33, 30, 0.08);
+  --hs-ct-card-disabled-bg: #efe8dc;
+  --hs-ct-suit-red: #b42318;
+  --hs-ct-suit-black: #24211e;
+  --hs-ct-playable-border: #b84a27;
+  --hs-ct-playable-glow: rgba(184, 74, 39, 0.26);
+  --hs-ct-selected-border: #96391c;
+  --hs-ct-selected-glow: rgba(184, 74, 39, 0.4);
+  --hs-ct-back-bg: #7a3420;
+  --hs-ct-back-pattern: #9a452b;
+  --hs-ct-back-border: #efe8dc;
+  --hs-ct-back-accent: #f3d2c3;
+  --hs-ct-turn-ring: #b84a27;
+  --hs-ct-seat-bg: #fffdf9;
+  --hs-ct-seat-border: #d5cbbd;
+  --hs-ct-badge-bg: #2c241d;
+  --hs-ct-badge-text: #fffdf9;
+  --hs-ct-banter-bg: #fffdf9;
+  --hs-ct-banter-border: #b8ab9a;
+  --hs-ct-banter-text: #24211e;
+  --hs-ct-banter-shadow: 0 6px 16px rgba(36, 33, 30, 0.18);
 
   /* Warm terracotta accent */
   --hs-accent: #b84a27;
@@ -1024,6 +1111,35 @@
   --hs-cr-reg-7: #3a471f;
   --hs-cr-reg-8: #463a2f;
   --hs-cr-reg-9: #313444;
+
+  /* Card Table felt, ceramic cards, suits, seats & banter (Warm Hearthside — Dark) */
+  --hs-ct-felt-bg: #1e2820;
+  --hs-ct-felt-surface: #253328;
+  --hs-ct-felt-border: #4a634f;
+  --hs-ct-felt-rail: #181411;
+  --hs-ct-card-bg: #faf5ec;
+  --hs-ct-card-border: #8c7b6b;
+  --hs-ct-card-shadow: 0 4px 12px rgba(0, 0, 0, 0.46), 0 1px 3px rgba(0, 0, 0, 0.32);
+  --hs-ct-card-disabled-bg: #ddd4c6;
+  --hs-ct-suit-red: #b42318;
+  --hs-ct-suit-black: #24211e;
+  --hs-ct-playable-border: #f29d80;
+  --hs-ct-playable-glow: rgba(242, 157, 128, 0.36);
+  --hs-ct-selected-border: #f7b8a2;
+  --hs-ct-selected-glow: rgba(247, 184, 162, 0.52);
+  --hs-ct-back-bg: #6b2e1b;
+  --hs-ct-back-pattern: #8a3f28;
+  --hs-ct-back-border: #e8dfd1;
+  --hs-ct-back-accent: #f29d80;
+  --hs-ct-turn-ring: #f29d80;
+  --hs-ct-seat-bg: #2a2521;
+  --hs-ct-seat-border: #574d44;
+  --hs-ct-badge-bg: #f5f0e8;
+  --hs-ct-badge-text: #1c1917;
+  --hs-ct-banter-bg: #2a2521;
+  --hs-ct-banter-border: #786e64;
+  --hs-ct-banter-text: #f5f0e8;
+  --hs-ct-banter-shadow: 0 8px 22px rgba(0, 0, 0, 0.52);
 
   --hs-accent: #f29d80;
   --hs-accent-hover: #f7b8a2;

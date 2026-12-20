@@ -179,6 +179,70 @@
       "termsUrl": "https://policies.google.com/terms"
     },
     {
+      "path": "assets/characters/zorp-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Zorp, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/pip-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Pip, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/aurelia-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Aurelia, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/barnaby-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Barnaby, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/nana-ruth-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Nana Ruth, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/leo-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Leo, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/captain-sal-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Captain Sal, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/maya-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Maya, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
       "path": "node_modules/@fontsource-variable/plus-jakarta-sans",
       "source": "Fontsource Plus Jakarta Sans Variable (self-hosted .woff2)",
       "license": "OFL-1.1",
