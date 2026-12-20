@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/services/api/internal/cardrooms"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/db"
 	"github.com/gemcdaniel/hearthside/services/api/internal/httpapi"
@@ -91,9 +92,14 @@ func run(ctx context.Context) error {
 	})
 	defer roomMgr.Close()
 
+	cardRoomMgr := cardrooms.NewManager(cardrooms.ManagerOptions{
+		Logger: logger,
+	})
+	defer cardRoomMgr.Close()
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewHandler(httpapi.Dependencies{DB: database, Logger: logger, Config: cfg, Puzzles: puzzleSvc, Sync: syncSvc, Leaderboards: leaderboardSvc, Rooms: roomMgr}),
+		Handler:           httpapi.NewHandler(httpapi.Dependencies{DB: database, Logger: logger, Config: cfg, Puzzles: puzzleSvc, Sync: syncSvc, Leaderboards: leaderboardSvc, Rooms: roomMgr, CardRooms: cardRoomMgr}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -115,6 +121,7 @@ func run(ctx context.Context) error {
 		defer cancel()
 		logger.Info("hearthside-api shutting down")
 		roomMgr.Close()
+		cardRoomMgr.Close()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			return fmt.Errorf("graceful shutdown: %w", err)
 		}

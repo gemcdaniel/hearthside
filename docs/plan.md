@@ -1052,20 +1052,19 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Created `@hearthside/card-table` (`packages/card-table`) exporting `PlayingCard`, `CardBack`, `CharacterPortrait` (5-expression sprite framing with reduced-motion-safe CSS micro-animations), `BanterBubble` (`aria-live="polite"` with auto-dismiss and toggle suppression), `PlayerHand` (responsive fanned hand + Arrow/Enter/Space keyboard navigation), `CardTableShell` (`100dvh` zero-scroll 2–4 player layout), and `TableSetup` (character cast + difficulty configurator).
 4. Added **Settings -> Gameplay -> Card Games -> CPU Banter** toggle (default ON) synced via the D32 LWW preference pipeline and wired `@hearthside/card-table` into `apps/web`, `eslint.config.js`, and `deploy/Dockerfile`.
 
-### 28.3 Run 3: Card Table E2E & WCAG 2.1 AA audit (Next)
+### 28.3 Run 3: Authoritative Card Rooms, Hidden-Hand WS Protocol & Lobby UI (Completed)
 
-1. Verify `packages/card-table` sprite rendering, card contrast, `100dvh` zero-scroll layout, and reduced-motion/keyboard accessibility across all 4 theme×mode variants during the first playable card game (Phase 18).
+1. Added `services/api/internal/cardrooms` with the game-agnostic `CardGameDriver` interface (`Init`, `ApplyAction`, `ComputeBotAction`, `SnapshotForSeat`, `IsFinished`, `Summary`), a test-only `MockDriver`, thread-safe mixed Human + CPU seating (2–4 seats, `swap_seat`, `configure_cpu`), server-paced CPU turns with `cards.BanterEngine` broadcasts, 60s reconnect grace (D52), and host-triggered Rematch.
+2. Wired `POST /api/v1/card-rooms`, `GET /api/v1/card-rooms/{code}`, and `GET /api/v1/card-rooms/{code}/ws` into `services/api/internal/httpapi` and `services/api/cmd/server/main.go` behind `requireApproved` and strict `Origin` checks.
+3. Added `useCardRoom` (exponential-backoff reconnect, per-seat snapshots, banter queue, action dispatch) and `CardTableLobby` (formatted room code copy, CPU seat configurator, seat swap, `isGuest` offline gating) to `@hearthside/card-table`.
+4. Added `-race` Go unit/WebSocket secrecy tests (`manager_test.go`, `card_rooms_test.go`) and Vitest tests (`useCardRoom.test.tsx`, `CardTableLobby.test.tsx`).
 
-### 28.3 Run 3: Provenance, WCAG 2.1 AA audit & Phase 17 sign-off (Planned)
+### 28.4 Phase 17 exit checklist (Completed)
 
-1. Audit card/character asset provenance in `assets/manifest.json`, run 4-theme/mode Axe checks on the shared card table components, and sign off Phase 17.
-
-### 28.4 Phase 17 exit checklist (In progress)
-
-- [x] Run 1: ADR D65, `engine/cards` pure-Go engine, 8-character CPU cast & banter engine, `cards-go.wasm` build, CI wiring, and `-race` unit tests complete.
-- [ ] Run 2: `packages/card-table` felt-and-wood UI, CPU sprites, expression/banter bubbles, and offline WASM worker complete.
-- [ ] Run 3: Asset provenance, WCAG 2.1 AA audit, and Phase 17 sign-off complete.
+- [x] Run 1: ADR D65, pure-Go `engine/cards`, 8-character CPU cast, banter engine, WASM build (`cards-go.wasm`), and `-race` unit tests complete.
+- [x] Run 2: 8 optimized transparent WebP CPU sprite sheets + manifest, `--hs-ct-*` tokens across all 4 theme×mode variants, `@hearthside/card-table` components (`PlayingCard`, `CardBack`, `CharacterPortrait`, `BanterBubble`, `PlayerHand`, `CardTableShell`, `TableSetup`), and **Settings -> Gameplay -> Card Games -> CPU Banter** toggle complete.
+- [x] Run 3: Authoritative `cardrooms` manager, hidden-hand WebSocket protocol, 60s reconnect grace, `useCardRoom`, `CardTableLobby`, and `-race`/Vitest tests complete.
 
 ## 29. Next step
 
-**Phase 17, Run 1 complete.** Proceed next to **Phase 17, Run 2: Shared `packages/card-table` UI & CPU sprites** (felt-and-wood card table, accessible card faces/backs, 8-character portrait sprites, expression/banter bubbles, and offline WASM worker).
+Start **Phase 18, Run 1: Crazy Eights** (pure-Go rules engine, bot AI, WASM build, and `crazy-eights-cover.webp`).

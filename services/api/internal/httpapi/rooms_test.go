@@ -161,10 +161,33 @@ func TestRoomsHTTPAndWebSocketTwoPlayerLifecycle(t *testing.T) {
 	hostWS := dialWS(hostRes.Token)
 	guestWS := dialWS(guestRes.Token)
 
-	// Guest sends ready; host sends start_match.
+	// Guest sends ready; wait until host sees guest ready before sending start_match.
 	readyMsg, _ := json.Marshal(map[string]any{"type": "ready", "ready": true})
 	if err := guestWS.Write(ctx, websocket.MessageText, readyMsg); err != nil {
 		t.Fatalf("guest ready write: %v", err)
+	}
+	for range 10 {
+		_, raw, err := hostWS.Read(ctx)
+		if err != nil {
+			t.Fatalf("host ws read (waiting ready): %v", err)
+		}
+		var msg rooms.ServerMessage
+		if err := json.Unmarshal(raw, &msg); err != nil {
+			t.Fatalf("unmarshal ws msg: %v", err)
+		}
+		if msg.Room == nil {
+			continue
+		}
+		guestReady := false
+		for _, p := range msg.Room.Players {
+			if p.ProfileID == guestRes.User.ID && p.Ready {
+				guestReady = true
+				break
+			}
+		}
+		if guestReady {
+			break
+		}
 	}
 	startMsg, _ := json.Marshal(map[string]any{"type": "start_match"})
 	if err := hostWS.Write(ctx, websocket.MessageText, startMsg); err != nil {

@@ -1,5 +1,18 @@
 export { BanterBubble, DEFAULT_BANTER_DURATION_MS, type BanterBubbleProps } from './BanterBubble';
+export { CardTableLobby, formatCardRoomCode, type CardTableLobbyProps } from './CardTableLobby';
 export { CardTableShell, type CardTableShellProps } from './CardTableShell';
+export {
+  useCardRoom,
+  type CardRoomConnectionStatus,
+  type CardRoomErrorPayload,
+  type CardRoomSeat,
+  type CardRoomServerMessage,
+  type CardRoomSnapshot,
+  type CardRoomSocketLike,
+  type CardRoomStatus,
+  type UseCardRoomOptions,
+  type UseCardRoomResult,
+} from './useCardRoom';
 export {
   CHARACTER_SPRITE_URLS,
   CPU_CHARACTER_MAP,

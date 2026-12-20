@@ -722,3 +722,109 @@ button.hs-ct-card:focus-visible {
     display: none;
   }
 }
+
+/* Multiplayer Card Table Lobby */
+.hs-ct-lobby {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-4);
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-card);
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.hs-ct-lobby-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--hs-space-3);
+}
+
+.hs-ct-lobby-status,
+.hs-ct-lobby-note {
+  margin: 0;
+  font-size: var(--hs-text-sm);
+  color: var(--hs-text-muted);
+}
+
+.hs-ct-lobby-code-box {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-lobby-code {
+  font-family: var(--hs-font-mono);
+  font-size: var(--hs-text-xl);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--hs-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-ct-lobby-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--hs-space-3);
+}
+
+.hs-ct-lobby-seat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-border);
+}
+
+.hs-ct-lobby-seat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-lobby-cpu-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-lobby-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hs-ct-lobby-field-label {
+  font-size: var(--hs-text-xs);
+  font-weight: 600;
+  color: var(--hs-text-muted);
+}
+
+.hs-ct-lobby-field select {
+  min-height: 44px;
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-sm);
+  border: 1px solid var(--hs-control-border);
+  background-color: var(--hs-control-bg);
+  color: var(--hs-text);
+  font-family: var(--hs-font-sans);
+  font-size: var(--hs-text-sm);
+}
+
+.hs-ct-lobby-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--hs-space-2);
+}

@@ -1,0 +1,966 @@
+package cardrooms
+
+import (
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gemcdaniel/hearthside/engine/cards"
+)
+
+const (
+	// DefaultMaxRooms caps concurrent in-memory card rooms.
+	DefaultMaxRooms = 256
+	// DefaultReconnectGrace preserves a dropped human seat for 60 seconds (D52).
+	DefaultReconnectGrace = 60 * time.Second
+	// DefaultBotTurnDelay gives CPU turns a natural, readable cadence.
+	DefaultBotTurnDelay = 750 * time.Millisecond
+
+	codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+	codeLength   = 6
+	sendBufSize  = 32
+)
+
+// ManagerOptions configures a cardrooms Manager.
+type ManagerOptions struct {
+	MaxRooms       int
+	ReconnectGrace time.Duration
+	BotTurnDelay   time.Duration
+	Logger         *slog.Logger
+	Now            func() time.Time
+	SeedFunc       func() uint64
+}
+
+// Subscription represents one active WebSocket connection seated in a card room.
+type Subscription struct {
+	RoomCode  string
+	UserID    string
+	SeatIndex int
+	ConnID    uint64
+	SendCh    chan []byte
+	Done      chan struct{}
+	closeOnce sync.Once
+}
+
+func (s *Subscription) closeDone() {
+	s.closeOnce.Do(func() {
+		close(s.Done)
+	})
+}
+
+type seatRecord struct {
+	slot       SeatSlot
+	sub        *Subscription
+	graceTimer *time.Timer
+}
+
+type room struct {
+	code        string
+	gameID      string
+	driver      CardGameDriver
+	options     json.RawMessage
+	status      RoomStatus
+	hostUserID  string
+	seats       []*seatRecord
+	gameState   GameState
+	summary     json.RawMessage
+	banter      *cards.BanterEngine
+	turnBeat    int
+	banterSeq   uint64
+	botTimer    *time.Timer
+	botGen      uint64
+	nextConnID  uint64
+	lastUpdated time.Time
+}
+
+// Manager orchestrates in-memory multiplayer card rooms with hidden-hand redaction.
+type Manager struct {
+	mu             sync.Mutex
+	drivers        map[string]CardGameDriver
+	rooms          map[string]*room
+	maxRooms       int
+	reconnectGrace time.Duration
+	botTurnDelay   time.Duration
+	logger         *slog.Logger
+	now            func() time.Time
+	seedFunc       func() uint64
+	closed         bool
+}
+
+// NewManager creates a new card room Manager.
+func NewManager(opts ManagerOptions) *Manager {
+	maxRooms := opts.MaxRooms
+	if maxRooms <= 0 {
+		maxRooms = DefaultMaxRooms
+	}
+	grace := opts.ReconnectGrace
+	if grace <= 0 {
+		grace = DefaultReconnectGrace
+	}
+	botDelay := opts.BotTurnDelay
+	if botDelay < 0 {
+		botDelay = 0
+	}
+	if opts.BotTurnDelay == 0 {
+		botDelay = DefaultBotTurnDelay
+	}
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.New(slog.NewJSONHandler(io.Discard, nil))
+	}
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
+	seedFunc := opts.SeedFunc
+	if seedFunc == nil {
+		seedFunc = cryptoSeed
+	}
+	return &Manager{
+		drivers:        make(map[string]CardGameDriver),
+		rooms:          make(map[string]*room),
+		maxRooms:       maxRooms,
+		reconnectGrace: grace,
+		botTurnDelay:   botDelay,
+		logger:         logger,
+		now:            now,
+		seedFunc:       seedFunc,
+	}
+}
+
+// RegisterDriver registers a CardGameDriver for gameID (normalized to lowercase).
+func (m *Manager) RegisterDriver(gameID string, driver CardGameDriver) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.drivers[strings.ToLower(strings.TrimSpace(gameID))] = driver
+}
+
+// NormalizeCode strips dashes/spaces and uppercases a 6-character room code.
+func NormalizeCode(raw string) (string, error) {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(strings.TrimSpace(raw)) {
+		if r == '-' || r == ' ' {
+			continue
+		}
+		if !strings.ContainsRune(codeAlphabet, r) {
+			return "", ErrInvalidRoomCode
+		}
+		b.WriteRune(r)
+	}
+	code := b.String()
+	if len(code) != codeLength {
+		return "", ErrInvalidRoomCode
+	}
+	return code, nil
+}
+
+// CreateRoom creates a new card room with the caller seated as host at seat 0.
+func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomSnapshot, error) {
+	if strings.TrimSpace(host.UserID) == "" {
+		return RoomSnapshot{}, fmt.Errorf("%w: missing userId", ErrInvalidInput)
+	}
+	gameID := strings.ToLower(strings.TrimSpace(opts.GameID))
+	seatCount := opts.SeatCount
+	if seatCount < 2 || seatCount > 4 {
+		return RoomSnapshot{}, fmt.Errorf("%w: seatCount must be between 2 and 4", ErrInvalidInput)
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.closed {
+		return RoomSnapshot{}, ErrInvalidState
+	}
+	driver, ok := m.drivers[gameID]
+	if !ok {
+		return RoomSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownGame, gameID)
+	}
+	if len(m.rooms) >= m.maxRooms {
+		return RoomSnapshot{}, ErrTooManyRooms
+	}
+
+	code := m.generateUniqueCodeLocked()
+	seats := make([]*seatRecord, seatCount)
+	for i := range seatCount {
+		if i == 0 {
+			seats[i] = &seatRecord{
+				slot: SeatSlot{
+					Index:       0,
+					Kind:        cards.SeatHuman,
+					UserID:      host.UserID,
+					DisplayName: host.Nickname,
+					AvatarID:    host.AvatarID,
+					AvatarURL:   host.AvatarURL,
+					AccentColor: host.AccentColor,
+					IsChild:     host.IsChild,
+					Difficulty:  cards.DifficultyMedium,
+					Connected:   false,
+					Expression:  cards.ExprIdle,
+					IsHost:      true,
+				},
+			}
+		} else {
+			seats[i] = newDefaultCPUSeat(i)
+		}
+	}
+
+	var optsCopy json.RawMessage
+	if len(opts.Options) > 0 {
+		optsCopy = append(json.RawMessage(nil), opts.Options...)
+	}
+
+	r := &room{
+		code:        code,
+		gameID:      gameID,
+		driver:      driver,
+		options:     optsCopy,
+		status:      StatusLobby,
+		hostUserID:  host.UserID,
+		seats:       seats,
+		lastUpdated: m.now().UTC(),
+	}
+	m.rooms[code] = r
+	return r.snapshotForSeatLocked(0), nil
+}
+
+// CanJoin validates whether userID may connect or reconnect to the room.
+func (m *Manager) CanJoin(rawCode, userID string) error {
+	code, err := NormalizeCode(rawCode)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.rooms[code]
+	if !ok {
+		return ErrRoomNotFound
+	}
+	if r.findSeatByUserLocked(userID) >= 0 {
+		return nil
+	}
+	if r.status != StatusLobby {
+		return ErrMatchInProgress
+	}
+	if r.findFirstOpenCPUSeatLocked() < 0 {
+		return ErrRoomFull
+	}
+	return nil
+}
+
+// GetSummary returns public summary metadata for a card room.
+func (m *Manager) GetSummary(rawCode, userID string) (RoomSummary, error) {
+	code, err := NormalizeCode(rawCode)
+	if err != nil {
+		return RoomSummary{}, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.rooms[code]
+	if !ok {
+		return RoomSummary{}, ErrRoomNotFound
+	}
+	humanCount := 0
+	for _, s := range r.seats {
+		if s.slot.Kind == cards.SeatHuman {
+			humanCount++
+		}
+	}
+	seated := r.findSeatByUserLocked(userID) >= 0
+	joinable := r.status == StatusLobby && r.findFirstOpenCPUSeatLocked() >= 0
+	return RoomSummary{
+		Code:       r.code,
+		GameID:     r.gameID,
+		Status:     r.status,
+		SeatCount:  len(r.seats),
+		HumanCount: humanCount,
+		HostUserID: r.hostUserID,
+		Joinable:   joinable,
+		Seated:     seated,
+	}, nil
+}
+
+// JoinOrReconnect seats player in the room (or reattaches an existing seat within the grace window)
+// and immediately enqueues their redacted state_snapshot.
+func (m *Manager) JoinOrReconnect(rawCode string, player PlayerIdentity) (*Subscription, error) {
+	code, err := NormalizeCode(rawCode)
+	if err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.closed {
+		return nil, ErrInvalidState
+	}
+	r, ok := m.rooms[code]
+	if !ok {
+		return nil, ErrRoomNotFound
+	}
+
+	seatIdx := r.findSeatByUserLocked(player.UserID)
+	if seatIdx < 0 {
+		if r.status != StatusLobby {
+			return nil, ErrMatchInProgress
+		}
+		seatIdx = r.findFirstOpenCPUSeatLocked()
+		if seatIdx < 0 {
+			return nil, ErrRoomFull
+		}
+		r.seats[seatIdx].slot = SeatSlot{
+			Index:       seatIdx,
+			Kind:        cards.SeatHuman,
+			UserID:      player.UserID,
+			DisplayName: player.Nickname,
+			AvatarID:    player.AvatarID,
+			AvatarURL:   player.AvatarURL,
+			AccentColor: player.AccentColor,
+			IsChild:     player.IsChild,
+			Difficulty:  cards.DifficultyMedium,
+			Connected:   true,
+			Expression:  cards.ExprIdle,
+			IsHost:      player.UserID == r.hostUserID,
+		}
+	} else {
+		sr := r.seats[seatIdx]
+		if sr.graceTimer != nil {
+			sr.graceTimer.Stop()
+			sr.graceTimer = nil
+		}
+		if sr.sub != nil {
+			sr.sub.closeDone()
+		}
+		sr.slot.Connected = true
+		sr.slot.DisplayName = player.Nickname
+		sr.slot.AvatarID = player.AvatarID
+		sr.slot.AvatarURL = player.AvatarURL
+		sr.slot.AccentColor = player.AccentColor
+	}
+
+	r.nextConnID++
+	sub := &Subscription{
+		RoomCode:  r.code,
+		UserID:    player.UserID,
+		SeatIndex: seatIdx,
+		ConnID:    r.nextConnID,
+		SendCh:    make(chan []byte, sendBufSize),
+		Done:      make(chan struct{}),
+	}
+	r.seats[seatIdx].sub = sub
+	r.lastUpdated = m.now().UTC()
+	r.broadcastSnapshotsLocked()
+	return sub, nil
+}
+
+// HandleMessage processes a single client WebSocket command.
+func (m *Manager) HandleMessage(rawCode, userID string, connID uint64, cmd ClientMessage) error {
+	code, err := NormalizeCode(rawCode)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	r, ok := m.rooms[code]
+	if !ok {
+		return ErrRoomNotFound
+	}
+	seatIdx := r.findSeatByUserLocked(userID)
+	if seatIdx < 0 {
+		return ErrPlayerNotInRoom
+	}
+	sr := r.seats[seatIdx]
+	if sr.sub == nil || sr.sub.ConnID != connID {
+		return ErrPlayerNotInRoom
+	}
+
+	switch cmd.Type {
+	case ClientMsgSwapSeat:
+		return m.handleSwapSeatLocked(r, seatIdx, userID, cmd)
+	case ClientMsgConfigureCPU:
+		return m.handleConfigureCPULocked(r, userID, cmd)
+	case ClientMsgStartGame:
+		return m.handleStartGameLocked(r, userID)
+	case ClientMsgAction:
+		return m.handleActionLocked(r, seatIdx, cmd.Action)
+	case ClientMsgRematch:
+		return m.handleRematchLocked(r, userID)
+	case ClientMsgLeave:
+		return m.handleLeaveLocked(r, seatIdx)
+	default:
+		return fmt.Errorf("%w: unknown message type %q", ErrInvalidInput, cmd.Type)
+	}
+}
+
+func (m *Manager) handleSwapSeatLocked(r *room, callerSeat int, userID string, cmd ClientMessage) error {
+	if r.status != StatusLobby {
+		return ErrInvalidState
+	}
+	if cmd.TargetSeat == nil {
+		return fmt.Errorf("%w: missing targetSeat", ErrInvalidInput)
+	}
+	src := callerSeat
+	if cmd.SeatIndex != nil && *cmd.SeatIndex != callerSeat {
+		if userID != r.hostUserID {
+			return ErrNotHost
+		}
+		src = *cmd.SeatIndex
+	}
+	dst := *cmd.TargetSeat
+	if src < 0 || src >= len(r.seats) || dst < 0 || dst >= len(r.seats) {
+		return ErrInvalidSeat
+	}
+	if src == dst {
+		return nil
+	}
+
+	r.seats[src], r.seats[dst] = r.seats[dst], r.seats[src]
+	r.seats[src].slot.Index = src
+	r.seats[dst].slot.Index = dst
+	if r.seats[src].sub != nil {
+		r.seats[src].sub.SeatIndex = src
+	}
+	if r.seats[dst].sub != nil {
+		r.seats[dst].sub.SeatIndex = dst
+	}
+	r.lastUpdated = m.now().UTC()
+	r.broadcastSnapshotsLocked()
+	return nil
+}
+
+func (m *Manager) handleConfigureCPULocked(r *room, userID string, cmd ClientMessage) error {
+	if r.status != StatusLobby {
+		return ErrInvalidState
+	}
+	if userID != r.hostUserID {
+		return ErrNotHost
+	}
+	if cmd.SeatIndex == nil {
+		return fmt.Errorf("%w: missing seatIndex", ErrInvalidInput)
+	}
+	idx := *cmd.SeatIndex
+	if idx < 0 || idx >= len(r.seats) {
+		return ErrInvalidSeat
+	}
+	sr := r.seats[idx]
+	if sr.slot.Kind != cards.SeatCPU {
+		return fmt.Errorf("%w: cannot configure occupied human seat", ErrInvalidState)
+	}
+
+	diff := sr.slot.Difficulty
+	if cmd.Difficulty != "" {
+		parsed, err := cards.ParseDifficulty(cmd.Difficulty)
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidInput, err)
+		}
+		diff = parsed
+	}
+	sr.slot.Difficulty = diff
+
+	charRaw := strings.TrimSpace(strings.ToLower(cmd.CharacterID))
+	if charRaw == "" || charRaw == "random" {
+		sr.slot.RandomCharacter = true
+		sr.slot.CharacterID = ""
+		sr.slot.DisplayName = "Random CPU"
+	} else {
+		ch, ok := cards.CharacterByID(cards.CharacterID(charRaw))
+		if !ok {
+			return fmt.Errorf("%w: unknown characterId %q", ErrInvalidInput, cmd.CharacterID)
+		}
+		sr.slot.RandomCharacter = false
+		sr.slot.CharacterID = string(ch.ID)
+		sr.slot.DisplayName = ch.Name
+	}
+
+	r.lastUpdated = m.now().UTC()
+	r.broadcastSnapshotsLocked()
+	return nil
+}
+
+func (m *Manager) handleStartGameLocked(r *room, userID string) error {
+	if r.status != StatusLobby {
+		return ErrInvalidState
+	}
+	if userID != r.hostUserID {
+		return ErrNotHost
+	}
+	return m.startRoundLocked(r)
+}
+
+func (m *Manager) handleRematchLocked(r *room, userID string) error {
+	if r.status != StatusFinished {
+		return ErrInvalidState
+	}
+	if userID != r.hostUserID {
+		return ErrNotHost
+	}
+	return m.startRoundLocked(r)
+}
+
+func (m *Manager) startRoundLocked(r *room) error {
+	seed := m.seedFunc()
+	rng := cards.NewRNG(seed)
+
+	usedChars := make(map[cards.CharacterID]bool)
+	for _, sr := range r.seats {
+		if sr.slot.Kind == cards.SeatCPU && !sr.slot.RandomCharacter && sr.slot.CharacterID != "" {
+			usedChars[cards.CharacterID(sr.slot.CharacterID)] = true
+		}
+	}
+	roster := cards.Characters()
+	// Shuffle candidate order deterministically for random filler selection.
+	for i := len(roster) - 1; i > 0; i-- {
+		j := rng.Intn(i + 1)
+		roster[i], roster[j] = roster[j], roster[i]
+	}
+	rosterIdx := 0
+
+	engineSeats := make([]cards.Seat, len(r.seats))
+	for i, sr := range r.seats {
+		sr.slot.Expression = cards.ExprIdle
+		if sr.slot.Kind == cards.SeatCPU && (sr.slot.RandomCharacter || sr.slot.CharacterID == "") {
+			var chosen cards.Character
+			picked := false
+			for rosterIdx < len(roster) {
+				cand := roster[rosterIdx]
+				rosterIdx++
+				if !usedChars[cand.ID] {
+					chosen = cand
+					picked = true
+					break
+				}
+			}
+			if !picked {
+				chosen = roster[0]
+			}
+			usedChars[chosen.ID] = true
+			sr.slot.CharacterID = string(chosen.ID)
+			sr.slot.DisplayName = chosen.Name
+		}
+		engineSeats[i] = cards.Seat{
+			Index:       i,
+			Kind:        sr.slot.Kind,
+			UserID:      sr.slot.UserID,
+			CharacterID: cards.CharacterID(sr.slot.CharacterID),
+			DisplayName: sr.slot.DisplayName,
+			Difficulty:  sr.slot.Difficulty,
+			Connected:   sr.slot.Kind == cards.SeatCPU || sr.slot.Connected,
+			Expression:  cards.ExprIdle,
+		}
+	}
+
+	state, err := r.driver.Init(seed, engineSeats, r.options)
+	if err != nil {
+		return err
+	}
+
+	r.stopBotTimerLocked()
+	r.gameState = state
+	r.summary = nil
+	r.status = StatusPlaying
+	r.banter = cards.NewBanterEngine(seed^0x9e3779b97f4a7c15, cards.DefaultBanterCooldown)
+	r.turnBeat = 0
+	r.lastUpdated = m.now().UTC()
+
+	r.broadcastSnapshotsLocked()
+	m.emitBanterForActiveCPULocked(r, cards.EventGameStart)
+	m.maybeScheduleBotTurnLocked(r)
+	return nil
+}
+
+func (m *Manager) handleActionLocked(r *room, seatIdx int, action json.RawMessage) error {
+	if r.status != StatusPlaying || r.gameState == nil {
+		return ErrInvalidState
+	}
+	if r.gameState.ActiveSeat() != seatIdx {
+		return fmt.Errorf("%w: not your turn", ErrInvalidAction)
+	}
+	return m.applyDriverActionLocked(r, seatIdx, action)
+}
+
+func (m *Manager) applyDriverActionLocked(r *room, seatIdx int, action json.RawMessage) error {
+	next, events, err := r.driver.ApplyAction(r.gameState, seatIdx, action)
+	if err != nil {
+		return err
+	}
+	r.gameState = next
+	r.turnBeat++
+	r.lastUpdated = m.now().UTC()
+
+	finished := r.driver.IsFinished(next)
+	if finished {
+		r.stopBotTimerLocked()
+		r.status = StatusFinished
+		summary, sumErr := r.driver.Summary(next)
+		if sumErr == nil {
+			r.summary = summary
+		}
+	}
+
+	m.emitBanterEventsLocked(r, seatIdx, events)
+	r.broadcastSnapshotsLocked()
+
+	if !finished {
+		m.maybeScheduleBotTurnLocked(r)
+	}
+	return nil
+}
+
+func (m *Manager) emitBanterForActiveCPULocked(r *room, event cards.BanterEvent) {
+	if r.banter == nil {
+		return
+	}
+	for i, sr := range r.seats {
+		if sr.slot.Kind != cards.SeatCPU || sr.slot.CharacterID == "" {
+			continue
+		}
+		if beat, ok := r.banter.Trigger(r.turnBeat, i, cards.CharacterID(sr.slot.CharacterID), event); ok {
+			sr.slot.Expression = beat.Expression
+			r.banterSeq++
+			r.broadcastBanterLocked(&BanterPayload{
+				ID:          fmt.Sprintf("%s-b%d", r.code, r.banterSeq),
+				SeatIndex:   beat.SeatIndex,
+				CharacterID: beat.CharacterID,
+				Expression:  beat.Expression,
+				Line:        beat.Line,
+			})
+			return
+		}
+	}
+}
+
+func (m *Manager) emitBanterEventsLocked(r *room, actorSeat int, events []cards.BanterEvent) {
+	if r.banter == nil || len(events) == 0 {
+		return
+	}
+	ev := events[len(events)-1]
+	sr := r.seats[actorSeat]
+	if sr.slot.Kind == cards.SeatCPU && sr.slot.CharacterID != "" {
+		if beat, ok := r.banter.Trigger(r.turnBeat, actorSeat, cards.CharacterID(sr.slot.CharacterID), ev); ok {
+			sr.slot.Expression = beat.Expression
+			r.banterSeq++
+			r.broadcastBanterLocked(&BanterPayload{
+				ID:          fmt.Sprintf("%s-b%d", r.code, r.banterSeq),
+				SeatIndex:   beat.SeatIndex,
+				CharacterID: beat.CharacterID,
+				Expression:  beat.Expression,
+				Line:        beat.Line,
+			})
+			return
+		}
+	}
+	// If a human acted, let one CPU react if allowed by cooldown.
+	m.emitBanterForActiveCPULocked(r, ev)
+}
+
+func (m *Manager) maybeScheduleBotTurnLocked(r *room) {
+	if m.closed || r.status != StatusPlaying || r.gameState == nil {
+		return
+	}
+	active := r.gameState.ActiveSeat()
+	if active < 0 || active >= len(r.seats) {
+		return
+	}
+	if r.seats[active].slot.Kind != cards.SeatCPU {
+		return
+	}
+	r.stopBotTimerLocked()
+	r.botGen++
+	gen := r.botGen
+	code := r.code
+	delay := m.botTurnDelay
+	r.botTimer = time.AfterFunc(delay, func() {
+		m.runBotTurn(code, gen)
+	})
+}
+
+func (m *Manager) runBotTurn(code string, gen uint64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	r, ok := m.rooms[code]
+	if !ok || r.botGen != gen || r.status != StatusPlaying || r.gameState == nil {
+		return
+	}
+	active := r.gameState.ActiveSeat()
+	if active < 0 || active >= len(r.seats) {
+		return
+	}
+	sr := r.seats[active]
+	if sr.slot.Kind != cards.SeatCPU {
+		return
+	}
+	cfg, err := cards.NewBotConfig(cards.CharacterID(sr.slot.CharacterID), sr.slot.Difficulty)
+	if err != nil {
+		m.logger.Warn("cardroom bot config failed", slog.String("error", err.Error()))
+		return
+	}
+	action, err := r.driver.ComputeBotAction(r.gameState, active, cfg)
+	if err != nil {
+		m.logger.Warn("cardroom bot action failed", slog.String("error", err.Error()))
+		return
+	}
+	if err := m.applyDriverActionLocked(r, active, action); err != nil {
+		m.logger.Warn("cardroom apply bot action failed", slog.String("error", err.Error()))
+	}
+}
+
+func (m *Manager) handleLeaveLocked(r *room, seatIdx int) error {
+	sr := r.seats[seatIdx]
+	if sr.graceTimer != nil {
+		sr.graceTimer.Stop()
+		sr.graceTimer = nil
+	}
+	if sr.sub != nil {
+		sr.sub.closeDone()
+		sr.sub = nil
+	}
+	wasHost := sr.slot.UserID == r.hostUserID
+	r.seats[seatIdx] = newDefaultCPUSeat(seatIdx)
+
+	anyHuman := false
+	for _, s := range r.seats {
+		if s.slot.Kind == cards.SeatHuman {
+			anyHuman = true
+			if wasHost {
+				r.hostUserID = s.slot.UserID
+				s.slot.IsHost = true
+				wasHost = false
+			}
+		}
+	}
+	if !anyHuman {
+		r.stopAllTimersLocked()
+		delete(m.rooms, r.code)
+		return nil
+	}
+	r.lastUpdated = m.now().UTC()
+	r.broadcastSnapshotsLocked()
+	return nil
+}
+
+// Disconnect marks a human seat disconnected and starts the 60s reconnect grace timer (D52).
+func (m *Manager) Disconnect(rawCode, userID string, connID uint64) {
+	code, err := NormalizeCode(rawCode)
+	if err != nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.rooms[code]
+	if !ok {
+		return
+	}
+	seatIdx := r.findSeatByUserLocked(userID)
+	if seatIdx < 0 {
+		return
+	}
+	sr := r.seats[seatIdx]
+	if sr.sub == nil || sr.sub.ConnID != connID {
+		return
+	}
+	sr.sub.closeDone()
+	sr.sub = nil
+	sr.slot.Connected = false
+	if sr.graceTimer != nil {
+		sr.graceTimer.Stop()
+	}
+	graceCode := r.code
+	sr.graceTimer = time.AfterFunc(m.reconnectGrace, func() {
+		m.expireGrace(graceCode, userID)
+	})
+	r.lastUpdated = m.now().UTC()
+	r.broadcastSnapshotsLocked()
+}
+
+func (m *Manager) expireGrace(code, userID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	r, ok := m.rooms[code]
+	if !ok {
+		return
+	}
+	seatIdx := r.findSeatByUserLocked(userID)
+	if seatIdx < 0 {
+		return
+	}
+	sr := r.seats[seatIdx]
+	if sr.slot.Connected || sr.sub != nil {
+		return
+	}
+	sr.graceTimer = nil
+	_ = m.handleLeaveLocked(r, seatIdx)
+}
+
+// Close stops all timers and closes every active WebSocket subscription cleanly.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
+	for _, r := range m.rooms {
+		r.stopAllTimersLocked()
+		for _, sr := range r.seats {
+			if sr.sub != nil {
+				sr.sub.closeDone()
+				sr.sub = nil
+			}
+		}
+	}
+	clear(m.rooms)
+}
+
+func (r *room) findSeatByUserLocked(userID string) int {
+	for i, s := range r.seats {
+		if s.slot.Kind == cards.SeatHuman && s.slot.UserID == userID {
+			return i
+		}
+	}
+	return -1
+}
+
+func (r *room) findFirstOpenCPUSeatLocked() int {
+	for i, s := range r.seats {
+		if s.slot.Kind == cards.SeatCPU {
+			return i
+		}
+	}
+	return -1
+}
+
+func (r *room) stopBotTimerLocked() {
+	r.botGen++
+	if r.botTimer != nil {
+		r.botTimer.Stop()
+		r.botTimer = nil
+	}
+}
+
+func (r *room) stopAllTimersLocked() {
+	r.stopBotTimerLocked()
+	for _, sr := range r.seats {
+		if sr.graceTimer != nil {
+			sr.graceTimer.Stop()
+			sr.graceTimer = nil
+		}
+	}
+}
+
+func (r *room) snapshotForSeatLocked(viewerSeat int) RoomSnapshot {
+	slots := make([]SeatSlot, len(r.seats))
+	for i, sr := range r.seats {
+		slot := sr.slot
+		slot.Index = i
+		slot.IsHost = slot.Kind == cards.SeatHuman && slot.UserID == r.hostUserID
+		slots[i] = slot
+	}
+	activeSeat := -1
+	var driverState json.RawMessage
+	if r.gameState != nil {
+		activeSeat = r.gameState.ActiveSeat()
+		if raw, err := r.driver.SnapshotForSeat(r.gameState, viewerSeat); err == nil {
+			driverState = raw
+		}
+	}
+	var summaryCopy json.RawMessage
+	if len(r.summary) > 0 {
+		summaryCopy = append(json.RawMessage(nil), r.summary...)
+	}
+	return RoomSnapshot{
+		Code:        r.code,
+		GameID:      r.gameID,
+		Status:      r.status,
+		SeatCount:   len(r.seats),
+		HostUserID:  r.hostUserID,
+		ViewerSeat:  viewerSeat,
+		ActiveSeat:  activeSeat,
+		Seats:       slots,
+		DriverState: driverState,
+		Summary:     summaryCopy,
+	}
+}
+
+func (r *room) broadcastSnapshotsLocked() {
+	for i, sr := range r.seats {
+		if sr.sub == nil {
+			continue
+		}
+		snap := r.snapshotForSeatLocked(i)
+		payload, err := json.Marshal(ServerMessage{
+			Type: ServerMsgStateSnapshot,
+			Room: &snap,
+		})
+		if err != nil {
+			continue
+		}
+		select {
+		case sr.sub.SendCh <- payload:
+		default:
+		}
+	}
+}
+
+func (r *room) broadcastBanterLocked(b *BanterPayload) {
+	payload, err := json.Marshal(ServerMessage{
+		Type:   ServerMsgBanter,
+		Banter: b,
+	})
+	if err != nil {
+		return
+	}
+	for _, sr := range r.seats {
+		if sr.sub == nil {
+			continue
+		}
+		select {
+		case sr.sub.SendCh <- payload:
+		default:
+		}
+	}
+}
+
+func (m *Manager) generateUniqueCodeLocked() string {
+	for {
+		var buf [codeLength]byte
+		_, _ = rand.Read(buf[:])
+		var b strings.Builder
+		for _, v := range buf {
+			b.WriteByte(codeAlphabet[int(v)%len(codeAlphabet)])
+		}
+		code := b.String()
+		if _, exists := m.rooms[code]; !exists {
+			return code
+		}
+	}
+}
+
+func newDefaultCPUSeat(index int) *seatRecord {
+	return &seatRecord{
+		slot: SeatSlot{
+			Index:           index,
+			Kind:            cards.SeatCPU,
+			DisplayName:     "Random CPU",
+			Difficulty:      cards.DifficultyMedium,
+			Connected:       true,
+			Expression:      cards.ExprIdle,
+			RandomCharacter: true,
+		},
+	}
+}
+
+func cryptoSeed() uint64 {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return uint64(time.Now().UnixNano())
+	}
+	return binary.LittleEndian.Uint64(b[:])
+}

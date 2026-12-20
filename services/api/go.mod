@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/coder/websocket v1.8.16
 	github.com/coreos/go-oidc/v3 v3.21.0
+	github.com/gemcdaniel/hearthside/engine/cards v0.0.0
 	github.com/gemcdaniel/hearthside/engine/lettergrid v0.0.0
 	github.com/gemcdaniel/hearthside/engine/nonograms v0.0.0
 	github.com/gemcdaniel/hearthside/engine/sudoku v0.0.0
@@ -27,6 +28,8 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+replace github.com/gemcdaniel/hearthside/engine/cards => ../../engine/cards
 
 replace github.com/gemcdaniel/hearthside/engine/lettergrid => ../../engine/lettergrid
 

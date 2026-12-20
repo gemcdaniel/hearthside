@@ -10,6 +10,7 @@ import (
 
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
+	"github.com/gemcdaniel/hearthside/services/api/internal/cardrooms"
 	"github.com/gemcdaniel/hearthside/services/api/internal/challenges"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/leaderboards"
@@ -33,6 +34,7 @@ type Dependencies struct {
 	Leaderboards   *leaderboards.Service
 	Challenges     *challenges.Service
 	Rooms          *rooms.Manager
+	CardRooms      *cardrooms.Manager
 	OIDCHTTPClient *http.Client
 	Now            func() time.Time
 }
@@ -63,6 +65,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	lbSvc := deps.Leaderboards
 	challengeSvc := deps.Challenges
 	roomMgr := deps.Rooms
+	cardRoomMgr := deps.CardRooms
 	if deps.DB != nil {
 		store = auth.NewStore(deps.DB, deps.Now)
 		if puzzleSvc == nil {
@@ -80,6 +83,12 @@ func NewHandler(deps Dependencies) http.Handler {
 	}
 	if roomMgr == nil {
 		roomMgr = rooms.NewManager(rooms.ManagerOptions{
+			Logger: logger,
+			Now:    deps.Now,
+		})
+	}
+	if cardRoomMgr == nil {
+		cardRoomMgr = cardrooms.NewManager(cardrooms.ManagerOptions{
 			Logger: logger,
 			Now:    deps.Now,
 		})
@@ -141,6 +150,11 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("POST /api/v1/rooms", requireApproved(store, createRoomHandler(roomMgr, logger)))
 	mux.Handle("GET /api/v1/rooms/{code}", requireApproved(store, getRoomSummaryHandler(roomMgr, logger)))
 	mux.Handle("GET /api/v1/ws/rooms/{code}", requireApproved(store, wsRoomHandler(roomMgr, cfg.PublicBaseURL, logger)))
+
+	// Approved-user mixed Human + CPU multiplayer card room routes (Phase 17, Run 3).
+	mux.Handle("POST /api/v1/card-rooms", requireApproved(store, createCardRoomHandler(cardRoomMgr, logger)))
+	mux.Handle("GET /api/v1/card-rooms/{code}", requireApproved(store, getCardRoomSummaryHandler(cardRoomMgr, logger)))
+	mux.Handle("GET /api/v1/card-rooms/{code}/ws", requireApproved(store, wsCardRoomHandler(cardRoomMgr, cfg.PublicBaseURL, logger)))
 
 	// Strict /api boundary so unmatched API paths never fall through to SPA index.html.
 	mux.HandleFunc("/api", apiNotFoundHandler)
