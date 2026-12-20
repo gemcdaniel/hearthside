@@ -99,21 +99,27 @@
   justify-content: center;
   align-items: flex-end;
   min-width: 0;
-  overflow: hidden;
-  padding-top: var(--hs-space-3);
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+  padding-top: var(--hs-space-4);
 }
 
 .hs-ct-hand {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: safe center;
   max-width: 100%;
   padding: 0 var(--hs-space-2) var(--hs-space-1);
 }
 
 .hs-ct-hand-slot {
   position: relative;
-  margin-left: -18px;
+  margin-left: clamp(
+    -42px,
+    calc((min(100vw, 560px) - 88px) / var(--hs-ct-hand-count, 7) - 66px),
+    -16px
+  );
   transform: translateY(var(--hs-ct-fan-drop, 0px)) rotate(var(--hs-ct-fan-angle, 0deg));
   transform-origin: center bottom;
   transition:

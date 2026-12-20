@@ -1114,15 +1114,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Added `engine/hearts/cmd/wasm` (`window.hearthsideHearts`), updated `scripts/build-wasm.sh` to emit `hearts-go.wasm`, added `engine/hearts` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
 4. Extended `services/api/internal/cardrooms` with optional `MultiSeatGameState` (`CanSeatAct`) for simultaneous pass submissions, registered the authoritative `"hearts"` `CardGameDriver`, and added `-race` unit, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
 
-### 31.2 Run 2: Hearts plugin UI, cover art & offline Solo/Online play (Next)
+### 31.2 Run 2: Hearts plugin UI, cover art & offline Solo/Online play (Completed)
 
-1. Optimize `hearts-cover.webp`, create `games/hearts` on `@hearthside/card-table` with offline WASM worker, pass-3 selection tray, trick table animations, hand-summary/Shoot-the-Moon modal, online `useCardRoom` / `CardTableLobby`, and E2E + WCAG 2.1 AA audits.
+1. Converted `assets/staging/Hearts.jpg` to `assets/covers/hearts-cover.webp` (`960×720`, quality 88) and registered it in `assets/manifest.json` and `apps/web/src/assets/art.ts`.
+2. Created `@hearthside/game-hearts` (`games/hearts`) built on `@hearthside/card-table` with a dedicated CSP-safe WASM Web Worker (`/wasm/hearts-go.wasm`), Solo vs. CPU IndexedDB save/resume, 4-compass trick felt grid, Pass-3 selection bar with received-card highlight, Hearts Broken pill, `HandSummaryModal` (with Shoot the Moon callout), `MatchEndModal` (with tie support), and online mixed Human + CPU multiplayer (`useCardRoom` + `CardTableLobby`, hidden in guest mode per D64).
+3. Registered `heartsPlugin` in `apps/web/src/games/shellRegistry.ts`, added `games/hearts/package.json` to `deploy/Dockerfile`, and added `apps/web/e2e/hearts.spec.ts` covering offline Solo, `100dvh` zero-scroll, Pass-3 + trick play + reload persistence, online 2-human + 2-CPU lobby/pass/reconnect, and 4-theme/mode WCAG 2.1 AA Axe audits.
 
-### 31.3 Phase 20 exit checklist (In progress)
+### 31.3 Phase 20 exit checklist (Completed)
 
 - [x] Run 1: ADR D68, `engine/hearts`, bot AI, `hearts-go.wasm`, `cardrooms` driver, and `-race` tests complete.
-- [ ] Run 2: Hearts plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+- [x] Run 2: Hearts plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
 
 ## 32. Next step
 
-Start **Phase 20, Run 2: Hearts plugin UI** (`games/hearts`, `hearts-cover.webp`, offline WASM worker, and online `cardrooms` integration).
+Start **Phase 21, Run 1: Euchre** (`engine/euchre` pure-Go engine, 24-card deck, right/left bower logic, trump calling, Going Alone, 2v2 bot AI, WASM build, and `cardrooms` driver).

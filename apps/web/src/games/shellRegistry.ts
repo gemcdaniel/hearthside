@@ -104,6 +104,15 @@ import {
   parseGoFishLaunchMode,
   recomputeGoFishStatsFromRecords,
 } from '@hearthside/game-gofish';
+import {
+  HEARTS_STATS_SCHEMA_VERSION,
+  HeartsGame,
+  formatHeartsSlotLabel,
+  heartsPlugin,
+  normalizeHeartsStats,
+  parseHeartsLaunchMode,
+  recomputeHeartsStatsFromRecords,
+} from '@hearthside/game-hearts';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -394,6 +403,34 @@ shellGameRegistry.register({
     stats: recomputeGoFishStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeGoFishStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: heartsPlugin.metadata,
+  schemaVersion: heartsPlugin.schemaVersion,
+  Component: HeartsGame,
+  resolveSlot: (modeId) => parseHeartsLaunchMode(modeId).slot,
+  formatSlotLabel: formatHeartsSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} turns${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = heartsPlugin.deserializeState(payload);
+      return heartsPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: HEARTS_STATS_SCHEMA_VERSION,
+    stats: recomputeHeartsStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeHeartsStats(legacyBaseline) : undefined,
     ),
   }),
 });
