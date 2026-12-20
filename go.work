@@ -5,6 +5,7 @@ use (
 	./engine/clearings
 	./engine/crazyeights
 	./engine/crowns
+	./engine/gofish
 	./engine/lettergrid
 	./engine/nonograms
 	./engine/sudoku

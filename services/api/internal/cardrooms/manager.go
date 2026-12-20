@@ -133,6 +133,7 @@ func NewManager(opts ManagerOptions) *Manager {
 		seedFunc:       seedFunc,
 	}
 	m.drivers["crazyeights"] = NewCrazyEightsDriver()
+	m.drivers["gofish"] = NewGoFishDriver()
 	return m
 }
 

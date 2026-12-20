@@ -57,10 +57,10 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/cards/... ./engine/crazyeights/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go vet ./engine/cards/... ./engine/crazyeights/... ./engine/gofish/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/cards/... ./engine/crazyeights/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go test -race ./engine/cards/... ./engine/crazyeights/... ./engine/gofish/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
@@ -96,6 +96,10 @@ jobs:
 
       - name: Verify Crazy Eights engine WASM build
         working-directory: engine/crazyeights
+        run: GOOS=js GOARCH=wasm go build ./...
+
+      - name: Verify Go Fish engine WASM build
+        working-directory: engine/gofish
         run: GOOS=js GOARCH=wasm go build ./...
 
       - name: Build WASM artifacts and manifest
@@ -162,6 +166,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: engine/crazyeights
+          args: --config ../../.golangci.yml
+
+      - name: Lint engine/gofish
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: engine/gofish
           args: --config ../../.golangci.yml
 
       - name: Lint services/api
