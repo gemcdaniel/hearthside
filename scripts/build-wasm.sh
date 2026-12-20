@@ -13,6 +13,7 @@ CARDS_DIR="$REPO_ROOT/engine/cards"
 CRAZYEIGHTS_DIR="$REPO_ROOT/engine/crazyeights"
 GOFISH_DIR="$REPO_ROOT/engine/gofish"
 HEARTS_DIR="$REPO_ROOT/engine/hearts"
+EUCHRE_DIR="$REPO_ROOT/engine/euchre"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -90,6 +91,11 @@ echo "Building Standard Go WASM (Hearts)..."
   cd "$HEARTS_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/hearts-go.wasm" ./cmd/wasm
 )
+echo "Building Standard Go WASM (Euchre)..."
+(
+  cd "$EUCHRE_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/euchre-go.wasm" ./cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -114,6 +120,8 @@ GOFISH_WASM_BYTES=$(byte_size "$OUT_DIR/gofish-go.wasm")
 GOFISH_WASM_GZIP=$(gzip_size "$OUT_DIR/gofish-go.wasm")
 HEARTS_WASM_BYTES=$(byte_size "$OUT_DIR/hearts-go.wasm")
 HEARTS_WASM_GZIP=$(gzip_size "$OUT_DIR/hearts-go.wasm")
+EUCHRE_WASM_BYTES=$(byte_size "$OUT_DIR/euchre-go.wasm")
+EUCHRE_WASM_GZIP=$(gzip_size "$OUT_DIR/euchre-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -160,6 +168,10 @@ fi
 HEARTS_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$HEARTS_DIR/engine.go" | head -n 1)
 if [ -z "$HEARTS_VERSION" ]; then
   HEARTS_VERSION="unknown"
+fi
+EUCHRE_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$EUCHRE_DIR/engine.go" | head -n 1)
+if [ -z "$EUCHRE_VERSION" ]; then
+  EUCHRE_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -294,6 +306,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$HEARTS_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$HEARTS_WASM_GZIP"
+  printf '  },\n'
+  printf '  "euchre": {\n'
+  printf '    "engineVersion": "%s",\n' "$EUCHRE_VERSION"
+  printf '    "wasmUrl": "/wasm/euchre-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$EUCHRE_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$EUCHRE_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -321,6 +340,8 @@ printf "  GoFish Go:     wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$GOFISH_WASM_BYTES" "$GOFISH_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Hearts Go:     wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$HEARTS_WASM_BYTES" "$HEARTS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Euchre Go:     wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$EUCHRE_WASM_BYTES" "$EUCHRE_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"

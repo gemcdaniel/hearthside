@@ -1125,6 +1125,24 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D68, `engine/hearts`, bot AI, `hearts-go.wasm`, `cardrooms` driver, and `-race` tests complete.
 - [x] Run 2: Hearts plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
 
-## 32. Next step
+## 32. Phase 21 in detail (Euchre)
 
-Start **Phase 21, Run 1: Euchre** (`engine/euchre` pure-Go engine, 24-card deck, right/left bower logic, trump calling, Going Alone, 2v2 bot AI, WASM build, and `cardrooms` driver).
+### 32.1 Run 1: Pure-Go engine, Bowers, Going Alone, 2v2 bot AI, WASM & cardrooms driver (Completed)
+
+1. Added ADR D69 documenting fixed 4-player 2v2 teams (`Seats 0 & 2` vs `Seats 1 & 3`), 24-card deck (`9..A`), two-round trump calling with `stickTheDealer` (default `true`), Right/Left Bower effective-suit & ranking rules, Going Alone (partner sits out, 3-card tricks), `+1`/`+2`/`+4`/Euchre `+2` scoring, `targetScore` (default `10`, optional `5`), and 2v2 personality × difficulty bot AI.
+2. Created standalone pure-Go `engine/euchre` (`CGO_ENABLED=0`, depending only on `engine/cards`): serializable `GameState` (`bid_round_1` | `dealer_discard` | `bid_round_2` | `playing` | `hand_summary` | `finished`), `EffectiveSuit`, `CardStrength`, `NewGame`, `LegalCards`, `LegalCallSuits`, `ApplyAction`, `SnapshotForSeat` redaction (zero leakage of other hands or hidden kitty), and `ComputeBotAction` across Easy/Medium/Hard × 8 character traits.
+3. Added `engine/euchre/cmd/wasm` (`window.hearthsideEuchre`), updated `scripts/build-wasm.sh` to emit `euchre-go.wasm`, added `engine/euchre` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
+4. Registered the authoritative `"euchre"` `CardGameDriver` in `services/api/internal/cardrooms` and added comprehensive `-race` unit, Bower, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
+
+### 32.2 Run 2: Euchre plugin UI, cover art & offline Solo/Online play (Next)
+
+1. Optimize `euchre-cover.webp`, create `games/euchre` on `@hearthside/card-table` with offline WASM worker, 2v2 team scoreboard, bidding & Going Alone bar, dealer discard picker, online `useCardRoom` / `CardTableLobby`, and E2E + WCAG 2.1 AA audits.
+
+### 32.3 Phase 21 exit checklist (In progress)
+
+- [x] Run 1: ADR D69, `engine/euchre`, bot AI, `euchre-go.wasm`, `cardrooms` driver, and `-race` tests complete.
+- [ ] Run 2: Euchre plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+
+## 33. Next step
+
+Start **Phase 21, Run 2: Euchre plugin UI** (`games/euchre`, `euchre-cover.webp`, offline WASM worker, and online `cardrooms` integration).
