@@ -107,6 +107,14 @@
       "termsUrl": "https://policies.google.com/terms"
     },
     {
+      "path": "assets/covers/euchre-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Euchre card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
       "path": "assets/covers/go-fish-cover.webp",
       "source": "Matte Ceramic & Painted Wood Go Fish card game cover illustration (960x720 WebP)",
       "license": "Proprietary (internal household project)",

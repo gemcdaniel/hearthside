@@ -96,6 +96,15 @@ import {
   recomputeCrazyEightsStatsFromRecords,
 } from '@hearthside/game-crazyeights';
 import {
+  EUCHRE_STATS_SCHEMA_VERSION,
+  EuchreGame,
+  euchrePlugin,
+  formatEuchreSlotLabel,
+  normalizeEuchreStats,
+  parseEuchreLaunchMode,
+  recomputeEuchreStatsFromRecords,
+} from '@hearthside/game-euchre';
+import {
   GOFISH_STATS_SCHEMA_VERSION,
   GoFishGame,
   formatGoFishSlotLabel,
@@ -431,6 +440,34 @@ shellGameRegistry.register({
     stats: recomputeHeartsStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeHeartsStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: euchrePlugin.metadata,
+  schemaVersion: euchrePlugin.schemaVersion,
+  Component: EuchreGame,
+  resolveSlot: (modeId) => parseEuchreLaunchMode(modeId).slot,
+  formatSlotLabel: formatEuchreSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} turns${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = euchrePlugin.deserializeState(payload);
+      return euchrePlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: EUCHRE_STATS_SCHEMA_VERSION,
+    stats: recomputeEuchreStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeEuchreStats(legacyBaseline) : undefined,
     ),
   }),
 });
