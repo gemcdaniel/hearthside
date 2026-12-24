@@ -1174,15 +1174,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Updated `scripts/build-wasm.sh` to emit `ginrummy-go.wasm`, added `engine/ginrummy` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
 4. Registered the authoritative `"ginrummy"` `CardGameDriver` in `services/api/internal/cardrooms` and added comprehensive `-race` unit, meld/lay-off, 2-bot simulation, redaction, and 1v1 Human + CPU integration tests.
 
-### 34.2 Run 2: Gin Rummy plugin UI, cover art, E2E suite & v3.0.0 sign-off (Next)
+### 34.2 Run 2: Gin Rummy plugin UI, cover art, E2E suite & v3.0.0 sign-off (Completed)
 
-1. Optimize `gin-rummy-cover.webp`, create `games/ginrummy` on `@hearthside/card-table` with offline WASM worker, meld-grouped hand view, draw/knock/gin controls, `HandSummaryModal` with lay-off reveal, online `useCardRoom` / `CardTableLobby`, E2E + WCAG 2.1 AA audits, and `v3.0.0` sign-off.
+1. Converted `assets/staging/Gin Rummy.jpg` to `assets/covers/gin-rummy-cover.webp` (`960×720`, quality 88) and registered it in `assets/manifest.json` and `apps/web/src/assets/art.ts`.
+2. Created `@hearthside/game-ginrummy` (`games/ginrummy`) built on `@hearthside/card-table` with a dedicated CSP-safe WASM Web Worker (`/wasm/ginrummy-go.wasm`), exact Go meld/deadwood evaluation via `snapshotForSeat`, Solo 1v1 vs. CPU IndexedDB save/resume, auto-grouped meld & deadwood `PlayerHand` with Melds/Rank/Suit sort toggle, interactive Stock & Discard piles with sibling count badges, Pass Upcard / Take Upcard / Draw / Discard / Knock / Gin! / Big Gin! controls, `HandSummaryModal` (with revealed melds, deadwood, and lay-offs), `MatchEndModal`, and online 1v1 multiplayer (`useCardRoom` + `CardTableLobby`, hidden in guest mode per D64).
+3. Registered `ginRummyPlugin` in `apps/web/src/games/shellRegistry.ts`, added `games/ginrummy/package.json` to `deploy/Dockerfile`, and added `apps/web/e2e/ginrummy.spec.ts` covering offline Solo, `100dvh` zero-scroll, draw/discard/sort + reload persistence, online 1v1 lobby/reconnect, and 4-theme/mode WCAG 2.1 AA Axe audits.
 
-### 34.3 Phase 23 exit checklist (In progress)
+### 34.3 Phase 23 exit checklist (Completed)
 
 - [x] Run 1: ADR D71, `engine/ginrummy`, exact meld solver, bot AI, `ginrummy-go.wasm`, `cardrooms` driver, and `-race` tests complete.
-- [ ] Run 2: Gin Rummy plugin UI, cover art, offline Solo + online multiplayer, E2E/a11y, and `v3.0.0` sign-off complete.
+- [x] Run 2: Gin Rummy plugin UI, cover art, offline Solo + online multiplayer, E2E/a11y, and `v3.0.0` sign-off complete.
 
 ## 35. Next step
 
-Start **Phase 23, Run 2: Gin Rummy plugin UI & v3.0.0 Sign-Off** (`games/ginrummy`, `gin-rummy-cover.webp`, offline WASM worker, and online `cardrooms` integration).
+**`v3.0.0` Card Table Collection & 13-Game Suite Complete** (7 puzzle games + 6 card games: Crazy Eights, Go Fish, Hearts, Euchre, Spades, Gin Rummy). Ready for `v3.0.0` version bump, changelog, and release tagging when requested.

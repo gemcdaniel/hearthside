@@ -33,6 +33,7 @@ COPY games/clearings/package.json ./games/clearings/
 COPY games/crazyeights/package.json ./games/crazyeights/
 COPY games/crowns/package.json ./games/crowns/
 COPY games/euchre/package.json ./games/euchre/
+COPY games/ginrummy/package.json ./games/ginrummy/
 COPY games/gofish/package.json ./games/gofish/
 COPY games/hearts/package.json ./games/hearts/
 COPY games/lettergrid/package.json ./games/lettergrid/

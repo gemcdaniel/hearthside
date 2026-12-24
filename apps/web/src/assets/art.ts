@@ -15,6 +15,7 @@ import crazyEightsCoverUrl from '../../../../assets/covers/crazy-eights-cover.we
 import crownsCoverUrl from '../../../../assets/games/crowns-cover.webp';
 import dailyBannerUrl from '../../../../assets/games/daily-banner.webp';
 import euchreCoverUrl from '../../../../assets/covers/euchre-cover.webp';
+import ginRummyCoverUrl from '../../../../assets/covers/gin-rummy-cover.webp';
 import goFishCoverUrl from '../../../../assets/covers/go-fish-cover.webp';
 import heartsCoverUrl from '../../../../assets/covers/hearts-cover.webp';
 import lettergridCoverUrl from '../../../../assets/games/lettergrid-cover.webp';
@@ -40,6 +41,7 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   hearts: heartsCoverUrl,
   euchre: euchreCoverUrl,
   spades: spadesCoverUrl,
+  ginrummy: ginRummyCoverUrl,
 };
 
 export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {

@@ -105,6 +105,15 @@ import {
   recomputeEuchreStatsFromRecords,
 } from '@hearthside/game-euchre';
 import {
+  GINRUMMY_STATS_SCHEMA_VERSION,
+  GinRummyGame,
+  formatGinRummySlotLabel,
+  ginRummyPlugin,
+  normalizeGinRummyStats,
+  parseGinRummyLaunchMode,
+  recomputeGinRummyStatsFromRecords,
+} from '@hearthside/game-ginrummy';
+import {
   GOFISH_STATS_SCHEMA_VERSION,
   GoFishGame,
   formatGoFishSlotLabel,
@@ -505,6 +514,34 @@ shellGameRegistry.register({
     stats: recomputeSpadesStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeSpadesStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: ginRummyPlugin.metadata,
+  schemaVersion: ginRummyPlugin.schemaVersion,
+  Component: GinRummyGame,
+  resolveSlot: (modeId) => parseGinRummyLaunchMode(modeId).slot,
+  formatSlotLabel: formatGinRummySlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} turns${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = ginRummyPlugin.deserializeState(payload);
+      return ginRummyPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: GINRUMMY_STATS_SCHEMA_VERSION,
+    stats: recomputeGinRummyStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeGinRummyStats(legacyBaseline) : undefined,
     ),
   }),
 });
