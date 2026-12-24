@@ -21,10 +21,15 @@ function makeOpponents(count: number): SeatDisplayInfo[] {
 }
 
 describe('CardTableShell', () => {
-  it.each([1, 2, 3])('renders %i opponent seat(s) cleanly', (count) => {
+  it.each([
+    [1, ['north']],
+    [2, ['west', 'east']],
+    [3, ['west', 'north', 'east']],
+  ])('renders %i opponent seat(s) at compass positions with face-down fans', (count, expected) => {
     const { container } = render(
       <CardTableShell
         opponents={makeOpponents(count)}
+        cardBack="midnight_star"
         centerContent={<div>Center felt</div>}
         hand={<div>Hand slot</div>}
       />,
@@ -33,6 +38,15 @@ describe('CardTableShell', () => {
       'data-opponent-count',
       String(count),
     );
+    for (const pos of expected) {
+      const slot = container.querySelector(`[data-compass-seat="${pos}"]`);
+      expect(slot).toBeInTheDocument();
+      const fan = slot?.querySelector('.hs-ct-opp-fan');
+      expect(fan).toHaveAttribute('data-hand-count', '5');
+      expect(fan).toHaveAttribute('data-orientation', pos);
+      expect(slot?.querySelector('[data-card-back="midnight_star"]')).toBeInTheDocument();
+    }
+    expect(container.querySelector('[data-compass-seat="south"]')).toBeInTheDocument();
     expect(screen.getByText('Center felt')).toBeInTheDocument();
     expect(screen.getByText('Hand slot')).toBeInTheDocument();
   });

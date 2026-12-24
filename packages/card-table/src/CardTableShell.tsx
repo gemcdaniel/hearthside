@@ -1,6 +1,8 @@
+import type { CardBackId } from '@hearthside/ui';
 import type { ReactNode } from 'react';
 import { BanterBubble } from './BanterBubble';
 import { CharacterPortrait } from './CharacterPortrait';
+import { OpponentCardFan } from './OpponentCardFan';
 import type { BanterMessage, SeatDisplayInfo } from './types';
 
 export interface CardTableShellProps {
@@ -8,6 +10,7 @@ export interface CardTableShellProps {
   readonly opponents: readonly SeatDisplayInfo[];
   readonly activeBanter?: BanterMessage | null;
   readonly cpuBanterEnabled?: boolean;
+  readonly cardBack?: CardBackId;
   readonly onDismissBanter?: (messageId: string) => void;
   readonly centerContent: ReactNode;
   readonly hand?: ReactNode;
@@ -16,27 +19,27 @@ export interface CardTableShellProps {
   readonly className?: string;
 }
 
-type OpponentSlotPosition = 'top' | 'left' | 'right';
+type CompassPosition = 'north' | 'west' | 'east';
 
 function getOpponentPlacement(
   totalOpponents: number,
   index: number,
-): { position: OpponentSlotPosition; banterPlacement: 'bottom' | 'left' | 'right' } {
+): { position: CompassPosition; banterPlacement: 'bottom' | 'left' | 'right' } {
   if (totalOpponents <= 1) {
-    return { position: 'top', banterPlacement: 'bottom' };
+    return { position: 'north', banterPlacement: 'bottom' };
   }
   if (totalOpponents === 2) {
     return index === 0
-      ? { position: 'left', banterPlacement: 'right' }
-      : { position: 'right', banterPlacement: 'left' };
+      ? { position: 'west', banterPlacement: 'right' }
+      : { position: 'east', banterPlacement: 'left' };
   }
   if (index === 0) {
-    return { position: 'left', banterPlacement: 'right' };
+    return { position: 'west', banterPlacement: 'right' };
   }
   if (index === 1) {
-    return { position: 'top', banterPlacement: 'bottom' };
+    return { position: 'north', banterPlacement: 'bottom' };
   }
-  return { position: 'right', banterPlacement: 'left' };
+  return { position: 'east', banterPlacement: 'left' };
 }
 
 export function CardTableShell({
@@ -44,6 +47,7 @@ export function CardTableShell({
   opponents,
   activeBanter = null,
   cpuBanterEnabled = true,
+  cardBack,
   onDismissBanter,
   centerContent,
   hand,
@@ -54,6 +58,43 @@ export function CardTableShell({
   const visibleOpponents = opponents.slice(0, 3);
   const classes = ['hs-ct-shell', className].filter(Boolean).join(' ');
 
+  let northSeat: SeatDisplayInfo | null = null;
+  let westSeat: SeatDisplayInfo | null = null;
+  let eastSeat: SeatDisplayInfo | null = null;
+
+  visibleOpponents.forEach((seat, idx) => {
+    const { position } = getOpponentPlacement(visibleOpponents.length, idx);
+    if (position === 'north') northSeat = seat;
+    if (position === 'west') westSeat = seat;
+    if (position === 'east') eastSeat = seat;
+  });
+
+  function renderSeat(seat: SeatDisplayInfo | null, position: CompassPosition) {
+    if (!seat) {
+      return null;
+    }
+    const banterPlacement =
+      position === 'north' ? 'bottom' : position === 'west' ? 'right' : 'left';
+    const seatBanter =
+      activeBanter && activeBanter.seatIndex === seat.seatIndex ? activeBanter : null;
+
+    return (
+      <div
+        className={`hs-ct-opponent-slot hs-ct-opponent-${position}`}
+        data-compass-seat={position}
+      >
+        <CharacterPortrait seat={seat} size={visibleOpponents.length >= 3 ? 'sm' : 'md'} />
+        <OpponentCardFan count={seat.cardCount} orientation={position} cardBack={cardBack} />
+        <BanterBubble
+          message={seatBanter}
+          enabled={cpuBanterEnabled}
+          placement={banterPlacement}
+          onDismiss={onDismissBanter}
+        />
+      </div>
+    );
+  }
+
   return (
     <section
       className={classes}
@@ -62,40 +103,37 @@ export function CardTableShell({
     >
       {header ? <header className="hs-ct-header">{header}</header> : null}
 
-      <div className="hs-ct-table-surface">
-        <div
-          className={`hs-ct-opponents hs-ct-opponents-${visibleOpponents.length}`}
-          aria-label="Opponents"
-        >
-          {visibleOpponents.map((seat, idx) => {
-            const { position, banterPlacement } = getOpponentPlacement(
-              visibleOpponents.length,
-              idx,
-            );
-            const seatBanter =
-              activeBanter && activeBanter.seatIndex === seat.seatIndex ? activeBanter : null;
+      <div
+        className={`hs-ct-table-surface hs-ct-compass-${visibleOpponents.length}`}
+        data-compass-layout="true"
+      >
+        <span className="hs-ct-holiday-filigree hs-ct-filigree-tl" aria-hidden="true" />
+        <span className="hs-ct-holiday-filigree hs-ct-filigree-tr" aria-hidden="true" />
+        <span className="hs-ct-holiday-filigree hs-ct-filigree-bl" aria-hidden="true" />
+        <span className="hs-ct-holiday-filigree hs-ct-filigree-br" aria-hidden="true" />
 
-            return (
-              <div
-                key={seat.seatIndex}
-                className={`hs-ct-opponent-slot hs-ct-opponent-${position}`}
-              >
-                <CharacterPortrait seat={seat} size={visibleOpponents.length >= 3 ? 'sm' : 'md'} />
-                <BanterBubble
-                  message={seatBanter}
-                  enabled={cpuBanterEnabled}
-                  placement={banterPlacement}
-                  onDismiss={onDismissBanter}
-                />
-              </div>
-            );
-          })}
-        </div>
+        {northSeat ? (
+          <div className="hs-ct-compass-north" aria-label="North opponent">
+            {renderSeat(northSeat, 'north')}
+          </div>
+        ) : null}
+
+        {westSeat ? (
+          <div className="hs-ct-compass-west" aria-label="West opponent">
+            {renderSeat(westSeat, 'west')}
+          </div>
+        ) : null}
 
         <div className="hs-ct-center">{centerContent}</div>
+
+        {eastSeat ? (
+          <div className="hs-ct-compass-east" aria-label="East opponent">
+            {renderSeat(eastSeat, 'east')}
+          </div>
+        ) : null}
       </div>
 
-      <div className="hs-ct-player-zone">
+      <div className="hs-ct-player-zone" data-compass-seat="south">
         {footer ? <div className="hs-ct-footer">{footer}</div> : null}
         {hand ? <div className="hs-ct-hand-wrap">{hand}</div> : null}
       </div>

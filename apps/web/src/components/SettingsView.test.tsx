@@ -56,4 +56,42 @@ describe('SettingsView', () => {
     const updated = onUpdateSettings.mock.calls[0]?.[0];
     expect(updated?.gameSettings?.cards?.cpuBanterEnabled).toBe(false);
   });
+
+  it('renders Tabletop & Themes pickers and updates table, card back, face style, and holiday mode', () => {
+    const onUpdateSettings = vi.fn();
+    render(
+      <SettingsView
+        activeProfile={TEST_PROFILE}
+        isGuest
+        remoteUser={null}
+        providers={null}
+        backendOnline={false}
+        settings={createDefaultProfileSettings('light')}
+        audio={NOOP_AUDIO}
+        onUpdateSettings={onUpdateSettings}
+        onDataImported={async () => {}}
+        onUserUpdated={async () => {}}
+        onSyncNow={async () => {}}
+        onSignOut={async () => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Navy Linen' }));
+    expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.tableTheme).toBe('navy_linen');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Midnight Star' }));
+    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.cardBack).toBe(
+      'midnight_star',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crisp High-Contrast' }));
+    expect(onUpdateSettings.mock.calls[2]?.[0]?.gameSettings?.cards?.cardFaceStyle).toBe('crisp');
+
+    fireEvent.change(screen.getByLabelText(/Holiday Themes/), {
+      target: { value: 'halloween' },
+    });
+    expect(onUpdateSettings.mock.calls[3]?.[0]?.gameSettings?.cards?.holidayThemeMode).toBe(
+      'halloween',
+    );
+  });
 });

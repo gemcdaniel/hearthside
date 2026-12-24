@@ -4,6 +4,17 @@ import {
   type ProfileAccentId,
   type ProfileSettings,
 } from '@hearthside/game-core';
+import {
+  DEFAULT_TABLETOP_THEME_PREFERENCE,
+  isCardBackId,
+  isCardFaceStyleId,
+  isHolidayThemeMode,
+  isTableThemeId,
+  type CardBackId,
+  type CardFaceStyleId,
+  type HolidayThemeMode,
+  type TableThemeId,
+} from '@hearthside/ui';
 
 export type Suit = 'C' | 'D' | 'H' | 'S';
 export type Rank = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
@@ -66,17 +77,36 @@ export const CARD_GAMES_SETTINGS_KEY = 'cards';
 
 export interface CardGamesSettings {
   readonly cpuBanterEnabled: boolean;
+  readonly tableTheme: TableThemeId;
+  readonly cardBack: CardBackId;
+  readonly cardFaceStyle: CardFaceStyleId;
+  readonly holidayThemeMode: HolidayThemeMode;
 }
 
 export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
   cpuBanterEnabled: true,
+  tableTheme: DEFAULT_TABLETOP_THEME_PREFERENCE.tableTheme,
+  cardBack: DEFAULT_TABLETOP_THEME_PREFERENCE.cardBack,
+  cardFaceStyle: DEFAULT_TABLETOP_THEME_PREFERENCE.cardFaceStyle,
+  holidayThemeMode: DEFAULT_TABLETOP_THEME_PREFERENCE.holidayThemeMode,
 };
 
 export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettings {
   const section = getGameSettingsSection(settings, CARD_GAMES_SETTINGS_KEY);
-  const raw = section['cpuBanterEnabled'];
+  const rawBanter = section['cpuBanterEnabled'];
+  const rawTable = section['tableTheme'];
+  const rawBack = section['cardBack'];
+  const rawFace = section['cardFaceStyle'];
+  const rawHoliday = section['holidayThemeMode'];
   return {
-    cpuBanterEnabled: typeof raw === 'boolean' ? raw : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled,
+    cpuBanterEnabled:
+      typeof rawBanter === 'boolean' ? rawBanter : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled,
+    tableTheme: isTableThemeId(rawTable) ? rawTable : DEFAULT_CARD_GAMES_SETTINGS.tableTheme,
+    cardBack: isCardBackId(rawBack) ? rawBack : DEFAULT_CARD_GAMES_SETTINGS.cardBack,
+    cardFaceStyle: isCardFaceStyleId(rawFace) ? rawFace : DEFAULT_CARD_GAMES_SETTINGS.cardFaceStyle,
+    holidayThemeMode: isHolidayThemeMode(rawHoliday)
+      ? rawHoliday
+      : DEFAULT_CARD_GAMES_SETTINGS.holidayThemeMode,
   };
 }
 

@@ -1337,3 +1337,162 @@
   outline: 3px solid var(--hs-focus-ring);
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   Phase 24 (D72): Tabletop Palettes, Card Face Styles & Seasonal/Holiday Accents
+   ========================================================================== */
+
+:root {
+  --hs-surface-highlight: rgba(255, 255, 255, 0.7);
+  --hs-ct-felt-text: #0f172a;
+  --hs-ct-felt-ring: rgba(15, 23, 42, 0.22);
+  --hs-ct-holiday-accent: transparent;
+  --hs-ct-holiday-border: transparent;
+  --hs-ct-holiday-glow: transparent;
+}
+
+:root[data-mode='dark'] {
+  --hs-surface-highlight: rgba(255, 255, 255, 0.08);
+  --hs-ct-felt-text: #f8fafc;
+  --hs-ct-felt-ring: rgba(248, 250, 252, 0.24);
+}
+
+/* Table Theme 1: Classic Felt (heritage forest baize) */
+:root[data-table-theme='classic_felt'][data-mode='light'],
+[data-preview-table-theme='classic_felt'] {
+  --hs-ct-felt-bg: #265941;
+  --hs-ct-felt-surface: #306c50;
+  --hs-ct-felt-border: #1b402e;
+  --hs-ct-felt-rail: #1f3328;
+  --hs-ct-felt-text: #f8fafc;
+  --hs-ct-felt-ring: rgba(248, 250, 252, 0.28);
+}
+
+:root[data-table-theme='classic_felt'][data-mode='dark'] {
+  --hs-ct-felt-bg: #163a2a;
+  --hs-ct-felt-surface: #1e4b37;
+  --hs-ct-felt-border: #0e261b;
+  --hs-ct-felt-rail: #0d1c15;
+  --hs-ct-felt-text: #f1f5f9;
+  --hs-ct-felt-ring: rgba(241, 245, 249, 0.24);
+}
+
+/* Table Theme 2: Navy Linen */
+:root[data-table-theme='navy_linen'][data-mode='light'],
+[data-preview-table-theme='navy_linen'] {
+  --hs-ct-felt-bg: #233d63;
+  --hs-ct-felt-surface: #2d4d7c;
+  --hs-ct-felt-border: #182b47;
+  --hs-ct-felt-rail: #192638;
+  --hs-ct-felt-text: #f8fafc;
+  --hs-ct-felt-ring: rgba(248, 250, 252, 0.28);
+}
+
+:root[data-table-theme='navy_linen'][data-mode='dark'] {
+  --hs-ct-felt-bg: #14253e;
+  --hs-ct-felt-surface: #1d3354;
+  --hs-ct-felt-border: #0d1829;
+  --hs-ct-felt-rail: #0c1421;
+  --hs-ct-felt-text: #f1f5f9;
+  --hs-ct-felt-ring: rgba(241, 245, 249, 0.24);
+}
+
+/* Table Theme 3: Warm Terracotta */
+:root[data-table-theme='warm_terracotta'][data-mode='light'],
+[data-preview-table-theme='warm_terracotta'] {
+  --hs-ct-felt-bg: #8a3f2d;
+  --hs-ct-felt-surface: #a04d38;
+  --hs-ct-felt-border: #632b1e;
+  --hs-ct-felt-rail: #47251c;
+  --hs-ct-felt-text: #fef8f4;
+  --hs-ct-felt-ring: rgba(254, 248, 244, 0.3);
+}
+
+:root[data-table-theme='warm_terracotta'][data-mode='dark'] {
+  --hs-ct-felt-bg: #54251a;
+  --hs-ct-felt-surface: #693022;
+  --hs-ct-felt-border: #3a1911;
+  --hs-ct-felt-rail: #26120d;
+  --hs-ct-felt-text: #fef2ec;
+  --hs-ct-felt-ring: rgba(254, 242, 236, 0.24);
+}
+
+/* Table Theme 4: Cabin Wood */
+:root[data-table-theme='cabin_wood'][data-mode='light'],
+[data-preview-table-theme='cabin_wood'] {
+  --hs-ct-felt-bg: #5e422c;
+  --hs-ct-felt-surface: #725136;
+  --hs-ct-felt-border: #422c1b;
+  --hs-ct-felt-rail: #362518;
+  --hs-ct-felt-text: #fcf7f0;
+  --hs-ct-felt-ring: rgba(252, 247, 240, 0.28);
+}
+
+:root[data-table-theme='cabin_wood'][data-mode='dark'] {
+  --hs-ct-felt-bg: #3b2819;
+  --hs-ct-felt-surface: #4a3321;
+  --hs-ct-felt-border: #26190f;
+  --hs-ct-felt-rail: #1b120b;
+  --hs-ct-felt-text: #f7efe5;
+  --hs-ct-felt-ring: rgba(247, 239, 229, 0.24);
+}
+
+/* Card Face Styles */
+:root[data-card-face='classic'],
+[data-card-face='classic'] {
+  --hs-ct-card-bg: #fcf8ef;
+  --hs-ct-card-border: #9a8d78;
+  --hs-ct-suit-red: #a61c1c;
+  --hs-ct-suit-black: #1c1917;
+}
+
+:root[data-card-face='crisp'],
+[data-card-face='crisp'] {
+  --hs-ct-card-bg: #ffffff;
+  --hs-ct-card-border: #475569;
+  --hs-ct-suit-red: #b91c1c;
+  --hs-ct-suit-black: #020617;
+}
+
+/* Seasonal / Holiday Tabletop Accents (WCAG-safe subtle corner filigree + border tint) */
+:root[data-holiday-theme='winter_holidays'] {
+  --hs-ct-holiday-accent: #f5d073;
+  --hs-ct-holiday-border: #d9a441;
+  --hs-ct-holiday-glow: rgba(245, 208, 115, 0.28);
+}
+
+:root[data-holiday-theme='new_year'] {
+  --hs-ct-holiday-accent: #fde68a;
+  --hs-ct-holiday-border: #eab308;
+  --hs-ct-holiday-glow: rgba(253, 230, 138, 0.28);
+}
+
+:root[data-holiday-theme='valentines'] {
+  --hs-ct-holiday-accent: #fda4af;
+  --hs-ct-holiday-border: #fb7185;
+  --hs-ct-holiday-glow: rgba(253, 164, 175, 0.26);
+}
+
+:root[data-holiday-theme='spring'] {
+  --hs-ct-holiday-accent: #bef264;
+  --hs-ct-holiday-border: #84cc16;
+  --hs-ct-holiday-glow: rgba(190, 242, 100, 0.24);
+}
+
+:root[data-holiday-theme='summer_fourth'] {
+  --hs-ct-holiday-accent: #93c5fd;
+  --hs-ct-holiday-border: #f87171;
+  --hs-ct-holiday-glow: rgba(147, 197, 253, 0.26);
+}
+
+:root[data-holiday-theme='halloween'] {
+  --hs-ct-holiday-accent: #fdba74;
+  --hs-ct-holiday-border: #f97316;
+  --hs-ct-holiday-glow: rgba(253, 186, 116, 0.28);
+}
+
+:root[data-holiday-theme='autumn'] {
+  --hs-ct-holiday-accent: #fcd34d;
+  --hs-ct-holiday-border: #d97706;
+  --hs-ct-holiday-glow: rgba(252, 211, 77, 0.26);
+}

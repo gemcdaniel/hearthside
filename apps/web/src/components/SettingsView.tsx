@@ -1,4 +1,4 @@
-import { CARD_GAMES_SETTINGS_KEY, getCardGamesSettings } from '@hearthside/card-table';
+import { CARD_GAMES_SETTINGS_KEY, CardBack, getCardGamesSettings } from '@hearthside/card-table';
 import {
   updateGameSettings,
   type AudioService,
@@ -6,7 +6,21 @@ import {
   type ProfileSettings,
   type SyncStatusState,
 } from '@hearthside/game-core';
-import { ThemeSwitcher, type ThemeMode, type ThemeName } from '@hearthside/ui';
+import {
+  CARD_BACK_OPTIONS,
+  CARD_FACE_OPTIONS,
+  HOLIDAY_LABELS,
+  HOLIDAY_OPTIONS,
+  TABLE_THEME_OPTIONS,
+  ThemeSwitcher,
+  resolveActiveHoliday,
+  type CardBackId,
+  type CardFaceStyleId,
+  type HolidayThemeMode,
+  type TableThemeId,
+  type ThemeMode,
+  type ThemeName,
+} from '@hearthside/ui';
 import { Suspense, lazy, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { buildOidcStartUrl } from '../api/client';
 import type { AuthProvidersInfo, RemoteUser } from '../api/types';
@@ -112,6 +126,20 @@ export function SettingsView({
     onUpdateSettings({ ...settings, mode });
   }
 
+  const cardSettings = getCardGamesSettings(settings);
+  const detectedHoliday = resolveActiveHoliday(new Date(), cardSettings.holidayThemeMode);
+
+  function updateCardTheme(
+    patch: Partial<{
+      tableTheme: TableThemeId;
+      cardBack: CardBackId;
+      cardFaceStyle: CardFaceStyleId;
+      holidayThemeMode: HolidayThemeMode;
+    }>,
+  ) {
+    onUpdateSettings(updateGameSettings(settings, CARD_GAMES_SETTINGS_KEY, patch));
+  }
+
   async function handleExport() {
     setBackupStatus(null);
     try {
@@ -211,6 +239,100 @@ export function SettingsView({
           onThemeChange={handleThemeChange}
           onModeChange={handleModeChange}
         />
+
+        <div className="hs-tabletop-themes" role="group" aria-label="Tabletop and Themes">
+          <h4 className="hs-settings-subheading">Tabletop &amp; Themes</h4>
+
+          <div className="hs-theme-group">
+            <span className="hs-field-label">Table Surface</span>
+            <div className="hs-swatch-grid">
+              {TABLE_THEME_OPTIONS.map((opt) => {
+                const selected = cardSettings.tableTheme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="hs-swatch-btn"
+                    aria-pressed={selected}
+                    onClick={() => updateCardTheme({ tableTheme: opt.id })}
+                  >
+                    <span
+                      className="hs-table-swatch"
+                      data-preview-table-theme={opt.id}
+                      aria-hidden="true"
+                    />
+                    <span className="hs-swatch-label">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="hs-theme-group">
+            <span className="hs-field-label">Card Back</span>
+            <div className="hs-swatch-grid">
+              {CARD_BACK_OPTIONS.map((opt) => {
+                const selected = cardSettings.cardBack === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="hs-swatch-btn"
+                    aria-pressed={selected}
+                    onClick={() => updateCardTheme({ cardBack: opt.id })}
+                  >
+                    <CardBack size="sm" pattern={opt.id} className="hs-swatch-card-back" />
+                    <span className="hs-swatch-label">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="hs-theme-group">
+            <span className="hs-field-label">Card Face Style</span>
+            <div className="hs-switcher-group">
+              {CARD_FACE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className="hs-switcher-btn"
+                  aria-pressed={cardSettings.cardFaceStyle === opt.id}
+                  onClick={() => updateCardTheme({ cardFaceStyle: opt.id })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="hs-theme-group">
+            <label className="hs-field-label" htmlFor="hs-holiday-theme-select">
+              Holiday Themes
+              {cardSettings.holidayThemeMode === 'auto' && detectedHoliday
+                ? ` (Active: ${HOLIDAY_LABELS[detectedHoliday]})`
+                : ''}
+            </label>
+            <select
+              id="hs-holiday-theme-select"
+              className="hs-select-control"
+              value={cardSettings.holidayThemeMode}
+              onChange={(event) =>
+                updateCardTheme({
+                  holidayThemeMode: event.target.value as HolidayThemeMode,
+                })
+              }
+            >
+              <option value="auto">Auto (Seasonal)</option>
+              <option value="off">Off</option>
+              {HOLIDAY_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
         <div className="hs-setting-row">
           <label className="hs-checkbox-label">

@@ -1,3 +1,4 @@
+import type { CardBackId, CardFaceStyleId } from '@hearthside/ui';
 import type { KeyboardEvent, Ref } from 'react';
 import {
   formatCardCode,
@@ -47,13 +48,82 @@ function SuitGlyph({ suit, className }: { readonly suit: Suit; readonly classNam
   }
 }
 
+function resolvePattern(explicit?: CardBackId): CardBackId {
+  if (explicit) {
+    return explicit;
+  }
+  if (typeof document !== 'undefined') {
+    const val = document.documentElement.dataset.cardBack;
+    if (
+      val === 'botanical' ||
+      val === 'geometric_quilt' ||
+      val === 'midnight_star' ||
+      val === 'holiday_seasonal'
+    ) {
+      return val;
+    }
+  }
+  return 'botanical';
+}
+
+function CardBackSvg({ pattern }: { readonly pattern: CardBackId }) {
+  return (
+    <svg
+      viewBox="0 0 64 90"
+      className="hs-ct-card-back-svg"
+      data-back-pattern={pattern}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="4" y="4" width="56" height="82" rx="6" className="hs-ct-back-inner" />
+      <rect x="8" y="8" width="48" height="74" rx="4" className="hs-ct-back-frame" />
+      {pattern === 'geometric_quilt' ? (
+        <g className="hs-ct-back-motif">
+          <path d="M12 24L32 10 52 24 32 38z" />
+          <path d="M12 45L32 31 52 45 32 59z" />
+          <path d="M12 66L32 52 52 66 32 80z" />
+          <path d="M32 10v70M12 45h40" strokeWidth="1.2" opacity="0.7" />
+        </g>
+      ) : pattern === 'midnight_star' ? (
+        <g className="hs-ct-back-motif">
+          <path d="M32 22l4 15 15 4-15 4-4 15-4-15-15-4 15-4z" />
+          <circle cx="32" cy="41" r="4" />
+          <circle cx="17" cy="18" r="2" />
+          <circle cx="47" cy="18" r="2" />
+          <circle cx="17" cy="72" r="2" />
+          <circle cx="47" cy="72" r="2" />
+          <path d="M17 18l15 4M47 18l-15 4" strokeWidth="1" opacity="0.55" />
+        </g>
+      ) : pattern === 'holiday_seasonal' ? (
+        <g className="hs-ct-back-motif">
+          <circle cx="32" cy="45" r="16" strokeWidth="1.6" />
+          <path d="M32 21v48M16 45h32M21 34l22 22M43 34L21 56" strokeWidth="1.5" />
+          <circle cx="32" cy="45" r="5" />
+          <path d="M32 15l2.2 4.5-2.2 1.5-2.2-1.5zM32 75l2.2-4.5-2.2-1.5-2.2 1.5z" />
+        </g>
+      ) : (
+        <g className="hs-ct-back-motif">
+          <path d="M32 18L44 45 32 72 20 45z" />
+          <circle cx="32" cy="45" r="7" />
+          <circle cx="32" cy="24" r="2.2" />
+          <circle cx="32" cy="66" r="2.2" />
+          <circle cx="19" cy="45" r="2.2" />
+          <circle cx="45" cy="45" r="2.2" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 export interface CardBackProps {
   readonly size?: CardSize;
+  readonly pattern?: CardBackId;
   readonly className?: string;
   readonly label?: string;
 }
 
-export function CardBack({ size = 'md', className, label }: CardBackProps) {
+export function CardBack({ size = 'md', pattern, className, label }: CardBackProps) {
+  const activePattern = resolvePattern(pattern);
   const classes = ['hs-ct-card', 'hs-ct-card-back', `hs-ct-card-${size}`, className]
     .filter(Boolean)
     .join(' ');
@@ -63,19 +133,9 @@ export function CardBack({ size = 'md', className, label }: CardBackProps) {
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      data-card-back={activePattern}
     >
-      <svg viewBox="0 0 64 90" className="hs-ct-card-back-svg" aria-hidden="true" focusable="false">
-        <rect x="4" y="4" width="56" height="82" rx="6" className="hs-ct-back-inner" />
-        <rect x="8" y="8" width="48" height="74" rx="4" className="hs-ct-back-frame" />
-        <g className="hs-ct-back-motif">
-          <path d="M32 18L44 45 32 72 20 45z" />
-          <circle cx="32" cy="45" r="7" />
-          <circle cx="32" cy="24" r="2.2" />
-          <circle cx="32" cy="66" r="2.2" />
-          <circle cx="19" cy="45" r="2.2" />
-          <circle cx="45" cy="45" r="2.2" />
-        </g>
-      </svg>
+      <CardBackSvg pattern={activePattern} />
     </div>
   );
 }
@@ -83,6 +143,8 @@ export function CardBack({ size = 'md', className, label }: CardBackProps) {
 export interface PlayingCardProps {
   readonly card: Card;
   readonly faceDown?: boolean;
+  readonly backPattern?: CardBackId;
+  readonly faceStyle?: CardFaceStyleId;
   readonly playable?: boolean;
   readonly selected?: boolean;
   readonly disabled?: boolean;
@@ -98,6 +160,8 @@ export interface PlayingCardProps {
 export function PlayingCard({
   card,
   faceDown = false,
+  backPattern,
+  faceStyle,
   playable = false,
   selected = false,
   disabled = false,
@@ -113,6 +177,7 @@ export function PlayingCard({
   const red = isRedSuit(card.suit);
   const rankLabel = RANK_LABELS[card.rank];
   const cardCode = formatCardCode(card);
+  const activePattern = resolvePattern(backPattern);
 
   const stateParts: string[] = [];
   if (selected) stateParts.push('selected');
@@ -141,18 +206,7 @@ export function PlayingCard({
     .join(' ');
 
   const content = faceDown ? (
-    <svg viewBox="0 0 64 90" className="hs-ct-card-back-svg" aria-hidden="true" focusable="false">
-      <rect x="4" y="4" width="56" height="82" rx="6" className="hs-ct-back-inner" />
-      <rect x="8" y="8" width="48" height="74" rx="4" className="hs-ct-back-frame" />
-      <g className="hs-ct-back-motif">
-        <path d="M32 18L44 45 32 72 20 45z" />
-        <circle cx="32" cy="45" r="7" />
-        <circle cx="32" cy="24" r="2.2" />
-        <circle cx="32" cy="66" r="2.2" />
-        <circle cx="19" cy="45" r="2.2" />
-        <circle cx="45" cy="45" r="2.2" />
-      </g>
-    </svg>
+    <CardBackSvg pattern={activePattern} />
   ) : (
     <>
       <span className="hs-ct-card-corner hs-ct-card-corner-top" aria-hidden="true">
@@ -186,6 +240,8 @@ export function PlayingCard({
         aria-label={computedLabel}
         aria-pressed={selected}
         data-card={faceDown ? 'back' : cardCode}
+        data-card-back={faceDown ? activePattern : undefined}
+        data-card-face={!faceDown && faceStyle ? faceStyle : undefined}
         data-playable={playable && !disabled ? 'true' : undefined}
         data-selected={selected ? 'true' : undefined}
         tabIndex={tabIndex}
@@ -203,6 +259,8 @@ export function PlayingCard({
       role="img"
       aria-label={computedLabel}
       data-card={faceDown ? 'back' : cardCode}
+      data-card-back={faceDown ? activePattern : undefined}
+      data-card-face={!faceDown && faceStyle ? faceStyle : undefined}
       data-playable={playable && !disabled ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
     >

@@ -16,7 +16,8 @@ import {
   type SaveSyncConflict,
   type SyncStatusState,
 } from '@hearthside/game-core';
-import { applyThemeToDocument, type ThemeMode } from '@hearthside/ui';
+import { getCardGamesSettings } from '@hearthside/card-table';
+import { applyTabletopThemeToDocument, applyThemeToDocument, type ThemeMode } from '@hearthside/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createRoom,
@@ -295,6 +296,7 @@ export function App() {
           setSettings(nextSettings);
           const themePref = { theme: nextSettings.theme, mode: nextSettings.mode };
           applyThemeToDocument(themePref);
+          applyTabletopThemeToDocument(getCardGamesSettings(nextSettings));
           void saveThemePreference(themePref);
           syncAudioFromSettings(nextSettings);
         }
@@ -345,6 +347,7 @@ export function App() {
       setSettings(nextSettings);
       const themePref = { theme: nextSettings.theme, mode: nextSettings.mode };
       applyThemeToDocument(themePref);
+      applyTabletopThemeToDocument(getCardGamesSettings(nextSettings));
       void saveThemePreference(themePref);
       syncAudioFromSettings(nextSettings);
       await refreshProfileProgress(profile.id);
@@ -534,6 +537,7 @@ export function App() {
     setSettings(next);
     const themePref = { theme: next.theme, mode: next.mode };
     applyThemeToDocument(themePref);
+    applyTabletopThemeToDocument(getCardGamesSettings(next));
     void saveThemePreference(themePref);
     syncAudioFromSettings(next);
     void saveProfileSettings(activeProfile.id, next).catch(() => {});

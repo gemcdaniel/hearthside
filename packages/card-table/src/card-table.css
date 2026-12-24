@@ -1,6 +1,16 @@
 /* Shared Hearthside Card Table styles (D65) — tokens only, zero hardcoded hex colors. */
 
 .hs-ct-shell {
+  /* Device-aware scaling tokens — Phone portrait (< 640px) default */
+  --hs-ct-card-w: 58px;
+  --hs-ct-card-h: 84px;
+  --hs-ct-portrait-size: 42px;
+  --hs-ct-fan-overlap: clamp(
+    -42px,
+    calc((min(100vw, 560px) - 84px) / var(--hs-ct-hand-count, 7) - var(--hs-ct-card-w)),
+    -16px
+  );
+
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
@@ -13,6 +23,32 @@
   box-sizing: border-box;
 }
 
+@media (min-width: 640px) {
+  .hs-ct-shell {
+    --hs-ct-card-w: 68px;
+    --hs-ct-card-h: 98px;
+    --hs-ct-portrait-size: 52px;
+    --hs-ct-fan-overlap: clamp(
+      -38px,
+      calc((min(100vw, 760px) - 104px) / var(--hs-ct-hand-count, 7) - var(--hs-ct-card-w)),
+      -12px
+    );
+  }
+}
+
+@media (min-width: 1024px) {
+  .hs-ct-shell {
+    --hs-ct-card-w: 76px;
+    --hs-ct-card-h: 110px;
+    --hs-ct-portrait-size: 58px;
+    --hs-ct-fan-overlap: clamp(
+      -32px,
+      calc((min(100vw, 960px) - 120px) / var(--hs-ct-hand-count, 7) - var(--hs-ct-card-w)),
+      -8px
+    );
+  }
+}
+
 .hs-ct-header {
   display: flex;
   align-items: center;
@@ -22,43 +58,172 @@
   min-height: 44px;
   background-color: var(--hs-surface);
   border-bottom: 1px solid var(--hs-border);
+  box-shadow: inset 0 -1px 0 var(--hs-surface-highlight);
 }
 
 .hs-ct-table-surface {
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
   gap: var(--hs-space-2);
   margin: var(--hs-space-2);
-  padding: var(--hs-space-2) var(--hs-space-3);
+  padding: var(--hs-space-2);
   min-height: 0;
   overflow: hidden;
   border-radius: var(--hs-radius-lg);
   border: 2px solid var(--hs-ct-felt-border);
-  background: radial-gradient(
-    ellipse at center,
-    var(--hs-ct-felt-surface) 0%,
-    var(--hs-ct-felt-bg) 100%
-  );
-  box-shadow: var(--hs-shadow-board);
+  background-color: var(--hs-ct-felt-bg);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.03) 0px,
+      rgba(0, 0, 0, 0.03) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    radial-gradient(
+      ellipse at center,
+      var(--hs-ct-felt-surface) 0%,
+      var(--hs-ct-felt-bg) 78%,
+      rgba(0, 0, 0, 0.22) 100%
+    );
+  box-shadow:
+    var(--hs-shadow-board),
+    inset 0 0 0 1px var(--hs-surface-highlight),
+    inset 0 0 28px rgba(0, 0, 0, 0.22);
 }
 
-.hs-ct-opponents {
+:root[data-holiday-theme] .hs-ct-table-surface {
+  border-color: var(--hs-ct-holiday-border, var(--hs-ct-felt-border));
+  box-shadow:
+    var(--hs-shadow-board),
+    0 0 0 1px var(--hs-ct-holiday-glow),
+    inset 0 0 28px rgba(0, 0, 0, 0.22);
+}
+
+/* Holiday corner filigree (decorative only, visible when data-holiday-theme is active) */
+.hs-ct-holiday-filigree {
+  display: none;
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  border-color: var(--hs-ct-holiday-accent);
+  border-style: solid;
+  border-width: 0;
+  opacity: 0.72;
+  z-index: 1;
+}
+
+:root[data-holiday-theme] .hs-ct-holiday-filigree {
+  display: block;
+}
+
+.hs-ct-filigree-tl {
+  top: 6px;
+  left: 6px;
+  border-top-width: 2px;
+  border-left-width: 2px;
+  border-top-left-radius: 6px;
+}
+
+.hs-ct-filigree-tr {
+  top: 6px;
+  right: 6px;
+  border-top-width: 2px;
+  border-right-width: 2px;
+  border-top-right-radius: 6px;
+}
+
+.hs-ct-filigree-bl {
+  bottom: 6px;
+  left: 6px;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+  border-bottom-left-radius: 6px;
+}
+
+.hs-ct-filigree-br {
+  bottom: 6px;
+  right: 6px;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+  border-bottom-right-radius: 6px;
+}
+
+/* True CSS Grid compass seating */
+.hs-ct-compass-0 {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'center';
+}
+
+.hs-ct-compass-1 {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'north'
+    'center';
+}
+
+.hs-ct-compass-2 {
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(64px, auto);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'west center east';
+  align-items: center;
+}
+
+.hs-ct-compass-3 {
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(64px, auto);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'west north east'
+    'west center east';
+  align-items: center;
+}
+
+@media (min-width: 640px) {
+  .hs-ct-table-surface {
+    padding: var(--hs-space-3);
+  }
+
+  .hs-ct-compass-2,
+  .hs-ct-compass-3 {
+    grid-template-columns: minmax(104px, auto) minmax(0, 1fr) minmax(104px, auto);
+  }
+}
+
+.hs-ct-compass-north {
+  grid-area: north;
   display: flex;
-  align-items: flex-start;
   justify-content: center;
-  gap: var(--hs-space-2);
-  flex-wrap: nowrap;
+  align-items: flex-start;
   min-width: 0;
   z-index: 2;
 }
 
-.hs-ct-opponents-2 {
-  justify-content: space-between;
+.hs-ct-compass-west {
+  grid-area: west;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  min-width: 0;
+  z-index: 2;
 }
 
-.hs-ct-opponents-3 {
-  justify-content: space-between;
+.hs-ct-compass-east {
+  grid-area: east;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  z-index: 2;
 }
 
 .hs-ct-opponent-slot {
@@ -66,10 +231,99 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 2px;
   min-width: 0;
 }
 
+/* Opponent Face-Down Card Fans */
+.hs-ct-opp-fan {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.hs-ct-opp-fan-cards {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hs-ct-opp-fan-slot {
+  display: inline-flex;
+  margin-left: -14px;
+  transform: translateY(var(--hs-ct-opp-drop, 0px)) rotate(var(--hs-ct-opp-angle, 0deg));
+  transform-origin: center bottom;
+}
+
+.hs-ct-opp-fan-slot:first-child {
+  margin-left: 0;
+}
+
+.hs-ct-opp-mini-card.hs-ct-card-sm {
+  width: 20px;
+  height: 29px;
+  min-width: 20px;
+  min-height: 29px;
+  padding: 1px;
+  border-width: 1px;
+  border-radius: 3px;
+}
+
+.hs-ct-opp-fan-west .hs-ct-opp-fan-slot,
+.hs-ct-opp-fan-east .hs-ct-opp-fan-slot {
+  margin-left: -16px;
+}
+
+.hs-ct-opp-fan-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-border);
+  color: var(--hs-text);
+  font-size: 0.65rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 639px) {
+  .hs-ct-seat-sm {
+    min-width: 56px;
+    max-width: 72px;
+    padding: 3px 4px;
+  }
+
+  .hs-ct-seat-sm .hs-ct-seat-meta {
+    max-width: 64px;
+  }
+
+  .hs-ct-seat-sm .hs-ct-seat-badge {
+    display: none;
+  }
+
+  .hs-ct-opp-fan-west .hs-ct-opp-mini-card.hs-ct-card-sm,
+  .hs-ct-opp-fan-east .hs-ct-opp-mini-card.hs-ct-card-sm {
+    width: 16px;
+    height: 24px;
+    min-width: 16px;
+    min-height: 24px;
+  }
+
+  .hs-ct-opp-fan-west .hs-ct-opp-fan-slot,
+  .hs-ct-opp-fan-east .hs-ct-opp-fan-slot {
+    margin-left: -13px;
+  }
+}
+
 .hs-ct-center {
+  grid-area: center;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -115,10 +369,9 @@
 
 .hs-ct-hand-slot {
   position: relative;
-  margin-left: clamp(
-    -42px,
-    calc((min(100vw, 560px) - 88px) / var(--hs-ct-hand-count, 7) - 66px),
-    -16px
+  margin-left: var(
+    --hs-ct-fan-overlap,
+    clamp(-42px, calc((min(100vw, 560px) - 88px) / var(--hs-ct-hand-count, 7) - 66px), -16px)
   );
   transform: translateY(var(--hs-ct-fan-drop, 0px)) rotate(var(--hs-ct-fan-angle, 0deg));
   transform-origin: center bottom;
@@ -165,8 +418,8 @@
 }
 
 .hs-ct-card-md {
-  width: 66px;
-  height: 94px;
+  width: var(--hs-ct-card-w, 66px);
+  height: var(--hs-ct-card-h, 94px);
   min-width: 44px;
   min-height: 44px;
 }
@@ -361,8 +614,8 @@ button.hs-ct-card:focus-visible {
 
 .hs-ct-portrait-wrap {
   position: relative;
-  width: 56px;
-  height: 56px;
+  width: var(--hs-ct-portrait-size, 56px);
+  height: var(--hs-ct-portrait-size, 56px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -370,8 +623,10 @@ button.hs-ct-card:focus-visible {
 }
 
 .hs-ct-seat-sm .hs-ct-portrait-wrap {
-  width: 44px;
-  height: 44px;
+  width: calc(var(--hs-ct-portrait-size, 52px) * 0.85);
+  height: calc(var(--hs-ct-portrait-size, 52px) * 0.85);
+  min-width: 36px;
+  min-height: 36px;
 }
 
 .hs-ct-sprite-frame {

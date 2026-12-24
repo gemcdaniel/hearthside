@@ -17,5 +17,28 @@ export {
   type ThemeOption,
   type ThemePreference,
 } from './theme';
+export {
+  CARD_BACK_OPTIONS,
+  CARD_FACE_OPTIONS,
+  DEFAULT_TABLETOP_THEME_PREFERENCE,
+  HOLIDAY_LABELS,
+  HOLIDAY_OPTIONS,
+  TABLE_THEME_OPTIONS,
+  applyTabletopThemeToDocument,
+  isCardBackId,
+  isCardFaceStyleId,
+  isHolidayId,
+  isHolidayThemeMode,
+  isTableThemeId,
+  resolveActiveHoliday,
+  resolveEffectiveCardBack,
+  type CardBackId,
+  type CardFaceStyleId,
+  type HolidayId,
+  type HolidayThemeMode,
+  type TableThemeId,
+  type TabletopOption,
+  type TabletopThemePreference,
+} from './tabletopTheme';
 export { ThemeSwitcher, type ThemeSwitcherProps } from './ThemeSwitcher';
 export { getFocusableElements, useFocusTrap, type UseFocusTrapOptions } from './useFocusTrap';

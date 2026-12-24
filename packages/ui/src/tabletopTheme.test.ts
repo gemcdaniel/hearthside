@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_TABLETOP_THEME_PREFERENCE,
+  applyTabletopThemeToDocument,
+  resolveActiveHoliday,
+  resolveEffectiveCardBack,
+} from './tabletopTheme';
+
+describe('tabletopTheme', () => {
+  it('resolves all 7 seasonal/holiday calendar windows in auto mode', () => {
+    expect(resolveActiveHoliday(new Date(2026, 11, 23), 'auto')).toBe('winter_holidays');
+    expect(resolveActiveHoliday(new Date(2026, 0, 3), 'auto')).toBe('new_year');
+    expect(resolveActiveHoliday(new Date(2026, 1, 14), 'auto')).toBe('valentines');
+    expect(resolveActiveHoliday(new Date(2026, 2, 25), 'auto')).toBe('spring');
+    expect(resolveActiveHoliday(new Date(2026, 3, 10), 'auto')).toBe('spring');
+    expect(resolveActiveHoliday(new Date(2026, 5, 30), 'auto')).toBe('summer_fourth');
+    expect(resolveActiveHoliday(new Date(2026, 6, 4), 'auto')).toBe('summer_fourth');
+    expect(resolveActiveHoliday(new Date(2026, 9, 31), 'auto')).toBe('halloween');
+    expect(resolveActiveHoliday(new Date(2026, 10, 15), 'auto')).toBe('autumn');
+  });
+
+  it('returns null on non-holiday dates in auto mode', () => {
+    expect(resolveActiveHoliday(new Date(2026, 4, 15), 'auto')).toBeNull();
+    expect(resolveActiveHoliday(new Date(2026, 7, 20), 'auto')).toBeNull();
+    expect(resolveActiveHoliday(new Date(2026, 8, 10), 'auto')).toBeNull();
+  });
+
+  it('respects off and explicit holiday override modes', () => {
+    expect(resolveActiveHoliday(new Date(2026, 11, 25), 'off')).toBeNull();
+    expect(resolveActiveHoliday(new Date(2026, 4, 15), 'halloween')).toBe('halloween');
+    expect(resolveActiveHoliday(new Date(2026, 4, 15), 'winter_holidays')).toBe('winter_holidays');
+  });
+
+  it('preserves explicit card back choices', () => {
+    expect(resolveEffectiveCardBack('midnight_star')).toBe('midnight_star');
+    expect(resolveEffectiveCardBack('holiday_seasonal')).toBe('holiday_seasonal');
+  });
+
+  it('applies dataset attributes to root element and clears holidayTheme when inactive', () => {
+    const root = document.createElement('div');
+    const holiday = applyTabletopThemeToDocument(
+      {
+        ...DEFAULT_TABLETOP_THEME_PREFERENCE,
+        tableTheme: 'navy_linen',
+        cardBack: 'midnight_star',
+        cardFaceStyle: 'crisp',
+        holidayThemeMode: 'auto',
+      },
+      root,
+      new Date(2026, 9, 28),
+    );
+    expect(holiday).toBe('halloween');
+    expect(root.dataset.tableTheme).toBe('navy_linen');
+    expect(root.dataset.cardBack).toBe('midnight_star');
+    expect(root.dataset.cardFace).toBe('crisp');
+    expect(root.dataset.holidayTheme).toBe('halloween');
+
+    const cleared = applyTabletopThemeToDocument(
+      { ...DEFAULT_TABLETOP_THEME_PREFERENCE, holidayThemeMode: 'off' },
+      root,
+      new Date(2026, 9, 28),
+    );
+    expect(cleared).toBeNull();
+    expect(root.dataset.holidayTheme).toBeUndefined();
+  });
+});

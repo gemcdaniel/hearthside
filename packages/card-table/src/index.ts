@@ -21,6 +21,7 @@ export {
   getCharacterById,
 } from './characters';
 export { CharacterPortrait, type CharacterPortraitProps } from './CharacterPortrait';
+export { OpponentCardFan, type OpponentCardFanProps } from './OpponentCardFan';
 export { PlayerHand, type PlayerHandProps } from './PlayerHand';
 export { CardBack, PlayingCard, type CardBackProps, type PlayingCardProps } from './PlayingCard';
 export { TableSetup, type TableSetupProps } from './TableSetup';

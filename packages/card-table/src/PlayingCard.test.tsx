@@ -46,4 +46,24 @@ describe('PlayingCard', () => {
     render(<CardBack size="sm" label="Draw pile" />);
     expect(screen.getByRole('img', { name: 'Draw pile' })).toHaveClass('hs-ct-card-sm');
   });
+
+  it.each(['botanical', 'geometric_quilt', 'midnight_star', 'holiday_seasonal'] as const)(
+    'renders CardBack SVG pattern %s',
+    (pattern) => {
+      const { container } = render(<CardBack pattern={pattern} label={`${pattern} back`} />);
+      expect(screen.getByRole('img', { name: `${pattern} back` })).toHaveAttribute(
+        'data-card-back',
+        pattern,
+      );
+      expect(container.querySelector(`[data-back-pattern="${pattern}"]`)).toBeInTheDocument();
+    },
+  );
+
+  it.each(['classic', 'crisp'] as const)('applies card face style %s', (faceStyle) => {
+    render(<PlayingCard card={{ rank: 14, suit: 'S' }} faceStyle={faceStyle} />);
+    expect(screen.getByRole('img', { name: 'Ace of Spades' })).toHaveAttribute(
+      'data-card-face',
+      faceStyle,
+    );
+  });
 });

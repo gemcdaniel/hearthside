@@ -1185,6 +1185,23 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D71, `engine/ginrummy`, exact meld solver, bot AI, `ginrummy-go.wasm`, `cardrooms` driver, and `-race` tests complete.
 - [x] Run 2: Gin Rummy plugin UI, cover art, offline Solo + online multiplayer, E2E/a11y, and `v3.0.0` sign-off complete.
 
-## 35. Next step
+## 35. Phase 24 in detail (Tabletop Layout, Device Scaling, Themes & UI Design Polish)
 
-**`v3.0.0` Card Table Collection & 13-Game Suite Complete** (7 puzzle games + 6 card games: Crazy Eights, Go Fish, Hearts, Euchre, Spades, Gin Rummy). Ready for `v3.0.0` version bump, changelog, and release tagging when requested.
+### 35.1 Run 1: Compass seating, opponent card fans, device scaling, themes & UI polish (Completed)
+
+1. Added ADR D72 documenting compass seating (2p North, 3p West/East, 4p West/North/East, human South), face-down `OpponentCardFan`, responsive device-tier sizing tokens, and D32-synced tabletop/card/holiday themes.
+2. Added `packages/ui/src/tabletopTheme.ts` (`resolveActiveHoliday`, `applyTabletopThemeToDocument`) with 4 semantic tabletop palettes (`classic_felt`, `navy_linen`, `warm_terracotta`, `cabin_wood`), 2 card-face styles (`classic`, `crisp`), and 7 subtle seasonal/holiday accents in `packages/ui/src/tokens.css`.
+3. Refactored `CardTableShell` to true CSS Grid compass seating with `OpponentCardFan`, expanded `CardBack` with 4 SVG patterns (`botanical`, `geometric_quilt`, `midnight_star`, `holiday_seasonal`), added device-aware scaling tokens + CSS felt/linen texture, and added live **Tabletop & Themes** swatch pickers in `SettingsView` alongside anti-bland shell elevation/highlight polish.
+
+### 35.2 Run 2: Full-suite visual audit & Playwright verification across viewports (Next)
+
+1. Run Playwright visual & WCAG 2.1 AA audits across all 6 card games on phone (`390×844`), tablet (`820×1180`), and desktop (`1280×800`), verifying compass seating, opponent fans, tabletop themes, and `100dvh` zero-scroll fit.
+
+### 35.3 Phase 24 exit checklist (In progress)
+
+- [x] Run 1: ADR D72, tabletop/holiday theme engine, compass seating, opponent card fans, device scaling, Settings swatches, UI polish, and unit tests complete.
+- [ ] Run 2: Multi-viewport Playwright visual/a11y verification across all 6 card games complete.
+
+## 36. Next step
+
+**Phase 24, Run 2: Multi-viewport visual & Playwright verification** across all 6 card games.
