@@ -1212,15 +1212,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 2. Implemented `packages/card-table/src/audio/` (`TableAudioEngine` with 8 foley cues + 2 ambient tracks + holiday motifs + visibility pause, `useTableAudio` hook, and unit tests).
 3. Implemented `packages/card-table/src/animations/` (`CardFlightLayer`, `useCardChoreography`, reduced-motion/instant bypass, unmount cleanup, and tests), plus `CardTableShell` anchor registration, quick-audio header popover, and **Settings -> Look & Sound** Ambient Track / Holiday Music pickers.
 
-### 36.2 Run 2: Wire choreography & foley across all 6 card games + E2E verification (Next)
+### 36.2 Run 2: Wire choreography & foley across all 6 card games + E2E verification (Completed)
 
-1. Connect `useTableAudio` and `useCardChoreography` across Crazy Eights, Go Fish, Hearts, Euchre, Spades, and Gin Rummy, add Playwright verification, and sign off Phase 25.
+1. Added `packages/card-table/src/useCardTableRuntime.ts` (`seatToChoreographyAnchor`, `useCardTableRuntime`) and wired `CardFlightLayer`, `useTableAudio`, quick-audio header controls, and snapshot-diff choreography across all 6 card games (`crazyeights`, `gofish`, `hearts`, `euchre`, `spades`, `ginrummy`).
+2. Added `apps/web/e2e/card-audio-choreography.spec.ts` verifying Settings Sound & Music persistence, in-table quick audio popover with 4-theme Axe audits, zero stuck flight overlays, `0px` scroll overflow, and `prefers-reduced-motion: reduce` instant bypass.
+3. Passed full Go (`vet` + `-race`), Web (`format:check`, `typecheck`, `lint`, `test`, `build`), and Playwright E2E checks.
 
-### 36.3 Phase 25 exit checklist (In progress)
+### 36.3 Phase 25 exit checklist (Completed)
 
 - [x] Run 1: ADR D73, `TableAudioEngine`, `useTableAudio`, `CardFlightLayer`, `useCardChoreography`, Settings & header quick-audio controls, and unit tests complete.
-- [ ] Run 2: All 6 card games wired with choreography & foley + E2E verification complete.
+- [x] Run 2: All 6 card games wired with choreography & foley + E2E verification complete.
 
 ## 37. Next step
 
-**Phase 25, Run 2: Wire card choreography & foley SFX across all 6 card games** and run full E2E verification.
+**Phase 26, Run 1: Character Voices, Talking Animations, Adult Banter & Pacing** (voice/speech cues, expressive talking states, configurable banter tone, and turn pacing polish).

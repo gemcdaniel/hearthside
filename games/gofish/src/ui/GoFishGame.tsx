@@ -5,8 +5,10 @@ import {
   CPU_CHARACTERS,
   getCardGamesSettings,
   PlayerHand,
+  seatToChoreographyAnchor,
   TableSetup,
   useCardRoom,
+  useCardTableRuntime,
   type BanterMessage,
   type Card,
   type CharacterId,
@@ -124,6 +126,8 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const { audio, choreography, audioControls } = useCardTableRuntime(services, cardSettings);
+  const prevSnapRef = useRef<GoFishSeatSnapshot | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -406,6 +410,56 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
   const activeBanter: BanterMessage | null =
     viewMode === 'online_room' ? cardRoom.activeBanter : soloBanter;
 
+  useEffect(() => {
+    const next = activeSnapshot;
+    const prev = prevSnapRef.current;
+    prevSnapRef.current = next;
+    if (!next) {
+      return;
+    }
+    const seatCount = next.seats.length;
+    const anchorFor = (seatIdx: number) =>
+      seatToChoreographyAnchor(seatIdx, next.viewerSeat, seatCount);
+
+    if (!prev) {
+      void choreography.animateShuffle().then(() =>
+        choreography.animateDeal(
+          next.seats.map((s) => anchorFor(s.index)),
+          5,
+        ),
+      );
+      return;
+    }
+    if (
+      viewMode === 'online_room' &&
+      prev.activeSeat !== next.viewerSeat &&
+      next.activeSeat === next.viewerSeat
+    ) {
+      audio.playTurnPing();
+    }
+    if (next.lastEvent && next.turnCount !== prev.turnCount) {
+      if (next.lastEvent.cardsTransferred > 0) {
+        void choreography.animatePassCards(
+          anchorFor(next.lastEvent.targetSeat),
+          anchorFor(next.lastEvent.askerSeat),
+          next.lastEvent.cardsTransferred,
+        );
+      } else if (next.lastEvent.wentFishing) {
+        void choreography.animateDrawCard(
+          'stock',
+          anchorFor(next.lastEvent.askerSeat),
+          next.lastEvent.askerSeat === next.viewerSeat,
+        );
+      }
+      if (next.lastEvent.booksCompleted && next.lastEvent.booksCompleted.length > 0) {
+        audio.playChime();
+      }
+    }
+    if (prev.status !== 'finished' && next.status === 'finished') {
+      audio.playChime();
+    }
+  }, [activeSnapshot, audio, choreography, viewMode]);
+
   // Derived valid selections
   const effectiveRank: Rank | null = useMemo(() => {
     if (!activeSnapshot) {
@@ -668,6 +722,8 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        choreography={choreography}
+        audioControls={audioControls}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -683,6 +739,7 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
                   className="hs-gf-pond-anchor"
                   role="img"
                   aria-label={`Pond (${activeSnapshot.pondCount} cards remaining)`}
+                  ref={(el) => choreography.registerAnchor('stock', el)}
                 >
                   <CardBack size="md" pattern={cardSettings.cardBack} />
                   <span className="hs-gf-pond-badge" aria-hidden="true">

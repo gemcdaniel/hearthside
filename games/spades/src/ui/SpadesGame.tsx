@@ -5,8 +5,10 @@ import {
   getCardGamesSettings,
   PlayerHand,
   PlayingCard,
+  seatToChoreographyAnchor,
   TableSetup,
   useCardRoom,
+  useCardTableRuntime,
   type BanterMessage,
   type CharacterId,
   type SeatDisplayInfo,
@@ -135,6 +137,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const { audio, choreography, audioControls } = useCardTableRuntime(services, cardSettings);
+  const prevSnapRef = useRef<SpadesSeatSnapshot | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -413,6 +417,54 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
 
   const activeBanter: BanterMessage | null =
     viewMode === 'online_room' ? cardRoom.activeBanter : soloBanter;
+
+  useEffect(() => {
+    const next = activeSnapshot;
+    const prev = prevSnapRef.current;
+    prevSnapRef.current = next;
+    if (!next) {
+      return;
+    }
+    const seatCount = next.seats.length;
+    const anchorFor = (seatIdx: number) =>
+      seatToChoreographyAnchor(seatIdx, next.viewerSeat, seatCount);
+
+    if (!prev || next.handNumber > prev.handNumber) {
+      void choreography.animateShuffle().then(() =>
+        choreography.animateDeal(
+          next.seats.map((s) => anchorFor(s.index)),
+          5,
+        ),
+      );
+      return;
+    }
+    if (
+      viewMode === 'online_room' &&
+      prev.activeSeat !== next.viewerSeat &&
+      next.activeSeat === next.viewerSeat
+    ) {
+      audio.playTurnPing();
+    }
+    if (next.currentTrick.cards.length > prev.currentTrick.cards.length) {
+      const latest = next.currentTrick.cards[next.currentTrick.cards.length - 1];
+      if (latest) {
+        void choreography.animatePlayCard(
+          anchorFor(latest.seat),
+          'center',
+          codeToCard(latest.card),
+          true,
+        );
+      }
+    } else if (next.lastTrick && next.trickNumber > prev.trickNumber) {
+      void choreography.animateTrickSweep(
+        anchorFor(next.lastTrick.winnerSeat),
+        next.lastTrick.cards.map((tp) => codeToCard(tp.card)),
+      );
+    }
+    if (prev.phase !== 'finished' && next.phase === 'finished') {
+      audio.playChime();
+    }
+  }, [activeSnapshot, audio, choreography, viewMode]);
 
   // Render Setup screen
   if (viewMode === 'setup') {
@@ -694,6 +746,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        choreography={choreography}
+        audioControls={audioControls}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);

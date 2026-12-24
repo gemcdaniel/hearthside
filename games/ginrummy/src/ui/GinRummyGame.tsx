@@ -6,8 +6,10 @@ import {
   getCardGamesSettings,
   PlayerHand,
   PlayingCard,
+  seatToChoreographyAnchor,
   TableSetup,
   useCardRoom,
+  useCardTableRuntime,
   type BanterMessage,
   type CharacterId,
   type SeatDisplayInfo,
@@ -63,6 +65,8 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const { audio, choreography, audioControls } = useCardTableRuntime(services, cardSettings);
+  const prevSnapRef = useRef<GinRummySeatSnapshot | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -368,6 +372,57 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const activeBanter: BanterMessage | null =
     viewMode === 'online_room' ? cardRoom.activeBanter : soloBanter;
 
+  useEffect(() => {
+    const next = activeSnapshot;
+    const prev = prevSnapRef.current;
+    prevSnapRef.current = next;
+    if (!next) {
+      return;
+    }
+    const seatCount = next.seats.length;
+    const anchorFor = (seatIdx: number) =>
+      seatToChoreographyAnchor(seatIdx, next.viewerSeat, seatCount);
+
+    if (!prev || next.handNumber > prev.handNumber) {
+      void choreography.animateShuffle().then(() =>
+        choreography.animateDeal(
+          next.seats.map((s) => anchorFor(s.index)),
+          5,
+        ),
+      );
+      return;
+    }
+    if (
+      viewMode === 'online_room' &&
+      prev.activeSeat !== next.viewerSeat &&
+      next.activeSeat === next.viewerSeat
+    ) {
+      audio.playTurnPing();
+    }
+    if (next.stockCount < prev.stockCount) {
+      void choreography.animateDrawCard(
+        'stock',
+        anchorFor(prev.activeSeat),
+        prev.activeSeat === next.viewerSeat,
+      );
+    } else if (next.discardCount < prev.discardCount) {
+      void choreography.animateDrawCard('discard', anchorFor(prev.activeSeat), true);
+    } else if (next.discardCount > prev.discardCount && next.discardTop) {
+      void choreography.animatePlayCard(
+        anchorFor(prev.activeSeat),
+        'discard',
+        codeToCard(next.discardTop),
+        true,
+      );
+    }
+    if (
+      (prev.phase !== 'hand_summary' && next.phase === 'hand_summary') ||
+      (prev.phase !== 'finished' && next.phase === 'finished')
+    ) {
+      audio.playChime();
+    }
+  }, [activeSnapshot, audio, choreography, viewMode]);
+
   // Render Setup screen
   if (viewMode === 'setup') {
     return (
@@ -648,6 +703,8 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        choreography={choreography}
+        audioControls={audioControls}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -668,7 +725,10 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
             </div>
 
             <div className="hs-gr-piles">
-              <div className="hs-gr-pile-col">
+              <div
+                className="hs-gr-pile-col"
+                ref={(el) => choreography.registerAnchor('stock', el)}
+              >
                 <button
                   type="button"
                   className="hs-gr-pile-btn"
@@ -681,7 +741,10 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                 <span className="hs-gr-pile-meta">Stock ({activeSnapshot.stockCount})</span>
               </div>
 
-              <div className="hs-gr-pile-col">
+              <div
+                className="hs-gr-pile-col"
+                ref={(el) => choreography.registerAnchor('discard', el)}
+              >
                 {activeSnapshot.discardTop ? (
                   <button
                     type="button"

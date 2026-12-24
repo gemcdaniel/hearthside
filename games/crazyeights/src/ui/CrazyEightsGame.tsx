@@ -7,9 +7,11 @@ import {
   isRedSuit,
   PlayerHand,
   PlayingCard,
+  seatToChoreographyAnchor,
   SUIT_NAMES,
   TableSetup,
   useCardRoom,
+  useCardTableRuntime,
   type BanterMessage,
   type Card,
   type CharacterId,
@@ -143,6 +145,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const { audio, choreography, audioControls } = useCardTableRuntime(services, cardSettings);
+  const prevSnapRef = useRef<CrazyEightsSeatSnapshot | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -427,6 +431,52 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   const activeBanter: BanterMessage | null =
     viewMode === 'online_room' ? cardRoom.activeBanter : soloBanter;
 
+  useEffect(() => {
+    const next = activeSnapshot;
+    const prev = prevSnapRef.current;
+    prevSnapRef.current = next;
+    if (!next) {
+      return;
+    }
+    const seatCount = next.seats.length;
+    const anchorFor = (seatIdx: number) =>
+      seatToChoreographyAnchor(seatIdx, next.viewerSeat, seatCount);
+
+    if (!prev) {
+      void choreography.animateShuffle().then(() =>
+        choreography.animateDeal(
+          next.seats.map((s) => anchorFor(s.index)),
+          5,
+        ),
+      );
+      return;
+    }
+    if (
+      viewMode === 'online_room' &&
+      prev.activeSeat !== next.viewerSeat &&
+      next.activeSeat === next.viewerSeat
+    ) {
+      audio.playTurnPing();
+    }
+    if (next.topDiscard && next.topDiscard !== prev.topDiscard) {
+      void choreography.animatePlayCard(
+        anchorFor(prev.activeSeat),
+        'discard',
+        codeToCard(next.topDiscard),
+        true,
+      );
+    } else if (next.stockCount < prev.stockCount) {
+      void choreography.animateDrawCard(
+        'stock',
+        anchorFor(prev.activeSeat),
+        prev.activeSeat === next.viewerSeat,
+      );
+    }
+    if (prev.status !== 'finished' && next.status === 'finished') {
+      audio.playChime();
+    }
+  }, [activeSnapshot, audio, choreography, viewMode]);
+
   // Render Setup screen
   if (viewMode === 'setup') {
     return (
@@ -674,6 +724,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        choreography={choreography}
+        audioControls={audioControls}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -685,7 +737,10 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
           <div className="hs-ce-felt-zone">
             <div className="hs-ce-piles">
               <div className="hs-ce-pile-wrap">
-                <div className="hs-ce-draw-anchor">
+                <div
+                  className="hs-ce-draw-anchor"
+                  ref={(el) => choreography.registerAnchor('stock', el)}
+                >
                   <button
                     type="button"
                     className="hs-ce-draw-btn"
@@ -702,7 +757,10 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
                 <span className="hs-ce-pile-label">Draw</span>
               </div>
 
-              <div className="hs-ce-pile-wrap">
+              <div
+                className="hs-ce-pile-wrap"
+                ref={(el) => choreography.registerAnchor('discard', el)}
+              >
                 <PlayingCard
                   card={topDiscardCard}
                   size="md"

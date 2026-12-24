@@ -37,6 +37,11 @@ export {
   type UseCardRoomResult,
 } from './useCardRoom';
 export {
+  seatToChoreographyAnchor,
+  useCardTableRuntime,
+  type UseCardTableRuntimeResult,
+} from './useCardTableRuntime';
+export {
   CHARACTER_SPRITE_URLS,
   CPU_CHARACTER_MAP,
   CPU_CHARACTERS,

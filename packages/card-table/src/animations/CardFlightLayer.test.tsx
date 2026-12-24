@@ -1,5 +1,6 @@
 import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { seatToChoreographyAnchor } from '../useCardTableRuntime';
 import { CardFlightLayer } from './CardFlightLayer';
 import { useCardChoreography } from './useCardChoreography';
 
@@ -88,5 +89,15 @@ describe('CardFlightLayer & useCardChoreography', () => {
     });
     expect(audio.playTrickSweep).toHaveBeenCalledTimes(1);
     expect(reduced.current.flights).toHaveLength(0);
+  });
+
+  it('maps 2p, 3p, and 4p seats to compass choreography anchors', () => {
+    expect(seatToChoreographyAnchor(0, 0, 2)).toBe('south');
+    expect(seatToChoreographyAnchor(1, 0, 2)).toBe('north');
+    expect(seatToChoreographyAnchor(1, 0, 3)).toBe('west');
+    expect(seatToChoreographyAnchor(2, 0, 3)).toBe('east');
+    expect(seatToChoreographyAnchor(1, 0, 4)).toBe('west');
+    expect(seatToChoreographyAnchor(2, 0, 4)).toBe('north');
+    expect(seatToChoreographyAnchor(3, 0, 4)).toBe('east');
   });
 });
