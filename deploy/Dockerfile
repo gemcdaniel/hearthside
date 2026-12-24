@@ -12,6 +12,7 @@ COPY engine/gofish ./engine/gofish
 COPY engine/hearts ./engine/hearts
 COPY engine/lettergrid ./engine/lettergrid
 COPY engine/nonograms ./engine/nonograms
+COPY engine/spades ./engine/spades
 COPY engine/sudoku ./engine/sudoku
 COPY engine/wordsearch ./engine/wordsearch
 COPY engine/wordtiles ./engine/wordtiles
@@ -69,6 +70,7 @@ COPY engine/gofish/ ./engine/gofish/
 COPY engine/hearts/ ./engine/hearts/
 COPY engine/lettergrid/ ./engine/lettergrid/
 COPY engine/nonograms/ ./engine/nonograms/
+COPY engine/spades/ ./engine/spades/
 COPY engine/sudoku/ ./engine/sudoku/
 COPY engine/wordsearch/ ./engine/wordsearch/
 COPY engine/wordtiles/ ./engine/wordtiles/

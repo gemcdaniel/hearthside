@@ -12,6 +12,7 @@ require (
 	github.com/gemcdaniel/hearthside/engine/hearts v0.0.0
 	github.com/gemcdaniel/hearthside/engine/lettergrid v0.0.0
 	github.com/gemcdaniel/hearthside/engine/nonograms v0.0.0
+	github.com/gemcdaniel/hearthside/engine/spades v0.0.0
 	github.com/gemcdaniel/hearthside/engine/sudoku v0.0.0
 	github.com/gemcdaniel/hearthside/engine/wordsearch v0.0.0
 	github.com/gemcdaniel/hearthside/engine/wordtiles v0.0.0
@@ -46,6 +47,8 @@ replace github.com/gemcdaniel/hearthside/engine/hearts => ../../engine/hearts
 replace github.com/gemcdaniel/hearthside/engine/lettergrid => ../../engine/lettergrid
 
 replace github.com/gemcdaniel/hearthside/engine/nonograms => ../../engine/nonograms
+
+replace github.com/gemcdaniel/hearthside/engine/spades => ../../engine/spades
 
 replace github.com/gemcdaniel/hearthside/engine/sudoku => ../../engine/sudoku
 

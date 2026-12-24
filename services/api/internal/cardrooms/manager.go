@@ -136,6 +136,7 @@ func NewManager(opts ManagerOptions) *Manager {
 	m.drivers["gofish"] = NewGoFishDriver()
 	m.drivers["hearts"] = NewHeartsDriver()
 	m.drivers["euchre"] = NewEuchreDriver()
+	m.drivers["spades"] = NewSpadesDriver()
 	return m
 }
 

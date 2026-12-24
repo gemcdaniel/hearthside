@@ -10,6 +10,7 @@ use (
 	./engine/hearts
 	./engine/lettergrid
 	./engine/nonograms
+	./engine/spades
 	./engine/sudoku
 	./engine/wordsearch
 	./engine/wordtiles

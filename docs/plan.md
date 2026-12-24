@@ -1145,6 +1145,24 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D69, `engine/euchre`, bot AI, `euchre-go.wasm`, `cardrooms` driver, and `-race` tests complete.
 - [x] Run 2: Euchre plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
 
-## 33. Next step
+## 33. Phase 22 in detail (Spades)
 
-Start **Phase 22, Run 1: Spades** (`engine/spades` pure-Go engine, 2v2 bidding including Nil, bags/sandbagging penalties, trick-taking bot AI, WASM build, and `cardrooms` driver).
+### 33.1 Run 1: Pure-Go engine, Nil bidding, bags/sandbagging, 2v2 bot AI, WASM & cardrooms driver (Completed)
+
+1. Added ADR D70 documenting fixed 4-player 2v2 teams (`Seats 0 & 2` vs `Seats 1 & 3`), 52-card deck (13 each), `0..13` bidding including Nil (`+100`/`-100`), always-trump Spades with breaking-Spades lead restriction, contract scoring + bags + `10`-bag sandbagging penalty (`-100`), `targetScore` (default `500`, optional `250`) with tie continuation, and 2v2 personality × difficulty bot AI.
+2. Created standalone pure-Go `engine/spades` (`CGO_ENABLED=0`, depending only on `engine/cards`): serializable `GameState` (`bidding` | `playing` | `hand_summary` | `finished`), `NewGame`, `LegalCards`, `ApplyAction`, `SnapshotForSeat` redaction (zero hidden-hand leakage), and `ComputeBotAction` across Easy/Medium/Hard × 8 character traits.
+3. Added `engine/spades/cmd/wasm` (`window.hearthsideSpades`), updated `scripts/build-wasm.sh` to emit `spades-go.wasm`, added `engine/spades` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
+4. Registered the authoritative `"spades"` `CardGameDriver` in `services/api/internal/cardrooms` and added comprehensive `-race` unit, Nil/bags/set/tie scoring, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
+
+### 33.2 Run 2: Spades plugin UI, cover art & offline Solo/Online play (Next)
+
+1. Optimize `spades-cover.webp`, create `games/spades` on `@hearthside/card-table` with offline WASM worker, 2v2 scoreboard with bags meter, Nil/0–13 bidding bar, Spades Broken pill, `HandSummaryModal` breakdown, online `useCardRoom` / `CardTableLobby`, and E2E + WCAG 2.1 AA audits.
+
+### 33.3 Phase 22 exit checklist (In progress)
+
+- [x] Run 1: ADR D70, `engine/spades`, bot AI, `spades-go.wasm`, `cardrooms` driver, and `-race` tests complete.
+- [ ] Run 2: Spades plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+
+## 34. Next step
+
+Start **Phase 22, Run 2: Spades plugin UI** (`games/spades`, `spades-cover.webp`, offline WASM worker, and online `cardrooms` integration).
