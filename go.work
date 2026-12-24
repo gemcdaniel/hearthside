@@ -6,6 +6,7 @@ use (
 	./engine/crazyeights
 	./engine/crowns
 	./engine/euchre
+	./engine/ginrummy
 	./engine/gofish
 	./engine/hearts
 	./engine/lettergrid

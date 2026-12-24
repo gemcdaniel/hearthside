@@ -74,6 +74,7 @@ Decision log for Hearthside, derived from [docs/plan.md](../plan.md).
 | D68 | Hearts rules, pass rotation & bot AI    | Confirmed                          | 2026-12-20 | [0068-hearts-rules-pass-rotation-and-bot-ai.md](./0068-hearts-rules-pass-rotation-and-bot-ai.md)                       |
 | D69 | Euchre rules, bowers & 2v2 bot AI       | Confirmed                          | 2026-12-20 | [0069-euchre-rules-bowers-going-alone-and-bot-ai.md](./0069-euchre-rules-bowers-going-alone-and-bot-ai.md)             |
 | D70 | Spades rules, Nil, bags & 2v2 bot AI    | Confirmed                          | 2026-12-23 | [0070-spades-rules-nil-bags-and-bot-ai.md](./0070-spades-rules-nil-bags-and-bot-ai.md)                                 |
+| D71 | Gin Rummy rules, meld solver & bot AI   | Confirmed                          | 2026-12-23 | [0071-gin-rummy-rules-meld-solver-and-bot-ai.md](./0071-gin-rummy-rules-meld-solver-and-bot-ai.md)                     |
 
 ## Phase 0 Spike Reports
 

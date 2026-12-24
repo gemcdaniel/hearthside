@@ -8,6 +8,7 @@ require (
 	github.com/gemcdaniel/hearthside/engine/cards v0.0.0
 	github.com/gemcdaniel/hearthside/engine/crazyeights v0.0.0
 	github.com/gemcdaniel/hearthside/engine/euchre v0.0.0
+	github.com/gemcdaniel/hearthside/engine/ginrummy v0.0.0
 	github.com/gemcdaniel/hearthside/engine/gofish v0.0.0
 	github.com/gemcdaniel/hearthside/engine/hearts v0.0.0
 	github.com/gemcdaniel/hearthside/engine/lettergrid v0.0.0
@@ -39,6 +40,8 @@ replace github.com/gemcdaniel/hearthside/engine/cards => ../../engine/cards
 replace github.com/gemcdaniel/hearthside/engine/crazyeights => ../../engine/crazyeights
 
 replace github.com/gemcdaniel/hearthside/engine/euchre => ../../engine/euchre
+
+replace github.com/gemcdaniel/hearthside/engine/ginrummy => ../../engine/ginrummy
 
 replace github.com/gemcdaniel/hearthside/engine/gofish => ../../engine/gofish
 

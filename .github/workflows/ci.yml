@@ -57,10 +57,10 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go vet ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go test -race ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
@@ -112,6 +112,10 @@ jobs:
 
       - name: Verify Spades engine WASM build
         working-directory: engine/spades
+        run: GOOS=js GOARCH=wasm go build ./...
+
+      - name: Verify Gin Rummy engine WASM build
+        working-directory: engine/ginrummy
         run: GOOS=js GOARCH=wasm go build ./...
 
       - name: Build WASM artifacts and manifest
@@ -206,6 +210,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: engine/spades
+          args: --config ../../.golangci.yml
+
+      - name: Lint engine/ginrummy
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: engine/ginrummy
           args: --config ../../.golangci.yml
 
       - name: Lint services/api
