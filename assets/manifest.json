@@ -27,6 +27,14 @@
       "termsUrl": "https://policies.google.com/terms"
     },
     {
+      "path": "assets/audio/voices/manifest.json",
+      "source": "Authoritative 8-character banter voice-clip manifest exported from engine/cards (288 entries, family + adult tiers)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "engine/cards/cmd/export-banter-manifest",
+      "termsUrl": "https://github.com/gemcdaniel/hearthside"
+    },
+    {
       "path": "assets/branding/hearthside-mark.webp",
       "source": "Matte Ceramic & Painted Wood Hearthside hearth brand emblem (256x256 WebP)",
       "license": "Proprietary (internal household project)",

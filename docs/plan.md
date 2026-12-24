@@ -1231,15 +1231,18 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 2. Extended `engine/cards` with `adultBanterBank`, `BanterCatalogEntry`, `EstimateBanterDurationMs`, `AllBanterEntries()`, and `SetAllowAdult`; updated `services/api/internal/cardrooms` with `cpuSpeed`, `tieSpeedToBanter`, and server-enforced `isChild` safety override.
 3. Added `CharacterVoicePlayer`, `useBanterQueue`, `CharacterPortrait` talking animation (`isSpeaking`), accessible captioned `BanterBubble`, `CardTableShell` quick toggles, and **Settings** controls (hiding Adult Banter for `isChild` and `guest`).
 
-### 37.2 Run 2: Wire voice/banter queue & pacing across all 6 card games + E2E (Next)
+### 37.2 Run 2: Wire voice/banter queue & pacing across all 6 card games + E2E (Completed)
 
-1. Wire `useBanterQueue`, `isSpeaking`, `cpuSpeed`, and `tieSpeedToBanter` into all 6 card games, add Playwright E2E + Axe verification, and sign off Phase 26.
+1. Upgraded `useCardTableRuntime` with `useBanterQueue`, `voiceEnabled`/`captionsEnabled` quick toggles, `effectiveAdultBanter` child/guest safety gate, and `getCpuSpeedDelayMs` / `waitBeforeCpuTurn`.
+2. Wired `banterQueue`, `speakingSeatIndex`, `isVoicePlaying`, `captionsEnabled`, `cpuSpeed`, `tieSpeedToBanter`, and `effectiveAdultBanter` across all 6 card games (`crazyeights`, `gofish`, `hearts`, `euchre`, `spades`, `ginrummy`).
+3. Added `engine/cards/cmd/export-banter-manifest` (emitting **288** entries across all 8 characters to `assets/audio/voices/manifest.json`), `scripts/generate-voices.ts` batch CLI template, and a `CacheFirst` Workbox runtime caching rule for `/assets/audio/voices/`.
+4. Added `apps/web/e2e/card-voices-banter.spec.ts` verifying talking portraits, synced captions, quick caption toggle, CPU speed/voice persistence, child/guest hiding of **Adult Banter (PG-13)**, server-enforced zero adult-tier banter in mixed adult+child rooms, and 4-theme WCAG 2.1 AA Axe audits.
 
-### 37.3 Phase 26 exit checklist (In progress)
+### 37.3 Phase 26 exit checklist (Completed)
 
 - [x] Run 1: ADR D74, `engine/cards` adult banter & `lineId`s, `cardrooms` safety/pacing, `CharacterVoicePlayer`, talking portraits, captioned `BanterBubble`, Settings UI, and Go + Web tests complete.
-- [ ] Run 2: All 6 card games wired + E2E verification complete.
+- [x] Run 2: All 6 card games wired, voice manifest pipeline + Workbox cache, and E2E/child-safety/a11y verification complete.
 
 ## 38. Next step
 
-**Phase 26, Run 2: Wire voice/banter queue, talking animations & CPU pacing across all 6 card games** and run full E2E verification.
+**Phase 27, Run 1: Multi-Round Crazy Eights, Optional Rules & Per-Game Helpers** (multi-round scoring to target, optional house rules, and polish helpers across the 6 card games).

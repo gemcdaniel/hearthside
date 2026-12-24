@@ -48,6 +48,7 @@ export {
   type UseCardRoomResult,
 } from './useCardRoom';
 export {
+  getCpuSpeedDelayMs,
   seatToChoreographyAnchor,
   useCardTableRuntime,
   type UseCardTableRuntimeResult,

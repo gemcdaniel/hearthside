@@ -41,7 +41,6 @@ export interface EuchreGameProps {
   readonly initialMode?: string;
 }
 
-const SOLO_BOT_DELAY_MS = 450;
 const ALL_SUITS: readonly Suit[] = ['C', 'D', 'S', 'H'];
 
 function pickCpuRoster(config: TableSetupConfig): { id: CharacterId; name: string }[] {
@@ -63,11 +62,6 @@ function pickCpuRoster(config: TableSetupConfig): { id: CharacterId; name: strin
     picks.push({ id: chosen.id, name: chosen.name });
   }
   return picks;
-}
-
-function getBotDelayMs(): number {
-  const win = window as unknown as { __HEARTHSIDE_FAST_BOTS__?: boolean };
-  return win.__HEARTHSIDE_FAST_BOTS__ ? 40 : SOLO_BOT_DELAY_MS;
 }
 
 function computeLegalCardsLocal(state: EuchreGameState, seatIndex: number): string[] {
@@ -155,8 +149,18 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
-  const { audio, choreography, audioControls } = useCardTableRuntime(services, cardSettings);
+  const {
+    audio,
+    choreography,
+    audioControls,
+    banterQueue,
+    captionsEnabled,
+    effectiveAdultBanter,
+    getCpuTurnDelayMs,
+    waitBeforeCpuTurn,
+  } = useCardTableRuntime(services, cardSettings);
   const prevSnapRef = useRef<EuchreSeatSnapshot | null>(null);
+  const lastEnqueuedBanterRef = useRef<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -275,6 +279,10 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
+          await waitBeforeCpuTurn();
+          if (cancelled) {
+            return;
+          }
           const client = getClient();
           const act = await client.computeBotAction(
             soloState,
@@ -309,7 +317,7 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
           }
         }
       })();
-    }, getBotDelayMs());
+    }, getCpuTurnDelayMs());
 
     return () => {
       cancelled = true;
@@ -379,7 +387,13 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         body: JSON.stringify({
           gameId: 'euchre',
           seatCount: 4,
-          options: { targetScore, stickTheDealer },
+          options: {
+            targetScore,
+            stickTheDealer,
+            cpuSpeed: cardSettings.cpuSpeed,
+            tieSpeedToBanter: cardSettings.tieSpeedToBanter,
+            adultBanter: effectiveAdultBanter,
+          },
         }),
       });
       if (!res.ok) {
@@ -440,6 +454,13 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
 
   const activeBanter: BanterMessage | null =
     viewMode === 'online_room' ? cardRoom.activeBanter : soloBanter;
+
+  useEffect(() => {
+    if (activeBanter && activeBanter.id !== lastEnqueuedBanterRef.current) {
+      lastEnqueuedBanterRef.current = activeBanter.id;
+      banterQueue.enqueue(activeBanter);
+    }
+  }, [activeBanter, banterQueue]);
 
   useEffect(() => {
     const next = activeSnapshot;
@@ -809,13 +830,17 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
           </div>
         }
         opponents={opponentSeats}
-        activeBanter={activeBanter}
+        activeBanter={banterQueue.activeBanter}
+        speakingSeatIndex={banterQueue.speakingSeatIndex}
+        isVoicePlaying={banterQueue.isVoicePlaying}
+        captionsEnabled={captionsEnabled}
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {
+          banterQueue.dismiss(id);
           if (isOnline) {
             cardRoom.dismissBanter(id);
           } else {

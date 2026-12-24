@@ -75,6 +75,20 @@ export default defineConfig({
               },
             },
           },
+          {
+            urlPattern: /^\/assets\/audio\/voices\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hearthside-character-voices',
+              expiration: {
+                maxEntries: 512,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
         ],
       },
     }),

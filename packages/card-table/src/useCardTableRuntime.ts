@@ -4,7 +4,8 @@ import type { CardChoreographyController, ChoreographyAnchorId } from './animati
 import { useCardChoreography } from './animations/useCardChoreography';
 import { useTableAudio, type UseTableAudioResult } from './audio/useTableAudio';
 import type { TableAudioQuickControls } from './CardTableShell';
-import type { CardGamesSettings } from './types';
+import type { CardGamesSettings, CpuSpeed } from './types';
+import { useBanterQueue, type UseBanterQueueResult } from './useBanterQueue';
 
 export function seatToChoreographyAnchor(
   seatIndex: number,
@@ -31,10 +32,36 @@ export function seatToChoreographyAnchor(
   return 'east';
 }
 
+function isFastTestMode(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { __HEARTHSIDE_FAST_BOTS__?: boolean }).__HEARTHSIDE_FAST_BOTS__)
+  );
+}
+
+export function getCpuSpeedDelayMs(speed: CpuSpeed): number {
+  if (isFastTestMode()) {
+    return 40;
+  }
+  switch (speed) {
+    case 'slow':
+      return 1400;
+    case 'fast':
+      return 400;
+    default:
+      return 850;
+  }
+}
+
 export interface UseCardTableRuntimeResult {
   readonly audio: UseTableAudioResult;
   readonly choreography: CardChoreographyController;
   readonly audioControls: TableAudioQuickControls;
+  readonly banterQueue: UseBanterQueueResult;
+  readonly captionsEnabled: boolean;
+  readonly effectiveAdultBanter: boolean;
+  readonly getCpuTurnDelayMs: () => number;
+  readonly waitBeforeCpuTurn: () => Promise<void>;
 }
 
 export function useCardTableRuntime(
@@ -43,6 +70,8 @@ export function useCardTableRuntime(
 ): UseCardTableRuntimeResult {
   const [sfxEnabled, setSfxEnabled] = useState(services.settings.sfxEnabled);
   const [musicEnabled, setMusicEnabled] = useState(services.settings.musicEnabled);
+  const [voiceEnabled, setVoiceEnabled] = useState(cardSettings.voiceEnabled);
+  const [captionsEnabled, setCaptionsEnabled] = useState(cardSettings.captionsEnabled);
 
   useEffect(() => {
     setSfxEnabled(services.settings.sfxEnabled);
@@ -51,6 +80,14 @@ export function useCardTableRuntime(
   useEffect(() => {
     setMusicEnabled(services.settings.musicEnabled);
   }, [services.settings.musicEnabled]);
+
+  useEffect(() => {
+    setVoiceEnabled(cardSettings.voiceEnabled);
+  }, [cardSettings.voiceEnabled]);
+
+  useEffect(() => {
+    setCaptionsEnabled(cardSettings.captionsEnabled);
+  }, [cardSettings.captionsEnabled]);
 
   const audio = useTableAudio({
     sfxEnabled,
@@ -65,6 +102,17 @@ export function useCardTableRuntime(
     audio,
     cardBack: cardSettings.cardBack,
   });
+
+  const banterQueue = useBanterQueue({
+    enabled: cardSettings.cpuBanterEnabled,
+    voiceEnabled,
+    voiceVolume: cardSettings.voiceVolume,
+    onFallbackBlip: () => audio.playTurnPing(),
+  });
+
+  // Hard child/guest safety invariant (D74).
+  const effectiveAdultBanter =
+    !services.activeProfile.isGuest && !services.activeProfile.isChild && cardSettings.adultBanter;
 
   const onToggleSfx = useCallback(() => {
     setSfxEnabled((curr) => {
@@ -82,13 +130,69 @@ export function useCardTableRuntime(
     });
   }, [services.audio]);
 
+  const onToggleVoice = useCallback(() => {
+    setVoiceEnabled((curr) => !curr);
+  }, []);
+
+  const onToggleCaptions = useCallback(() => {
+    setCaptionsEnabled((curr) => !curr);
+  }, []);
+
   const audioControls = useMemo<TableAudioQuickControls>(
-    () => ({ sfxEnabled, musicEnabled, onToggleSfx, onToggleMusic }),
-    [sfxEnabled, musicEnabled, onToggleSfx, onToggleMusic],
+    () => ({
+      sfxEnabled,
+      musicEnabled,
+      voiceEnabled,
+      captionsEnabled,
+      onToggleSfx,
+      onToggleMusic,
+      onToggleVoice,
+      onToggleCaptions,
+    }),
+    [
+      sfxEnabled,
+      musicEnabled,
+      voiceEnabled,
+      captionsEnabled,
+      onToggleSfx,
+      onToggleMusic,
+      onToggleVoice,
+      onToggleCaptions,
+    ],
   );
 
+  const getCpuTurnDelayMs = useCallback(
+    () => getCpuSpeedDelayMs(cardSettings.cpuSpeed),
+    [cardSettings.cpuSpeed],
+  );
+
+  const waitBeforeCpuTurn = useCallback(async () => {
+    if (!cardSettings.tieSpeedToBanter || isFastTestMode()) {
+      return;
+    }
+    await banterQueue.waitForBanterIdle();
+  }, [cardSettings.tieSpeedToBanter, banterQueue]);
+
   return useMemo(
-    () => ({ audio, choreography, audioControls }),
-    [audio, choreography, audioControls],
+    () => ({
+      audio,
+      choreography,
+      audioControls,
+      banterQueue,
+      captionsEnabled,
+      effectiveAdultBanter,
+      getCpuTurnDelayMs,
+      waitBeforeCpuTurn,
+    }),
+    [
+      audio,
+      choreography,
+      audioControls,
+      banterQueue,
+      captionsEnabled,
+      effectiveAdultBanter,
+      getCpuTurnDelayMs,
+      waitBeforeCpuTurn,
+    ],
   );
 }
