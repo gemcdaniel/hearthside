@@ -175,7 +175,8 @@ function nextSoloBotSeat(state: HeartsGameState): number {
 export function HeartsGame({ services, initialMode }: HeartsGameProps) {
   const launch = parseHeartsLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
-  const cpuBanterEnabled = getCardGamesSettings(services.settings).cpuBanterEnabled;
+  const cardSettings = getCardGamesSettings(services.settings);
+  const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -774,6 +775,8 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
         opponents={opponentSeats}
         activeBanter={activeBanter}
         cpuBanterEnabled={cpuBanterEnabled}
+        cardBack={cardSettings.cardBack}
+        tableTheme={cardSettings.tableTheme}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -804,7 +807,11 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
                 return (
                   <div key={cls} className={`hs-ht-trick-slot ${cls}`}>
                     {code ? (
-                      <PlayingCard card={codeToCard(code)} size="sm" />
+                      <PlayingCard
+                        card={codeToCard(code)}
+                        size="sm"
+                        faceStyle={cardSettings.cardFaceStyle}
+                      />
                     ) : (
                       <span className="hs-ht-trick-placeholder" aria-hidden="true" />
                     )}
@@ -850,6 +857,7 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
         hand={
           <PlayerHand
             cards={myHandCards}
+            faceStyle={cardSettings.cardFaceStyle}
             playableIndices={playableIndices}
             selectedIndices={selectedIndices}
             disabled={!isMyPlayTurn && !(isPassing && !activeSnapshot.hasSubmittedPass)}

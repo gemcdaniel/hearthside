@@ -1,4 +1,4 @@
-import type { CardBackId } from '@hearthside/ui';
+import type { CardBackId, TableThemeId } from '@hearthside/ui';
 import type { ReactNode } from 'react';
 import { BanterBubble } from './BanterBubble';
 import { CharacterPortrait } from './CharacterPortrait';
@@ -11,6 +11,7 @@ export interface CardTableShellProps {
   readonly activeBanter?: BanterMessage | null;
   readonly cpuBanterEnabled?: boolean;
   readonly cardBack?: CardBackId;
+  readonly tableTheme?: TableThemeId;
   readonly onDismissBanter?: (messageId: string) => void;
   readonly centerContent: ReactNode;
   readonly hand?: ReactNode;
@@ -48,6 +49,7 @@ export function CardTableShell({
   activeBanter = null,
   cpuBanterEnabled = true,
   cardBack,
+  tableTheme,
   onDismissBanter,
   centerContent,
   hand,
@@ -100,6 +102,7 @@ export function CardTableShell({
       className={classes}
       aria-label={ariaLabel}
       data-opponent-count={visibleOpponents.length}
+      data-table-theme={tableTheme}
     >
       {header ? <header className="hs-ct-header">{header}</header> : null}
 

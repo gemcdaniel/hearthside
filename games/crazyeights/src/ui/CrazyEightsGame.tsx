@@ -141,7 +141,8 @@ function buildSnapshotFromSoloState(
 export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps) {
   const launch = parseCrazyEightsLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
-  const cpuBanterEnabled = getCardGamesSettings(services.settings).cpuBanterEnabled;
+  const cardSettings = getCardGamesSettings(services.settings);
+  const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -671,6 +672,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
         opponents={opponentSeats}
         activeBanter={activeBanter}
         cpuBanterEnabled={cpuBanterEnabled}
+        cardBack={cardSettings.cardBack}
+        tableTheme={cardSettings.tableTheme}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -690,7 +693,7 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
                     aria-label={`Draw pile (${activeSnapshot.stockCount} cards remaining)`}
                     onClick={() => void dispatchPlayerAction({ kind: 'draw_card' })}
                   >
-                    <CardBack size="md" />
+                    <CardBack size="md" pattern={cardSettings.cardBack} />
                   </button>
                   <span className="hs-ce-stock-badge" aria-hidden="true">
                     {activeSnapshot.stockCount}
@@ -700,7 +703,12 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
               </div>
 
               <div className="hs-ce-pile-wrap">
-                <PlayingCard card={topDiscardCard} size="md" ariaLabel={`Discard pile top card`} />
+                <PlayingCard
+                  card={topDiscardCard}
+                  size="md"
+                  faceStyle={cardSettings.cardFaceStyle}
+                  ariaLabel={`Discard pile top card`}
+                />
                 <span className="hs-ce-pile-label">Discard</span>
               </div>
             </div>
@@ -734,6 +742,7 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
         hand={
           <PlayerHand
             cards={myHandCards}
+            faceStyle={cardSettings.cardFaceStyle}
             playableIndices={playableSet}
             disabled={!isMyTurn}
             onCardActivate={(card, index) => handleCardActivate(card, activeSnapshot.myHand, index)}

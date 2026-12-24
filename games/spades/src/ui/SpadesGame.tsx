@@ -133,7 +133,8 @@ function buildSnapshotFromSoloState(
 export function SpadesGame({ services, initialMode }: SpadesGameProps) {
   const launch = parseSpadesLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
-  const cpuBanterEnabled = getCardGamesSettings(services.settings).cpuBanterEnabled;
+  const cardSettings = getCardGamesSettings(services.settings);
+  const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -691,6 +692,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         opponents={opponentSeats}
         activeBanter={activeBanter}
         cpuBanterEnabled={cpuBanterEnabled}
+        cardBack={cardSettings.cardBack}
+        tableTheme={cardSettings.tableTheme}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -770,7 +773,11 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
                   return (
                     <div key={cls} className={`hs-sp-trick-slot ${cls}`}>
                       {code ? (
-                        <PlayingCard card={codeToCard(code)} size="sm" />
+                        <PlayingCard
+                          card={codeToCard(code)}
+                          size="sm"
+                          faceStyle={cardSettings.cardFaceStyle}
+                        />
                       ) : (
                         <span className="hs-sp-trick-placeholder" aria-hidden="true" />
                       )}
@@ -793,6 +800,7 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         hand={
           <PlayerHand
             cards={myHandCards}
+            faceStyle={cardSettings.cardFaceStyle}
             playableIndices={isBidding ? undefined : playableIndices}
             disabled={!isPlay && !isBidding}
             onCardActivate={(_card, index) => {

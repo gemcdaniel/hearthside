@@ -1,3 +1,4 @@
+import type { CardFaceStyleId } from '@hearthside/ui';
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { PlayingCard } from './PlayingCard';
 import { formatCardCode, type Card, type CardSize } from './types';
@@ -8,6 +9,7 @@ export interface PlayerHandProps {
   readonly selectedIndices?: ReadonlySet<number>;
   readonly disabled?: boolean;
   readonly size?: CardSize;
+  readonly faceStyle?: CardFaceStyleId;
   readonly ariaLabel?: string;
   readonly onCardActivate?: (card: Card, index: number) => void;
   readonly className?: string;
@@ -19,6 +21,7 @@ export function PlayerHand({
   selectedIndices,
   disabled = false,
   size = 'md',
+  faceStyle,
   ariaLabel = 'Your hand',
   onCardActivate,
   className,
@@ -101,6 +104,7 @@ export function PlayerHand({
           >
             <PlayingCard
               card={card}
+              faceStyle={faceStyle}
               playable={isPlayable}
               selected={isSelected}
               disabled={disabled}

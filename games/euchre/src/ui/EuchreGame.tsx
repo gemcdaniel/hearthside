@@ -151,7 +151,8 @@ function buildSnapshotFromSoloState(
 export function EuchreGame({ services, initialMode }: EuchreGameProps) {
   const launch = parseEuchreLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
-  const cpuBanterEnabled = getCardGamesSettings(services.settings).cpuBanterEnabled;
+  const cardSettings = getCardGamesSettings(services.settings);
+  const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -744,6 +745,8 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         opponents={opponentSeats}
         activeBanter={activeBanter}
         cpuBanterEnabled={cpuBanterEnabled}
+        cardBack={cardSettings.cardBack}
+        tableTheme={cardSettings.tableTheme}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -770,6 +773,7 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
                 <PlayingCard
                   card={codeToCard(activeSnapshot.turnedCard)}
                   size="md"
+                  faceStyle={cardSettings.cardFaceStyle}
                   ariaLabel="Turned-up kitty card"
                 />
                 <span className="hs-eu-status-pill">
@@ -789,7 +793,11 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
                   return (
                     <div key={cls} className={`hs-eu-trick-slot ${cls}`}>
                       {code ? (
-                        <PlayingCard card={codeToCard(code)} size="sm" />
+                        <PlayingCard
+                          card={codeToCard(code)}
+                          size="sm"
+                          faceStyle={cardSettings.cardFaceStyle}
+                        />
                       ) : sittingOut ? (
                         <span className="hs-eu-trick-sitout">Out</span>
                       ) : (
@@ -879,6 +887,7 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         hand={
           <PlayerHand
             cards={myHandCards}
+            faceStyle={cardSettings.cardFaceStyle}
             playableIndices={playableIndices}
             disabled={!isDiscard && !isPlay}
             onCardActivate={(_card, index) => {

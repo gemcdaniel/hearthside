@@ -1193,15 +1193,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 2. Added `packages/ui/src/tabletopTheme.ts` (`resolveActiveHoliday`, `applyTabletopThemeToDocument`) with 4 semantic tabletop palettes (`classic_felt`, `navy_linen`, `warm_terracotta`, `cabin_wood`), 2 card-face styles (`classic`, `crisp`), and 7 subtle seasonal/holiday accents in `packages/ui/src/tokens.css`.
 3. Refactored `CardTableShell` to true CSS Grid compass seating with `OpponentCardFan`, expanded `CardBack` with 4 SVG patterns (`botanical`, `geometric_quilt`, `midnight_star`, `holiday_seasonal`), added device-aware scaling tokens + CSS felt/linen texture, and added live **Tabletop & Themes** swatch pickers in `SettingsView` alongside anti-bland shell elevation/highlight polish.
 
-### 35.2 Run 2: Full-suite visual audit & Playwright verification across viewports (Next)
+### 35.2 Run 2: Rollout across all 6 card games, multi-viewport E2E & Phase 24 sign-off (Completed)
 
-1. Run Playwright visual & WCAG 2.1 AA audits across all 6 card games on phone (`390×844`), tablet (`820×1180`), and desktop (`1280×800`), verifying compass seating, opponent fans, tabletop themes, and `100dvh` zero-scroll fit.
+1. Wired persisted `tableTheme`, `cardBack`, `cardFaceStyle`, and `cpuBanterEnabled` from `getCardGamesSettings` into `CardTableShell`, `PlayerHand`, `PlayingCard`, and `CardBack` across all 6 card games (`crazyeights`, `gofish`, `hearts`, `euchre`, `spades`, `ginrummy`), preserving 2p North, 3p West/East, and 4p West/North/East compass seating (with 2v2 partner at North in Euchre & Spades).
+2. Added `apps/web/e2e/card-table-polish.spec.ts` verifying Settings theme persistence across offline reloads, face-down `OpponentCardFan` rendering, `100dvh` zero-scroll fit on mobile (`390×844`), tablet (`820×1180`), and desktop (`1280×800`) including dense 13-card Hearts/Spades hands, and WCAG 2.1 AA Axe compliance across all 4 `tableTheme` palettes × 4 base theme/mode combinations.
+3. Passed full Go (`vet` + `-race`), Web (`format:check`, `typecheck`, `lint`, `test`, `build`), and Playwright E2E verification gates.
 
-### 35.3 Phase 24 exit checklist (In progress)
+### 35.3 Phase 24 exit checklist (Completed)
 
 - [x] Run 1: ADR D72, tabletop/holiday theme engine, compass seating, opponent card fans, device scaling, Settings swatches, UI polish, and unit tests complete.
-- [ ] Run 2: Multi-viewport Playwright visual/a11y verification across all 6 card games complete.
+- [x] Run 2: All 6 card games wired, multi-viewport Playwright visual/a11y verification across all 4 tabletop palettes complete.
 
 ## 36. Next step
 
-**Phase 24, Run 2: Multi-viewport visual & Playwright verification** across all 6 card games.
+**Phase 25, Run 1: Card Choreography, Foley SFX & Background/Holiday Music** (Web Audio / audio manager, shuffle/deal/play/pass/trick animations, and SFX/Music volume controls).

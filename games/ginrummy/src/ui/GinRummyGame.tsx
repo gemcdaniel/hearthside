@@ -61,7 +61,8 @@ function getBotDelayMs(): number {
 export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const launch = parseGinRummyLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
-  const cpuBanterEnabled = getCardGamesSettings(services.settings).cpuBanterEnabled;
+  const cardSettings = getCardGamesSettings(services.settings);
+  const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -645,6 +646,8 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         opponents={opponentSeats}
         activeBanter={activeBanter}
         cpuBanterEnabled={cpuBanterEnabled}
+        cardBack={cardSettings.cardBack}
+        tableTheme={cardSettings.tableTheme}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -673,7 +676,7 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                   disabled={!activeSnapshot.canDrawStock}
                   onClick={() => void dispatchAction({ kind: 'draw_stock' })}
                 >
-                  <CardBack size="md" />
+                  <CardBack size="md" pattern={cardSettings.cardBack} />
                 </button>
                 <span className="hs-gr-pile-meta">Stock ({activeSnapshot.stockCount})</span>
               </div>
@@ -687,7 +690,11 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                     disabled={!activeSnapshot.canDrawDiscard}
                     onClick={() => void dispatchAction({ kind: 'draw_discard' })}
                   >
-                    <PlayingCard card={codeToCard(activeSnapshot.discardTop)} size="md" />
+                    <PlayingCard
+                      card={codeToCard(activeSnapshot.discardTop)}
+                      size="md"
+                      faceStyle={cardSettings.cardFaceStyle}
+                    />
                   </button>
                 ) : (
                   <div className="hs-gr-pile-empty" aria-label="Empty discard pile">
@@ -817,6 +824,7 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         hand={
           <PlayerHand
             cards={myHandCards}
+            faceStyle={cardSettings.cardFaceStyle}
             playableIndices={isDiscard && isMyTurn ? playableIndices : undefined}
             selectedIndices={selectedIndices}
             disabled={false}

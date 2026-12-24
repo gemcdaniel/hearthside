@@ -122,7 +122,8 @@ function buildSnapshotFromSoloState(
 export function GoFishGame({ services, initialMode }: GoFishGameProps) {
   const launch = parseGoFishLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
-  const cpuBanterEnabled = getCardGamesSettings(services.settings).cpuBanterEnabled;
+  const cardSettings = getCardGamesSettings(services.settings);
+  const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -665,6 +666,8 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         opponents={opponentSeats}
         activeBanter={activeBanter}
         cpuBanterEnabled={cpuBanterEnabled}
+        cardBack={cardSettings.cardBack}
+        tableTheme={cardSettings.tableTheme}
         onDismissBanter={(id) => {
           if (isOnline) {
             cardRoom.dismissBanter(id);
@@ -681,7 +684,7 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
                   role="img"
                   aria-label={`Pond (${activeSnapshot.pondCount} cards remaining)`}
                 >
-                  <CardBack size="md" />
+                  <CardBack size="md" pattern={cardSettings.cardBack} />
                   <span className="hs-gf-pond-badge" aria-hidden="true">
                     {activeSnapshot.pondCount}
                   </span>
@@ -755,6 +758,7 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         hand={
           <PlayerHand
             cards={myHandCards}
+            faceStyle={cardSettings.cardFaceStyle}
             playableIndices={playableIndices}
             selectedIndices={selectedIndices}
             disabled={!isMyTurn}
