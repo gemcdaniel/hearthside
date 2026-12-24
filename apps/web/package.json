@@ -17,6 +17,7 @@
     "@hearthside/game-hearts": "workspace:*",
     "@hearthside/game-lettergrid": "workspace:*",
     "@hearthside/game-nonograms": "workspace:*",
+    "@hearthside/game-spades": "workspace:*",
     "@hearthside/game-sudoku": "workspace:*",
     "@hearthside/game-wordsearch": "workspace:*",
     "@hearthside/game-wordtiles": "workspace:*",

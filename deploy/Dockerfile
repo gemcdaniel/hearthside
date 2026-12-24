@@ -36,6 +36,7 @@ COPY games/gofish/package.json ./games/gofish/
 COPY games/hearts/package.json ./games/hearts/
 COPY games/lettergrid/package.json ./games/lettergrid/
 COPY games/nonograms/package.json ./games/nonograms/
+COPY games/spades/package.json ./games/spades/
 COPY games/sudoku/package.json ./games/sudoku/
 COPY games/wordsearch/package.json ./games/wordsearch/
 COPY games/wordtiles/package.json ./games/wordtiles/

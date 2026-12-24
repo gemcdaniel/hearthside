@@ -19,6 +19,7 @@ import goFishCoverUrl from '../../../../assets/covers/go-fish-cover.webp';
 import heartsCoverUrl from '../../../../assets/covers/hearts-cover.webp';
 import lettergridCoverUrl from '../../../../assets/games/lettergrid-cover.webp';
 import nonogramsCoverUrl from '../../../../assets/games/nonograms-cover.webp';
+import spadesCoverUrl from '../../../../assets/covers/spades-cover.webp';
 import sudokuCoverUrl from '../../../../assets/games/sudoku-cover.webp';
 import wordsearchCoverUrl from '../../../../assets/games/wordsearch-cover.webp';
 import wordtilesCoverUrl from '../../../../assets/games/wordtiles-cover.webp';
@@ -38,6 +39,7 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   gofish: goFishCoverUrl,
   hearts: heartsCoverUrl,
   euchre: euchreCoverUrl,
+  spades: spadesCoverUrl,
 };
 
 export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {

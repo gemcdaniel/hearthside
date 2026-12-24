@@ -46,6 +46,7 @@
         "@hearthside/game-hearts": "workspace:*",
         "@hearthside/game-lettergrid": "workspace:*",
         "@hearthside/game-nonograms": "workspace:*",
+        "@hearthside/game-spades": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
         "@hearthside/game-wordsearch": "workspace:*",
         "@hearthside/game-wordtiles": "workspace:*",
@@ -147,6 +148,19 @@
       "name": "@hearthside/game-nonograms",
       "version": "2.3.0",
       "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/spades": {
+      "name": "@hearthside/game-spades",
+      "version": "2.3.0",
+      "dependencies": {
+        "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
       },
@@ -442,6 +456,8 @@
     "@hearthside/game-lettergrid": ["@hearthside/game-lettergrid@workspace:games/lettergrid"],
 
     "@hearthside/game-nonograms": ["@hearthside/game-nonograms@workspace:games/nonograms"],
+
+    "@hearthside/game-spades": ["@hearthside/game-spades@workspace:games/spades"],
 
     "@hearthside/game-sudoku": ["@hearthside/game-sudoku@workspace:games/sudoku"],
 

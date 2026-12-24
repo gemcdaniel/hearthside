@@ -1154,15 +1154,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Added `engine/spades/cmd/wasm` (`window.hearthsideSpades`), updated `scripts/build-wasm.sh` to emit `spades-go.wasm`, added `engine/spades` to `go.work`, `services/api/go.mod`, `deploy/Dockerfile`, and `.github/workflows/ci.yml`.
 4. Registered the authoritative `"spades"` `CardGameDriver` in `services/api/internal/cardrooms` and added comprehensive `-race` unit, Nil/bags/set/tie scoring, 4-bot simulation, redaction, and mixed Human + CPU integration tests.
 
-### 33.2 Run 2: Spades plugin UI, cover art & offline Solo/Online play (Next)
+### 33.2 Run 2: Spades plugin UI, cover art & offline Solo/Online play (Completed)
 
-1. Optimize `spades-cover.webp`, create `games/spades` on `@hearthside/card-table` with offline WASM worker, 2v2 scoreboard with bags meter, Nil/0–13 bidding bar, Spades Broken pill, `HandSummaryModal` breakdown, online `useCardRoom` / `CardTableLobby`, and E2E + WCAG 2.1 AA audits.
+1. Converted `assets/staging/Spades.jpg` to `assets/covers/spades-cover.webp` (`960×720`, quality 88) and registered it in `assets/manifest.json` and `apps/web/src/assets/art.ts`.
+2. Created `@hearthside/game-spades` (`games/spades`) built on `@hearthside/card-table` with a dedicated CSP-safe WASM Web Worker (`/wasm/spades-go.wasm`), Solo 2v2 vs. CPU IndexedDB save/resume, compact `Nil` + `1–13` bid stepper, Spades Broken pill, Us/Them scoreboard w/ bags, 4-compass trick felt grid, `HandSummaryModal` (contract, Nil, bags, sandbag penalty breakdown), `MatchEndModal`, and online mixed Human + CPU multiplayer (`useCardRoom` + `CardTableLobby`, hidden in guest mode per D64).
+3. Registered `spadesPlugin` in `apps/web/src/games/shellRegistry.ts`, added `games/spades/package.json` to `deploy/Dockerfile`, and added `apps/web/e2e/spades.spec.ts` covering offline Solo, `100dvh` zero-scroll, Nil bid + trick play + reload persistence, online 2-human + 2-CPU lobby/reconnect, and 4-theme/mode WCAG 2.1 AA Axe audits.
 
-### 33.3 Phase 22 exit checklist (In progress)
+### 33.3 Phase 22 exit checklist (Completed)
 
 - [x] Run 1: ADR D70, `engine/spades`, bot AI, `spades-go.wasm`, `cardrooms` driver, and `-race` tests complete.
-- [ ] Run 2: Spades plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
+- [x] Run 2: Spades plugin UI, cover art, offline Solo + online multiplayer, and E2E/a11y sign-off complete.
 
 ## 34. Next step
 
-Start **Phase 22, Run 2: Spades plugin UI** (`games/spades`, `spades-cover.webp`, offline WASM worker, and online `cardrooms` integration).
+Start **Phase 23, Run 1: Gin Rummy** (`engine/ginrummy` pure-Go engine, optimal meld/deadwood solver, Knock/Gin/Undercut/Lay-off logic, 1v1 bot AI, WASM build, and `cardrooms` driver).

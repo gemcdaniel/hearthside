@@ -122,6 +122,15 @@ import {
   parseHeartsLaunchMode,
   recomputeHeartsStatsFromRecords,
 } from '@hearthside/game-hearts';
+import {
+  SPADES_STATS_SCHEMA_VERSION,
+  SpadesGame,
+  formatSpadesSlotLabel,
+  normalizeSpadesStats,
+  parseSpadesLaunchMode,
+  recomputeSpadesStatsFromRecords,
+  spadesPlugin,
+} from '@hearthside/game-spades';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -468,6 +477,34 @@ shellGameRegistry.register({
     stats: recomputeEuchreStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeEuchreStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: spadesPlugin.metadata,
+  schemaVersion: spadesPlugin.schemaVersion,
+  Component: SpadesGame,
+  resolveSlot: (modeId) => parseSpadesLaunchMode(modeId).slot,
+  formatSlotLabel: formatSpadesSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} turns${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = spadesPlugin.deserializeState(payload);
+      return spadesPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: SPADES_STATS_SCHEMA_VERSION,
+    stats: recomputeSpadesStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeSpadesStats(legacyBaseline) : undefined,
     ),
   }),
 });
