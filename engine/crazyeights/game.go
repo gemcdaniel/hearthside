@@ -38,6 +38,16 @@ const (
 	StatusFinished Status = "finished"
 )
 
+// Phase reports the detailed round/match phase for multi-round Crazy Eights (D75).
+type Phase string
+
+// Supported Crazy Eights phases.
+const (
+	PhasePlaying     Phase = "playing"
+	PhaseHandSummary Phase = "hand_summary"
+	PhaseFinished    Phase = "finished"
+)
+
 // ActionKind identifies the move submitted by the active seat.
 type ActionKind string
 
@@ -46,11 +56,13 @@ const (
 	ActionPlayCard ActionKind = "play_card"
 	ActionDrawCard ActionKind = "draw_card"
 	ActionPassTurn ActionKind = "pass_turn"
+	ActionNextHand ActionKind = "next_hand"
 )
 
-// GameOptions holds optional configuration for a new Crazy Eights round.
+// GameOptions holds optional configuration for a new Crazy Eights round or match.
 type GameOptions struct {
-	DrawRule DrawRule `json:"drawRule,omitempty"`
+	DrawRule    DrawRule `json:"drawRule,omitempty"`
+	TargetScore int      `json:"targetScore,omitempty"`
 }
 
 // Action represents a single Crazy Eights turn action.
@@ -69,31 +81,52 @@ type LegalMoves struct {
 
 // GameState stores the complete, serializable authoritative state of a Crazy Eights round.
 type GameState struct {
-	Seed              uint64               `json:"seed"`
-	Seats             []cards.Seat         `json:"seats"`
-	Hands             [][]cards.Card       `json:"hands"`
-	Stock             []cards.Card         `json:"stock"`
-	Discard           []cards.Card         `json:"discard"`
-	ActiveSuit        cards.Suit           `json:"activeSuit"`
-	ActiveSeatIndex   int                  `json:"activeSeat"`
-	DrawRule          DrawRule             `json:"drawRule"`
-	DrawnThisTurn     bool                 `json:"drawnThisTurn"`
-	ConsecutivePasses int                  `json:"consecutivePasses"`
-	VoidSuits         map[int][]cards.Suit `json:"voidSuits,omitempty"`
-	WinnerSeat        int                  `json:"winnerSeat"`
-	Scores            []int                `json:"scores"`
-	TurnCount         int                  `json:"turnCount"`
-	Status            Status               `json:"status"`
-	RNGState          uint64               `json:"rngState"`
-	FinishReason      string               `json:"finishReason,omitempty"`
+	Seed               uint64               `json:"seed"`
+	Seats              []cards.Seat         `json:"seats"`
+	Hands              [][]cards.Card       `json:"hands"`
+	Stock              []cards.Card         `json:"stock"`
+	Discard            []cards.Card         `json:"discard"`
+	ActiveSuit         cards.Suit           `json:"activeSuit"`
+	ActiveSeatIndex    int                  `json:"activeSeat"`
+	DrawRule           DrawRule             `json:"drawRule"`
+	TargetScore        int                  `json:"targetScore,omitempty"`
+	HandNumber         int                  `json:"handNumber,omitempty"`
+	Phase              Phase                `json:"phase,omitempty"`
+	StarterSeat        int                  `json:"starterSeat,omitempty"`
+	HandPointsAwarded  int                  `json:"handPointsAwarded,omitempty"`
+	LastHandWinnerSeat int                  `json:"lastHandWinnerSeat,omitempty"`
+	TotalScores        []int                `json:"totalScores,omitempty"`
+	DrawnThisTurn      bool                 `json:"drawnThisTurn"`
+	ConsecutivePasses  int                  `json:"consecutivePasses"`
+	VoidSuits          map[int][]cards.Suit `json:"voidSuits,omitempty"`
+	WinnerSeat         int                  `json:"winnerSeat"`
+	Scores             []int                `json:"scores"`
+	TurnCount          int                  `json:"turnCount"`
+	Status             Status               `json:"status"`
+	RNGState           uint64               `json:"rngState"`
+	FinishReason       string               `json:"finishReason,omitempty"`
 }
 
-// ActiveSeat implements cardrooms.GameState and returns the seat whose turn it is (-1 when finished).
+// ActiveSeat implements cardrooms.GameState and returns the seat whose turn it is (-1 when finished or in hand_summary).
 func (s *GameState) ActiveSeat() int {
-	if s == nil || s.Status != StatusPlaying {
+	if s == nil || s.Status != StatusPlaying || s.Phase == PhaseHandSummary {
 		return -1
 	}
 	return s.ActiveSeatIndex
+}
+
+// CanSeatAct implements cardrooms.MultiSeatGameState.
+func (s *GameState) CanSeatAct(seatIndex int) bool {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return false
+	}
+	if s.Status != StatusPlaying {
+		return false
+	}
+	if s.Phase == PhaseHandSummary {
+		return s.Seats[seatIndex].Kind == cards.SeatHuman
+	}
+	return s.ActiveSeatIndex == seatIndex
 }
 
 // PublicSeatSummary exposes non-secret player metadata and card count only.
@@ -113,21 +146,28 @@ type PublicSeatSummary struct {
 // SeatSnapshot is the hidden-hand-safe view delivered to a single seat.
 // Only ViewerSeat's own hand is ever included.
 type SeatSnapshot struct {
-	Status       Status              `json:"status"`
-	ViewerSeat   int                 `json:"viewerSeat"`
-	ActiveSeat   int                 `json:"activeSeat"`
-	ActiveSuit   cards.Suit          `json:"activeSuit"`
-	TopDiscard   cards.Card          `json:"topDiscard"`
-	StockCount   int                 `json:"stockCount"`
-	DiscardCount int                 `json:"discardCount"`
-	DrawRule     DrawRule            `json:"drawRule"`
-	Drawn        bool                `json:"drawnThisTurn"`
-	MyHand       []cards.Card        `json:"myHand"`
-	LegalMoves   LegalMoves          `json:"legalMoves"`
-	Seats        []PublicSeatSummary `json:"seats"`
-	WinnerSeat   int                 `json:"winnerSeat"`
-	TurnCount    int                 `json:"turnCount"`
-	FinishReason string              `json:"finishReason,omitempty"`
+	Status             Status              `json:"status"`
+	Phase              Phase               `json:"phase"`
+	TargetScore        int                 `json:"targetScore,omitempty"`
+	HandNumber         int                 `json:"handNumber,omitempty"`
+	HandPointsAwarded  int                 `json:"handPointsAwarded,omitempty"`
+	LastHandWinnerSeat int                 `json:"lastHandWinnerSeat,omitempty"`
+	TotalScores        []int               `json:"totalScores,omitempty"`
+	CanNextHand        bool                `json:"canNextHand,omitempty"`
+	ViewerSeat         int                 `json:"viewerSeat"`
+	ActiveSeat         int                 `json:"activeSeat"`
+	ActiveSuit         cards.Suit          `json:"activeSuit"`
+	TopDiscard         cards.Card          `json:"topDiscard"`
+	StockCount         int                 `json:"stockCount"`
+	DiscardCount       int                 `json:"discardCount"`
+	DrawRule           DrawRule            `json:"drawRule"`
+	Drawn              bool                `json:"drawnThisTurn"`
+	MyHand             []cards.Card        `json:"myHand"`
+	LegalMoves         LegalMoves          `json:"legalMoves"`
+	Seats              []PublicSeatSummary `json:"seats"`
+	WinnerSeat         int                 `json:"winnerSeat"`
+	TurnCount          int                 `json:"turnCount"`
+	FinishReason       string              `json:"finishReason,omitempty"`
 }
 
 // RoundSummary holds final round results once Status == StatusFinished.
@@ -136,6 +176,9 @@ type RoundSummary struct {
 	FinishReason string              `json:"finishReason"`
 	TurnCount    int                 `json:"turnCount"`
 	Scores       []int               `json:"scores"`
+	TotalScores  []int               `json:"totalScores,omitempty"`
+	HandNumber   int                 `json:"handNumber,omitempty"`
+	TargetScore  int                 `json:"targetScore,omitempty"`
 	Seats        []PublicSeatSummary `json:"seats"`
 }
 
@@ -166,6 +209,9 @@ func HandPoints(hand []cards.Card) int {
 func NewGame(seed uint64, seats []cards.Seat, opts GameOptions) (*GameState, error) {
 	if len(seats) < 2 || len(seats) > 4 {
 		return nil, fmt.Errorf("crazyeights requires 2 to 4 seats (got %d)", len(seats))
+	}
+	if opts.TargetScore < 0 || opts.TargetScore > 500 {
+		return nil, fmt.Errorf("invalid targetScore %d (must be 0 or 1..500)", opts.TargetScore)
 	}
 	rule, err := ParseDrawRule(string(opts.DrawRule))
 	if err != nil {
@@ -213,19 +259,25 @@ func NewGame(seed uint64, seats []cards.Seat, opts GameOptions) (*GameState, err
 	}
 
 	return &GameState{
-		Seed:            seed,
-		Seats:           clonedSeats,
-		Hands:           hands,
-		Stock:           stock,
-		Discard:         []cards.Card{starter},
-		ActiveSuit:      starter.Suit,
-		ActiveSeatIndex: 0,
-		DrawRule:        rule,
-		WinnerSeat:      -1,
-		Scores:          make([]int, len(seats)),
-		Status:          StatusPlaying,
-		RNGState:        rng.Uint64(),
-		VoidSuits:       make(map[int][]cards.Suit),
+		Seed:               seed,
+		Seats:              clonedSeats,
+		Hands:              hands,
+		Stock:              stock,
+		Discard:            []cards.Card{starter},
+		ActiveSuit:         starter.Suit,
+		ActiveSeatIndex:    0,
+		DrawRule:           rule,
+		TargetScore:        opts.TargetScore,
+		HandNumber:         1,
+		Phase:              PhasePlaying,
+		StarterSeat:        0,
+		LastHandWinnerSeat: -1,
+		TotalScores:        make([]int, len(seats)),
+		WinnerSeat:         -1,
+		Scores:             make([]int, len(seats)),
+		Status:             StatusPlaying,
+		RNGState:           rng.Uint64(),
+		VoidSuits:          make(map[int][]cards.Suit),
 	}, nil
 }
 
@@ -287,6 +339,8 @@ func (s *GameState) clone() *GameState {
 	copy(discardCopy, s.Discard)
 	scoresCopy := make([]int, len(s.Scores))
 	copy(scoresCopy, s.Scores)
+	totalCopy := make([]int, len(s.TotalScores))
+	copy(totalCopy, s.TotalScores)
 	voidCopy := make(map[int][]cards.Suit, len(s.VoidSuits))
 	for k, v := range s.VoidSuits {
 		vc := make([]cards.Suit, len(v))
@@ -294,23 +348,30 @@ func (s *GameState) clone() *GameState {
 		voidCopy[k] = vc
 	}
 	return &GameState{
-		Seed:              s.Seed,
-		Seats:             seatsCopy,
-		Hands:             handsCopy,
-		Stock:             stockCopy,
-		Discard:           discardCopy,
-		ActiveSuit:        s.ActiveSuit,
-		ActiveSeatIndex:   s.ActiveSeatIndex,
-		DrawRule:          s.DrawRule,
-		DrawnThisTurn:     s.DrawnThisTurn,
-		ConsecutivePasses: s.ConsecutivePasses,
-		VoidSuits:         voidCopy,
-		WinnerSeat:        s.WinnerSeat,
-		Scores:            scoresCopy,
-		TurnCount:         s.TurnCount,
-		Status:            s.Status,
-		RNGState:          s.RNGState,
-		FinishReason:      s.FinishReason,
+		Seed:               s.Seed,
+		Seats:              seatsCopy,
+		Hands:              handsCopy,
+		Stock:              stockCopy,
+		Discard:            discardCopy,
+		ActiveSuit:         s.ActiveSuit,
+		ActiveSeatIndex:    s.ActiveSeatIndex,
+		DrawRule:           s.DrawRule,
+		TargetScore:        s.TargetScore,
+		HandNumber:         s.HandNumber,
+		Phase:              s.Phase,
+		StarterSeat:        s.StarterSeat,
+		HandPointsAwarded:  s.HandPointsAwarded,
+		LastHandWinnerSeat: s.LastHandWinnerSeat,
+		TotalScores:        totalCopy,
+		DrawnThisTurn:      s.DrawnThisTurn,
+		ConsecutivePasses:  s.ConsecutivePasses,
+		VoidSuits:          voidCopy,
+		WinnerSeat:         s.WinnerSeat,
+		Scores:             scoresCopy,
+		TurnCount:          s.TurnCount,
+		Status:             s.Status,
+		RNGState:           s.RNGState,
+		FinishReason:       s.FinishReason,
 	}
 }
 
@@ -362,22 +423,97 @@ func (s *GameState) reshuffleStockIfEmpty() bool {
 	return len(s.Stock) > 0
 }
 
-func (s *GameState) finishByLowestPoints() {
-	bestSeat := 0
-	bestPts := HandPoints(s.Hands[0])
+func (s *GameState) completeHand(winnerSeat int, reason string) {
 	scores := make([]int, len(s.Hands))
+	awarded := 0
 	for i, h := range s.Hands {
 		pts := HandPoints(h)
 		scores[i] = pts
+		if i != winnerSeat {
+			awarded += pts
+		}
+	}
+	s.Scores = scores
+	s.LastHandWinnerSeat = winnerSeat
+	s.HandPointsAwarded = awarded
+	s.FinishReason = reason
+
+	if s.TargetScore <= 0 {
+		s.WinnerSeat = winnerSeat
+		s.Phase = PhaseFinished
+		s.Status = StatusFinished
+		return
+	}
+
+	if len(s.TotalScores) != len(s.Hands) {
+		s.TotalScores = make([]int, len(s.Hands))
+	}
+	s.TotalScores[winnerSeat] += awarded
+	if s.TotalScores[winnerSeat] >= s.TargetScore {
+		s.WinnerSeat = winnerSeat
+		s.Phase = PhaseFinished
+		s.Status = StatusFinished
+	} else {
+		s.Phase = PhaseHandSummary
+		s.Status = StatusPlaying
+	}
+}
+
+func (s *GameState) dealNextHand() error {
+	handSize := 5
+	if len(s.Seats) == 2 {
+		handSize = 7
+	}
+	s.HandNumber++
+	s.StarterSeat = (s.StarterSeat + 1) % len(s.Seats)
+	dealSeed := cards.NewRNG(s.RNGState ^ uint64(s.HandNumber*1009+1)).Uint64()
+	deck := cards.Shuffle(cards.StandardDeck(), dealSeed)
+	hands, stock, err := cards.Deal(deck, len(s.Seats), handSize)
+	if err != nil {
+		return err
+	}
+	rng := cards.NewRNG(dealSeed ^ 0x517cc1b727220a95)
+	starterIdx := 0
+	for starterIdx < len(stock) && stock[starterIdx].Rank == cards.Eight {
+		starterIdx++
+	}
+	if starterIdx >= len(stock) {
+		return errors.New("could not find non-eight starter card in stock")
+	}
+	if starterIdx > 0 {
+		stock[0], stock[starterIdx] = stock[starterIdx], stock[0]
+		rest := cards.Shuffle(stock[1:], rng.Uint64())
+		stock = append([]cards.Card{stock[0]}, rest...)
+	}
+	starter := stock[0]
+	s.Hands = hands
+	s.Stock = append([]cards.Card(nil), stock[1:]...)
+	s.Discard = []cards.Card{starter}
+	s.ActiveSuit = starter.Suit
+	s.ActiveSeatIndex = s.StarterSeat
+	s.DrawnThisTurn = false
+	s.ConsecutivePasses = 0
+	s.VoidSuits = make(map[int][]cards.Suit)
+	s.HandPointsAwarded = 0
+	s.Scores = make([]int, len(s.Seats))
+	s.Phase = PhasePlaying
+	s.Status = StatusPlaying
+	s.FinishReason = ""
+	s.RNGState = rng.Uint64()
+	return nil
+}
+
+func (s *GameState) finishByLowestPoints() {
+	bestSeat := 0
+	bestPts := HandPoints(s.Hands[0])
+	for i, h := range s.Hands {
+		pts := HandPoints(h)
 		if pts < bestPts {
 			bestPts = pts
 			bestSeat = i
 		}
 	}
-	s.Scores = scores
-	s.WinnerSeat = bestSeat
-	s.Status = StatusFinished
-	s.FinishReason = "blocked_lowest_points"
+	s.completeHand(bestSeat, "blocked_lowest_points")
 }
 
 func (s *GameState) advanceTurn() {
@@ -390,6 +526,19 @@ func (s *GameState) advanceTurn() {
 func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []cards.BanterEvent, error) {
 	if state == nil || state.Status != StatusPlaying {
 		return nil, nil, errors.New("game is not in playing state")
+	}
+	if action.Kind == ActionNextHand {
+		if state.Phase != PhaseHandSummary {
+			return nil, nil, errors.New("next_hand is only valid during hand_summary")
+		}
+		next := state.clone()
+		if err := next.dealNextHand(); err != nil {
+			return nil, nil, err
+		}
+		return next, []cards.BanterEvent{cards.EventGameStart}, nil
+	}
+	if state.Phase == PhaseHandSummary {
+		return nil, nil, errors.New("hand is complete; call next_hand to continue")
 	}
 	if seatIndex != state.ActiveSeatIndex {
 		return nil, nil, fmt.Errorf("not seat %d's turn (active seat is %d)", seatIndex, state.ActiveSeatIndex)
@@ -426,14 +575,7 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 
 		var events []cards.BanterEvent
 		if len(newHand) == 0 {
-			scores := make([]int, len(next.Hands))
-			for i, h := range next.Hands {
-				scores[i] = HandPoints(h)
-			}
-			next.Scores = scores
-			next.WinnerSeat = seatIndex
-			next.Status = StatusFinished
-			next.FinishReason = "empty_hand"
+			next.completeHand(seatIndex, "empty_hand")
 			events = append(events, cards.EventWinRound)
 			return next, events, nil
 		}
@@ -519,22 +661,42 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 		topDiscard = state.Discard[len(state.Discard)-1]
 	}
 
+	phase := state.Phase
+	if phase == "" {
+		if state.Status == StatusFinished {
+			phase = PhaseFinished
+		} else {
+			phase = PhasePlaying
+		}
+	}
+	var totalScoresCopy []int
+	if len(state.TotalScores) > 0 {
+		totalScoresCopy = append([]int(nil), state.TotalScores...)
+	}
+
 	return SeatSnapshot{
-		Status:       state.Status,
-		ViewerSeat:   viewerSeat,
-		ActiveSeat:   state.ActiveSeat(),
-		ActiveSuit:   state.ActiveSuit,
-		TopDiscard:   topDiscard,
-		StockCount:   len(state.Stock),
-		DiscardCount: len(state.Discard),
-		DrawRule:     state.DrawRule,
-		Drawn:        state.DrawnThisTurn && viewerSeat == state.ActiveSeatIndex,
-		MyHand:       myHand,
-		LegalMoves:   LegalActions(state, viewerSeat),
-		Seats:        publicSeats,
-		WinnerSeat:   state.WinnerSeat,
-		TurnCount:    state.TurnCount,
-		FinishReason: state.FinishReason,
+		Status:             state.Status,
+		Phase:              phase,
+		TargetScore:        state.TargetScore,
+		HandNumber:         state.HandNumber,
+		HandPointsAwarded:  state.HandPointsAwarded,
+		LastHandWinnerSeat: state.LastHandWinnerSeat,
+		TotalScores:        totalScoresCopy,
+		CanNextHand:        phase == PhaseHandSummary,
+		ViewerSeat:         viewerSeat,
+		ActiveSeat:         state.ActiveSeat(),
+		ActiveSuit:         state.ActiveSuit,
+		TopDiscard:         topDiscard,
+		StockCount:         len(state.Stock),
+		DiscardCount:       len(state.Discard),
+		DrawRule:           state.DrawRule,
+		Drawn:              state.DrawnThisTurn && viewerSeat == state.ActiveSeatIndex,
+		MyHand:             myHand,
+		LegalMoves:         LegalActions(state, viewerSeat),
+		Seats:              publicSeats,
+		WinnerSeat:         state.WinnerSeat,
+		TurnCount:          state.TurnCount,
+		FinishReason:       state.FinishReason,
 	}
 }
 
@@ -543,11 +705,18 @@ func Summary(state *GameState) RoundSummary {
 	snap := SnapshotForSeat(state, -1)
 	scores := make([]int, len(state.Scores))
 	copy(scores, state.Scores)
+	var totalScores []int
+	if len(state.TotalScores) > 0 {
+		totalScores = append([]int(nil), state.TotalScores...)
+	}
 	return RoundSummary{
 		WinnerSeat:   state.WinnerSeat,
 		FinishReason: state.FinishReason,
 		TurnCount:    state.TurnCount,
 		Scores:       scores,
+		TotalScores:  totalScores,
+		HandNumber:   state.HandNumber,
+		TargetScore:  state.TargetScore,
 		Seats:        snap.Seats,
 	}
 }

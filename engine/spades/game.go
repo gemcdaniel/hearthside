@@ -16,6 +16,7 @@ const (
 	bagPenaltyAt   = 10
 	bagPenaltyPts  = 100
 	nilBonusPts    = 100
+	blindNilPts    = 200
 )
 
 var aceOfSpades = cards.Card{Rank: cards.Ace, Suit: cards.Spades}
@@ -36,21 +37,25 @@ type ActionKind string
 
 // Spades action kinds.
 const (
-	ActionBid      ActionKind = "bid"
-	ActionPlayCard ActionKind = "play_card"
-	ActionNextHand ActionKind = "next_hand"
+	ActionBid         ActionKind = "bid"
+	ActionBidBlindNil ActionKind = "bid_blind_nil"
+	ActionPlayCard    ActionKind = "play_card"
+	ActionNextHand    ActionKind = "next_hand"
 )
 
 // Action represents a single Spades move.
 type Action struct {
-	Kind ActionKind  `json:"kind"`
-	Bid  *int        `json:"bid,omitempty"`
-	Card *cards.Card `json:"card,omitempty"`
+	Kind     ActionKind  `json:"kind"`
+	Bid      *int        `json:"bid,omitempty"`
+	BlindNil bool        `json:"blindNil,omitempty"`
+	Card     *cards.Card `json:"card,omitempty"`
 }
 
-// Options configures a Spades match.
+// Options configures a Spades match (D75).
 type Options struct {
-	TargetScore int `json:"targetScore,omitempty"`
+	TargetScore       int   `json:"targetScore,omitempty"`
+	BagPenaltyEnabled *bool `json:"bagPenaltyEnabled,omitempty"`
+	BlindNilEnabled   bool  `json:"blindNilEnabled,omitempty"`
 }
 
 // TrickPlay records one card played in a trick by Seat.
@@ -97,6 +102,9 @@ type GameState struct {
 	TricksWon         [4]int              `json:"tricksWon"`
 	TeamScores        [2]int              `json:"teamScores"`
 	TeamBags          [2]int              `json:"teamBags"`
+	BagPenaltyEnabled bool                `json:"bagPenaltyEnabled"`
+	BlindNilEnabled   bool                `json:"blindNilEnabled,omitempty"`
+	BlindNilSeats     [4]bool             `json:"blindNilSeats,omitempty"`
 	LastHandBreakdown []TeamHandBreakdown `json:"lastHandBreakdown,omitempty"`
 	TargetScore       int                 `json:"targetScore"`
 	ActiveSeatIndex   int                 `json:"activeSeat"`
@@ -179,6 +187,10 @@ type SeatSnapshot struct {
 	MyHand            []cards.Card        `json:"myHand"`
 	LegalCards        []cards.Card        `json:"legalCards"`
 	CanBid            bool                `json:"canBid"`
+	CanBidBlindNil    bool                `json:"canBidBlindNil,omitempty"`
+	BagPenaltyEnabled bool                `json:"bagPenaltyEnabled"`
+	BlindNilEnabled   bool                `json:"blindNilEnabled,omitempty"`
+	BlindNilSeats     [4]bool             `json:"blindNilSeats,omitempty"`
 	CanNextHand       bool                `json:"canNextHand"`
 	CurrentTrick      Trick               `json:"currentTrick"`
 	LastTrick         *Trick              `json:"lastTrick,omitempty"`
@@ -227,16 +239,23 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		clonedSeats[i] = s
 	}
 
+	bagPenalty := true
+	if opts.BagPenaltyEnabled != nil {
+		bagPenalty = *opts.BagPenaltyEnabled
+	}
+
 	st := &GameState{
-		Seed:            seed,
-		Seats:           clonedSeats,
-		HandNumber:      1,
-		DealerSeat:      0,
-		Bids:            [4]int{-1, -1, -1, -1},
-		TargetScore:     target,
-		ActiveSeatIndex: -1,
-		WinnerTeam:      -1,
-		RNGState:        seed ^ 0x6a09e667f3bcc909,
+		Seed:              seed,
+		Seats:             clonedSeats,
+		HandNumber:        1,
+		DealerSeat:        0,
+		Bids:              [4]int{-1, -1, -1, -1},
+		TargetScore:       target,
+		BagPenaltyEnabled: bagPenalty,
+		BlindNilEnabled:   opts.BlindNilEnabled,
+		ActiveSeatIndex:   -1,
+		WinnerTeam:        -1,
+		RNGState:          seed ^ 0x6a09e667f3bcc909,
 	}
 	st.dealHand()
 	return st, nil
@@ -254,6 +273,7 @@ func (s *GameState) dealHand() {
 	}
 	s.Hands = hands
 	s.Bids = [4]int{-1, -1, -1, -1}
+	s.BlindNilSeats = [4]bool{}
 	s.TricksWon = [4]int{0, 0, 0, 0}
 	s.PlayedCards = []cards.Card{}
 	s.SpadesBroken = false
@@ -320,10 +340,15 @@ func ApplyAction(s *GameState, seatIndex int, act Action) (*GameState, []cards.B
 	next := s.Clone()
 	switch act.Kind {
 	case ActionBid:
+		if act.BlindNil {
+			return applyBidBlindNil(next, seatIndex)
+		}
 		if act.Bid == nil {
 			return nil, nil, errors.New("bid action requires bid value")
 		}
 		return applyBid(next, seatIndex, *act.Bid)
+	case ActionBidBlindNil:
+		return applyBidBlindNil(next, seatIndex)
 	case ActionPlayCard:
 		if act.Card == nil {
 			return nil, nil, errors.New("play_card requires card")
@@ -334,6 +359,23 @@ func ApplyAction(s *GameState, seatIndex int, act Action) (*GameState, []cards.B
 	default:
 		return nil, nil, fmt.Errorf("unknown spades action %q", act.Kind)
 	}
+}
+
+func applyBidBlindNil(next *GameState, seatIndex int) (*GameState, []cards.BanterEvent, error) {
+	if !next.BlindNilEnabled {
+		return nil, nil, errors.New("blind nil is not enabled")
+	}
+	if next.Phase != PhaseBidding {
+		return nil, nil, errors.New("not in bidding phase")
+	}
+	if seatIndex != next.ActiveSeatIndex {
+		return nil, nil, errors.New("not your turn")
+	}
+	if next.TeamScores[TeamOf(seatIndex)] > next.TeamScores[1-TeamOf(seatIndex)]-100 {
+		return nil, nil, errors.New("blind nil only allowed when trailing by at least 100 points")
+	}
+	next.BlindNilSeats[seatIndex] = true
+	return applyBid(next, seatIndex, 0)
 }
 
 func applyBid(next *GameState, seatIndex, bid int) (*GameState, []cards.BanterEvent, error) {
@@ -456,11 +498,15 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 
 		for _, seat := range []int{sA, sB} {
 			if next.Bids[seat] == 0 {
+				bonus := nilBonusPts
+				if next.BlindNilSeats[seat] {
+					bonus = blindNilPts
+				}
 				if next.TricksWon[seat] == 0 {
-					b.NilBonus += nilBonusPts
+					b.NilBonus += bonus
 					events = append(events, cards.EventBigPlay)
 				} else {
-					b.NilBonus -= nilBonusPts
+					b.NilBonus -= bonus
 					failedNilTricks += next.TricksWon[seat]
 					events = append(events, cards.EventGotBlocked)
 				}
@@ -490,10 +536,12 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 		}
 
 		next.TeamBags[team] += b.BagsGained
-		for next.TeamBags[team] >= bagPenaltyAt {
-			next.TeamBags[team] -= bagPenaltyAt
-			b.BagPenalty -= bagPenaltyPts
-			events = append(events, cards.EventGotBlocked)
+		if next.BagPenaltyEnabled {
+			for next.TeamBags[team] >= bagPenaltyAt {
+				next.TeamBags[team] -= bagPenaltyAt
+				b.BagPenalty -= bagPenaltyPts
+				events = append(events, cards.EventGotBlocked)
+			}
 		}
 
 		b.TotalDelta = b.ContractPoints + b.NilBonus + b.BagPenalty
@@ -580,6 +628,10 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 		MyHand:            myHand,
 		LegalCards:        LegalCards(s, viewerSeat),
 		CanBid:            s.Phase == PhaseBidding && s.ActiveSeatIndex == viewerSeat,
+		CanBidBlindNil:    s.BlindNilEnabled && s.Phase == PhaseBidding && s.ActiveSeatIndex == viewerSeat && s.TeamScores[TeamOf(viewerSeat)] <= s.TeamScores[1-TeamOf(viewerSeat)]-100,
+		BagPenaltyEnabled: s.BagPenaltyEnabled,
+		BlindNilEnabled:   s.BlindNilEnabled,
+		BlindNilSeats:     s.BlindNilSeats,
 		CanNextHand:       s.Phase == PhaseHandSummary,
 		CurrentTrick:      s.CurrentTrick.Clone(),
 		LastTrick:         lastTrick,
@@ -658,6 +710,9 @@ func (s *GameState) Clone() *GameState {
 		TricksWon:         s.TricksWon,
 		TeamScores:        s.TeamScores,
 		TeamBags:          s.TeamBags,
+		BagPenaltyEnabled: s.BagPenaltyEnabled,
+		BlindNilEnabled:   s.BlindNilEnabled,
+		BlindNilSeats:     s.BlindNilSeats,
 		LastHandBreakdown: breakdown,
 		TargetScore:       s.TargetScore,
 		ActiveSeatIndex:   s.ActiveSeatIndex,

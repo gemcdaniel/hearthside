@@ -53,20 +53,28 @@ type LegalMoves struct {
 	Actions     []AskAction  `json:"actions"`
 }
 
+// Options configures optional Go Fish house rules (D75).
+type Options struct {
+	GoAgainOnWish      *bool `json:"goAgainOnWish,omitempty"`
+	EmptyHandDrawCount int   `json:"emptyHandDrawCount,omitempty"`
+}
+
 // GameState stores the complete, serializable authoritative state of a Go Fish game.
 type GameState struct {
-	Seed            uint64         `json:"seed"`
-	Seats           []cards.Seat   `json:"seats"`
-	Hands           [][]cards.Card `json:"hands"`
-	Books           [][]cards.Rank `json:"books"`
-	Pond            []cards.Card   `json:"pond"`
-	ActiveSeatIndex int            `json:"activeSeat"`
-	TurnCount       int            `json:"turnCount"`
-	WinnerSeats     []int          `json:"winnerSeats"`
-	Status          Status         `json:"status"`
-	AskHistory      []AskRecord    `json:"askHistory"`
-	LastEvent       *TurnEvent     `json:"lastEvent,omitempty"`
-	RNGState        uint64         `json:"rngState"`
+	Seed               uint64         `json:"seed"`
+	Seats              []cards.Seat   `json:"seats"`
+	Hands              [][]cards.Card `json:"hands"`
+	Books              [][]cards.Rank `json:"books"`
+	Pond               []cards.Card   `json:"pond"`
+	ActiveSeatIndex    int            `json:"activeSeat"`
+	TurnCount          int            `json:"turnCount"`
+	WinnerSeats        []int          `json:"winnerSeats"`
+	Status             Status         `json:"status"`
+	GoAgainOnWish      bool           `json:"goAgainOnWish"`
+	EmptyHandDrawCount int            `json:"emptyHandDrawCount"`
+	AskHistory         []AskRecord    `json:"askHistory"`
+	LastEvent          *TurnEvent     `json:"lastEvent,omitempty"`
+	RNGState           uint64         `json:"rngState"`
 }
 
 // ActiveSeat implements cardrooms.GameState and returns the seat whose turn it is (-1 when finished).
@@ -94,16 +102,18 @@ type PublicSeatSummary struct {
 // SeatSnapshot is the hidden-hand-safe view delivered to a single seat.
 // Only ViewerSeat's own hand is ever included.
 type SeatSnapshot struct {
-	Status      Status              `json:"status"`
-	ViewerSeat  int                 `json:"viewerSeat"`
-	ActiveSeat  int                 `json:"activeSeat"`
-	PondCount   int                 `json:"pondCount"`
-	MyHand      []cards.Card        `json:"myHand"`
-	LegalMoves  LegalMoves          `json:"legalMoves"`
-	Seats       []PublicSeatSummary `json:"seats"`
-	WinnerSeats []int               `json:"winnerSeats"`
-	TurnCount   int                 `json:"turnCount"`
-	LastEvent   *TurnEvent          `json:"lastEvent,omitempty"`
+	Status             Status              `json:"status"`
+	ViewerSeat         int                 `json:"viewerSeat"`
+	ActiveSeat         int                 `json:"activeSeat"`
+	PondCount          int                 `json:"pondCount"`
+	MyHand             []cards.Card        `json:"myHand"`
+	LegalMoves         LegalMoves          `json:"legalMoves"`
+	Seats              []PublicSeatSummary `json:"seats"`
+	WinnerSeats        []int               `json:"winnerSeats"`
+	TurnCount          int                 `json:"turnCount"`
+	GoAgainOnWish      bool                `json:"goAgainOnWish"`
+	EmptyHandDrawCount int                 `json:"emptyHandDrawCount"`
+	LastEvent          *TurnEvent          `json:"lastEvent,omitempty"`
 }
 
 // RoundSummary holds final Go Fish results once Status == StatusFinished.
@@ -113,10 +123,26 @@ type RoundSummary struct {
 	Seats       []PublicSeatSummary `json:"seats"`
 }
 
-// NewGame initializes a deterministic 2-to-4 player Go Fish game.
+// NewGame initializes a deterministic 2-to-4 player Go Fish game with standard rules.
 func NewGame(seed uint64, seats []cards.Seat) (*GameState, error) {
+	return NewGameWithOptions(seed, seats, Options{})
+}
+
+// NewGameWithOptions initializes a deterministic 2-to-4 player Go Fish game with optional rules (D75).
+func NewGameWithOptions(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) {
 	if len(seats) < 2 || len(seats) > 4 {
 		return nil, fmt.Errorf("gofish requires 2 to 4 seats (got %d)", len(seats))
+	}
+	goAgain := true
+	if opts.GoAgainOnWish != nil {
+		goAgain = *opts.GoAgainOnWish
+	}
+	drawCount := opts.EmptyHandDrawCount
+	if drawCount == 0 {
+		drawCount = 1
+	}
+	if drawCount != 1 && drawCount != 3 {
+		return nil, fmt.Errorf("invalid emptyHandDrawCount %d (must be 1 or 3)", drawCount)
 	}
 
 	handSize := 5
@@ -143,16 +169,18 @@ func NewGame(seed uint64, seats []cards.Seat) (*GameState, error) {
 	}
 
 	st := &GameState{
-		Seed:            seed,
-		Seats:           clonedSeats,
-		Hands:           hands,
-		Books:           books,
-		Pond:            pond,
-		ActiveSeatIndex: 0,
-		WinnerSeats:     []int{},
-		Status:          StatusPlaying,
-		AskHistory:      []AskRecord{},
-		RNGState:        cards.NewRNG(seed ^ 0x9e3779b97f4a7c15).Uint64(),
+		Seed:               seed,
+		Seats:              clonedSeats,
+		Hands:              hands,
+		Books:              books,
+		Pond:               pond,
+		ActiveSeatIndex:    0,
+		WinnerSeats:        []int{},
+		Status:             StatusPlaying,
+		GoAgainOnWish:      goAgain,
+		EmptyHandDrawCount: drawCount,
+		AskHistory:         []AskRecord{},
+		RNGState:           cards.NewRNG(seed ^ 0x9e3779b97f4a7c15).Uint64(),
 	}
 
 	// Score any initially dealt 4-of-a-kind books and refill empty hands.
@@ -239,18 +267,20 @@ func (s *GameState) clone() *GameState {
 		lastCopy = &ev
 	}
 	return &GameState{
-		Seed:            s.Seed,
-		Seats:           seatsCopy,
-		Hands:           handsCopy,
-		Books:           booksCopy,
-		Pond:            pondCopy,
-		ActiveSeatIndex: s.ActiveSeatIndex,
-		TurnCount:       s.TurnCount,
-		WinnerSeats:     winnersCopy,
-		Status:          s.Status,
-		AskHistory:      histCopy,
-		LastEvent:       lastCopy,
-		RNGState:        s.RNGState,
+		Seed:               s.Seed,
+		Seats:              seatsCopy,
+		Hands:              handsCopy,
+		Books:              booksCopy,
+		Pond:               pondCopy,
+		ActiveSeatIndex:    s.ActiveSeatIndex,
+		TurnCount:          s.TurnCount,
+		WinnerSeats:        winnersCopy,
+		Status:             s.Status,
+		GoAgainOnWish:      s.GoAgainOnWish,
+		EmptyHandDrawCount: s.EmptyHandDrawCount,
+		AskHistory:         histCopy,
+		LastEvent:          lastCopy,
+		RNGState:           s.RNGState,
 	}
 }
 
@@ -279,8 +309,16 @@ func (s *GameState) refillIfEmpty(seatIndex int) {
 	if len(s.Hands[seatIndex]) > 0 || len(s.Pond) == 0 {
 		return
 	}
-	s.Hands[seatIndex] = append(s.Hands[seatIndex], s.Pond[0])
-	s.Pond = s.Pond[1:]
+	n := s.EmptyHandDrawCount
+	if n <= 0 {
+		n = 1
+	}
+	if n > len(s.Pond) {
+		n = len(s.Pond)
+	}
+	s.Hands[seatIndex] = append(s.Hands[seatIndex], s.Pond[:n]...)
+	s.Pond = s.Pond[n:]
+	s.scoreCompletedBooks(seatIndex)
 }
 
 func (s *GameState) totalCompletedBooks() int {
@@ -411,7 +449,7 @@ func ApplyAction(state *GameState, seatIndex int, action AskAction) (*GameState,
 			next.Hands[seatIndex] = append(next.Hands[seatIndex], drawn)
 			if drawn.Rank == action.Rank {
 				ev.FishedWish = true
-				keepTurn = true
+				keepTurn = next.GoAgainOnWish
 				banter = append(banter, cards.EventBigPlay)
 			} else {
 				banter = append(banter, cards.EventBadDraw)
@@ -505,16 +543,18 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 	}
 
 	return SeatSnapshot{
-		Status:      state.Status,
-		ViewerSeat:  viewerSeat,
-		ActiveSeat:  state.ActiveSeat(),
-		PondCount:   len(state.Pond),
-		MyHand:      myHand,
-		LegalMoves:  LegalActions(state, viewerSeat),
-		Seats:       publicSeats,
-		WinnerSeats: winnersCopy,
-		TurnCount:   state.TurnCount,
-		LastEvent:   lastCopy,
+		Status:             state.Status,
+		ViewerSeat:         viewerSeat,
+		ActiveSeat:         state.ActiveSeat(),
+		PondCount:          len(state.Pond),
+		MyHand:             myHand,
+		LegalMoves:         LegalActions(state, viewerSeat),
+		Seats:              publicSeats,
+		WinnerSeats:        winnersCopy,
+		TurnCount:          state.TurnCount,
+		GoAgainOnWish:      state.GoAgainOnWish,
+		EmptyHandDrawCount: state.EmptyHandDrawCount,
+		LastEvent:          lastCopy,
 	}
 }
 

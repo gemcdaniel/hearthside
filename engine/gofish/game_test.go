@@ -74,6 +74,7 @@ func TestHitTransferBookCompletionAndGoAgain(t *testing.T) {
 		ActiveSeatIndex: 0,
 		WinnerSeats:     []int{},
 		Status:          StatusPlaying,
+		GoAgainOnWish:   true,
 		AskHistory:      []AskRecord{},
 	}
 
@@ -108,6 +109,7 @@ func TestGoFishFishedWishAndEmptyHandRefill(t *testing.T) {
 		ActiveSeatIndex: 0,
 		WinnerSeats:     []int{},
 		Status:          StatusPlaying,
+		GoAgainOnWish:   true,
 		AskHistory:      []AskRecord{},
 	}
 	afterWish, _, err := ApplyAction(wishState, 0, AskAction{TargetSeat: 1, Rank: cards.Queen})
@@ -134,6 +136,7 @@ func TestGoFishFishedWishAndEmptyHandRefill(t *testing.T) {
 		ActiveSeatIndex: 0,
 		WinnerSeats:     []int{},
 		Status:          StatusPlaying,
+		GoAgainOnWish:   true,
 		AskHistory:      []AskRecord{},
 	}
 	afterRefill, _, err := ApplyAction(refillState, 0, AskAction{TargetSeat: 1, Rank: cards.Four})
@@ -161,6 +164,7 @@ func TestTieWinnersSupported(t *testing.T) {
 		ActiveSeatIndex: 0,
 		WinnerSeats:     []int{},
 		Status:          StatusPlaying,
+		GoAgainOnWish:   true,
 		AskHistory:      []AskRecord{},
 	}
 	// Fake a tie check directly.

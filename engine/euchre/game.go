@@ -34,12 +34,13 @@ type ActionKind string
 
 // Euchre action kinds.
 const (
-	ActionPass      ActionKind = "pass"
-	ActionOrderUp   ActionKind = "order_up"
-	ActionCallTrump ActionKind = "call_trump"
-	ActionDiscard   ActionKind = "discard"
-	ActionPlayCard  ActionKind = "play_card"
-	ActionNextHand  ActionKind = "next_hand"
+	ActionPass            ActionKind = "pass"
+	ActionOrderUp         ActionKind = "order_up"
+	ActionCallTrump       ActionKind = "call_trump"
+	ActionCallFarmersHand ActionKind = "call_farmers_hand"
+	ActionDiscard         ActionKind = "discard"
+	ActionPlayCard        ActionKind = "play_card"
+	ActionNextHand        ActionKind = "next_hand"
 )
 
 // Action represents a single Euchre move.
@@ -50,10 +51,28 @@ type Action struct {
 	Card  *cards.Card `json:"card,omitempty"`
 }
 
-// Options configures a Euchre match.
+// Options configures a Euchre match (D75).
 type Options struct {
 	TargetScore    int   `json:"targetScore,omitempty"`
 	StickTheDealer *bool `json:"stickTheDealer,omitempty"`
+	FarmersHand    bool  `json:"farmersHand,omitempty"`
+}
+
+// IsFarmersHand reports whether hand qualifies for a Farmer's Hand redeal
+// (>= 3 cards of rank 9 or 10, and zero Aces or face cards).
+func IsFarmersHand(hand []cards.Card) bool {
+	if len(hand) == 0 {
+		return false
+	}
+	lows := 0
+	for _, c := range hand {
+		if c.Rank == cards.Nine || c.Rank == cards.Ten {
+			lows++
+		} else if c.Rank >= cards.Jack {
+			return false
+		}
+	}
+	return lows >= 3
 }
 
 // TrickPlay records one card played in a trick by Seat.
@@ -105,6 +124,8 @@ type GameState struct {
 	LastHandResult  *HandResult    `json:"lastHandResult,omitempty"`
 	TargetScore     int            `json:"targetScore"`
 	StickTheDealer  bool           `json:"stickTheDealer"`
+	FarmersHand     bool           `json:"farmersHand,omitempty"`
+	FarmersHandUsed bool           `json:"farmersHandUsed,omitempty"`
 	BidPasses       int            `json:"bidPasses"`
 	ActiveSeatIndex int            `json:"activeSeat"`
 	WinnerTeam      int            `json:"winnerTeam"`
@@ -221,34 +242,36 @@ type PublicSeatSummary struct {
 // SeatSnapshot is the hidden-hand-safe view delivered strictly to ViewerSeat.
 // Other seats' hands and hidden kitty cards are never included.
 type SeatSnapshot struct {
-	Phase          Phase               `json:"phase"`
-	HandNumber     int                 `json:"handNumber"`
-	DealerSeat     int                 `json:"dealerSeat"`
-	ViewerSeat     int                 `json:"viewerSeat"`
-	ActiveSeat     int                 `json:"activeSeat"`
-	TurnedCard     cards.Card          `json:"turnedCard"`
-	TrumpSuit      cards.Suit          `json:"trumpSuit,omitempty"`
-	MakerSeat      int                 `json:"makerSeat"`
-	MakerTeam      int                 `json:"makerTeam"`
-	GoingAlone     bool                `json:"goingAlone"`
-	SittingOutSeat int                 `json:"sittingOutSeat"`
-	MyHand         []cards.Card        `json:"myHand"`
-	LegalCards     []cards.Card        `json:"legalCards"`
-	LegalCallSuits []cards.Suit        `json:"legalCallSuits"`
-	CanPass        bool                `json:"canPass"`
-	CanOrderUp     bool                `json:"canOrderUp"`
-	CanNextHand    bool                `json:"canNextHand"`
-	CurrentTrick   Trick               `json:"currentTrick"`
-	LastTrick      *Trick              `json:"lastTrick,omitempty"`
-	TrickNumber    int                 `json:"trickNumber"`
-	TricksWon      [2]int              `json:"tricksWon"`
-	TeamScores     [2]int              `json:"teamScores"`
-	LastHandResult *HandResult         `json:"lastHandResult,omitempty"`
-	TargetScore    int                 `json:"targetScore"`
-	StickTheDealer bool                `json:"stickTheDealer"`
-	Seats          []PublicSeatSummary `json:"seats"`
-	WinnerTeam     int                 `json:"winnerTeam"`
-	TurnCount      int                 `json:"turnCount"`
+	Phase              Phase               `json:"phase"`
+	HandNumber         int                 `json:"handNumber"`
+	DealerSeat         int                 `json:"dealerSeat"`
+	ViewerSeat         int                 `json:"viewerSeat"`
+	ActiveSeat         int                 `json:"activeSeat"`
+	TurnedCard         cards.Card          `json:"turnedCard"`
+	TrumpSuit          cards.Suit          `json:"trumpSuit,omitempty"`
+	MakerSeat          int                 `json:"makerSeat"`
+	MakerTeam          int                 `json:"makerTeam"`
+	GoingAlone         bool                `json:"goingAlone"`
+	SittingOutSeat     int                 `json:"sittingOutSeat"`
+	MyHand             []cards.Card        `json:"myHand"`
+	LegalCards         []cards.Card        `json:"legalCards"`
+	LegalCallSuits     []cards.Suit        `json:"legalCallSuits"`
+	CanPass            bool                `json:"canPass"`
+	CanOrderUp         bool                `json:"canOrderUp"`
+	CanCallFarmersHand bool                `json:"canCallFarmersHand,omitempty"`
+	FarmersHand        bool                `json:"farmersHand,omitempty"`
+	CanNextHand        bool                `json:"canNextHand"`
+	CurrentTrick       Trick               `json:"currentTrick"`
+	LastTrick          *Trick              `json:"lastTrick,omitempty"`
+	TrickNumber        int                 `json:"trickNumber"`
+	TricksWon          [2]int              `json:"tricksWon"`
+	TeamScores         [2]int              `json:"teamScores"`
+	LastHandResult     *HandResult         `json:"lastHandResult,omitempty"`
+	TargetScore        int                 `json:"targetScore"`
+	StickTheDealer     bool                `json:"stickTheDealer"`
+	Seats              []PublicSeatSummary `json:"seats"`
+	WinnerTeam         int                 `json:"winnerTeam"`
+	TurnCount          int                 `json:"turnCount"`
 }
 
 // RoundSummary holds final Euchre match results once Phase == PhaseFinished.
@@ -297,6 +320,7 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		SittingOutSeat:  -1,
 		TargetScore:     target,
 		StickTheDealer:  stick,
+		FarmersHand:     opts.FarmersHand,
 		ActiveSeatIndex: -1,
 		WinnerTeam:      -1,
 		RNGState:        seed ^ 0xa0761d6478bd642f,
@@ -325,6 +349,7 @@ func (s *GameState) dealHand() {
 	s.SittingOutSeat = -1
 	s.Phase = PhaseBidRound1
 	s.BidPasses = 0
+	s.FarmersHandUsed = false
 	s.TrickNumber = 0
 	s.TricksWon = [2]int{0, 0}
 	s.PlayedCards = []cards.Card{}
@@ -418,6 +443,8 @@ func ApplyAction(s *GameState, seatIndex int, act Action) (*GameState, []cards.B
 		return applyOrderUp(next, seatIndex, act.Alone)
 	case ActionCallTrump:
 		return applyCallTrump(next, seatIndex, act.Suit, act.Alone)
+	case ActionCallFarmersHand:
+		return applyCallFarmersHand(next, seatIndex)
 	case ActionDiscard:
 		if act.Card == nil {
 			return nil, nil, errors.New("discard requires card")
@@ -500,6 +527,28 @@ func applyOrderUp(next *GameState, seatIndex int, alone bool) (*GameState, []car
 		events = append(events, cards.EventBigPlay)
 	}
 	return next, events, nil
+}
+
+func applyCallFarmersHand(next *GameState, seatIndex int) (*GameState, []cards.BanterEvent, error) {
+	if !next.FarmersHand {
+		return nil, nil, errors.New("farmers hand is not enabled")
+	}
+	if next.Phase != PhaseBidRound1 {
+		return nil, nil, errors.New("farmers hand only allowed in bid_round_1")
+	}
+	if next.FarmersHandUsed {
+		return nil, nil, errors.New("farmers hand already used this hand")
+	}
+	if seatIndex != next.ActiveSeatIndex {
+		return nil, nil, errors.New("not your turn")
+	}
+	if !IsFarmersHand(next.Hands[seatIndex]) {
+		return nil, nil, errors.New("hand does not qualify for farmers hand")
+	}
+	next.TurnCount++
+	next.dealHand()
+	next.FarmersHandUsed = true
+	return next, []cards.BanterEvent{cards.EventGameStart}, nil
 }
 
 func applyDiscard(next *GameState, seatIndex int, card cards.Card) (*GameState, []cards.BanterEvent, error) {
@@ -745,34 +794,36 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 	}
 
 	return SeatSnapshot{
-		Phase:          s.Phase,
-		HandNumber:     s.HandNumber,
-		DealerSeat:     s.DealerSeat,
-		ViewerSeat:     viewerSeat,
-		ActiveSeat:     s.ActiveSeat(),
-		TurnedCard:     s.TurnedCard,
-		TrumpSuit:      s.TrumpSuit,
-		MakerSeat:      s.MakerSeat,
-		MakerTeam:      s.MakerTeam,
-		GoingAlone:     s.GoingAlone,
-		SittingOutSeat: s.SittingOutSeat,
-		MyHand:         myHand,
-		LegalCards:     LegalCards(s, viewerSeat),
-		LegalCallSuits: LegalCallSuits(s, viewerSeat),
-		CanPass:        CanPassBid(s, viewerSeat),
-		CanOrderUp:     s.Phase == PhaseBidRound1 && s.ActiveSeatIndex == viewerSeat,
-		CanNextHand:    s.Phase == PhaseHandSummary,
-		CurrentTrick:   s.CurrentTrick.Clone(),
-		LastTrick:      lastTrick,
-		TrickNumber:    s.TrickNumber,
-		TricksWon:      s.TricksWon,
-		TeamScores:     s.TeamScores,
-		LastHandResult: lastRes,
-		TargetScore:    s.TargetScore,
-		StickTheDealer: s.StickTheDealer,
-		Seats:          seats,
-		WinnerTeam:     s.WinnerTeam,
-		TurnCount:      s.TurnCount,
+		Phase:              s.Phase,
+		HandNumber:         s.HandNumber,
+		DealerSeat:         s.DealerSeat,
+		ViewerSeat:         viewerSeat,
+		ActiveSeat:         s.ActiveSeat(),
+		TurnedCard:         s.TurnedCard,
+		TrumpSuit:          s.TrumpSuit,
+		MakerSeat:          s.MakerSeat,
+		MakerTeam:          s.MakerTeam,
+		GoingAlone:         s.GoingAlone,
+		SittingOutSeat:     s.SittingOutSeat,
+		MyHand:             myHand,
+		LegalCards:         LegalCards(s, viewerSeat),
+		LegalCallSuits:     LegalCallSuits(s, viewerSeat),
+		CanPass:            CanPassBid(s, viewerSeat),
+		CanOrderUp:         s.Phase == PhaseBidRound1 && s.ActiveSeatIndex == viewerSeat,
+		CanCallFarmersHand: s.FarmersHand && !s.FarmersHandUsed && s.Phase == PhaseBidRound1 && s.ActiveSeatIndex == viewerSeat && viewerSeat >= 0 && viewerSeat < len(s.Hands) && IsFarmersHand(s.Hands[viewerSeat]),
+		FarmersHand:        s.FarmersHand,
+		CanNextHand:        s.Phase == PhaseHandSummary,
+		CurrentTrick:       s.CurrentTrick.Clone(),
+		LastTrick:          lastTrick,
+		TrickNumber:        s.TrickNumber,
+		TricksWon:          s.TricksWon,
+		TeamScores:         s.TeamScores,
+		LastHandResult:     lastRes,
+		TargetScore:        s.TargetScore,
+		StickTheDealer:     s.StickTheDealer,
+		Seats:              seats,
+		WinnerTeam:         s.WinnerTeam,
+		TurnCount:          s.TurnCount,
 	}
 }
 
@@ -844,6 +895,8 @@ func (s *GameState) Clone() *GameState {
 		LastHandResult:  lastRes,
 		TargetScore:     s.TargetScore,
 		StickTheDealer:  s.StickTheDealer,
+		FarmersHand:     s.FarmersHand,
+		FarmersHandUsed: s.FarmersHandUsed,
 		BidPasses:       s.BidPasses,
 		ActiveSeatIndex: s.ActiveSeatIndex,
 		WinnerTeam:      s.WinnerTeam,

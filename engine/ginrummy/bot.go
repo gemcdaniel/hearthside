@@ -69,12 +69,13 @@ func chooseDiscardOrKnock(s *GameState, seatIndex int, cfg cards.BotConfig, rng 
 	if isGin {
 		return Action{Kind: ActionKnock, Card: bestDisc}
 	}
-	if canKnock {
+	limit := s.effectiveKnockLimit()
+	if canKnock && bestEval.DeadwoodPoints <= limit {
 		if cfg.Difficulty == cards.DifficultyEasy {
 			return Action{Kind: ActionKnock, Card: bestDisc}
 		}
 		// Medium/Hard: decide whether to knock now or hold for Gin based on traits & deadwood.
-		knockCap := 10
+		knockCap := limit
 		if cfg.Traits.RiskTolerance >= 0.65 && bestEval.DeadwoodPoints >= 2 && bestEval.DeadwoodPoints <= 4 && len(s.Stock) > 10 {
 			// Risk-tolerant bots sometimes wait for Gin with tiny deadwood early.
 			if rng.Intn(100) < 40 {
@@ -82,7 +83,7 @@ func chooseDiscardOrKnock(s *GameState, seatIndex int, cfg cards.BotConfig, rng 
 			}
 		}
 		if cfg.Traits.Aggression >= 0.65 || len(s.Stock) <= 8 {
-			knockCap = 10
+			knockCap = limit
 		}
 		if bestEval.DeadwoodPoints <= knockCap {
 			return Action{Kind: ActionKnock, Card: bestDisc}

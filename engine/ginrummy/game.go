@@ -62,9 +62,20 @@ type Action struct {
 	Card *cards.Card `json:"card,omitempty"`
 }
 
-// Options configures a Gin Rummy match.
+// Variant selects the Gin Rummy knock/scoring ruleset (D75).
+type Variant string
+
+// Supported Gin Rummy variants.
+const (
+	VariantStandard    Variant = "standard"
+	VariantStraightGin Variant = "straight_gin"
+	VariantOklahoma    Variant = "oklahoma"
+)
+
+// Options configures a Gin Rummy match (D75).
 type Options struct {
-	TargetScore int `json:"targetScore,omitempty"`
+	TargetScore int     `json:"targetScore,omitempty"`
+	Variant     Variant `json:"variant,omitempty"`
 }
 
 // HandResult stores full reveal and scoring details after a hand ends.
@@ -100,6 +111,9 @@ type GameState struct {
 	ActiveSeatIndex  int            `json:"activeSeat"`
 	Scores           [2]int         `json:"scores"`
 	TargetScore      int            `json:"targetScore"`
+	Variant          Variant        `json:"variant,omitempty"`
+	MaxKnockDeadwood int            `json:"maxKnockDeadwood"`
+	DoublePoints     bool           `json:"doublePoints,omitempty"`
 	LastHandResult   *HandResult    `json:"lastHandResult,omitempty"`
 	WinnerSeat       int            `json:"winnerSeat"`
 	TurnCount        int            `json:"turnCount"`
@@ -150,31 +164,34 @@ type PublicSeatSummary struct {
 
 // SeatSnapshot is the hidden-hand-safe view delivered strictly to ViewerSeat.
 type SeatSnapshot struct {
-	Phase          Phase               `json:"phase"`
-	HandNumber     int                 `json:"handNumber"`
-	DealerSeat     int                 `json:"dealerSeat"`
-	ViewerSeat     int                 `json:"viewerSeat"`
-	ActiveSeat     int                 `json:"activeSeat"`
-	MyHand         []cards.Card        `json:"myHand"`
-	SelfEval       HandEval            `json:"selfEval"`
-	CanPassUpcard  bool                `json:"canPassUpcard"`
-	CanDrawStock   bool                `json:"canDrawStock"`
-	CanDrawDiscard bool                `json:"canDrawDiscard"`
-	LegalDiscards  []cards.Card        `json:"legalDiscards"`
-	CanKnock       bool                `json:"canKnock"`
-	CanGin         bool                `json:"canGin"`
-	CanBigGin      bool                `json:"canBigGin"`
-	KnockDiscards  []cards.Card        `json:"knockDiscards"`
-	DiscardTop     *cards.Card         `json:"discardTop,omitempty"`
-	DiscardCount   int                 `json:"discardCount"`
-	StockCount     int                 `json:"stockCount"`
-	Scores         [2]int              `json:"scores"`
-	TargetScore    int                 `json:"targetScore"`
-	CanNextHand    bool                `json:"canNextHand"`
-	LastHandResult *HandResult         `json:"lastHandResult,omitempty"`
-	Seats          []PublicSeatSummary `json:"seats"`
-	WinnerSeat     int                 `json:"winnerSeat"`
-	TurnCount      int                 `json:"turnCount"`
+	Phase            Phase               `json:"phase"`
+	HandNumber       int                 `json:"handNumber"`
+	DealerSeat       int                 `json:"dealerSeat"`
+	ViewerSeat       int                 `json:"viewerSeat"`
+	ActiveSeat       int                 `json:"activeSeat"`
+	MyHand           []cards.Card        `json:"myHand"`
+	SelfEval         HandEval            `json:"selfEval"`
+	CanPassUpcard    bool                `json:"canPassUpcard"`
+	CanDrawStock     bool                `json:"canDrawStock"`
+	CanDrawDiscard   bool                `json:"canDrawDiscard"`
+	LegalDiscards    []cards.Card        `json:"legalDiscards"`
+	CanKnock         bool                `json:"canKnock"`
+	CanGin           bool                `json:"canGin"`
+	CanBigGin        bool                `json:"canBigGin"`
+	KnockDiscards    []cards.Card        `json:"knockDiscards"`
+	DiscardTop       *cards.Card         `json:"discardTop,omitempty"`
+	DiscardCount     int                 `json:"discardCount"`
+	StockCount       int                 `json:"stockCount"`
+	Scores           [2]int              `json:"scores"`
+	TargetScore      int                 `json:"targetScore"`
+	Variant          Variant             `json:"variant,omitempty"`
+	MaxKnockDeadwood int                 `json:"maxKnockDeadwood"`
+	DoublePoints     bool                `json:"doublePoints,omitempty"`
+	CanNextHand      bool                `json:"canNextHand"`
+	LastHandResult   *HandResult         `json:"lastHandResult,omitempty"`
+	Seats            []PublicSeatSummary `json:"seats"`
+	WinnerSeat       int                 `json:"winnerSeat"`
+	TurnCount        int                 `json:"turnCount"`
 }
 
 // RoundSummary holds final Gin Rummy match results once Phase == PhaseFinished.
@@ -209,18 +226,41 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		clonedSeats[i] = s
 	}
 
+	variant := opts.Variant
+	if variant == "" {
+		variant = VariantStandard
+	}
+	if variant != VariantStandard && variant != VariantStraightGin && variant != VariantOklahoma {
+		return nil, fmt.Errorf("invalid variant %q", opts.Variant)
+	}
+
 	st := &GameState{
-		Seed:            seed,
-		Seats:           clonedSeats,
-		HandNumber:      1,
-		DealerSeat:      0,
-		TargetScore:     target,
-		ActiveSeatIndex: -1,
-		WinnerSeat:      -1,
-		RNGState:        seed ^ 0x243f6a8885a308d3,
+		Seed:             seed,
+		Seats:            clonedSeats,
+		HandNumber:       1,
+		DealerSeat:       0,
+		TargetScore:      target,
+		Variant:          variant,
+		MaxKnockDeadwood: knockThreshold,
+		ActiveSeatIndex:  -1,
+		WinnerSeat:       -1,
+		RNGState:         seed ^ 0x243f6a8885a308d3,
 	}
 	st.dealHand()
 	return st, nil
+}
+
+func (s *GameState) effectiveKnockLimit() int {
+	if s.Variant == VariantStraightGin {
+		return 0
+	}
+	if s.Variant == VariantOklahoma {
+		return s.MaxKnockDeadwood
+	}
+	if s.MaxKnockDeadwood > 0 {
+		return s.MaxKnockDeadwood
+	}
+	return knockThreshold
 }
 
 func (s *GameState) dealHand() {
@@ -236,6 +276,26 @@ func (s *GameState) dealHand() {
 	s.Hands = hands
 	s.Discard = []cards.Card{rem[0]}
 	s.Stock = cloneCards(rem[1:])
+	s.DoublePoints = false
+	switch s.Variant {
+	case VariantStraightGin:
+		s.MaxKnockDeadwood = 0
+	case VariantOklahoma:
+		upcard := rem[0]
+		switch upcard.Rank {
+		case cards.Ace:
+			s.MaxKnockDeadwood = 0
+		case cards.Jack, cards.Queen, cards.King:
+			s.MaxKnockDeadwood = 10
+		default:
+			s.MaxKnockDeadwood = int(upcard.Rank)
+		}
+		if upcard.Suit == cards.Spades {
+			s.DoublePoints = true
+		}
+	default:
+		s.MaxKnockDeadwood = knockThreshold
+	}
 	s.DrawnFromDiscard = nil
 	s.FirstDrawPasses = 0
 	s.MustDrawStock = false
@@ -276,7 +336,7 @@ func KnockDiscards(s *GameState, seatIndex int) []cards.Card {
 		rem := make([]cards.Card, 0, len(hand)-1)
 		rem = append(rem, hand[:i]...)
 		rem = append(rem, hand[i+1:]...)
-		if EvaluateHand(rem).DeadwoodPoints <= knockThreshold {
+		if EvaluateHand(rem).DeadwoodPoints <= s.effectiveKnockLimit() {
 			out = append(out, c)
 		}
 	}
@@ -448,8 +508,9 @@ func applyKnock(next *GameState, seatIndex int, discardCard *cards.Card) (*GameS
 		rem = append(rem, next.Hands[seatIndex][:idx]...)
 		rem = append(rem, next.Hands[seatIndex][idx+1:]...)
 		ev := EvaluateHand(rem)
-		if ev.DeadwoodPoints > knockThreshold {
-			return nil, nil, fmt.Errorf("cannot knock with %d deadwood (max %d)", ev.DeadwoodPoints, knockThreshold)
+		limit := next.effectiveKnockLimit()
+		if ev.DeadwoodPoints > limit {
+			return nil, nil, fmt.Errorf("cannot knock with %d deadwood (max %d)", ev.DeadwoodPoints, limit)
 		}
 		next.Hands[seatIndex] = rem
 		next.Discard = append(next.Discard, *discardCard)
@@ -495,6 +556,9 @@ func applyKnock(next *GameState, seatIndex int, discardCard *cards.Card) (*GameS
 		}
 	}
 
+	if next.DoublePoints {
+		pts *= 2
+	}
 	next.Scores[scoringSeat] += pts
 	next.DrawnFromDiscard = nil
 	next.TurnCount++
@@ -568,7 +632,11 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 		myHand = cloneCards(s.Hands[viewerSeat])
 		selfEval = EvaluateHand(myHand)
 		if s.Phase == PhaseDiscard && s.ActiveSeatIndex == viewerSeat {
-			_, _, canKnock, canGin, canBigGin = BestKnockDiscard(myHand, s.DrawnFromDiscard)
+			var bestEval HandEval
+			_, bestEval, canKnock, canGin, canBigGin = BestKnockDiscard(myHand, s.DrawnFromDiscard)
+			if canKnock && !canBigGin {
+				canKnock = bestEval.DeadwoodPoints <= s.effectiveKnockLimit()
+			}
 			knockDiscards = KnockDiscards(s, viewerSeat)
 		}
 	}
@@ -590,31 +658,34 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 
 	isActive := s.ActiveSeatIndex == viewerSeat
 	return SeatSnapshot{
-		Phase:          s.Phase,
-		HandNumber:     s.HandNumber,
-		DealerSeat:     s.DealerSeat,
-		ViewerSeat:     viewerSeat,
-		ActiveSeat:     s.ActiveSeat(),
-		MyHand:         myHand,
-		SelfEval:       selfEval,
-		CanPassUpcard:  isActive && s.Phase == PhaseFirstDraw,
-		CanDrawStock:   isActive && s.Phase == PhaseDraw && len(s.Stock) > 0,
-		CanDrawDiscard: isActive && (s.Phase == PhaseFirstDraw || (s.Phase == PhaseDraw && !s.MustDrawStock)) && len(s.Discard) > 0,
-		LegalDiscards:  LegalDiscards(s, viewerSeat),
-		CanKnock:       canKnock,
-		CanGin:         canGin,
-		CanBigGin:      canBigGin,
-		KnockDiscards:  knockDiscards,
-		DiscardTop:     topDiscard,
-		DiscardCount:   len(s.Discard),
-		StockCount:     len(s.Stock),
-		Scores:         s.Scores,
-		TargetScore:    s.TargetScore,
-		CanNextHand:    s.Phase == PhaseHandSummary,
-		LastHandResult: res,
-		Seats:          seats,
-		WinnerSeat:     s.WinnerSeat,
-		TurnCount:      s.TurnCount,
+		Phase:            s.Phase,
+		HandNumber:       s.HandNumber,
+		DealerSeat:       s.DealerSeat,
+		ViewerSeat:       viewerSeat,
+		ActiveSeat:       s.ActiveSeat(),
+		MyHand:           myHand,
+		SelfEval:         selfEval,
+		CanPassUpcard:    isActive && s.Phase == PhaseFirstDraw,
+		CanDrawStock:     isActive && s.Phase == PhaseDraw && len(s.Stock) > 0,
+		CanDrawDiscard:   isActive && (s.Phase == PhaseFirstDraw || (s.Phase == PhaseDraw && !s.MustDrawStock)) && len(s.Discard) > 0,
+		LegalDiscards:    LegalDiscards(s, viewerSeat),
+		CanKnock:         canKnock,
+		CanGin:           canGin,
+		CanBigGin:        canBigGin,
+		KnockDiscards:    knockDiscards,
+		DiscardTop:       topDiscard,
+		DiscardCount:     len(s.Discard),
+		StockCount:       len(s.Stock),
+		Scores:           s.Scores,
+		TargetScore:      s.TargetScore,
+		Variant:          s.Variant,
+		MaxKnockDeadwood: s.effectiveKnockLimit(),
+		DoublePoints:     s.DoublePoints,
+		CanNextHand:      s.Phase == PhaseHandSummary,
+		LastHandResult:   res,
+		Seats:            seats,
+		WinnerSeat:       s.WinnerSeat,
+		TurnCount:        s.TurnCount,
 	}
 }
 
@@ -676,6 +747,9 @@ func (s *GameState) Clone() *GameState {
 		ActiveSeatIndex:  s.ActiveSeatIndex,
 		Scores:           s.Scores,
 		TargetScore:      s.TargetScore,
+		Variant:          s.Variant,
+		MaxKnockDeadwood: s.MaxKnockDeadwood,
+		DoublePoints:     s.DoublePoints,
 		LastHandResult:   res,
 		WinnerSeat:       s.WinnerSeat,
 		TurnCount:        s.TurnCount,

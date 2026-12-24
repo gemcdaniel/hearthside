@@ -1243,6 +1243,23 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D74, `engine/cards` adult banter & `lineId`s, `cardrooms` safety/pacing, `CharacterVoicePlayer`, talking portraits, captioned `BanterBubble`, Settings UI, and Go + Web tests complete.
 - [x] Run 2: All 6 card games wired, voice manifest pipeline + Workbox cache, and E2E/child-safety/a11y verification complete.
 
-## 38. Next step
+## 38. Phase 27 in detail (Multi-Round Crazy Eights, Optional Rules & Per-Game Helpers)
 
-**Phase 27, Run 1: Multi-Round Crazy Eights, Optional Rules & Per-Game Helpers** (multi-round scoring to target, optional house rules, and polish helpers across the 6 card games).
+### 38.1 Run 1: Multi-round Crazy Eights & optional rules across all 6 Go engines + WASM (Completed)
+
+1. Added ADR D75 documenting backward-compatible optional house rules across all 6 card engines.
+2. Extended `engine/crazyeights` with multi-round `targetScore`, `hand_summary` → `next_hand`, and cumulative `totalScores`.
+3. Extended `engine/gofish`, `engine/hearts`, `engine/euchre`, `engine/spades`, and `engine/ginrummy` with optional rule flags, updated all 6 `cardrooms` drivers, rebuilt all 6 card WASM binaries, and added `-race` tests.
+
+### 38.2 Run 2: Frontend optional-rule pickers & per-game helpers + E2E (Next)
+
+1. Expose the optional house-rule selectors across all 6 card game Setup / Online Host screens, add multi-round Crazy Eights `HandSummaryModal`, verify with Playwright E2E, and sign off Phase 27.
+
+### 38.3 Phase 27 exit checklist (In progress)
+
+- [x] Run 1: ADR D75, multi-round Crazy Eights, optional rules in all 6 Go engines, `cardrooms` pass-through, WASM rebuild, and `-race` tests complete.
+- [ ] Run 2: Frontend optional-rule UI, multi-round Crazy Eights modal, E2E verification, and Phase 27 sign-off complete.
+
+## 39. Next step
+
+**Phase 27, Run 2: Frontend optional house-rule controls & multi-round Crazy Eights UI** across all 6 card games.

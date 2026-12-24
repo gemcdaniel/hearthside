@@ -16,8 +16,18 @@ const (
 )
 
 var (
-	twoOfClubs    = cards.Card{Rank: cards.Two, Suit: cards.Clubs}
-	queenOfSpades = cards.Card{Rank: cards.Queen, Suit: cards.Spades}
+	twoOfClubs     = cards.Card{Rank: cards.Two, Suit: cards.Clubs}
+	queenOfSpades  = cards.Card{Rank: cards.Queen, Suit: cards.Spades}
+	jackOfDiamonds = cards.Card{Rank: cards.Jack, Suit: cards.Diamonds}
+)
+
+// MoonMode controls how Shoot the Moon scores (D75).
+type MoonMode string
+
+// Supported Shoot the Moon scoring modes.
+const (
+	MoonAddOthers    MoonMode = "add_others"
+	MoonSubtractSelf MoonMode = "subtract_self"
 )
 
 // Phase represents the lifecycle phase of a Hearts match.
@@ -59,9 +69,11 @@ type Action struct {
 	Card  *cards.Card  `json:"card,omitempty"`
 }
 
-// Options configures a Hearts match.
+// Options configures a Hearts match (D75).
 type Options struct {
-	TargetScore int `json:"targetScore,omitempty"`
+	TargetScore    int      `json:"targetScore,omitempty"`
+	JackOfDiamonds bool     `json:"jackOfDiamonds,omitempty"`
+	MoonMode       MoonMode `json:"moonMode,omitempty"`
 }
 
 // TrickPlay records one card played in a trick by Seat.
@@ -99,6 +111,9 @@ type GameState struct {
 	TotalScores     []int          `json:"totalScores"`
 	MoonShooterSeat int            `json:"moonShooterSeat"`
 	TargetScore     int            `json:"targetScore"`
+	JackOfDiamonds  bool           `json:"jackOfDiamonds,omitempty"`
+	MoonMode        MoonMode       `json:"moonMode,omitempty"`
+	JackWinnerSeat  int            `json:"jackWinnerSeat,omitempty"`
 	ActiveSeatIndex int            `json:"activeSeat"`
 	WinnerSeats     []int          `json:"winnerSeats"`
 	TurnCount       int            `json:"turnCount"`
@@ -169,6 +184,8 @@ type SeatSnapshot struct {
 	TotalScores      []int               `json:"totalScores"`
 	MoonShooterSeat  int                 `json:"moonShooterSeat"`
 	TargetScore      int                 `json:"targetScore"`
+	JackOfDiamonds   bool                `json:"jackOfDiamonds,omitempty"`
+	MoonMode         MoonMode            `json:"moonMode,omitempty"`
 	Seats            []PublicSeatSummary `json:"seats"`
 	WinnerSeats      []int               `json:"winnerSeats"`
 	TurnCount        int                 `json:"turnCount"`
@@ -251,6 +268,14 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		clonedSeats[i] = s
 	}
 
+	moonMode := opts.MoonMode
+	if moonMode == "" {
+		moonMode = MoonAddOthers
+	}
+	if moonMode != MoonAddOthers && moonMode != MoonSubtractSelf {
+		return nil, fmt.Errorf("invalid moonMode %q", opts.MoonMode)
+	}
+
 	st := &GameState{
 		Seed:            seed,
 		Seats:           clonedSeats,
@@ -265,6 +290,9 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		TotalScores:     make([]int, numSeats),
 		MoonShooterSeat: -1,
 		TargetScore:     target,
+		JackOfDiamonds:  opts.JackOfDiamonds,
+		MoonMode:        moonMode,
+		JackWinnerSeat:  -1,
 		ActiveSeatIndex: -1,
 		WinnerSeats:     []int{},
 		RNGState:        seed ^ 0x517cc1b727220a95,
@@ -293,6 +321,7 @@ func (s *GameState) dealHand() {
 	s.HeartsBroken = false
 	s.HandPoints = make([]int, numSeats)
 	s.MoonShooterSeat = -1
+	s.JackWinnerSeat = -1
 	s.CurrentTrick = Trick{LeadSeat: -1, Cards: []TrickPlay{}, WinnerSeat: -1}
 
 	if s.PassDirection == PassHold {
@@ -545,6 +574,14 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 	completedTrick := next.CurrentTrick.Clone()
 	next.LastTrick = &completedTrick
 	next.HandPoints[winner] += points
+	if next.JackOfDiamonds {
+		for _, tp := range next.CurrentTrick.Cards {
+			if tp.Card == jackOfDiamonds {
+				next.JackWinnerSeat = winner
+				break
+			}
+		}
+	}
 
 	var events []cards.BanterEvent
 	if queenDropped && queenPlayer != winner {
@@ -564,7 +601,7 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 		return next, events, nil
 	}
 
-	// Hand complete: check Shoot the Moon.
+	// Hand complete: check Shoot the Moon (all 13 Hearts + Queen of Spades).
 	moonShooter := -1
 	for i := range numSeats {
 		if next.HandPoints[i] == maxHandPoints {
@@ -574,9 +611,13 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 	}
 	if moonShooter >= 0 {
 		next.MoonShooterSeat = moonShooter
-		for i := range numSeats {
-			if i != moonShooter {
-				next.TotalScores[i] += maxHandPoints
+		if next.MoonMode == MoonSubtractSelf {
+			next.TotalScores[moonShooter] -= maxHandPoints
+		} else {
+			for i := range numSeats {
+				if i != moonShooter {
+					next.TotalScores[i] += maxHandPoints
+				}
 			}
 		}
 		events = append(events, cards.EventBigPlay)
@@ -584,6 +625,10 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 		for i := range numSeats {
 			next.TotalScores[i] += next.HandPoints[i]
 		}
+	}
+	if next.JackOfDiamonds && next.JackWinnerSeat >= 0 && next.JackWinnerSeat < numSeats {
+		next.HandPoints[next.JackWinnerSeat] -= 10
+		next.TotalScores[next.JackWinnerSeat] -= 10
 	}
 
 	// Check match end condition.
@@ -694,6 +739,8 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 		TotalScores:      cloneInts(s.TotalScores),
 		MoonShooterSeat:  s.MoonShooterSeat,
 		TargetScore:      s.TargetScore,
+		JackOfDiamonds:   s.JackOfDiamonds,
+		MoonMode:         s.MoonMode,
 		Seats:            seats,
 		WinnerSeats:      cloneInts(s.WinnerSeats),
 		TurnCount:        s.TurnCount,
@@ -773,6 +820,9 @@ func (s *GameState) Clone() *GameState {
 		HandPoints:      cloneInts(s.HandPoints),
 		TotalScores:     cloneInts(s.TotalScores),
 		MoonShooterSeat: s.MoonShooterSeat,
+		JackWinnerSeat:  s.JackWinnerSeat,
+		JackOfDiamonds:  s.JackOfDiamonds,
+		MoonMode:        s.MoonMode,
 		TargetScore:     s.TargetScore,
 		ActiveSeatIndex: s.ActiveSeatIndex,
 		WinnerSeats:     cloneInts(s.WinnerSeats),

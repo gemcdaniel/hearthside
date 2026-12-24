@@ -16,9 +16,15 @@ func NewGoFishDriver() *GoFishDriver {
 	return &GoFishDriver{}
 }
 
-// Init creates a new Go Fish game from seed and seats.
-func (d *GoFishDriver) Init(seed uint64, seats []cards.Seat, _ json.RawMessage) (GameState, error) {
-	state, err := gofish.NewGame(seed, seats)
+// Init creates a new Go Fish game from seed, seats, and optional Go Fish house-rule options.
+func (d *GoFishDriver) Init(seed uint64, seats []cards.Seat, rawOpts json.RawMessage) (GameState, error) {
+	var opts gofish.Options
+	if len(rawOpts) > 0 {
+		if err := json.Unmarshal(rawOpts, &opts); err != nil {
+			return nil, fmt.Errorf("%w: invalid gofish options: %w", ErrInvalidInput, err)
+		}
+	}
+	state, err := gofish.NewGameWithOptions(seed, seats, opts)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 	}

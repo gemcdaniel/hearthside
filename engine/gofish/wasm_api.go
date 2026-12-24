@@ -25,8 +25,9 @@ func marshalOK(v any) string {
 }
 
 type newGameRequest struct {
-	Seed  uint64       `json:"seed"`
-	Seats []cards.Seat `json:"seats"`
+	Seed    uint64       `json:"seed"`
+	Seats   []cards.Seat `json:"seats"`
+	Options Options      `json:"options,omitempty"`
 }
 
 type stateResponse struct {
@@ -42,7 +43,7 @@ func NewGameJSON(rawReq string) string {
 	if err := json.Unmarshal([]byte(rawReq), &req); err != nil {
 		return errorJSON("invalid newGame JSON: " + err.Error())
 	}
-	state, err := NewGame(req.Seed, req.Seats)
+	state, err := NewGameWithOptions(req.Seed, req.Seats, req.Options)
 	if err != nil {
 		return errorJSON(err.Error())
 	}
