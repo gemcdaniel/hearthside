@@ -26,6 +26,7 @@ export function OpponentCardFan({ count, orientation, cardBack, className }: Opp
   return (
     <div
       className={classes}
+      role="img"
       data-hand-count={safeCount}
       data-orientation={orientation}
       aria-label={`${safeCount} face-down ${safeCount === 1 ? 'card' : 'cards'}`}

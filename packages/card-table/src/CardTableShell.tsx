@@ -113,13 +113,13 @@ export function CardTableShell({
         <span className="hs-ct-holiday-filigree hs-ct-filigree-br" aria-hidden="true" />
 
         {northSeat ? (
-          <div className="hs-ct-compass-north" aria-label="North opponent">
+          <div className="hs-ct-compass-north" role="group" aria-label="North opponent">
             {renderSeat(northSeat, 'north')}
           </div>
         ) : null}
 
         {westSeat ? (
-          <div className="hs-ct-compass-west" aria-label="West opponent">
+          <div className="hs-ct-compass-west" role="group" aria-label="West opponent">
             {renderSeat(westSeat, 'west')}
           </div>
         ) : null}
@@ -127,7 +127,7 @@ export function CardTableShell({
         <div className="hs-ct-center">{centerContent}</div>
 
         {eastSeat ? (
-          <div className="hs-ct-compass-east" aria-label="East opponent">
+          <div className="hs-ct-compass-east" role="group" aria-label="East opponent">
             {renderSeat(eastSeat, 'east')}
           </div>
         ) : null}
