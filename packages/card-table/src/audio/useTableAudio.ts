@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useRef } from 'react';
+import {
+  TableAudioEngine,
+  type TableAudioConfig,
+  type TableMusicMotifId,
+} from './TableAudioEngine';
+
+export interface UseTableAudioResult {
+  readonly engine: TableAudioEngine;
+  readonly activeMotif: TableMusicMotifId;
+  readonly unlock: () => Promise<void>;
+  readonly playShuffle: () => void;
+  readonly playDeal: () => void;
+  readonly playCardSnap: () => void;
+  readonly playCardDraw: () => void;
+  readonly playCardPass: () => void;
+  readonly playTrickSweep: () => void;
+  readonly playChime: () => void;
+  readonly playTurnPing: () => void;
+}
+
+export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
+  const engineRef = useRef<TableAudioEngine | null>(null);
+  if (!engineRef.current) {
+    engineRef.current = new TableAudioEngine({ initialConfig: config });
+  }
+  const engine = engineRef.current;
+
+  useEffect(() => {
+    engine.updateConfig(config);
+  }, [
+    engine,
+    config.sfxEnabled,
+    config.sfxVolume,
+    config.musicEnabled,
+    config.musicVolume,
+    config.holidayMusicMode,
+    config.ambientTrack,
+  ]);
+
+  useEffect(() => {
+    const onFirstGesture = () => {
+      void engine.unlock();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, [engine]);
+
+  return useMemo(
+    () => ({
+      engine,
+      activeMotif: engine.getActiveMotif(),
+      unlock: () => engine.unlock(),
+      playShuffle: () => engine.playShuffle(),
+      playDeal: () => engine.playDeal(),
+      playCardSnap: () => engine.playCardSnap(),
+      playCardDraw: () => engine.playCardDraw(),
+      playCardPass: () => engine.playCardPass(),
+      playTrickSweep: () => engine.playTrickSweep(),
+      playChime: () => engine.playChime(),
+      playTurnPing: () => engine.playTurnPing(),
+    }),
+    [engine],
+  );
+}

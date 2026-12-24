@@ -94,4 +94,36 @@ describe('SettingsView', () => {
       'halloween',
     );
   });
+
+  it('updates Ambient Track and Holiday Music preferences', () => {
+    const onUpdateSettings = vi.fn();
+    render(
+      <SettingsView
+        activeProfile={TEST_PROFILE}
+        isGuest
+        remoteUser={null}
+        providers={null}
+        backendOnline={false}
+        settings={createDefaultProfileSettings('light')}
+        audio={NOOP_AUDIO}
+        onUpdateSettings={onUpdateSettings}
+        onDataImported={async () => {}}
+        onUserUpdated={async () => {}}
+        onSyncNow={async () => {}}
+        onSignOut={async () => {}}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Ambient Track'), {
+      target: { value: 'evening_lounge' },
+    });
+    expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.ambientTrack).toBe(
+      'evening_lounge',
+    );
+
+    fireEvent.change(screen.getByLabelText('Holiday Music'), {
+      target: { value: 'off' },
+    });
+    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.holidayMusicMode).toBe('off');
+  });
 });

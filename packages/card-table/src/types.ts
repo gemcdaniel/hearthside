@@ -75,12 +75,17 @@ export interface TableSetupConfig {
 
 export const CARD_GAMES_SETTINGS_KEY = 'cards';
 
+export type HolidayMusicMode = 'auto' | 'off';
+export type AmbientTrackId = 'fireside_acoustic' | 'evening_lounge';
+
 export interface CardGamesSettings {
   readonly cpuBanterEnabled: boolean;
   readonly tableTheme: TableThemeId;
   readonly cardBack: CardBackId;
   readonly cardFaceStyle: CardFaceStyleId;
   readonly holidayThemeMode: HolidayThemeMode;
+  readonly holidayMusicMode: HolidayMusicMode;
+  readonly ambientTrack: AmbientTrackId;
 }
 
 export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
@@ -89,6 +94,8 @@ export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
   cardBack: DEFAULT_TABLETOP_THEME_PREFERENCE.cardBack,
   cardFaceStyle: DEFAULT_TABLETOP_THEME_PREFERENCE.cardFaceStyle,
   holidayThemeMode: DEFAULT_TABLETOP_THEME_PREFERENCE.holidayThemeMode,
+  holidayMusicMode: 'auto',
+  ambientTrack: 'fireside_acoustic',
 };
 
 export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettings {
@@ -98,6 +105,8 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
   const rawBack = section['cardBack'];
   const rawFace = section['cardFaceStyle'];
   const rawHoliday = section['holidayThemeMode'];
+  const rawHolidayMusic = section['holidayMusicMode'];
+  const rawAmbient = section['ambientTrack'];
   return {
     cpuBanterEnabled:
       typeof rawBanter === 'boolean' ? rawBanter : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled,
@@ -107,6 +116,14 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
     holidayThemeMode: isHolidayThemeMode(rawHoliday)
       ? rawHoliday
       : DEFAULT_CARD_GAMES_SETTINGS.holidayThemeMode,
+    holidayMusicMode:
+      rawHolidayMusic === 'auto' || rawHolidayMusic === 'off'
+        ? rawHolidayMusic
+        : DEFAULT_CARD_GAMES_SETTINGS.holidayMusicMode,
+    ambientTrack:
+      rawAmbient === 'fireside_acoustic' || rawAmbient === 'evening_lounge'
+        ? rawAmbient
+        : DEFAULT_CARD_GAMES_SETTINGS.ambientTrack,
   };
 }
 

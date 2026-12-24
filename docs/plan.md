@@ -1204,6 +1204,23 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D72, tabletop/holiday theme engine, compass seating, opponent card fans, device scaling, Settings swatches, UI polish, and unit tests complete.
 - [x] Run 2: All 6 card games wired, multi-viewport Playwright visual/a11y verification across all 4 tabletop palettes complete.
 
-## 36. Next step
+## 36. Phase 25 in detail (Card Choreography, Foley SFX & Background Music)
 
-**Phase 25, Run 1: Card Choreography, Foley SFX & Background/Holiday Music** (Web Audio / audio manager, shuffle/deal/play/pass/trick animations, and SFX/Music volume controls).
+### 36.1 Run 1: Shared audio engine, Settings controls & `CardFlightLayer` primitives (Completed)
+
+1. Added ADR D73 documenting zero-dependency Web Audio `TableAudioEngine`, independent D32-synced audio/holiday-music controls, and reduced-motion-safe `CardFlightLayer` choreography.
+2. Implemented `packages/card-table/src/audio/` (`TableAudioEngine` with 8 foley cues + 2 ambient tracks + holiday motifs + visibility pause, `useTableAudio` hook, and unit tests).
+3. Implemented `packages/card-table/src/animations/` (`CardFlightLayer`, `useCardChoreography`, reduced-motion/instant bypass, unmount cleanup, and tests), plus `CardTableShell` anchor registration, quick-audio header popover, and **Settings -> Look & Sound** Ambient Track / Holiday Music pickers.
+
+### 36.2 Run 2: Wire choreography & foley across all 6 card games + E2E verification (Next)
+
+1. Connect `useTableAudio` and `useCardChoreography` across Crazy Eights, Go Fish, Hearts, Euchre, Spades, and Gin Rummy, add Playwright verification, and sign off Phase 25.
+
+### 36.3 Phase 25 exit checklist (In progress)
+
+- [x] Run 1: ADR D73, `TableAudioEngine`, `useTableAudio`, `CardFlightLayer`, `useCardChoreography`, Settings & header quick-audio controls, and unit tests complete.
+- [ ] Run 2: All 6 card games wired with choreography & foley + E2E verification complete.
+
+## 37. Next step
+
+**Phase 25, Run 2: Wire card choreography & foley SFX across all 6 card games** and run full E2E verification.

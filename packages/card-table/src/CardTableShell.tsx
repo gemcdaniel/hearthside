@@ -1,9 +1,18 @@
 import type { CardBackId, TableThemeId } from '@hearthside/ui';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { CardFlightLayer } from './animations/CardFlightLayer';
+import type { CardChoreographyController } from './animations/types';
 import { BanterBubble } from './BanterBubble';
 import { CharacterPortrait } from './CharacterPortrait';
 import { OpponentCardFan } from './OpponentCardFan';
 import type { BanterMessage, SeatDisplayInfo } from './types';
+
+export interface TableAudioQuickControls {
+  readonly sfxEnabled: boolean;
+  readonly musicEnabled: boolean;
+  readonly onToggleSfx: () => void;
+  readonly onToggleMusic: () => void;
+}
 
 export interface CardTableShellProps {
   readonly header?: ReactNode;
@@ -12,6 +21,8 @@ export interface CardTableShellProps {
   readonly cpuBanterEnabled?: boolean;
   readonly cardBack?: CardBackId;
   readonly tableTheme?: TableThemeId;
+  readonly choreography?: CardChoreographyController;
+  readonly audioControls?: TableAudioQuickControls;
   readonly onDismissBanter?: (messageId: string) => void;
   readonly centerContent: ReactNode;
   readonly hand?: ReactNode;
@@ -50,6 +61,8 @@ export function CardTableShell({
   cpuBanterEnabled = true,
   cardBack,
   tableTheme,
+  choreography,
+  audioControls,
   onDismissBanter,
   centerContent,
   hand,
@@ -57,6 +70,7 @@ export function CardTableShell({
   ariaLabel = 'Card table',
   className,
 }: CardTableShellProps) {
+  const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const visibleOpponents = opponents.slice(0, 3);
   const classes = ['hs-ct-shell', className].filter(Boolean).join(' ');
 
@@ -84,6 +98,7 @@ export function CardTableShell({
       <div
         className={`hs-ct-opponent-slot hs-ct-opponent-${position}`}
         data-compass-seat={position}
+        ref={choreography ? (el) => choreography.registerAnchor(position, el) : undefined}
       >
         <CharacterPortrait seat={seat} size={visibleOpponents.length >= 3 ? 'sm' : 'md'} />
         <OpponentCardFan count={seat.cardCount} orientation={position} cardBack={cardBack} />
@@ -104,7 +119,47 @@ export function CardTableShell({
       data-opponent-count={visibleOpponents.length}
       data-table-theme={tableTheme}
     >
-      {header ? <header className="hs-ct-header">{header}</header> : null}
+      {header || audioControls ? (
+        <header className="hs-ct-header">
+          <div className="hs-ct-header-main">{header}</div>
+          {audioControls ? (
+            <div className="hs-ct-audio-anchor">
+              <button
+                type="button"
+                className="hs-ct-audio-btn"
+                aria-label="Audio settings"
+                aria-expanded={audioMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setAudioMenuOpen((open) => !open)}
+              >
+                {audioControls.sfxEnabled || audioControls.musicEnabled ? 'Audio' : 'Muted'}
+              </button>
+              {audioMenuOpen ? (
+                <div className="hs-ct-audio-popover" role="menu" aria-label="Quick audio controls">
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={audioControls.sfxEnabled}
+                    className="hs-ct-audio-item"
+                    onClick={audioControls.onToggleSfx}
+                  >
+                    SFX: {audioControls.sfxEnabled ? 'On' : 'Off'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={audioControls.musicEnabled}
+                    className="hs-ct-audio-item"
+                    onClick={audioControls.onToggleMusic}
+                  >
+                    Music: {audioControls.musicEnabled ? 'On' : 'Off'}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </header>
+      ) : null}
 
       <div
         className={`hs-ct-table-surface hs-ct-compass-${visibleOpponents.length}`}
@@ -127,7 +182,12 @@ export function CardTableShell({
           </div>
         ) : null}
 
-        <div className="hs-ct-center">{centerContent}</div>
+        <div
+          className="hs-ct-center"
+          ref={choreography ? (el) => choreography.registerAnchor('center', el) : undefined}
+        >
+          {centerContent}
+        </div>
 
         {eastSeat ? (
           <div className="hs-ct-compass-east" role="group" aria-label="East opponent">
@@ -136,10 +196,18 @@ export function CardTableShell({
         ) : null}
       </div>
 
-      <div className="hs-ct-player-zone" data-compass-seat="south">
+      <div
+        className="hs-ct-player-zone"
+        data-compass-seat="south"
+        ref={choreography ? (el) => choreography.registerAnchor('south', el) : undefined}
+      >
         {footer ? <div className="hs-ct-footer">{footer}</div> : null}
         {hand ? <div className="hs-ct-hand-wrap">{hand}</div> : null}
       </div>
+
+      {choreography ? (
+        <CardFlightLayer flights={choreography.flights} isShuffling={choreography.isShuffling} />
+      ) : null}
     </section>
   );
 }

@@ -50,6 +50,7 @@
 }
 
 .hs-ct-header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -59,6 +60,143 @@
   background-color: var(--hs-surface);
   border-bottom: 1px solid var(--hs-border);
   box-shadow: inset 0 -1px 0 var(--hs-surface-highlight);
+}
+
+.hs-ct-header-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hs-ct-audio-anchor {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.hs-ct-audio-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-md);
+  border: 1px solid var(--hs-control-border);
+  background-color: var(--hs-control-bg);
+  color: var(--hs-text);
+  font-family: var(--hs-font-sans);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hs-ct-audio-btn:focus-visible,
+.hs-ct-audio-item:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-ct-audio-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--hs-space-2);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-banner);
+}
+
+.hs-ct-audio-item {
+  min-height: 44px;
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-sm);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+  color: var(--hs-text);
+  font-family: var(--hs-font-sans);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hs-ct-audio-item[aria-checked='true'] {
+  border-color: var(--hs-accent);
+  background-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+}
+
+/* Phase 25 (D73): GPU-accelerated CardFlightLayer */
+.hs-ct-flight-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 55;
+  overflow: hidden;
+}
+
+.hs-ct-flight-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+  animation: hs-ct-card-fly var(--hs-flight-dur, 240ms) var(--hs-ease-standard)
+    var(--hs-flight-delay, 0ms) both;
+}
+
+.hs-ct-shuffle-pulse {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  will-change: transform;
+  animation: hs-ct-shuffle-riffle 320ms ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-ct-flight-layer {
+    display: none;
+  }
+}
+
+@keyframes hs-ct-card-fly {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(
+        calc(var(--hs-flight-from-x) - 50%),
+        calc(var(--hs-flight-from-y) - 50%),
+        0
+      )
+      rotate(0deg) scale(0.92);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--hs-flight-to-x) - 50%), calc(var(--hs-flight-to-y) - 50%), 0)
+      rotate(var(--hs-flight-rot, 0deg)) scale(1);
+  }
+}
+
+@keyframes hs-ct-shuffle-riffle {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  25% {
+    transform: translate(-58%, -52%) scale(1.04) rotate(-8deg);
+  }
+  50% {
+    transform: translate(-42%, -48%) scale(1.06) rotate(8deg);
+  }
+  75% {
+    transform: translate(-54%, -50%) scale(1.02) rotate(-4deg);
+  }
 }
 
 .hs-ct-table-surface {

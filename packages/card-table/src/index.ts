@@ -1,6 +1,29 @@
+export { CardFlightLayer, type CardFlightLayerProps } from './animations/CardFlightLayer';
+export type {
+  AnimationSpeed,
+  CardChoreographyController,
+  CardFlightItem,
+  CardFlightKind,
+  ChoreographyAnchorId,
+} from './animations/types';
+export {
+  useCardChoreography,
+  type UseCardChoreographyOptions,
+} from './animations/useCardChoreography';
+export {
+  TableAudioEngine,
+  type TableAudioConfig,
+  type TableAudioEngineOptions,
+  type TableMusicMotifId,
+} from './audio/TableAudioEngine';
+export { useTableAudio, type UseTableAudioResult } from './audio/useTableAudio';
 export { BanterBubble, DEFAULT_BANTER_DURATION_MS, type BanterBubbleProps } from './BanterBubble';
 export { CardTableLobby, formatCardRoomCode, type CardTableLobbyProps } from './CardTableLobby';
-export { CardTableShell, type CardTableShellProps } from './CardTableShell';
+export {
+  CardTableShell,
+  type CardTableShellProps,
+  type TableAudioQuickControls,
+} from './CardTableShell';
 export {
   useCardRoom,
   type CardRoomConnectionStatus,
@@ -36,6 +59,7 @@ export {
   RANK_LABELS,
   RANK_NAMES,
   SUIT_NAMES,
+  type AmbientTrackId,
   type BanterMessage,
   type Card,
   type CardGamesSettings,
@@ -44,6 +68,7 @@ export {
   type CpuCharacterMeta,
   type CpuDifficulty,
   type Expression,
+  type HolidayMusicMode,
   type OpponentSlotSelection,
   type Rank,
   type SeatDisplayInfo,

@@ -1,4 +1,10 @@
-import { CARD_GAMES_SETTINGS_KEY, CardBack, getCardGamesSettings } from '@hearthside/card-table';
+import {
+  CARD_GAMES_SETTINGS_KEY,
+  CardBack,
+  getCardGamesSettings,
+  type AmbientTrackId,
+  type HolidayMusicMode,
+} from '@hearthside/card-table';
 import {
   updateGameSettings,
   type AudioService,
@@ -135,6 +141,8 @@ export function SettingsView({
       cardBack: CardBackId;
       cardFaceStyle: CardFaceStyleId;
       holidayThemeMode: HolidayThemeMode;
+      holidayMusicMode: HolidayMusicMode;
+      ambientTrack: AmbientTrackId;
     }>,
   ) {
     onUpdateSettings(updateGameSettings(settings, CARD_GAMES_SETTINGS_KEY, patch));
@@ -409,6 +417,44 @@ export function SettingsView({
                 })
               }
             />
+          </div>
+
+          <div className="hs-theme-group">
+            <label className="hs-field-label" htmlFor="hs-ambient-track-select">
+              Ambient Track
+            </label>
+            <select
+              id="hs-ambient-track-select"
+              className="hs-select-control"
+              value={cardSettings.ambientTrack}
+              onChange={(event) =>
+                updateCardTheme({
+                  ambientTrack: event.target.value as AmbientTrackId,
+                })
+              }
+            >
+              <option value="fireside_acoustic">Fireside Acoustic</option>
+              <option value="evening_lounge">Evening Lounge</option>
+            </select>
+          </div>
+
+          <div className="hs-theme-group">
+            <label className="hs-field-label" htmlFor="hs-holiday-music-select">
+              Holiday Music
+            </label>
+            <select
+              id="hs-holiday-music-select"
+              className="hs-select-control"
+              value={cardSettings.holidayMusicMode}
+              onChange={(event) =>
+                updateCardTheme({
+                  holidayMusicMode: event.target.value as HolidayMusicMode,
+                })
+              }
+            >
+              <option value="auto">Auto (Seasonal)</option>
+              <option value="off">Off</option>
+            </select>
           </div>
         </div>
       </section>

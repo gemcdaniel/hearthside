@@ -81,4 +81,31 @@ describe('CardTableShell', () => {
     fireEvent.keyDown(eightHearts, { key: 'Enter' });
     expect(onActivate).toHaveBeenCalledWith({ rank: 8, suit: 'H' }, 1);
   });
+
+  it('toggles SFX and Music from the quick-audio header popover', () => {
+    const onToggleSfx = vi.fn();
+    const onToggleMusic = vi.fn();
+    render(
+      <CardTableShell
+        opponents={makeOpponents(1)}
+        audioControls={{
+          sfxEnabled: true,
+          musicEnabled: false,
+          onToggleSfx,
+          onToggleMusic,
+        }}
+        centerContent={<div>Felt</div>}
+      />,
+    );
+
+    const audioBtn = screen.getByRole('button', { name: 'Audio settings' });
+    fireEvent.click(audioBtn);
+    expect(screen.getByRole('menu', { name: 'Quick audio controls' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'SFX: On' }));
+    expect(onToggleSfx).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Music: Off' }));
+    expect(onToggleMusic).toHaveBeenCalledTimes(1);
+  });
 });
