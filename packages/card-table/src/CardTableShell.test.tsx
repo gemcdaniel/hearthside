@@ -82,21 +82,30 @@ describe('CardTableShell', () => {
     expect(onActivate).toHaveBeenCalledWith({ rank: 8, suit: 'H' }, 1);
   });
 
-  it('toggles SFX and Music from the quick-audio header popover', () => {
+  it('toggles SFX, Music, Voices, and Captions from the quick-audio header popover and marks speaking seat', () => {
     const onToggleSfx = vi.fn();
     const onToggleMusic = vi.fn();
-    render(
+    const onToggleVoice = vi.fn();
+    const onToggleCaptions = vi.fn();
+    const { container } = render(
       <CardTableShell
         opponents={makeOpponents(1)}
+        speakingSeatIndex={1}
         audioControls={{
           sfxEnabled: true,
           musicEnabled: false,
+          voiceEnabled: true,
+          captionsEnabled: true,
           onToggleSfx,
           onToggleMusic,
+          onToggleVoice,
+          onToggleCaptions,
         }}
         centerContent={<div>Felt</div>}
       />,
     );
+
+    expect(container.querySelector('[data-speaking="true"]')).toBeInTheDocument();
 
     const audioBtn = screen.getByRole('button', { name: 'Audio settings' });
     fireEvent.click(audioBtn);
@@ -107,5 +116,11 @@ describe('CardTableShell', () => {
 
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Music: Off' }));
     expect(onToggleMusic).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Voices: On' }));
+    expect(onToggleVoice).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Captions: On' }));
+    expect(onToggleCaptions).toHaveBeenCalledTimes(1);
   });
 });

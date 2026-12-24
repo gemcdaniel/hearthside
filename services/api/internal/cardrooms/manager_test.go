@@ -244,3 +244,51 @@ func TestCardRoomLifecycleSecrecyCPUTurnsReconnectAndRematch(t *testing.T) {
 		t.Fatalf("expected fresh playing round after rematch, got status=%s active=%d", rematchSnap.Status, rematchSnap.ActiveSeat)
 	}
 }
+
+func TestAdultBanterChildSafetyGateAndCPUSpeedPacing(t *testing.T) {
+	mgr := NewManager(ManagerOptions{
+		BotTurnDelay: 500 * time.Millisecond,
+	})
+	defer mgr.Close()
+	mgr.RegisterDriver("mock", NewMockDriver())
+
+	alice := PlayerIdentity{UserID: "u-alice", Nickname: "Alice", IsChild: false}
+	kid := PlayerIdentity{UserID: "u-kid", Nickname: "Sam", IsChild: true}
+
+	snap, err := mgr.CreateRoom(alice, CreateRoomOptions{
+		GameID:    "mock",
+		SeatCount: 2,
+		Options:   json.RawMessage(`{"cpuSpeed":"slow","adultBanter":true,"tieSpeedToBanter":true}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom failed: %v", err)
+	}
+
+	mgr.mu.Lock()
+	r := mgr.rooms[snap.Code]
+	if !mgr.effectiveAdultBanterLocked(r) {
+		t.Fatal("expected effectiveAdultBanter true for adult-only room")
+	}
+	if got := mgr.computeBotTurnDelayLocked(r); got != 1400*time.Millisecond {
+		t.Fatalf("slow base delay = %v, want 1400ms", got)
+	}
+	r.lastBanterDurMs = 2000
+	if got := mgr.computeBotTurnDelayLocked(r); got != 3400*time.Millisecond {
+		t.Fatalf("slow delay w/ banter = %v, want 3400ms", got)
+	}
+	mgr.mu.Unlock()
+
+	if _, err := mgr.JoinOrReconnect(snap.Code, kid); err != nil {
+		t.Fatalf("kid JoinOrReconnect failed: %v", err)
+	}
+	mgr.mu.Lock()
+	if mgr.effectiveAdultBanterLocked(r) {
+		t.Fatal("expected effectiveAdultBanter forced FALSE when any human seat is a child")
+	}
+	r.cpuSpeed = CPUSpeedFast
+	r.tieSpeedToBanter = false
+	if got := mgr.computeBotTurnDelayLocked(r); got != 400*time.Millisecond {
+		t.Fatalf("fast delay without banter tie = %v, want 400ms", got)
+	}
+	mgr.mu.Unlock()
+}

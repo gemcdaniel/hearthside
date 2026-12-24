@@ -37,11 +37,35 @@ describe('BanterBubble', () => {
     expect(onDismiss).toHaveBeenCalledWith('b-1');
   });
 
-  it('suppresses output when CPU Banter is disabled', () => {
+  it('suppresses output when CPU Banter or captions are disabled', () => {
     const onDismiss = vi.fn();
-    const { container } = render(
+    const { container, rerender } = render(
       <BanterBubble message={SAMPLE_BANTER} enabled={false} onDismiss={onDismiss} />,
     );
     expect(container).toBeEmptyDOMElement();
+
+    rerender(
+      <BanterBubble
+        message={SAMPLE_BANTER}
+        enabled
+        captionsEnabled={false}
+        onDismiss={onDismiss}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('displays speaker tag and audio wave when voice is playing', () => {
+    const { container } = render(
+      <BanterBubble
+        message={{ ...SAMPLE_BANTER, speakerName: 'Zorp', tier: 'adult' }}
+        enabled
+        captionsEnabled
+        isVoicePlaying
+      />,
+    );
+    expect(screen.getByText('Zorp')).toBeInTheDocument();
+    expect(container.querySelector('.hs-ct-audio-wave')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveAttribute('data-tier', 'adult');
   });
 });

@@ -10,14 +10,21 @@ import type { BanterMessage, SeatDisplayInfo } from './types';
 export interface TableAudioQuickControls {
   readonly sfxEnabled: boolean;
   readonly musicEnabled: boolean;
+  readonly voiceEnabled?: boolean;
+  readonly captionsEnabled?: boolean;
   readonly onToggleSfx: () => void;
   readonly onToggleMusic: () => void;
+  readonly onToggleVoice?: () => void;
+  readonly onToggleCaptions?: () => void;
 }
 
 export interface CardTableShellProps {
   readonly header?: ReactNode;
   readonly opponents: readonly SeatDisplayInfo[];
   readonly activeBanter?: BanterMessage | null;
+  readonly speakingSeatIndex?: number | null;
+  readonly isVoicePlaying?: boolean;
+  readonly captionsEnabled?: boolean;
   readonly cpuBanterEnabled?: boolean;
   readonly cardBack?: CardBackId;
   readonly tableTheme?: TableThemeId;
@@ -58,6 +65,9 @@ export function CardTableShell({
   header,
   opponents,
   activeBanter = null,
+  speakingSeatIndex = null,
+  isVoicePlaying = false,
+  captionsEnabled = true,
   cpuBanterEnabled = true,
   cardBack,
   tableTheme,
@@ -93,6 +103,7 @@ export function CardTableShell({
       position === 'north' ? 'bottom' : position === 'west' ? 'right' : 'left';
     const seatBanter =
       activeBanter && activeBanter.seatIndex === seat.seatIndex ? activeBanter : null;
+    const isSpeaking = speakingSeatIndex === seat.seatIndex;
 
     return (
       <div
@@ -100,11 +111,17 @@ export function CardTableShell({
         data-compass-seat={position}
         ref={choreography ? (el) => choreography.registerAnchor(position, el) : undefined}
       >
-        <CharacterPortrait seat={seat} size={visibleOpponents.length >= 3 ? 'sm' : 'md'} />
+        <CharacterPortrait
+          seat={seat}
+          size={visibleOpponents.length >= 3 ? 'sm' : 'md'}
+          isSpeaking={isSpeaking}
+        />
         <OpponentCardFan count={seat.cardCount} orientation={position} cardBack={cardBack} />
         <BanterBubble
           message={seatBanter}
           enabled={cpuBanterEnabled}
+          captionsEnabled={captionsEnabled}
+          isVoicePlaying={isVoicePlaying && Boolean(seatBanter)}
           placement={banterPlacement}
           onDismiss={onDismissBanter}
         />
@@ -154,6 +171,28 @@ export function CardTableShell({
                   >
                     Music: {audioControls.musicEnabled ? 'On' : 'Off'}
                   </button>
+                  {audioControls.onToggleVoice ? (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={Boolean(audioControls.voiceEnabled)}
+                      className="hs-ct-audio-item"
+                      onClick={audioControls.onToggleVoice}
+                    >
+                      Voices: {audioControls.voiceEnabled ? 'On' : 'Off'}
+                    </button>
+                  ) : null}
+                  {audioControls.onToggleCaptions ? (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={Boolean(audioControls.captionsEnabled)}
+                      className="hs-ct-audio-item"
+                      onClick={audioControls.onToggleCaptions}
+                    >
+                      Captions: {audioControls.captionsEnabled ? 'On' : 'Off'}
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>

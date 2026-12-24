@@ -863,6 +863,84 @@ button.hs-ct-card:focus-visible {
   font-weight: 600;
 }
 
+/* Phase 26 (D74): Talking portrait animation & caption speaker/wave UI */
+.hs-ct-seat-speaking {
+  border-color: var(--hs-accent);
+  box-shadow:
+    0 0 0 3px var(--hs-ct-playable-glow),
+    var(--hs-shadow-avatar);
+}
+
+.hs-ct-banter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.hs-ct-banter-speaker {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--hs-accent);
+}
+
+.hs-ct-audio-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+
+.hs-ct-audio-wave > span {
+  display: inline-block;
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background-color: var(--hs-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-ct-seat-speaking .hs-ct-portrait-wrap {
+    animation: hs-ct-speak-bounce 480ms ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+
+  .hs-ct-audio-wave > span:nth-child(1) {
+    animation: hs-ct-wave 520ms ease-in-out infinite;
+  }
+
+  .hs-ct-audio-wave > span:nth-child(2) {
+    animation: hs-ct-wave 520ms ease-in-out 140ms infinite;
+  }
+
+  .hs-ct-audio-wave > span:nth-child(3) {
+    animation: hs-ct-wave 520ms ease-in-out 280ms infinite;
+  }
+}
+
+@keyframes hs-ct-speak-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.04);
+  }
+}
+
+@keyframes hs-ct-wave {
+  0%,
+  100% {
+    height: 3px;
+  }
+  50% {
+    height: 10px;
+  }
+}
+
 /* Table Setup Configurator */
 .hs-ct-setup-backdrop {
   position: fixed;

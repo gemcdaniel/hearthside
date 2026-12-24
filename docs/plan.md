@@ -1223,6 +1223,23 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D73, `TableAudioEngine`, `useTableAudio`, `CardFlightLayer`, `useCardChoreography`, Settings & header quick-audio controls, and unit tests complete.
 - [x] Run 2: All 6 card games wired with choreography & foley + E2E verification complete.
 
-## 37. Next step
+## 37. Phase 26 in detail (Character Voices, Talking Animations, Adult Banter & Pacing)
 
-**Phase 26, Run 1: Character Voices, Talking Animations, Adult Banter & Pacing** (voice/speech cues, expressive talking states, configurable banter tone, and turn pacing polish).
+### 37.1 Run 1: Adult Banter gate, `lineId`s, `CharacterVoicePlayer`, talking portraits & pacing (Completed)
+
+1. Added ADR D74 documenting deterministic banter `lineId`s, child-safety gating on `tier: "adult"` banter, and banter-synced CPU pacing.
+2. Extended `engine/cards` with `adultBanterBank`, `BanterCatalogEntry`, `EstimateBanterDurationMs`, `AllBanterEntries()`, and `SetAllowAdult`; updated `services/api/internal/cardrooms` with `cpuSpeed`, `tieSpeedToBanter`, and server-enforced `isChild` safety override.
+3. Added `CharacterVoicePlayer`, `useBanterQueue`, `CharacterPortrait` talking animation (`isSpeaking`), accessible captioned `BanterBubble`, `CardTableShell` quick toggles, and **Settings** controls (hiding Adult Banter for `isChild` and `guest`).
+
+### 37.2 Run 2: Wire voice/banter queue & pacing across all 6 card games + E2E (Next)
+
+1. Wire `useBanterQueue`, `isSpeaking`, `cpuSpeed`, and `tieSpeedToBanter` into all 6 card games, add Playwright E2E + Axe verification, and sign off Phase 26.
+
+### 37.3 Phase 26 exit checklist (In progress)
+
+- [x] Run 1: ADR D74, `engine/cards` adult banter & `lineId`s, `cardrooms` safety/pacing, `CharacterVoicePlayer`, talking portraits, captioned `BanterBubble`, Settings UI, and Go + Web tests complete.
+- [ ] Run 2: All 6 card games wired + E2E verification complete.
+
+## 38. Next step
+
+**Phase 26, Run 2: Wire voice/banter queue, talking animations & CPU pacing across all 6 card games** and run full E2E verification.

@@ -5,6 +5,7 @@ import type { SeatDisplayInfo } from './types';
 export interface CharacterPortraitProps {
   readonly seat: SeatDisplayInfo;
   readonly size?: 'sm' | 'md';
+  readonly isSpeaking?: boolean;
   readonly className?: string;
 }
 
@@ -14,7 +15,12 @@ const DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
   hard: 'Hard',
 };
 
-export function CharacterPortrait({ seat, size = 'md', className }: CharacterPortraitProps) {
+export function CharacterPortrait({
+  seat,
+  size = 'md',
+  isSpeaking = false,
+  className,
+}: CharacterPortraitProps) {
   const expression = seat.expression ?? (seat.isActiveTurn ? 'thinking' : 'idle');
   const frameIndex = EXPRESSION_FRAME_INDEX[expression];
   const bgPosX = `${frameIndex * 25}%`;
@@ -32,6 +38,7 @@ export function CharacterPortrait({ seat, size = 'md', className }: CharacterPor
     'hs-ct-seat',
     `hs-ct-seat-${size}`,
     seat.isActiveTurn && 'hs-ct-seat-active',
+    isSpeaking && 'hs-ct-seat-speaking',
     className,
   ]
     .filter(Boolean)
@@ -43,7 +50,8 @@ export function CharacterPortrait({ seat, size = 'md', className }: CharacterPor
       data-seat-index={seat.seatIndex}
       data-seat-kind={seat.kind}
       data-active-turn={seat.isActiveTurn ? 'true' : undefined}
-      aria-label={`${displayName}, ${seat.cardCount} ${seat.cardCount === 1 ? 'card' : 'cards'}${seat.isActiveTurn ? ', active turn' : ''}`}
+      data-speaking={isSpeaking ? 'true' : undefined}
+      aria-label={`${displayName}, ${seat.cardCount} ${seat.cardCount === 1 ? 'card' : 'cards'}${seat.isActiveTurn ? ', active turn' : ''}${isSpeaking ? ', speaking' : ''}`}
     >
       <div className="hs-ct-portrait-wrap">
         {seat.kind === 'cpu' && cpuMeta ? (

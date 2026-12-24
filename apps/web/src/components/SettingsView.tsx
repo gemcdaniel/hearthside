@@ -3,6 +3,7 @@ import {
   CardBack,
   getCardGamesSettings,
   type AmbientTrackId,
+  type CpuSpeed,
   type HolidayMusicMode,
 } from '@hearthside/card-table';
 import {
@@ -143,10 +144,18 @@ export function SettingsView({
       holidayThemeMode: HolidayThemeMode;
       holidayMusicMode: HolidayMusicMode;
       ambientTrack: AmbientTrackId;
+      cpuSpeed: CpuSpeed;
+      tieSpeedToBanter: boolean;
+      voiceEnabled: boolean;
+      voiceVolume: number;
+      captionsEnabled: boolean;
+      adultBanter: boolean;
     }>,
   ) {
     onUpdateSettings(updateGameSettings(settings, CARD_GAMES_SETTINGS_KEY, patch));
   }
+
+  const canUseAdultBanter = !isGuest && !remoteUser?.isChild;
 
   async function handleExport() {
     setBackupStatus(null);
@@ -479,7 +488,7 @@ export function SettingsView({
             <label className="hs-checkbox-label">
               <input
                 type="checkbox"
-                checked={getCardGamesSettings(settings).cpuBanterEnabled}
+                checked={cardSettings.cpuBanterEnabled}
                 onChange={(event) =>
                   onUpdateSettings(
                     updateGameSettings(settings, CARD_GAMES_SETTINGS_KEY, {
@@ -490,6 +499,76 @@ export function SettingsView({
               />
               <span>CPU Banter</span>
             </label>
+
+            <label className="hs-checkbox-label">
+              <input
+                type="checkbox"
+                checked={cardSettings.voiceEnabled}
+                onChange={(event) => updateCardTheme({ voiceEnabled: event.target.checked })}
+              />
+              <span>Character Voices</span>
+            </label>
+
+            <div className="hs-slider-group">
+              <label className="hs-field-label" htmlFor="hs-voice-volume">
+                Voice volume ({Math.round(cardSettings.voiceVolume * 100)}%)
+              </label>
+              <input
+                id="hs-voice-volume"
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(cardSettings.voiceVolume * 100)}
+                onChange={(event) =>
+                  updateCardTheme({ voiceVolume: Number(event.target.value) / 100 })
+                }
+              />
+            </div>
+
+            <label className="hs-checkbox-label">
+              <input
+                type="checkbox"
+                checked={cardSettings.captionsEnabled}
+                onChange={(event) => updateCardTheme({ captionsEnabled: event.target.checked })}
+              />
+              <span>Banter Captions</span>
+            </label>
+
+            <div className="hs-theme-group">
+              <label className="hs-field-label" htmlFor="hs-cpu-speed-select">
+                CPU Speed
+              </label>
+              <select
+                id="hs-cpu-speed-select"
+                className="hs-select-control"
+                value={cardSettings.cpuSpeed}
+                onChange={(event) => updateCardTheme({ cpuSpeed: event.target.value as CpuSpeed })}
+              >
+                <option value="slow">Slow</option>
+                <option value="normal">Normal</option>
+                <option value="fast">Fast</option>
+              </select>
+            </div>
+
+            <label className="hs-checkbox-label">
+              <input
+                type="checkbox"
+                checked={cardSettings.tieSpeedToBanter}
+                onChange={(event) => updateCardTheme({ tieSpeedToBanter: event.target.checked })}
+              />
+              <span>Wait for banter before next CPU turn</span>
+            </label>
+
+            {canUseAdultBanter ? (
+              <label className="hs-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={cardSettings.adultBanter}
+                  onChange={(event) => updateCardTheme({ adultBanter: event.target.checked })}
+                />
+                <span>Adult Banter (PG-13)</span>
+              </label>
+            ) : null}
           </div>
         </div>
       </section>

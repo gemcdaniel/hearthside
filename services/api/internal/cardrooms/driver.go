@@ -123,13 +123,26 @@ type RoomSnapshot struct {
 	Summary     json.RawMessage `json:"summary,omitempty"`
 }
 
+// CPUSpeed controls base server-side pacing between CPU turns (D74).
+type CPUSpeed string
+
+// Supported CPU speed settings.
+const (
+	CPUSpeedSlow   CPUSpeed = "slow"
+	CPUSpeedNormal CPUSpeed = "normal"
+	CPUSpeedFast   CPUSpeed = "fast"
+)
+
 // BanterPayload describes a reactive CPU expression and spoken quip.
 type BanterPayload struct {
 	ID          string            `json:"id"`
 	SeatIndex   int               `json:"seatIndex"`
 	CharacterID cards.CharacterID `json:"characterId"`
 	Expression  cards.Expression  `json:"expression"`
+	LineID      string            `json:"lineId,omitempty"`
+	Tier        cards.BanterTier  `json:"tier,omitempty"`
 	Line        string            `json:"line"`
+	DurationMs  int               `json:"durationMs,omitempty"`
 }
 
 // Client message types over WS /api/v1/card-rooms/{code}/ws.

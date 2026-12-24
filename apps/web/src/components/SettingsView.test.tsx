@@ -126,4 +126,88 @@ describe('SettingsView', () => {
     });
     expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.holidayMusicMode).toBe('off');
   });
+
+  it('hides Adult Banter for guest and child accounts and shows/persists it for adult accounts', () => {
+    const onUpdateSettings = vi.fn();
+    const { rerender } = render(
+      <SettingsView
+        activeProfile={TEST_PROFILE}
+        isGuest
+        remoteUser={null}
+        providers={null}
+        backendOnline={false}
+        settings={createDefaultProfileSettings('light')}
+        audio={NOOP_AUDIO}
+        onUpdateSettings={onUpdateSettings}
+        onDataImported={async () => {}}
+        onUserUpdated={async () => {}}
+        onSyncNow={async () => {}}
+        onSignOut={async () => {}}
+      />,
+    );
+    expect(
+      screen.queryByRole('checkbox', { name: 'Adult Banter (PG-13)' }),
+    ).not.toBeInTheDocument();
+
+    const childUser = {
+      id: 'u-kid',
+      email: 'kid@family.example',
+      nickname: 'Sam',
+      role: 'member' as const,
+      status: 'approved' as const,
+      isChild: true,
+      avatarSource: 'preset' as const,
+      presetAvatarId: 'fox' as const,
+      accent: 'cobalt' as const,
+      createdAt: '2026-12-20T00:00:00.000Z',
+      updatedAt: '2026-12-20T00:00:00.000Z',
+    };
+    rerender(
+      <SettingsView
+        activeProfile={TEST_PROFILE}
+        isGuest={false}
+        remoteUser={childUser}
+        providers={null}
+        backendOnline
+        settings={createDefaultProfileSettings('light')}
+        audio={NOOP_AUDIO}
+        onUpdateSettings={onUpdateSettings}
+        onDataImported={async () => {}}
+        onUserUpdated={async () => {}}
+        onSyncNow={async () => {}}
+        onSignOut={async () => {}}
+      />,
+    );
+    expect(
+      screen.queryByRole('checkbox', { name: 'Adult Banter (PG-13)' }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <SettingsView
+        activeProfile={TEST_PROFILE}
+        isGuest={false}
+        remoteUser={{ ...childUser, id: 'u-adult', isChild: false }}
+        providers={null}
+        backendOnline
+        settings={createDefaultProfileSettings('light')}
+        audio={NOOP_AUDIO}
+        onUpdateSettings={onUpdateSettings}
+        onDataImported={async () => {}}
+        onUserUpdated={async () => {}}
+        onSyncNow={async () => {}}
+        onSignOut={async () => {}}
+      />,
+    );
+
+    const adultToggle = screen.getByRole('checkbox', { name: 'Adult Banter (PG-13)' });
+    expect(adultToggle).not.toBeChecked();
+    fireEvent.click(adultToggle);
+    expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.adultBanter).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('CPU Speed'), { target: { value: 'fast' } });
+    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.cpuSpeed).toBe('fast');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wait for banter before next CPU turn' }));
+    expect(onUpdateSettings.mock.calls[2]?.[0]?.gameSettings?.cards?.tieSpeedToBanter).toBe(false);
+  });
 });

@@ -61,22 +61,26 @@ type seatRecord struct {
 }
 
 type room struct {
-	code        string
-	gameID      string
-	driver      CardGameDriver
-	options     json.RawMessage
-	status      RoomStatus
-	hostUserID  string
-	seats       []*seatRecord
-	gameState   GameState
-	summary     json.RawMessage
-	banter      *cards.BanterEngine
-	turnBeat    int
-	banterSeq   uint64
-	botTimer    *time.Timer
-	botGen      uint64
-	nextConnID  uint64
-	lastUpdated time.Time
+	code             string
+	gameID           string
+	driver           CardGameDriver
+	options          json.RawMessage
+	status           RoomStatus
+	hostUserID       string
+	seats            []*seatRecord
+	gameState        GameState
+	summary          json.RawMessage
+	banter           *cards.BanterEngine
+	cpuSpeed         CPUSpeed
+	adultBanterReq   bool
+	tieSpeedToBanter bool
+	lastBanterDurMs  int
+	turnBeat         int
+	banterSeq        uint64
+	botTimer         *time.Timer
+	botGen           uint64
+	nextConnID       uint64
+	lastUpdated      time.Time
 }
 
 // Manager orchestrates in-memory multiplayer card rooms with hidden-hand redaction.
@@ -218,19 +222,33 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 	}
 
 	var optsCopy json.RawMessage
+	var parsedOpts struct {
+		CPUSpeed         string `json:"cpuSpeed"`
+		AdultBanter      bool   `json:"adultBanter"`
+		TieSpeedToBanter *bool  `json:"tieSpeedToBanter"`
+	}
 	if len(opts.Options) > 0 {
 		optsCopy = append(json.RawMessage(nil), opts.Options...)
+		_ = json.Unmarshal(opts.Options, &parsedOpts)
+	}
+	cpuSpeed := normalizeCPUSpeed(parsedOpts.CPUSpeed)
+	tieToBanter := true
+	if parsedOpts.TieSpeedToBanter != nil {
+		tieToBanter = *parsedOpts.TieSpeedToBanter
 	}
 
 	r := &room{
-		code:        code,
-		gameID:      gameID,
-		driver:      driver,
-		options:     optsCopy,
-		status:      StatusLobby,
-		hostUserID:  host.UserID,
-		seats:       seats,
-		lastUpdated: m.now().UTC(),
+		code:             code,
+		gameID:           gameID,
+		driver:           driver,
+		options:          optsCopy,
+		status:           StatusLobby,
+		cpuSpeed:         cpuSpeed,
+		adultBanterReq:   parsedOpts.AdultBanter,
+		tieSpeedToBanter: tieToBanter,
+		hostUserID:       host.UserID,
+		seats:            seats,
+		lastUpdated:      m.now().UTC(),
 	}
 	m.rooms[code] = r
 	return r.snapshotForSeatLocked(0), nil
@@ -571,6 +589,8 @@ func (m *Manager) startRoundLocked(r *room) error {
 	r.summary = nil
 	r.status = StatusPlaying
 	r.banter = cards.NewBanterEngine(seed^0x9e3779b97f4a7c15, cards.DefaultBanterCooldown)
+	r.banter.SetAllowAdult(m.effectiveAdultBanterLocked(r))
+	r.lastBanterDurMs = 0
 	r.turnBeat = 0
 	r.lastUpdated = m.now().UTC()
 
@@ -578,6 +598,53 @@ func (m *Manager) startRoundLocked(r *room) error {
 	m.emitBanterForActiveCPULocked(r, cards.EventGameStart)
 	m.maybeScheduleBotTurnLocked(r)
 	return nil
+}
+
+func normalizeCPUSpeed(raw string) CPUSpeed {
+	switch CPUSpeed(strings.ToLower(strings.TrimSpace(raw))) {
+	case CPUSpeedSlow:
+		return CPUSpeedSlow
+	case CPUSpeedFast:
+		return CPUSpeedFast
+	default:
+		return CPUSpeedNormal
+	}
+}
+
+func (m *Manager) roomHasChildLocked(r *room) bool {
+	for _, sr := range r.seats {
+		if sr.slot.Kind == cards.SeatHuman && sr.slot.IsChild {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Manager) effectiveAdultBanterLocked(r *room) bool {
+	// Hard child-safety invariant (D74): if ANY human seat is a child, force false.
+	if m.roomHasChildLocked(r) {
+		return false
+	}
+	return r.adultBanterReq
+}
+
+func (m *Manager) computeBotTurnDelayLocked(r *room) time.Duration {
+	if m.botTurnDelay < 50*time.Millisecond {
+		return m.botTurnDelay
+	}
+	var base time.Duration
+	switch r.cpuSpeed {
+	case CPUSpeedSlow:
+		base = 1400 * time.Millisecond
+	case CPUSpeedFast:
+		base = 400 * time.Millisecond
+	default:
+		base = 850 * time.Millisecond
+	}
+	if r.tieSpeedToBanter && r.lastBanterDurMs > 0 {
+		return base + time.Duration(r.lastBanterDurMs)*time.Millisecond
+	}
+	return base
 }
 
 func (m *Manager) handleActionLocked(r *room, seatIdx int, action json.RawMessage) error {
@@ -600,6 +667,7 @@ func (m *Manager) applyDriverActionLocked(r *room, seatIdx int, action json.RawM
 		return err
 	}
 	r.gameState = next
+	r.lastBanterDurMs = 0
 	r.turnBeat++
 	r.lastUpdated = m.now().UTC()
 
@@ -626,6 +694,7 @@ func (m *Manager) emitBanterForActiveCPULocked(r *room, event cards.BanterEvent)
 	if r.banter == nil {
 		return
 	}
+	r.banter.SetAllowAdult(m.effectiveAdultBanterLocked(r))
 	for i, sr := range r.seats {
 		if sr.slot.Kind != cards.SeatCPU || sr.slot.CharacterID == "" {
 			continue
@@ -633,12 +702,16 @@ func (m *Manager) emitBanterForActiveCPULocked(r *room, event cards.BanterEvent)
 		if beat, ok := r.banter.Trigger(r.turnBeat, i, cards.CharacterID(sr.slot.CharacterID), event); ok {
 			sr.slot.Expression = beat.Expression
 			r.banterSeq++
+			r.lastBanterDurMs = beat.DurationMs
 			r.broadcastBanterLocked(&BanterPayload{
 				ID:          fmt.Sprintf("%s-b%d", r.code, r.banterSeq),
 				SeatIndex:   beat.SeatIndex,
 				CharacterID: beat.CharacterID,
 				Expression:  beat.Expression,
+				LineID:      beat.LineID,
+				Tier:        beat.Tier,
 				Line:        beat.Line,
+				DurationMs:  beat.DurationMs,
 			})
 			return
 		}
@@ -649,18 +722,23 @@ func (m *Manager) emitBanterEventsLocked(r *room, actorSeat int, events []cards.
 	if r.banter == nil || len(events) == 0 {
 		return
 	}
+	r.banter.SetAllowAdult(m.effectiveAdultBanterLocked(r))
 	ev := events[len(events)-1]
 	sr := r.seats[actorSeat]
 	if sr.slot.Kind == cards.SeatCPU && sr.slot.CharacterID != "" {
 		if beat, ok := r.banter.Trigger(r.turnBeat, actorSeat, cards.CharacterID(sr.slot.CharacterID), ev); ok {
 			sr.slot.Expression = beat.Expression
 			r.banterSeq++
+			r.lastBanterDurMs = beat.DurationMs
 			r.broadcastBanterLocked(&BanterPayload{
 				ID:          fmt.Sprintf("%s-b%d", r.code, r.banterSeq),
 				SeatIndex:   beat.SeatIndex,
 				CharacterID: beat.CharacterID,
 				Expression:  beat.Expression,
+				LineID:      beat.LineID,
+				Tier:        beat.Tier,
 				Line:        beat.Line,
+				DurationMs:  beat.DurationMs,
 			})
 			return
 		}
@@ -699,7 +777,7 @@ func (m *Manager) maybeScheduleBotTurnLocked(r *room) {
 	r.botGen++
 	gen := r.botGen
 	code := r.code
-	delay := m.botTurnDelay
+	delay := m.computeBotTurnDelayLocked(r)
 	r.botTimer = time.AfterFunc(delay, func() {
 		m.runBotTurn(code, gen)
 	})

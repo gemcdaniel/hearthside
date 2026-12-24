@@ -57,12 +57,19 @@ export interface SeatDisplayInfo {
   readonly statusLabel?: string;
 }
 
+export type BanterTier = 'family' | 'adult';
+export type CpuSpeed = 'slow' | 'normal' | 'fast';
+
 export interface BanterMessage {
   readonly id: string;
   readonly seatIndex: number;
   readonly characterId: CharacterId;
   readonly line: string;
   readonly expression: Expression;
+  readonly lineId?: string;
+  readonly tier?: BanterTier;
+  readonly durationMs?: number;
+  readonly speakerName?: string;
 }
 
 export type OpponentSlotSelection = CharacterId | 'random';
@@ -86,6 +93,12 @@ export interface CardGamesSettings {
   readonly holidayThemeMode: HolidayThemeMode;
   readonly holidayMusicMode: HolidayMusicMode;
   readonly ambientTrack: AmbientTrackId;
+  readonly cpuSpeed: CpuSpeed;
+  readonly tieSpeedToBanter: boolean;
+  readonly voiceEnabled: boolean;
+  readonly voiceVolume: number; // 0..1
+  readonly captionsEnabled: boolean;
+  readonly adultBanter: boolean;
 }
 
 export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
@@ -96,6 +109,12 @@ export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
   holidayThemeMode: DEFAULT_TABLETOP_THEME_PREFERENCE.holidayThemeMode,
   holidayMusicMode: 'auto',
   ambientTrack: 'fireside_acoustic',
+  cpuSpeed: 'normal',
+  tieSpeedToBanter: true,
+  voiceEnabled: true,
+  voiceVolume: 0.85,
+  captionsEnabled: true,
+  adultBanter: false,
 };
 
 export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettings {
@@ -107,6 +126,12 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
   const rawHoliday = section['holidayThemeMode'];
   const rawHolidayMusic = section['holidayMusicMode'];
   const rawAmbient = section['ambientTrack'];
+  const rawCpuSpeed = section['cpuSpeed'];
+  const rawTieSpeed = section['tieSpeedToBanter'];
+  const rawVoiceEnabled = section['voiceEnabled'];
+  const rawVoiceVol = section['voiceVolume'];
+  const rawCaptions = section['captionsEnabled'];
+  const rawAdult = section['adultBanter'];
   return {
     cpuBanterEnabled:
       typeof rawBanter === 'boolean' ? rawBanter : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled,
@@ -124,6 +149,23 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
       rawAmbient === 'fireside_acoustic' || rawAmbient === 'evening_lounge'
         ? rawAmbient
         : DEFAULT_CARD_GAMES_SETTINGS.ambientTrack,
+    cpuSpeed:
+      rawCpuSpeed === 'slow' || rawCpuSpeed === 'normal' || rawCpuSpeed === 'fast'
+        ? rawCpuSpeed
+        : DEFAULT_CARD_GAMES_SETTINGS.cpuSpeed,
+    tieSpeedToBanter:
+      typeof rawTieSpeed === 'boolean' ? rawTieSpeed : DEFAULT_CARD_GAMES_SETTINGS.tieSpeedToBanter,
+    voiceEnabled:
+      typeof rawVoiceEnabled === 'boolean'
+        ? rawVoiceEnabled
+        : DEFAULT_CARD_GAMES_SETTINGS.voiceEnabled,
+    voiceVolume:
+      typeof rawVoiceVol === 'number' && Number.isFinite(rawVoiceVol)
+        ? Math.max(0, Math.min(1, rawVoiceVol))
+        : DEFAULT_CARD_GAMES_SETTINGS.voiceVolume,
+    captionsEnabled:
+      typeof rawCaptions === 'boolean' ? rawCaptions : DEFAULT_CARD_GAMES_SETTINGS.captionsEnabled,
+    adultBanter: typeof rawAdult === 'boolean' ? rawAdult : DEFAULT_CARD_GAMES_SETTINGS.adultBanter,
   };
 }
 

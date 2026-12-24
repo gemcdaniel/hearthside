@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
+import { getCharacterById } from './characters';
 import type { BanterMessage } from './types';
 
 export interface BanterBubbleProps {
   readonly message: BanterMessage | null;
   readonly enabled?: boolean;
+  readonly captionsEnabled?: boolean;
+  readonly isVoicePlaying?: boolean;
   readonly durationMs?: number;
   readonly placement?: 'bottom' | 'left' | 'right';
   readonly onDismiss?: (messageId: string) => void;
@@ -15,25 +18,30 @@ export const DEFAULT_BANTER_DURATION_MS = 4200;
 export function BanterBubble({
   message,
   enabled = true,
-  durationMs = DEFAULT_BANTER_DURATION_MS,
+  captionsEnabled = true,
+  isVoicePlaying = false,
+  durationMs,
   placement = 'bottom',
   onDismiss,
   className,
 }: BanterBubbleProps) {
+  const effectiveDuration = durationMs ?? message?.durationMs ?? DEFAULT_BANTER_DURATION_MS;
+
   useEffect(() => {
-    if (!enabled || !message || !onDismiss || durationMs <= 0) {
+    if (!enabled || !captionsEnabled || !message || !onDismiss || effectiveDuration <= 0) {
       return;
     }
     const timer = window.setTimeout(() => {
       onDismiss(message.id);
-    }, durationMs);
+    }, effectiveDuration);
     return () => window.clearTimeout(timer);
-  }, [enabled, message, durationMs, onDismiss]);
+  }, [enabled, captionsEnabled, message, effectiveDuration, onDismiss]);
 
-  if (!enabled || !message || message.line.trim().length === 0) {
+  if (!enabled || !captionsEnabled || !message || message.line.trim().length === 0) {
     return null;
   }
 
+  const speaker = message.speakerName ?? getCharacterById(message.characterId)?.name;
   const classes = ['hs-ct-banter', `hs-ct-banter-${placement}`, className]
     .filter(Boolean)
     .join(' ');
@@ -46,7 +54,18 @@ export function BanterBubble({
       aria-atomic="true"
       data-banter-id={message.id}
       data-expression={message.expression}
+      data-tier={message.tier ?? 'family'}
     >
+      <div className="hs-ct-banter-header">
+        {speaker ? <span className="hs-ct-banter-speaker">{speaker}</span> : null}
+        {isVoicePlaying ? (
+          <span className="hs-ct-audio-wave" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+        ) : null}
+      </div>
       <p className="hs-ct-banter-text">{message.line}</p>
     </div>
   );

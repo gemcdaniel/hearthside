@@ -405,20 +405,24 @@ type BanterBeat struct {
 	SeatIndex   int         `json:"seatIndex"`
 	CharacterID CharacterID `json:"characterId"`
 	Expression  Expression  `json:"expression"`
+	LineID      string      `json:"lineId"`
+	Tier        BanterTier  `json:"tier"`
 	Line        string      `json:"line"`
+	DurationMs  int         `json:"durationMs"`
 }
 
-// BanterEngine emits deterministic, rate-limited, family-friendly CPU banter.
+// BanterEngine emits deterministic, rate-limited CPU banter.
 type BanterEngine struct {
 	rng          *RNG
 	seatCooldown int
+	allowAdult   bool
 	lastSeatBeat map[int]int
 	lastLineIdx  map[string]int
 	lastAnyBeat  int
 	hasSpoken    bool
 }
 
-// NewBanterEngine initializes a deterministic BanterEngine.
+// NewBanterEngine initializes a deterministic BanterEngine (family tier by default).
 // If seatCooldown <= 0, DefaultBanterCooldown is used.
 func NewBanterEngine(seed uint64, seatCooldown int) *BanterEngine {
 	if seatCooldown <= 0 {
@@ -432,6 +436,17 @@ func NewBanterEngine(seed uint64, seatCooldown int) *BanterEngine {
 	}
 }
 
+// SetAllowAdult toggles inclusion of PG-13 adult banter lines.
+// Hard child-safety callers MUST keep this false whenever any child account is present.
+func (b *BanterEngine) SetAllowAdult(allow bool) {
+	b.allowAdult = allow
+}
+
+// AllowAdult reports whether adult-tier banter lines may be emitted.
+func (b *BanterEngine) AllowAdult() bool {
+	return b.allowAdult
+}
+
 // Trigger attempts to produce a BanterBeat for (seatIndex, charID, event) at turnBeat.
 // It returns (beat, true) when allowed, or (zero, false) when suppressed by cooldown
 // or the global 1-speaker-per-turn-beat limit.
@@ -440,8 +455,31 @@ func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, even
 	if !ok {
 		return BanterBeat{}, false
 	}
-	lines := eventsForChar[event]
-	if len(lines) == 0 {
+	familyLines := eventsForChar[event]
+	var candidates []struct {
+		lineID string
+		tier   BanterTier
+		text   string
+	}
+	for i, line := range familyLines {
+		candidates = append(candidates, struct {
+			lineID string
+			tier   BanterTier
+			text   string
+		}{lineID: makeLineID(charID, TierFamily, event, i), tier: TierFamily, text: line})
+	}
+	if b.allowAdult {
+		if adultMap, hasChar := adultBanterBank[charID]; hasChar {
+			for i, line := range adultMap[event] {
+				candidates = append(candidates, struct {
+					lineID string
+					tier   BanterTier
+					text   string
+				}{lineID: makeLineID(charID, TierAdult, event, i), tier: TierAdult, text: line})
+			}
+		}
+	}
+	if len(candidates) == 0 {
 		return BanterBeat{}, false
 	}
 
@@ -455,13 +493,14 @@ func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, even
 	}
 
 	key := string(charID) + ":" + string(event)
-	idx := b.rng.Intn(len(lines))
-	if len(lines) > 1 {
+	idx := b.rng.Intn(len(candidates))
+	if len(candidates) > 1 {
 		if prevIdx, hadPrev := b.lastLineIdx[key]; hadPrev && idx == prevIdx {
-			idx = (idx + 1) % len(lines)
+			idx = (idx + 1) % len(candidates)
 		}
 	}
 
+	picked := candidates[idx]
 	b.lastLineIdx[key] = idx
 	b.lastSeatBeat[seatIndex] = turnBeat
 	b.lastAnyBeat = turnBeat
@@ -472,6 +511,9 @@ func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, even
 		SeatIndex:   seatIndex,
 		CharacterID: charID,
 		Expression:  ExpressionForEvent(event),
-		Line:        lines[idx],
+		LineID:      picked.lineID,
+		Tier:        picked.tier,
+		Line:        picked.text,
+		DurationMs:  EstimateBanterDurationMs(picked.text),
 	}, true
 }

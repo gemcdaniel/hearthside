@@ -17,6 +17,17 @@ export {
   type TableMusicMotifId,
 } from './audio/TableAudioEngine';
 export { useTableAudio, type UseTableAudioResult } from './audio/useTableAudio';
+export {
+  CharacterVoicePlayer,
+  type CharacterVoicePlayerOptions,
+  type PlayVoiceLineRequest,
+  type VoiceAudioElementLike,
+} from './audio/voicePlayer';
+export {
+  useBanterQueue,
+  type UseBanterQueueOptions,
+  type UseBanterQueueResult,
+} from './useBanterQueue';
 export { BanterBubble, DEFAULT_BANTER_DURATION_MS, type BanterBubbleProps } from './BanterBubble';
 export { CardTableLobby, formatCardRoomCode, type CardTableLobbyProps } from './CardTableLobby';
 export {
@@ -66,12 +77,14 @@ export {
   SUIT_NAMES,
   type AmbientTrackId,
   type BanterMessage,
+  type BanterTier,
   type Card,
   type CardGamesSettings,
   type CardSize,
   type CharacterId,
   type CpuCharacterMeta,
   type CpuDifficulty,
+  type CpuSpeed,
   type Expression,
   type HolidayMusicMode,
   type OpponentSlotSelection,

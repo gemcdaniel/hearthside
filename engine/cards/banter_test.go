@@ -88,3 +88,58 @@ func TestBanterCooldownGlobalCapAndAntiRepeat(t *testing.T) {
 		t.Fatalf("BanterEngine not deterministic: (%+v,%v) vs (%+v,%v)", ba, oka, bb, okb)
 	}
 }
+
+func TestBanterCatalogUniqueLineIDsAndAdultGate(t *testing.T) {
+	entries := AllBanterEntries()
+	if len(entries) == 0 {
+		t.Fatal("AllBanterEntries returned empty slice")
+	}
+	seenIDs := make(map[string]bool, len(entries))
+	adultCount := 0
+	for _, entry := range entries {
+		if entry.LineID == "" {
+			t.Fatalf("empty LineID in entry: %+v", entry)
+		}
+		if seenIDs[entry.LineID] {
+			t.Fatalf("duplicate LineID %q", entry.LineID)
+		}
+		seenIDs[entry.LineID] = true
+		if entry.DurationMs < 1400 || entry.DurationMs > 4200 {
+			t.Fatalf("DurationMs out of [1400,4200] for %s: %d", entry.LineID, entry.DurationMs)
+		}
+		if entry.Tier == TierAdult {
+			adultCount++
+		}
+	}
+	if adultCount == 0 {
+		t.Fatal("expected adult banter entries across characters")
+	}
+
+	// Family-only engine MUST NEVER emit an adult-tier line.
+	family := NewBanterEngine(42, 1)
+	if family.AllowAdult() {
+		t.Fatal("default BanterEngine must have AllowAdult() == false")
+	}
+	for beat := 1; beat <= 200; beat++ {
+		if b, ok := family.Trigger(beat, 0, CharNanaRuth, EventBigPlay); ok && b.Tier != TierFamily {
+			t.Fatalf("family engine emitted non-family tier: %+v", b)
+		}
+	}
+
+	// Adult-enabled engine MUST be able to emit adult-tier lines.
+	adult := NewBanterEngine(42, 1)
+	adult.SetAllowAdult(true)
+	if !adult.AllowAdult() {
+		t.Fatal("expected AllowAdult() == true")
+	}
+	sawAdult := false
+	for beat := 1; beat <= 200; beat++ {
+		if b, ok := adult.Trigger(beat, 0, CharNanaRuth, EventBigPlay); ok && b.Tier == TierAdult {
+			sawAdult = true
+			break
+		}
+	}
+	if !sawAdult {
+		t.Fatal("expected adult-enabled BanterEngine to emit at least one TierAdult line")
+	}
+}
