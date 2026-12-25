@@ -5,6 +5,7 @@ import {
   getCardGamesSettings,
   PlayerHand,
   PlayingCard,
+  recordSoloCardMatch,
   seatToChoreographyAnchor,
   TableSetup,
   useCardRoom,
@@ -226,15 +227,22 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
   const lastEnqueuedBanterRef = useRef<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
-    launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
+    launch.roomCode && !isGuest
+      ? 'online_room'
+      : launch.mode === 'online' && !isGuest
+        ? 'online_entry'
+        : 'setup',
   );
   const [soloState, setSoloState] = useState<HeartsGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
   const [selectedPassCodes, setSelectedPassCodes] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
-  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
+  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(
+    launch.roomCode && !isGuest ? launch.roomCode : null,
+  );
   const [busy, setBusy] = useState(false);
+  const recordedMatchRef = useRef<number | null>(null);
 
   const clientRef = useRef<HeartsWasmClient | null>(null);
   const banterSeqRef = useRef(0);
@@ -285,6 +293,15 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
     async (next: HeartsGameState) => {
       const elapsedMs = soloSavedElapsedRef.current + (Date.now() - soloElapsedStartRef.current);
       if (next.phase === 'finished') {
+        if (recordedMatchRef.current !== next.seed) {
+          recordedMatchRef.current = next.seed;
+          recordSoloCardMatch(services, {
+            matchId: `solo:hearts:${next.seed}`,
+            gameId: 'hearts',
+            won: next.winnerSeats.includes(0),
+            highlights: next.moonShooterSeat === 0 ? { moonShots: 1 } : undefined,
+          });
+        }
         await services.storage.deleteSave('solo').catch(() => {});
         return;
       }
@@ -972,8 +989,6 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
                 if (isOnline) {
                   cardRoom.leave();
                   setOnlineRoomCode(null);
-                } else {
-                  void services.storage.deleteSave('solo').catch(() => {});
                 }
                 services.onExitToLibrary();
               }}
@@ -1004,6 +1019,16 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
         lastTrick={lastTrickData}
         choreography={choreography}
         audioControls={audioControls}
+        systemNotice={isOnline ? cardRoom.systemNotice : null}
+        onHostTakeoverSeat={
+          isOnline
+            ? (seatIndex) => {
+                void cardRoom.takeoverSeatWithCpu(seatIndex).catch((err) => {
+                  setErrorMsg(err instanceof Error ? err.message : 'CPU takeover failed.');
+                });
+              }
+            : undefined
+        }
         onDismissBanter={(id) => {
           banterQueue.dismiss(id);
           if (isOnline) {

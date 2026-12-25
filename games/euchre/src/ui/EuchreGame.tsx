@@ -5,6 +5,7 @@ import {
   getCardGamesSettings,
   PlayerHand,
   PlayingCard,
+  recordSoloCardMatch,
   seatToChoreographyAnchor,
   TableSetup,
   useCardRoom,
@@ -206,15 +207,22 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
   const lastEnqueuedBanterRef = useRef<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
-    launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
+    launch.roomCode && !isGuest
+      ? 'online_room'
+      : launch.mode === 'online' && !isGuest
+        ? 'online_entry'
+        : 'setup',
   );
   const [goAloneChecked, setGoAloneChecked] = useState(false);
   const [soloState, setSoloState] = useState<EuchreGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
-  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
+  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(
+    launch.roomCode && !isGuest ? launch.roomCode : null,
+  );
   const [busy, setBusy] = useState(false);
+  const recordedMatchRef = useRef<number | null>(null);
 
   const clientRef = useRef<EuchreWasmClient | null>(null);
   const banterSeqRef = useRef(0);
@@ -266,6 +274,26 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
     async (next: EuchreGameState) => {
       const elapsedMs = soloSavedElapsedRef.current + (Date.now() - soloElapsedStartRef.current);
       if (next.phase === 'finished') {
+        if (recordedMatchRef.current !== next.seed) {
+          recordedMatchRef.current = next.seed;
+          recordSoloCardMatch(services, {
+            matchId: `solo:euchre:${next.seed}`,
+            gameId: 'euchre',
+            won: next.winnerTeam === 0,
+            highlights: next.lastHandResult
+              ? {
+                  ...(next.lastHandResult.euchred && next.lastHandResult.scoringTeam === 0
+                    ? { euchres: 1 }
+                    : {}),
+                  ...(next.lastHandResult.march &&
+                  next.lastHandResult.goingAlone &&
+                  next.lastHandResult.scoringTeam === 0
+                    ? { loneMarches: 1 }
+                    : {}),
+                }
+              : undefined,
+          });
+        }
         await services.storage.deleteSave('solo').catch(() => {});
         return;
       }
@@ -876,8 +904,6 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
                 if (isOnline) {
                   cardRoom.leave();
                   setOnlineRoomCode(null);
-                } else {
-                  void services.storage.deleteSave('solo').catch(() => {});
                 }
                 services.onExitToLibrary();
               }}
@@ -948,6 +974,16 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         }
         choreography={choreography}
         audioControls={audioControls}
+        systemNotice={isOnline ? cardRoom.systemNotice : null}
+        onHostTakeoverSeat={
+          isOnline
+            ? (seatIndex) => {
+                void cardRoom.takeoverSeatWithCpu(seatIndex).catch((err) => {
+                  setErrorMsg(err instanceof Error ? err.message : 'CPU takeover failed.');
+                });
+              }
+            : undefined
+        }
         onDismissBanter={(id) => {
           banterQueue.dismiss(id);
           if (isOnline) {

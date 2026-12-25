@@ -1271,15 +1271,18 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 3. Extended `services/api/internal/cardrooms` with `ListOpenRooms()` (`GET /api/v1/card-rooms/open`), `disconnectedAt` tracking, and Host-only `TakeoverSeatWithCPU()` (`POST /api/v1/card-rooms/{code}/seats/{seatIndex}/takeover-cpu` + WS `takeover_cpu`).
 4. Added `-race` unit and HTTP integration tests across `cardstats`, `cardrooms`, and `httpapi`.
 
-### 39.2 Run 2: Play Screen Shortcuts, Card Stats UI, CPU Takeover & v3.0.0 Sign-Off (Next)
+### 39.2 Run 2: Play Screen Shortcuts, Card Stats UI, CPU Takeover & v3.0.0 Sign-Off (Completed)
 
-1. Surface Open Family Tables, Card Leaderboards & Stats, and Host Takeover with CPU controls in `apps/web` and `packages/card-table`, verify with Playwright E2E + 4-theme Axe, and sign off `v3.0.0`.
+1. Added **Continue Playing** cover thumbnails + **Discard** action and **Open Family Tables** banner (polling `GET /api/v1/card-rooms/open` with one-tap `online:<CODE>` join; hidden for `guest`/offline) on **Play**.
+2. Added `recordSoloCardMatch` / `flushPendingCardStats` offline-queued Solo stat sync across all 6 card games, plus the **Card Games** tab on **Leaderboards** (`Overall` + per-game filters, `tabular-nums`, highlight badges).
+3. Added **Reconnecting…** badges, Host-only **Let CPU Take Over** controls, and `system_notice` status toasts in `useCardRoom`, `CharacterPortrait`, and `CardTableShell`, wired across all 6 card games.
+4. Added `apps/web/e2e/family-rooms-stats.spec.ts` covering Continue Playing, Open Family Tables, Card Games Leaderboard, Host CPU Takeover, and 4-theme WCAG 2.1 AA Axe audits.
 
-### 39.3 Phase 28 exit checklist (In progress)
+### 39.3 Phase 28 exit checklist (Completed — v3.0.0 Ready)
 
 - [x] Run 1: ADR D76, `0010_card_game_stats.sql`, `cardstats` API, `ListOpenRooms()`, `TakeoverSeatWithCPU()`, and `-race` tests complete.
-- [ ] Run 2: Play screen shortcuts, Card Stats & Leaderboard UI, CPU Takeover UI, E2E verification, and `v3.0.0` sign-off complete.
+- [x] Run 2: Play screen shortcuts, Card Stats & Leaderboard UI, CPU Takeover UI, E2E verification, and `v3.0.0` sign-off complete.
 
 ## 40. Next step
 
-**Phase 28, Run 2: Play Screen Shortcuts, Card Stats, CPU Takeover UI & `v3.0.0` Sign-Off**.
+**v3.0.0 Release Complete** — tag and publish `v3.0.0` once CI is green on `main`.

@@ -54,19 +54,20 @@ func (o OIDCConfig) Enabled() bool {
 
 // Config contains validated runtime settings for the Hearthside API server.
 type Config struct {
-	Addr             string
-	DBPath           string
-	WebDir           string
-	PublicBaseURL    string
-	CookieSecure     bool
-	LogLevel         slog.Level
-	AdminEmail       string
-	BootstrapToken   string
-	TrustedProxies   []netip.Prefix
-	RateLimitEnabled bool
-	TestAuthEnabled  bool
-	OIDC             OIDCConfig
-	Puzzles          PuzzleConfig
+	Addr                string
+	DBPath              string
+	WebDir              string
+	PublicBaseURL       string
+	CookieSecure        bool
+	LogLevel            slog.Level
+	AdminEmail          string
+	BootstrapToken      string
+	TrustedProxies      []netip.Prefix
+	RateLimitEnabled    bool
+	TestAuthEnabled     bool
+	CardTakeoverGraceMs int
+	OIDC                OIDCConfig
+	Puzzles             PuzzleConfig
 }
 
 // LookupFunc resolves environment variable names to values.
@@ -155,6 +156,13 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 			return Config{}, fmt.Errorf("invalid HEARTHSIDE_TEST_AUTH %q: %w", v, err)
 		}
 		cfg.TestAuthEnabled = b
+	}
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_CARD_TAKEOVER_GRACE_MS"); ok {
+		ms, err := strconv.Atoi(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid HEARTHSIDE_CARD_TAKEOVER_GRACE_MS %q: %w", v, err)
+		}
+		cfg.CardTakeoverGraceMs = ms
 	}
 
 	oidcCfg, err := loadOIDC(lookup)

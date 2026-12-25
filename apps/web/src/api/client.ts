@@ -677,6 +677,54 @@ export async function archiveFamilyChallenge(challengeId: string): Promise<ApiRe
   return { status: 'ok', data: res.data.archived };
 }
 
+export interface OpenCardRoomSummary {
+  readonly roomCode: string;
+  readonly gameId: string;
+  readonly hostName: string;
+  readonly seatedHumans: number;
+  readonly maxSeats: number;
+  readonly createdAt: string;
+  readonly options?: Record<string, unknown>;
+}
+
+export interface CardLeaderboardEntry {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly avatarId?: string;
+  readonly avatarUrl?: string;
+  readonly accentColor?: string;
+  readonly gameId: string;
+  readonly gamesPlayed: number;
+  readonly gamesWon: number;
+  readonly winRate: number;
+  readonly highlights: Readonly<Record<string, number>>;
+  readonly updatedAt?: string;
+}
+
+export async function getOpenCardRooms(): Promise<ApiResult<readonly OpenCardRoomSummary[]>> {
+  const res = await requestJson<{ readonly rooms: readonly OpenCardRoomSummary[] }>(
+    '/api/v1/card-rooms/open',
+  );
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.rooms ?? [] };
+}
+
+export async function getCardLeaderboard(
+  gameId: string,
+): Promise<ApiResult<readonly CardLeaderboardEntry[]>> {
+  const params = new URLSearchParams({ gameId: gameId || 'all' });
+  const res = await requestJson<{
+    readonly gameId: string;
+    readonly entries: readonly CardLeaderboardEntry[];
+  }>(`/api/v1/leaderboards/cards?${params.toString()}`);
+  if (res.status !== 'ok') {
+    return res;
+  }
+  return { status: 'ok', data: res.data.entries ?? [] };
+}
+
 export const defaultSyncApiClient: SyncApiClient = {
   pullSync,
   pushSaveSlot,

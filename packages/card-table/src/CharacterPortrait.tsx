@@ -90,7 +90,13 @@ export function CharacterPortrait({
 
       <div className="hs-ct-seat-meta">
         <span className="hs-ct-seat-name">{displayName}</span>
-        {subtitle ? <span className="hs-ct-seat-badge">{subtitle}</span> : null}
+        {seat.kind === 'human' && seat.connected === false ? (
+          <span className="hs-ct-reconnecting-badge" data-reconnecting="true" role="status">
+            Reconnecting…
+          </span>
+        ) : subtitle ? (
+          <span className="hs-ct-seat-badge">{subtitle}</span>
+        ) : null}
       </div>
     </div>
   );

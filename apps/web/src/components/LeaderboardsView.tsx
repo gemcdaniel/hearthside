@@ -8,6 +8,7 @@ import {
 } from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyLeaderboard, getPuzzleLeaderboard, isNavigatorOnline } from '../api/client';
+import { CardLeaderboardSection } from './CardLeaderboardSection';
 import { FamilyDailyCard } from './FamilyDailyCard';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -147,6 +148,7 @@ export function LeaderboardsView({
   refreshVersion = 0,
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
+  const [lbCategory, setLbCategory] = useState<'puzzles' | 'cards'>('puzzles');
   const [gameId, setGameId] = useState<
     'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns'
   >(normalizeLeaderboardGameId(initialTarget.gameId));
@@ -321,6 +323,28 @@ export function LeaderboardsView({
           </p>
         </div>
 
+        <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard category">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={lbCategory === 'puzzles'}
+            className={`hs-btn hs-scroll-tab ${lbCategory === 'puzzles' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+            onClick={() => setLbCategory('puzzles')}
+          >
+            Puzzles
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={lbCategory === 'cards'}
+            className={`hs-btn hs-scroll-tab ${lbCategory === 'cards' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+            onClick={() => setLbCategory('cards')}
+          >
+            Card Games
+          </button>
+        </div>
+
+        {lbCategory === 'puzzles' ? (
         <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
           {(
             [
@@ -396,8 +420,17 @@ export function LeaderboardsView({
             );
           })}
         </div>
+        ) : null}
       </div>
 
+      {lbCategory === 'cards' ? (
+        <CardLeaderboardSection
+          signedIn={signedIn}
+          activeRemoteProfileId={activeRemoteProfileId}
+          refreshVersion={refreshVersion}
+        />
+      ) : (
+      <>
       {signedIn ? (
         <FamilyDailyCard
           gameId={gameId}
@@ -688,6 +721,8 @@ export function LeaderboardsView({
             </ol>
           )}
         </section>
+      )}
+      </>
       )}
     </section>
   );

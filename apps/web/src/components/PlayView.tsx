@@ -14,7 +14,7 @@ import {
 } from '@hearthside/game-core';
 import { WORDSEARCH_THEMES } from '@hearthside/game-wordsearch';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { listRooms } from '../api/client';
+import { getOpenCardRooms, listRooms, type OpenCardRoomSummary } from '../api/client';
 import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
 import { shellGameRegistry } from '../games/shellRegistry';
 import { FamilyChallengesCard } from './FamilyChallengesCard';
@@ -72,6 +72,7 @@ export interface PlayViewProps {
   readonly todayDateYYYYMMDD: string;
   readonly headToHead?: PlayHeadToHeadProps;
   readonly familyChallenges?: PlayFamilyChallengesProps;
+  readonly onDiscardSave?: (gameId: string, slot: string) => void;
   readonly onLaunchGame: (gameId: string, modeId?: string) => void;
 }
 
@@ -141,6 +142,7 @@ export function PlayView({
   todayDateYYYYMMDD,
   headToHead,
   familyChallenges,
+  onDiscardSave,
   onLaunchGame,
 }: PlayViewProps) {
   const puzzleGames = games.filter((game) => game.category !== 'card');
@@ -190,6 +192,28 @@ export function PlayView({
   const [h2hBusy, setH2hBusy] = useState(false);
   const [h2hError, setH2hError] = useState<string | null>(null);
   const joinCodeInputId = useId();
+  const [openTables, setOpenTables] = useState<readonly OpenCardRoomSummary[]>([]);
+
+  useEffect(() => {
+    if (activeProfile.isGuest || !headToHead?.signedIn || !headToHead.online) {
+      setOpenTables([]);
+      return;
+    }
+    let cancelled = false;
+    const poll = () => {
+      void getOpenCardRooms().then((res) => {
+        if (!cancelled && res.status === 'ok') {
+          setOpenTables(res.data);
+        }
+      });
+    };
+    poll();
+    const timer = window.setInterval(poll, 10_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [activeProfile.isGuest, headToHead?.signedIn, headToHead?.online]);
 
   const selectedGroup =
     dailyGroups.find((g) => g.game.id === selectedDaily.gameId) ?? primaryGroup ?? null;
@@ -515,6 +539,14 @@ export function PlayView({
                   : null);
               return (
                 <article key={`${save.gameId}:${save.slot}`} className="hs-continue-card">
+                  {GAME_COVER_ART_URLS[save.gameId] ? (
+                    <img
+                      src={GAME_COVER_ART_URLS[save.gameId]}
+                      alt=""
+                      className="hs-continue-thumb"
+                      decoding="async"
+                    />
+                  ) : null}
                   <div className="hs-continue-info">
                     <div className="hs-continue-badges">
                       <p className="hs-eyebrow">Continue Playing</p>
@@ -528,13 +560,25 @@ export function PlayView({
                       <span className="hs-tabular">{formatMMSS(save.elapsedMs)}</span>
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="hs-btn hs-btn-primary"
-                    onClick={() => onLaunchGame(save.gameId, save.slot)}
-                  >
-                    Resume
-                  </button>
+                  <div className="hs-continue-actions">
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-primary"
+                      onClick={() => onLaunchGame(save.gameId, save.slot)}
+                    >
+                      Resume
+                    </button>
+                    {onDiscardSave ? (
+                      <button
+                        type="button"
+                        className="hs-btn hs-btn-secondary"
+                        aria-label={`Discard ${save.gameName} save`}
+                        onClick={() => onDiscardSave(save.gameId, save.slot)}
+                      >
+                        Discard
+                      </button>
+                    ) : null}
+                  </div>
                 </article>
               );
             })}
@@ -619,6 +663,42 @@ export function PlayView({
           })}
         </div>
       </section>
+
+      {!activeProfile.isGuest && headToHead?.signedIn && headToHead.online && openTables.length > 0 ? (
+        <section className="hs-open-tables-section" aria-label="Open Family Tables">
+          <div className="hs-screen-header">
+            <h2 className="hs-section-title">Open Family Tables</h2>
+          </div>
+          <div className="hs-open-tables-list">
+            {openTables.map((table) => {
+              const gameName =
+                cardGames.find((g) => g.id === table.gameId)?.name ?? table.gameId;
+              return (
+                <article key={table.roomCode} className="hs-open-table-card">
+                  <div className="hs-continue-info">
+                    <h3 className="hs-continue-title">
+                      {table.hostName} is hosting {gameName}
+                    </h3>
+                    <p className="hs-continue-meta">
+                      <span className="hs-tabular">
+                        {table.seatedHumans}/{table.maxSeats}
+                      </span>{' '}
+                      seats · Code <span className="hs-tabular">{table.roomCode}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-primary"
+                    onClick={() => onLaunchGame(table.gameId, `online:${table.roomCode}`)}
+                  >
+                    Join Table
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {cardGames.length > 0 ? (
         <section className="hs-games-section hs-card-games-section" aria-label="Card Games">

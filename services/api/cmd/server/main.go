@@ -92,8 +92,15 @@ func run(ctx context.Context) error {
 	})
 	defer roomMgr.Close()
 
+	var cardTakeoverGrace time.Duration
+	if cfg.CardTakeoverGraceMs < 0 {
+		cardTakeoverGrace = -1
+	} else if cfg.CardTakeoverGraceMs > 0 {
+		cardTakeoverGrace = time.Duration(cfg.CardTakeoverGraceMs) * time.Millisecond
+	}
 	cardRoomMgr := cardrooms.NewManager(cardrooms.ManagerOptions{
-		Logger: logger,
+		TakeoverGrace: cardTakeoverGrace,
+		Logger:        logger,
 	})
 	defer cardRoomMgr.Close()
 

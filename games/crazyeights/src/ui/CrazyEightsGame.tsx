@@ -7,6 +7,7 @@ import {
   isRedSuit,
   PlayerHand,
   PlayingCard,
+  recordSoloCardMatch,
   seatToChoreographyAnchor,
   SUIT_NAMES,
   TableSetup,
@@ -183,7 +184,11 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   );
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
-    launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
+    launch.roomCode && !isGuest
+      ? 'online_room'
+      : launch.mode === 'online' && !isGuest
+        ? 'online_entry'
+        : 'setup',
   );
   const drawRule = preset.rules.drawRule;
   const targetScore = preset.rules.targetScore;
@@ -200,9 +205,12 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingEightCode, setPendingEightCode] = useState<string | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
-  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
+  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(
+    launch.roomCode && !isGuest ? launch.roomCode : null,
+  );
   const [hostSeatCount, setHostSeatCount] = useState(4);
   const [busy, setBusy] = useState(false);
+  const recordedMatchRef = useRef<number | null>(null);
 
   const clientRef = useRef<CrazyEightsWasmClient | null>(null);
   const banterSeqRef = useRef(0);
@@ -253,6 +261,16 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
     async (next: CrazyEightsGameState) => {
       const elapsedMs = soloSavedElapsedRef.current + (Date.now() - soloElapsedStartRef.current);
       if (next.status === 'finished') {
+        if (recordedMatchRef.current !== next.seed) {
+          recordedMatchRef.current = next.seed;
+          const won = next.winnerSeat === 0;
+          recordSoloCardMatch(services, {
+            matchId: `solo:crazyeights:${next.seed}`,
+            gameId: 'crazyeights',
+            won,
+            highlights: won && (next.targetScore ?? 0) > 0 ? { multiRoundWins: 1 } : undefined,
+          });
+        }
         await services.storage.deleteSave('solo').catch(() => {});
         return;
       }
@@ -753,31 +771,43 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
     });
   }
 
-  const opponentSeats: SeatDisplayInfo[] = activeSnapshot.seats
-    .filter((s) => s.index !== activeSnapshot.viewerSeat)
-    .map((s) => ({
-      seatIndex: s.index,
-      kind: s.kind,
-      displayName: s.displayName,
-      characterId: s.characterId,
-      difficulty: s.difficulty,
-      cardCount: s.handCount,
-      isActiveTurn: activeSnapshot.activeSeat === s.index && activeSnapshot.status === 'playing',
-      expression:
-        activeBanter && activeBanter.seatIndex === s.index
-          ? activeBanter.expression
-          : activeSnapshot.status === 'finished'
-            ? s.index === activeSnapshot.winnerSeat
-              ? 'celebrating'
-              : 'shocked'
-            : activeSnapshot.activeSeat === s.index
-              ? 'thinking'
-              : 'idle',
-    }));
-
   const viewerIsHost = isOnline
     ? Boolean(cardRoom.room?.seats[activeSnapshot.viewerSeat]?.isHost)
     : true;
+  const opponentSeats: SeatDisplayInfo[] = activeSnapshot.seats
+    .filter((s) => s.index !== activeSnapshot.viewerSeat)
+    .map((s) => {
+      const roomSeat = isOnline ? cardRoom.room?.seats[s.index] : undefined;
+      return {
+        seatIndex: s.index,
+        kind: s.kind,
+        displayName: s.displayName,
+        characterId: s.characterId,
+        difficulty: s.difficulty,
+        cardCount: s.handCount,
+        connected: roomSeat ? roomSeat.connected : s.connected,
+        disconnectedAt: roomSeat?.disconnectedAt,
+        canHostTakeover: Boolean(
+          isOnline &&
+            viewerIsHost &&
+            activeSnapshot.status === 'playing' &&
+            s.kind === 'human' &&
+            roomSeat &&
+            !roomSeat.connected,
+        ),
+        isActiveTurn: activeSnapshot.activeSeat === s.index && activeSnapshot.status === 'playing',
+        expression:
+          activeBanter && activeBanter.seatIndex === s.index
+            ? activeBanter.expression
+            : activeSnapshot.status === 'finished'
+              ? s.index === activeSnapshot.winnerSeat
+                ? 'celebrating'
+                : 'shocked'
+              : activeSnapshot.activeSeat === s.index
+                ? 'thinking'
+                : 'idle',
+      };
+    });
   const activeSeatMeta = activeSnapshot.seats[activeSnapshot.activeSeat];
   const activeSuitRed = isRedSuit(activeSnapshot.activeSuit);
 
@@ -825,8 +855,6 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
                 if (isOnline) {
                   cardRoom.leave();
                   setOnlineRoomCode(null);
-                } else {
-                  void services.storage.deleteSave('solo').catch(() => {});
                 }
                 services.onExitToLibrary();
               }}
@@ -855,6 +883,16 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
         howToPlay={howToPlay}
         choreography={choreography}
         audioControls={audioControls}
+        systemNotice={isOnline ? cardRoom.systemNotice : null}
+        onHostTakeoverSeat={
+          isOnline
+            ? (seatIndex) => {
+                void cardRoom.takeoverSeatWithCpu(seatIndex).catch((err) => {
+                  setErrorMsg(err instanceof Error ? err.message : 'CPU takeover failed.');
+                });
+              }
+            : undefined
+        }
         onDismissBanter={(id) => {
           banterQueue.dismiss(id);
           if (isOnline) {

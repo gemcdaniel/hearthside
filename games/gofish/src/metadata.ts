@@ -28,6 +28,9 @@ export const GOFISH_METADATA: GameMetadata = {
 };
 
 export function parseGoFishLaunchMode(modeId?: string): GoFishLaunchMode {
+  if (modeId?.startsWith('online:') && modeId.length > 7) {
+    return { mode: 'online', slot: 'online', roomCode: modeId.slice(7).toUpperCase() };
+  }
   if (modeId === 'online') {
     return { mode: 'online', slot: 'online' };
   }

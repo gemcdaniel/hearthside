@@ -5,6 +5,7 @@ import {
   CPU_CHARACTERS,
   getCardGamesSettings,
   PlayerHand,
+  recordSoloCardMatch,
   seatToChoreographyAnchor,
   TableSetup,
   useCardRoom,
@@ -157,7 +158,11 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
   const lastEnqueuedBanterRef = useRef<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
-    launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
+    launch.roomCode && !isGuest
+      ? 'online_room'
+      : launch.mode === 'online' && !isGuest
+        ? 'online_entry'
+        : 'setup',
   );
   const [soloState, setSoloState] = useState<GoFishGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
@@ -165,9 +170,12 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
   const [selectedRank, setSelectedRank] = useState<Rank | null>(null);
   const [selectedTargetSeat, setSelectedTargetSeat] = useState<number | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
-  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
+  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(
+    launch.roomCode && !isGuest ? launch.roomCode : null,
+  );
   const [hostSeatCount, setHostSeatCount] = useState(4);
   const [busy, setBusy] = useState(false);
+  const recordedMatchRef = useRef<number | null>(null);
 
   const clientRef = useRef<GoFishWasmClient | null>(null);
   const banterSeqRef = useRef(0);
@@ -217,6 +225,15 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
     async (next: GoFishGameState) => {
       const elapsedMs = soloSavedElapsedRef.current + (Date.now() - soloElapsedStartRef.current);
       if (next.status === 'finished') {
+        if (recordedMatchRef.current !== next.seed) {
+          recordedMatchRef.current = next.seed;
+          recordSoloCardMatch(services, {
+            matchId: `solo:gofish:${next.seed}`,
+            gameId: 'gofish',
+            won: next.winnerSeats.includes(0),
+            highlights: { booksCompleted: next.books[0]?.length ?? 0 },
+          });
+        }
         await services.storage.deleteSave('solo').catch(() => {});
         return;
       }
@@ -781,8 +798,6 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
                 if (isOnline) {
                   cardRoom.leave();
                   setOnlineRoomCode(null);
-                } else {
-                  void services.storage.deleteSave('solo').catch(() => {});
                 }
                 services.onExitToLibrary();
               }}
@@ -839,6 +854,16 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         }
         choreography={choreography}
         audioControls={audioControls}
+        systemNotice={isOnline ? cardRoom.systemNotice : null}
+        onHostTakeoverSeat={
+          isOnline
+            ? (seatIndex) => {
+                void cardRoom.takeoverSeatWithCpu(seatIndex).catch((err) => {
+                  setErrorMsg(err instanceof Error ? err.message : 'CPU takeover failed.');
+                });
+              }
+            : undefined
+        }
         onDismissBanter={(id) => {
           banterQueue.dismiss(id);
           if (isOnline) {

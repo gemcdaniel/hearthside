@@ -91,9 +91,16 @@ func NewHandler(deps Dependencies) http.Handler {
 		})
 	}
 	if cardRoomMgr == nil {
+		var takeoverGrace time.Duration
+		if cfg.CardTakeoverGraceMs < 0 {
+			takeoverGrace = -1
+		} else if cfg.CardTakeoverGraceMs > 0 {
+			takeoverGrace = time.Duration(cfg.CardTakeoverGraceMs) * time.Millisecond
+		}
 		cardRoomMgr = cardrooms.NewManager(cardrooms.ManagerOptions{
-			Logger: logger,
-			Now:    deps.Now,
+			TakeoverGrace: takeoverGrace,
+			Logger:        logger,
+			Now:           deps.Now,
 			OnMatchFinished: func(ev cardrooms.MatchFinishedEvent) {
 				recordOnlineCardMatch(cardStatsStore, logger, ev)
 			},

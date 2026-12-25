@@ -1,3 +1,4 @@
+import { flushPendingCardStats } from '@hearthside/card-table';
 import {
   APP_DISPLAY_NAME,
   createDefaultProfileSettings,
@@ -362,6 +363,9 @@ export function App() {
       const profile = profileFromRemoteUser(user);
       const userSettings = await ensureUserProfile(profile);
       await applyProfileAndSettings(profile, userSettings);
+      if (triggerSync) {
+        void flushPendingCardStats(profile.id);
+      }
       setRemoteUser(user);
       setAuthGate('approved');
       syncManager.setActiveProfileId(profile.id);
@@ -1000,6 +1004,12 @@ export function App() {
                     onOpenFamily: () => navigateToDestination('settings'),
                   }
             }
+            onDiscardSave={(gameId, slot) => {
+              void createGameStorageService(activeProfile.id, gameId)
+                .deleteSave(slot)
+                .then(() => refreshProfileProgress(activeProfile.id))
+                .catch(() => {});
+            }}
             onLaunchGame={handleLaunchGame}
           />
         ) : activeTab === 'leaderboards' && !isGuest ? (

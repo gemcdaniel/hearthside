@@ -150,6 +150,7 @@ export interface GinRummySaveState {
 export interface GinRummyLaunchMode {
   readonly mode: 'solo' | 'online';
   readonly slot: string;
+  readonly roomCode?: string;
 }
 
 export function cardToCode(card: Card): string {

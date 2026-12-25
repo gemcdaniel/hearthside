@@ -6,6 +6,7 @@ import {
   getCardGamesSettings,
   PlayerHand,
   PlayingCard,
+  recordSoloCardMatch,
   seatToChoreographyAnchor,
   TableSetup,
   useCardRoom,
@@ -103,7 +104,11 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const lastEnqueuedBanterRef = useRef<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
-    launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
+    launch.roomCode && !isGuest
+      ? 'online_room'
+      : launch.mode === 'online' && !isGuest
+        ? 'online_entry'
+        : 'setup',
   );
   const [sortMode, setSortMode] = useState<HandSortMode>('melds');
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
@@ -112,8 +117,11 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
-  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
+  const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(
+    launch.roomCode && !isGuest ? launch.roomCode : null,
+  );
   const [busy, setBusy] = useState(false);
+  const recordedMatchRef = useRef<number | null>(null);
 
   const clientRef = useRef<GinRummyWasmClient | null>(null);
   const banterSeqRef = useRef(0);
@@ -187,6 +195,26 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
     async (next: GinRummyGameState) => {
       const elapsedMs = soloSavedElapsedRef.current + (Date.now() - soloElapsedStartRef.current);
       if (next.phase === 'finished') {
+        if (recordedMatchRef.current !== next.seed) {
+          recordedMatchRef.current = next.seed;
+          const res = next.lastHandResult;
+          recordSoloCardMatch(services, {
+            matchId: `solo:ginrummy:${next.seed}`,
+            gameId: 'ginrummy',
+            won: next.winnerSeat === 0,
+            highlights: res
+              ? {
+                  ...((res.outcome === 'gin' || res.outcome === 'big_gin') &&
+                  res.scoringSeat === 0
+                    ? { gins: 1 }
+                    : {}),
+                  ...(res.outcome === 'undercut' && res.scoringSeat === 0
+                    ? { undercuts: 1 }
+                    : {}),
+                }
+              : undefined,
+          });
+        }
         await services.storage.deleteSave('solo').catch(() => {});
         return;
       }
@@ -767,8 +795,6 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                 if (isOnline) {
                   cardRoom.leave();
                   setOnlineRoomCode(null);
-                } else {
-                  void services.storage.deleteSave('solo').catch(() => {});
                 }
                 services.onExitToLibrary();
               }}
@@ -823,6 +849,16 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         }
         choreography={choreography}
         audioControls={audioControls}
+        systemNotice={isOnline ? cardRoom.systemNotice : null}
+        onHostTakeoverSeat={
+          isOnline
+            ? (seatIndex) => {
+                void cardRoom.takeoverSeatWithCpu(seatIndex).catch((err) => {
+                  setErrorMsg(err instanceof Error ? err.message : 'CPU takeover failed.');
+                });
+              }
+            : undefined
+        }
         onDismissBanter={(id) => {
           banterQueue.dismiss(id);
           if (isOnline) {

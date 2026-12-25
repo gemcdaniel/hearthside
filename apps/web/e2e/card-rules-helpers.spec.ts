@@ -67,8 +67,9 @@ test.describe('Phase 27 Multi-Round Crazy Eights, Optional Rules & Helpers E2E',
     await auditAllFourThemeModes(page, 'How to Play Drawer');
     await page.getByRole('button', { name: 'Close How to Play' }).click();
 
-    // Exit back to setup and verify Favorite Table Preset restored the rules.
+    // Exit back to Play, discard paused save, then reopen setup and verify Favorite Table Preset restored the rules.
     await page.getByRole('button', { name: 'Exit' }).click();
+    await page.getByRole('button', { name: 'Discard Crazy Eights save' }).click();
     await page
       .getByRole('region', { name: 'Card Games' })
       .getByRole('article')
@@ -162,6 +163,7 @@ test.describe('Phase 27 Multi-Round Crazy Eights, Optional Rules & Helpers E2E',
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Exit' }).click();
+    await page.getByRole('button', { name: 'Discard Hearts save' }).click();
 
     // Gin Rummy: select Oklahoma Gin and verify badge in How to Play drawer.
     await page

@@ -55,6 +55,9 @@ export interface SeatDisplayInfo {
   readonly avatarUrl?: string | null;
   readonly accentColor?: ProfileAccentId;
   readonly statusLabel?: string;
+  readonly connected?: boolean;
+  readonly disconnectedAt?: string;
+  readonly canHostTakeover?: boolean;
 }
 
 export type BanterTier = 'family' | 'adult';

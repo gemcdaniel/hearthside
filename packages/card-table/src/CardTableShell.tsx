@@ -35,6 +35,8 @@ export interface CardTableShellProps {
   readonly lastTrick?: LastTrickData | null;
   readonly choreography?: CardChoreographyController;
   readonly audioControls?: TableAudioQuickControls;
+  readonly systemNotice?: string | null;
+  readonly onHostTakeoverSeat?: (seatIndex: number) => void;
   readonly onDismissBanter?: (messageId: string) => void;
   readonly centerContent: ReactNode;
   readonly hand?: ReactNode;
@@ -81,6 +83,8 @@ export function CardTableShell({
   lastTrick,
   choreography,
   audioControls,
+  systemNotice = null,
+  onHostTakeoverSeat,
   onDismissBanter,
   centerContent,
   hand,
@@ -125,6 +129,15 @@ export function CardTableShell({
           size={visibleOpponents.length >= 3 ? 'sm' : 'md'}
           isSpeaking={isSpeaking}
         />
+        {seat.canHostTakeover && onHostTakeoverSeat ? (
+          <button
+            type="button"
+            className="hs-ct-takeover-btn"
+            onClick={() => onHostTakeoverSeat(seat.seatIndex)}
+          >
+            Let CPU Take Over
+          </button>
+        ) : null}
         <OpponentCardFan count={seat.cardCount} orientation={position} cardBack={cardBack} />
         <BanterBubble
           message={seatBanter}
@@ -273,6 +286,12 @@ export function CardTableShell({
         {footer ? <div className="hs-ct-footer">{footer}</div> : null}
         {hand ? <div className="hs-ct-hand-wrap">{hand}</div> : null}
       </div>
+
+      {systemNotice ? (
+        <div className="hs-ct-system-notice" role="status" aria-live="polite">
+          {systemNotice}
+        </div>
+      ) : null}
 
       {choreography ? (
         <CardFlightLayer flights={choreography.flights} isShuffling={choreography.isShuffling} />

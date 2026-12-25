@@ -24,6 +24,7 @@ export interface CardRoomSeat {
   readonly characterId?: CharacterId;
   readonly difficulty: CpuDifficulty;
   readonly connected: boolean;
+  readonly disconnectedAt?: string;
   readonly expression: Expression;
   readonly isHost?: boolean;
   readonly randomCharacter?: boolean;
@@ -48,9 +49,10 @@ export interface CardRoomErrorPayload {
 }
 
 export interface CardRoomServerMessage<TDriverState = unknown, TSummary = unknown> {
-  readonly type: 'state_snapshot' | 'banter' | 'error';
+  readonly type: 'state_snapshot' | 'banter' | 'system_notice' | 'error';
   readonly room?: CardRoomSnapshot<TDriverState, TSummary>;
   readonly banter?: BanterMessage;
+  readonly notice?: string;
   readonly error?: CardRoomErrorPayload;
 }
 
@@ -78,6 +80,7 @@ export interface UseCardRoomResult<TDriverState = unknown, TSummary = unknown> {
   readonly connectionStatus: CardRoomConnectionStatus;
   readonly room: CardRoomSnapshot<TDriverState, TSummary> | null;
   readonly activeBanter: BanterMessage | null;
+  readonly systemNotice: string | null;
   readonly lastError: CardRoomErrorPayload | null;
   readonly reconnectAttempt: number;
   readonly sendAction: (action: unknown) => void;
@@ -87,6 +90,7 @@ export interface UseCardRoomResult<TDriverState = unknown, TSummary = unknown> {
     characterId: OpponentSlotSelection,
     difficulty: CpuDifficulty,
   ) => void;
+  readonly takeoverSeatWithCpu: (seatIndex: number) => Promise<void>;
   readonly startGame: () => void;
   readonly rematch: () => void;
   readonly leave: () => void;
@@ -118,8 +122,10 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
   );
   const [room, setRoom] = useState<CardRoomSnapshot<TDriverState, TSummary> | null>(null);
   const [activeBanter, setActiveBanter] = useState<BanterMessage | null>(null);
+  const [systemNotice, setSystemNotice] = useState<string | null>(null);
   const [lastError, setLastError] = useState<CardRoomErrorPayload | null>(null);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  const noticeTimerRef = useRef<number | null>(null);
 
   const socketRef = useRef<CardRoomSocketLike | null>(null);
   const createSocketRef = useRef(createSocket);
@@ -225,6 +231,15 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
           } else {
             banterQueueRef.current.push(msg.banter);
           }
+        } else if (msg.type === 'system_notice' && msg.notice) {
+          setSystemNotice(msg.notice);
+          if (noticeTimerRef.current !== null) {
+            window.clearTimeout(noticeTimerRef.current);
+          }
+          noticeTimerRef.current = window.setTimeout(() => {
+            setSystemNotice(null);
+            noticeTimerRef.current = null;
+          }, 5000);
         } else if (msg.type === 'error' && msg.error) {
           setLastError(msg.error);
         }
@@ -304,6 +319,26 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
     sendRaw({ type: 'start_game' });
   }, [sendRaw]);
 
+  const takeoverSeatWithCpu = useCallback(
+    async (seatIndex: number) => {
+      if (!roomCode) {
+        return;
+      }
+      const res = await fetch(
+        `/api/v1/card-rooms/${encodeURIComponent(roomCode)}/seats/${seatIndex}/takeover-cpu`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+        },
+      );
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        throw new Error(body.error?.message ?? `Takeover failed (${res.status})`);
+      }
+    },
+    [roomCode],
+  );
+
   const rematch = useCallback(() => {
     sendRaw({ type: 'rematch' });
   }, [sendRaw]);
@@ -321,11 +356,13 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
     connectionStatus,
     room,
     activeBanter,
+    systemNotice,
     lastError,
     reconnectAttempt,
     sendAction,
     swapSeat,
     configureCpu,
+    takeoverSeatWithCpu,
     startGame,
     rematch,
     leave,

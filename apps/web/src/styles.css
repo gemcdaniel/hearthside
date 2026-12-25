@@ -3329,3 +3329,68 @@ body {
     overflow-x: visible;
   }
 }
+
+/* Phase 28 (D76): Continue Playing thumbnail/actions, Open Family Tables & Card Leaderboard */
+.hs-continue-thumb {
+  width: 72px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: var(--hs-radius-sm);
+  flex-shrink: 0;
+}
+
+.hs-continue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hs-space-2);
+  align-items: center;
+}
+
+.hs-open-tables-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+}
+
+.hs-open-tables-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--hs-space-3);
+}
+
+.hs-open-table-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-3) var(--hs-space-4);
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-accent);
+  box-shadow: var(--hs-shadow-card);
+}
+
+.hs-card-lb-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.hs-card-lb-metrics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.hs-card-lb-primary {
+  font-weight: 700;
+  color: var(--hs-text);
+}
+
+.hs-card-lb-secondary {
+  font-size: var(--hs-text-xs);
+  color: var(--hs-text-muted);
+}
