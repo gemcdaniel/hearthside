@@ -175,13 +175,12 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
-  const {
-    preset,
-    resetKey,
-    savePreset,
-    updateRules,
-    resetToDefaults,
-  } = useTablePreset(services, 'euchre', EU_DEFAULT_PRESET, EU_CHILD_DEFAULTS);
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'euchre',
+    EU_DEFAULT_PRESET,
+    EU_CHILD_DEFAULTS,
+  );
   const targetScore = preset.rules.targetScore;
   const stickTheDealer = preset.rules.stickTheDealer;
   const farmersHand = preset.rules.farmersHand;
@@ -900,32 +899,34 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
         faceStyle={cardSettings.cardFaceStyle}
-        howToPlay={{
-          title: 'Euchre',
-          summary: 'Classic 2v2 partnership trick-taking with a 24-card deck (9–A).',
-          activeHouseRules: [
-            `Target: ${activeSnapshot.targetScore} pts`,
-            activeSnapshot.stickTheDealer ? 'Stick the Dealer: On' : 'Stick the Dealer: Off',
-            ...(activeSnapshot.farmersHand ? ["Farmer's Hand Redeal: On"] : []),
-          ],
-          sections: [
-            {
-              heading: 'How to Play',
-              bullets: [
-                'Order up the turned card or call another suit in Round 2.',
-                'Right Bower (Jack of trump) is highest; Left Bower (same-color Jack) is 2nd.',
-                'Follow the effective lead suit (Left Bower counts as trump).',
-              ],
-            },
-            {
-              heading: 'Scoring',
-              bullets: [
-                '3–4 tricks = 1 pt · March (5 tricks) = 2 pts · Alone March = 4 pts.',
-                'Euchred (makers take < 3 tricks) = 2 pts to defenders.',
-              ],
-            },
-          ],
-        } satisfies HowToPlayContent}
+        howToPlay={
+          {
+            title: 'Euchre',
+            summary: 'Classic 2v2 partnership trick-taking with a 24-card deck (9–A).',
+            activeHouseRules: [
+              `Target: ${activeSnapshot.targetScore} pts`,
+              activeSnapshot.stickTheDealer ? 'Stick the Dealer: On' : 'Stick the Dealer: Off',
+              ...(activeSnapshot.farmersHand ? ["Farmer's Hand Redeal: On"] : []),
+            ],
+            sections: [
+              {
+                heading: 'How to Play',
+                bullets: [
+                  'Order up the turned card or call another suit in Round 2.',
+                  'Right Bower (Jack of trump) is highest; Left Bower (same-color Jack) is 2nd.',
+                  'Follow the effective lead suit (Left Bower counts as trump).',
+                ],
+              },
+              {
+                heading: 'Scoring',
+                bullets: [
+                  '3–4 tricks = 1 pt · March (5 tricks) = 2 pts · Alone March = 4 pts.',
+                  'Euchred (makers take < 3 tricks) = 2 pts to defenders.',
+                ],
+              },
+            ],
+          } satisfies HowToPlayContent
+        }
         lastTrick={
           activeSnapshot.lastTrick?.cards?.length
             ? ({

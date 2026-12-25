@@ -14,13 +14,7 @@ export type EuchrePhase =
   'bid_round_1' | 'dealer_discard' | 'bid_round_2' | 'playing' | 'hand_summary' | 'finished';
 
 export type ActionKind =
-  | 'pass'
-  | 'order_up'
-  | 'call_trump'
-  | 'call_farmers_hand'
-  | 'discard'
-  | 'play_card'
-  | 'next_hand';
+  'pass' | 'order_up' | 'call_trump' | 'call_farmers_hand' | 'discard' | 'play_card' | 'next_hand';
 
 export type BanterEvent =
   | 'game_start'

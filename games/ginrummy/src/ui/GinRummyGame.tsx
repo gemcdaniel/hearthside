@@ -73,13 +73,12 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
-  const {
-    preset,
-    resetKey,
-    savePreset,
-    updateRules,
-    resetToDefaults,
-  } = useTablePreset(services, 'ginrummy', GR_DEFAULT_PRESET, GR_CHILD_DEFAULTS);
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'ginrummy',
+    GR_DEFAULT_PRESET,
+    GR_CHILD_DEFAULTS,
+  );
   const targetScore = preset.rules.targetScore;
   const variant = preset.rules.variant;
   const setTargetScore = useCallback(
@@ -791,35 +790,37 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
         faceStyle={cardSettings.cardFaceStyle}
-        howToPlay={{
-          title: 'Gin Rummy',
-          summary: 'Form sets and runs to minimize deadwood and knock or go Gin.',
-          activeHouseRules: [
-            `Target: ${activeSnapshot.targetScore} pts`,
-            activeSnapshot.variant === 'oklahoma'
-              ? `Oklahoma Gin (Max Knock: ${activeSnapshot.maxKnockDeadwood ?? 10}${activeSnapshot.doublePoints ? ', 2× Spades' : ''})`
-              : activeSnapshot.variant === 'straight_gin'
-                ? 'Straight Gin (0 deadwood only)'
-                : 'Standard Gin Rummy (Max Knock: 10)',
-          ],
-          sections: [
-            {
-              heading: 'How to Play',
-              bullets: [
-                'Draw 1 card from Stock or Discard, then discard 1 card.',
-                'Melds are sets (3–4 same rank) or runs (3+ consecutive same suit).',
-                'Knock when your deadwood is at or below the hand limit.',
-              ],
-            },
-            {
-              heading: 'Scoring',
-              bullets: [
-                'Knock: difference in deadwood after opponent layoffs.',
-                'Gin: +25 bonus · Big Gin (11 cards melded): +31 · Undercut: +25.',
-              ],
-            },
-          ],
-        } satisfies HowToPlayContent}
+        howToPlay={
+          {
+            title: 'Gin Rummy',
+            summary: 'Form sets and runs to minimize deadwood and knock or go Gin.',
+            activeHouseRules: [
+              `Target: ${activeSnapshot.targetScore} pts`,
+              activeSnapshot.variant === 'oklahoma'
+                ? `Oklahoma Gin (Max Knock: ${activeSnapshot.maxKnockDeadwood ?? 10}${activeSnapshot.doublePoints ? ', 2× Spades' : ''})`
+                : activeSnapshot.variant === 'straight_gin'
+                  ? 'Straight Gin (0 deadwood only)'
+                  : 'Standard Gin Rummy (Max Knock: 10)',
+            ],
+            sections: [
+              {
+                heading: 'How to Play',
+                bullets: [
+                  'Draw 1 card from Stock or Discard, then discard 1 card.',
+                  'Melds are sets (3–4 same rank) or runs (3+ consecutive same suit).',
+                  'Knock when your deadwood is at or below the hand limit.',
+                ],
+              },
+              {
+                heading: 'Scoring',
+                bullets: [
+                  'Knock: difference in deadwood after opponent layoffs.',
+                  'Gin: +25 bonus · Big Gin (11 cards melded): +31 · Undercut: +25.',
+                ],
+              },
+            ],
+          } satisfies HowToPlayContent
+        }
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {

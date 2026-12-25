@@ -222,11 +222,7 @@ export function TableSetup({
 
       <div className="hs-ct-setup-actions">
         {onResetDefaults ? (
-          <button
-            type="button"
-            className="hs-ct-link-btn"
-            onClick={onResetDefaults}
-          >
+          <button type="button" className="hs-ct-link-btn" onClick={onResetDefaults}>
             Reset to Defaults
           </button>
         ) : null}

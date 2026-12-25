@@ -1,7 +1,13 @@
 import type { CardFaceStyleId } from '@hearthside/ui';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { PlayingCard } from './PlayingCard';
-import { formatCardCode, formatCardLabel, type Card, type CardSize, type TapToConfirmMode } from './types';
+import {
+  formatCardCode,
+  formatCardLabel,
+  type Card,
+  type CardSize,
+  type TapToConfirmMode,
+} from './types';
 
 export interface PlayerHandProps {
   readonly cards: readonly Card[];
@@ -123,7 +129,7 @@ export function PlayerHand({
   }
 
   const pendingCard =
-    useTwoStep && pendingConfirmIndex !== null ? cards[pendingConfirmIndex] ?? null : null;
+    useTwoStep && pendingConfirmIndex !== null ? (cards[pendingConfirmIndex] ?? null) : null;
   const pendingIsPlayable =
     pendingConfirmIndex !== null && (!playableIndices || playableIndices.has(pendingConfirmIndex));
 

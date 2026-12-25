@@ -103,7 +103,8 @@ function buildSnapshotFromSoloState(
       Boolean(state.blindNilEnabled) &&
       state.phase === 'bidding' &&
       state.activeSeat === viewerSeat &&
-      (state.teamScores[viewerSeat % 2] ?? 0) <= (state.teamScores[1 - (viewerSeat % 2)] ?? 0) - 100,
+      (state.teamScores[viewerSeat % 2] ?? 0) <=
+        (state.teamScores[1 - (viewerSeat % 2)] ?? 0) - 100,
     canNextHand: state.phase === 'hand_summary',
     currentTrick: state.currentTrick,
     lastTrick: state.lastTrick,
@@ -150,13 +151,12 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
-  const {
-    preset,
-    resetKey,
-    savePreset,
-    updateRules,
-    resetToDefaults,
-  } = useTablePreset(services, 'spades', SP_DEFAULT_PRESET, SP_CHILD_DEFAULTS);
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'spades',
+    SP_DEFAULT_PRESET,
+    SP_CHILD_DEFAULTS,
+  );
   const targetScore = preset.rules.targetScore;
   const bagPenaltyEnabled = preset.rules.bagPenaltyEnabled;
   const blindNilEnabled = preset.rules.blindNilEnabled;
@@ -836,32 +836,34 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
         faceStyle={cardSettings.cardFaceStyle}
-        howToPlay={{
-          title: 'Spades',
-          summary: 'Bid your team’s tricks with Spades always trump.',
-          activeHouseRules: [
-            `Target: ${activeSnapshot.targetScore} pts`,
-            bagPenaltyEnabled ? 'Sandbag Penalty: -100 at 10 bags' : 'Sandbag Penalty: Off',
-            ...(blindNilEnabled ? ['Blind Nil: ±200'] : []),
-          ],
-          sections: [
-            {
-              heading: 'How to Play',
-              bullets: [
-                'Each player bids 0 (Nil) to 13 tricks. Partner bids combine.',
-                'Follow the lead suit if able. Spades cannot be led until broken.',
-                'Highest Spade wins; otherwise highest card of the lead suit.',
-              ],
-            },
-            {
-              heading: 'Scoring',
-              bullets: [
-                'Make your bid: bid × 10 pts + 1 pt per overtrick (bag).',
-                'Miss your bid: −bid × 10 pts. Nil bonus/penalty: ±100 pts.',
-              ],
-            },
-          ],
-        } satisfies HowToPlayContent}
+        howToPlay={
+          {
+            title: 'Spades',
+            summary: 'Bid your team’s tricks with Spades always trump.',
+            activeHouseRules: [
+              `Target: ${activeSnapshot.targetScore} pts`,
+              bagPenaltyEnabled ? 'Sandbag Penalty: -100 at 10 bags' : 'Sandbag Penalty: Off',
+              ...(blindNilEnabled ? ['Blind Nil: ±200'] : []),
+            ],
+            sections: [
+              {
+                heading: 'How to Play',
+                bullets: [
+                  'Each player bids 0 (Nil) to 13 tricks. Partner bids combine.',
+                  'Follow the lead suit if able. Spades cannot be led until broken.',
+                  'Highest Spade wins; otherwise highest card of the lead suit.',
+                ],
+              },
+              {
+                heading: 'Scoring',
+                bullets: [
+                  'Make your bid: bid × 10 pts + 1 pt per overtrick (bag).',
+                  'Miss your bid: −bid × 10 pts. Nil bonus/penalty: ±100 pts.',
+                ],
+              },
+            ],
+          } satisfies HowToPlayContent
+        }
         lastTrick={
           activeSnapshot.lastTrick?.cards?.length
             ? ({

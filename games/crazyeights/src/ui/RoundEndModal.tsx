@@ -74,7 +74,10 @@ export function RoundEndModal({
         </h2>
         <p className="hs-ce-modal-subtitle">{reasonLabel}</p>
 
-        <ul className="hs-ce-score-list" aria-label={isMultiRound ? 'Match scores' : 'Round scores'}>
+        <ul
+          className="hs-ce-score-list"
+          aria-label={isMultiRound ? 'Match scores' : 'Round scores'}
+        >
           {seats.map((seat) => (
             <li
               key={seat.index}

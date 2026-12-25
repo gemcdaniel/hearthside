@@ -199,13 +199,12 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
-  const {
-    preset,
-    resetKey,
-    savePreset,
-    updateRules,
-    resetToDefaults,
-  } = useTablePreset(services, 'hearts', HT_DEFAULT_PRESET, HT_CHILD_DEFAULTS);
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'hearts',
+    HT_DEFAULT_PRESET,
+    HT_CHILD_DEFAULTS,
+  );
   const targetScore = preset.rules.targetScore;
   const jackOfDiamonds = preset.rules.jackOfDiamonds;
   const moonMode = preset.rules.moonMode;

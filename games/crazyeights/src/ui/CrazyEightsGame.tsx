@@ -175,13 +175,12 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   const prevSnapRef = useRef<CrazyEightsSeatSnapshot | null>(null);
   const lastEnqueuedBanterRef = useRef<string | null>(null);
 
-  const {
-    preset,
-    resetKey,
-    savePreset,
-    updateRules,
-    resetToDefaults,
-  } = useTablePreset(services, 'crazyeights', CE_DEFAULT_PRESET, CE_CHILD_DEFAULTS);
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'crazyeights',
+    CE_DEFAULT_PRESET,
+    CE_CHILD_DEFAULTS,
+  );
 
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
@@ -734,7 +733,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   }
 
   const isOnline = viewMode === 'online_room';
-  const activePhase = activeSnapshot.phase ?? (activeSnapshot.status === 'finished' ? 'finished' : 'playing');
+  const activePhase =
+    activeSnapshot.phase ?? (activeSnapshot.status === 'finished' ? 'finished' : 'playing');
   const activeTarget = activeSnapshot.targetScore ?? 0;
   const isHandSummary = activePhase === 'hand_summary';
   const isMyTurn =

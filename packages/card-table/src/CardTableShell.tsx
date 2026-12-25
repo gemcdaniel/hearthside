@@ -176,7 +176,11 @@ export function CardTableShell({
                     {audioControls.sfxEnabled || audioControls.musicEnabled ? 'Audio' : 'Muted'}
                   </button>
                   {audioMenuOpen ? (
-                    <div className="hs-ct-audio-popover" role="menu" aria-label="Quick audio controls">
+                    <div
+                      className="hs-ct-audio-popover"
+                      role="menu"
+                      aria-label="Quick audio controls"
+                    >
                       <button
                         type="button"
                         role="menuitemcheckbox"

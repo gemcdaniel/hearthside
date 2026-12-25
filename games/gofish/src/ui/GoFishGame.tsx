@@ -135,13 +135,12 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
-  const {
-    preset,
-    resetKey,
-    savePreset,
-    updateRules,
-    resetToDefaults,
-  } = useTablePreset(services, 'gofish', GF_DEFAULT_PRESET, GF_CHILD_DEFAULTS);
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'gofish',
+    GF_DEFAULT_PRESET,
+    GF_CHILD_DEFAULTS,
+  );
   const goAgainOnWish = preset.rules.goAgainOnWish;
   const emptyHandDrawCount = preset.rules.emptyHandDrawCount;
   const {
@@ -809,33 +808,35 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
         faceStyle={cardSettings.cardFaceStyle}
-        howToPlay={{
-          title: 'Go Fish',
-          summary: 'Collect 4-of-a-kind books by asking opponents for ranks in your hand.',
-          activeHouseRules: [
-            (activeSnapshot.goAgainOnWish ?? true)
-              ? 'Go Again on Wish: On'
-              : 'Go Again on Wish: Off',
-            `Empty-Hand Refill: ${activeSnapshot.emptyHandDrawCount ?? 1}`,
-          ],
-          sections: [
-            {
-              heading: 'How to Play',
-              bullets: [
-                'Pick an opponent and ask for any rank you already hold.',
-                'If they have it, they hand over all matching cards and you go again.',
-                'If not, draw 1 card from the pond.',
-              ],
-            },
-            {
-              heading: 'Winning',
-              bullets: [
-                'Four cards of the same rank automatically form a book.',
-                'Most books when all 13 are collected wins!',
-              ],
-            },
-          ],
-        } satisfies HowToPlayContent}
+        howToPlay={
+          {
+            title: 'Go Fish',
+            summary: 'Collect 4-of-a-kind books by asking opponents for ranks in your hand.',
+            activeHouseRules: [
+              (activeSnapshot.goAgainOnWish ?? true)
+                ? 'Go Again on Wish: On'
+                : 'Go Again on Wish: Off',
+              `Empty-Hand Refill: ${activeSnapshot.emptyHandDrawCount ?? 1}`,
+            ],
+            sections: [
+              {
+                heading: 'How to Play',
+                bullets: [
+                  'Pick an opponent and ask for any rank you already hold.',
+                  'If they have it, they hand over all matching cards and you go again.',
+                  'If not, draw 1 card from the pond.',
+                ],
+              },
+              {
+                heading: 'Winning',
+                bullets: [
+                  'Four cards of the same rank automatically form a book.',
+                  'Most books when all 13 are collected wins!',
+                ],
+              },
+            ],
+          } satisfies HowToPlayContent
+        }
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {

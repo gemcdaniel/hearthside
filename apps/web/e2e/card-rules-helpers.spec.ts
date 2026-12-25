@@ -125,9 +125,7 @@ test.describe('Phase 27 Multi-Round Crazy Eights, Optional Rules & Helpers E2E',
     });
     await page.getByRole('button', { name: 'How to play' }).click();
     await expect(
-      page
-        .getByRole('dialog', { name: 'How to Play: Hearts' })
-        .getByText('Jack of Diamonds (-10)'),
+      page.getByRole('dialog', { name: 'How to Play: Hearts' }).getByText('Jack of Diamonds (-10)'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close How to Play' }).click();
 
