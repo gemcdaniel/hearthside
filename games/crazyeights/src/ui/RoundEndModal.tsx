@@ -11,6 +11,11 @@ export interface RoundEndModalProps {
   readonly viewerSeat: number;
   readonly isHost?: boolean;
   readonly isOnline?: boolean;
+  readonly isHandSummary?: boolean;
+  readonly handNumber?: number;
+  readonly handPointsAwarded?: number;
+  readonly targetScore?: number;
+  readonly onNextHand?: () => void;
   readonly onPlayAgain: () => void;
   readonly onBackToPlay: () => void;
 }
@@ -23,6 +28,11 @@ export function RoundEndModal({
   viewerSeat,
   isHost = true,
   isOnline = false,
+  isHandSummary = false,
+  handNumber = 1,
+  handPointsAwarded = 0,
+  targetScore = 0,
+  onNextHand,
   onPlayAgain,
   onBackToPlay,
 }: RoundEndModalProps) {
@@ -35,10 +45,14 @@ export function RoundEndModal({
 
   const winner = seats[winnerSeat];
   const viewerWon = winnerSeat === viewerSeat;
-  const reasonLabel =
-    finishReason === 'blocked_lowest_points'
+  const isMultiRound = targetScore > 0;
+  const reasonLabel = isHandSummary
+    ? `Hand ${handNumber} complete · +${handPointsAwarded} pts to ${winner?.displayName ?? 'winner'} (first to ${targetScore})`
+    : finishReason === 'blocked_lowest_points'
       ? 'Lowest remaining points (deck blocked)'
-      : 'First to empty their hand';
+      : isMultiRound
+        ? `Reached ${targetScore} points across ${handNumber} hand${handNumber === 1 ? '' : 's'}`
+        : 'First to empty their hand';
 
   return (
     <div className="hs-ce-modal-backdrop">
@@ -47,14 +61,20 @@ export function RoundEndModal({
         className="hs-ce-modal hs-ce-round-end"
         role="dialog"
         aria-modal="true"
-        aria-label="Round complete"
+        aria-label={isHandSummary ? 'Hand summary' : 'Round complete'}
       >
         <h2 className="hs-ce-modal-title">
-          {viewerWon ? 'You Won!' : `${winner?.displayName ?? 'Player'} Won!`}
+          {isHandSummary
+            ? viewerWon
+              ? `Hand ${handNumber}: You Won!`
+              : `Hand ${handNumber}: ${winner?.displayName ?? 'Player'} Won!`
+            : viewerWon
+              ? 'You Won!'
+              : `${winner?.displayName ?? 'Player'} Won!`}
         </h2>
         <p className="hs-ce-modal-subtitle">{reasonLabel}</p>
 
-        <ul className="hs-ce-score-list" aria-label="Round scores">
+        <ul className="hs-ce-score-list" aria-label={isMultiRound ? 'Match scores' : 'Round scores'}>
           {seats.map((seat) => (
             <li
               key={seat.index}
@@ -73,7 +93,11 @@ export function RoundEndModal({
                 }}
               />
               <span className="hs-ce-score-pts">
-                {seat.index === winnerSeat ? 'Winner · 0 pts' : `${seat.score} pts`}
+                {isMultiRound
+                  ? `${seat.totalScore ?? 0} total pts`
+                  : seat.index === winnerSeat
+                    ? 'Winner · 0 pts'
+                    : `${seat.score} pts`}
               </span>
             </li>
           ))}
@@ -83,7 +107,11 @@ export function RoundEndModal({
           <button type="button" className="hs-ce-btn-secondary" onClick={onBackToPlay}>
             Back to Play
           </button>
-          {!isOnline || isHost ? (
+          {isHandSummary && onNextHand ? (
+            <button type="button" className="hs-ce-btn-primary" onClick={onNextHand}>
+              Next Hand
+            </button>
+          ) : !isOnline || isHost ? (
             <button type="button" className="hs-ce-btn-primary" onClick={onPlayAgain}>
               {isOnline ? 'Rematch' : 'Play Again'}
             </button>

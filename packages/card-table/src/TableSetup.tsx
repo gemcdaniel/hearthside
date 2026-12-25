@@ -1,5 +1,5 @@
 import { useFocusTrap } from '@hearthside/ui';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CPU_CHARACTERS, EXPRESSION_FRAME_INDEX } from './characters';
 import type { CpuDifficulty, OpponentSlotSelection, TableSetupConfig } from './types';
 
@@ -9,6 +9,10 @@ export interface TableSetupProps {
   readonly maxOpponents?: number;
   readonly defaultOpponentCount?: number;
   readonly defaultDifficulty?: CpuDifficulty;
+  readonly initialOpponents?: readonly OpponentSlotSelection[];
+  readonly resetKey?: number;
+  readonly rulesSlot?: ReactNode;
+  readonly onResetDefaults?: () => void;
   readonly asModal?: boolean;
   readonly confirmLabel?: string;
   readonly onStart: (config: TableSetupConfig) => void;
@@ -27,6 +31,10 @@ export function TableSetup({
   maxOpponents = 3,
   defaultOpponentCount = 3,
   defaultDifficulty = 'medium',
+  initialOpponents,
+  resetKey = 0,
+  rulesSlot,
+  onResetDefaults,
   asModal = false,
   confirmLabel = 'Start Game',
   onStart,
@@ -36,10 +44,22 @@ export function TableSetup({
   const [opponentCount, setOpponentCount] = useState(clampedDefault);
   const [difficulty, setDifficulty] = useState<CpuDifficulty>(defaultDifficulty);
   const [opponents, setOpponents] = useState<OpponentSlotSelection[]>(() =>
-    Array.from({ length: maxOpponents }, () => 'random' as const),
+    Array.from({ length: maxOpponents }, (_, idx) => initialOpponents?.[idx] ?? 'random'),
   );
   const [activeSlot, setActiveSlot] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (resetKey === 0) {
+      return;
+    }
+    setOpponentCount(clampedDefault);
+    setDifficulty(defaultDifficulty);
+    setOpponents(
+      Array.from({ length: maxOpponents }, (_, idx) => initialOpponents?.[idx] ?? 'random'),
+    );
+    setActiveSlot(0);
+  }, [resetKey, clampedDefault, defaultDifficulty, maxOpponents, initialOpponents]);
 
   useFocusTrap(dialogRef, { active: asModal, onEscape: onCancel });
 
@@ -198,7 +218,18 @@ export function TableSetup({
         </div>
       </div>
 
+      {rulesSlot ? <div className="hs-ct-setup-rules">{rulesSlot}</div> : null}
+
       <div className="hs-ct-setup-actions">
+        {onResetDefaults ? (
+          <button
+            type="button"
+            className="hs-ct-link-btn"
+            onClick={onResetDefaults}
+          >
+            Reset to Defaults
+          </button>
+        ) : null}
         <button type="button" className="hs-ct-start-btn" onClick={handleStart}>
           {confirmLabel}
         </button>

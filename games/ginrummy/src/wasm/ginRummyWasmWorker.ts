@@ -5,6 +5,7 @@ import type {
   GinRummyGameState,
   GinRummySeat,
   GinRummySeatSnapshot,
+  GinRummyVariant,
 } from '../types';
 
 interface GoWasmRuntime {
@@ -26,6 +27,7 @@ export type GinRummyWorkerRequest =
       readonly seed: number;
       readonly seats: readonly GinRummySeat[];
       readonly targetScore: number;
+      readonly variant?: GinRummyVariant;
     }
   | {
       readonly id: number;
@@ -158,7 +160,10 @@ workerScope.addEventListener('message', (event) => {
               JSON.stringify({
                 seed: req.seed,
                 seats: req.seats,
-                options: { targetScore: req.targetScore },
+                options: {
+                  targetScore: req.targetScore,
+                  variant: req.variant ?? 'standard',
+                },
               }),
             ),
           ) as {

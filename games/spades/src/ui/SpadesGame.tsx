@@ -9,8 +9,11 @@ import {
   TableSetup,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type CharacterId,
+  type HowToPlayContent,
+  type LastTrickData,
   type SeatDisplayInfo,
   type TableSetupConfig,
 } from '@hearthside/card-table';
@@ -96,6 +99,11 @@ function buildSnapshotFromSoloState(
     myHand: state.hands[viewerSeat] ?? [],
     legalCards: computeLegalCardsLocal(state, viewerSeat),
     canBid: state.phase === 'bidding' && state.activeSeat === viewerSeat,
+    canBidBlindNil:
+      Boolean(state.blindNilEnabled) &&
+      state.phase === 'bidding' &&
+      state.activeSeat === viewerSeat &&
+      (state.teamScores[viewerSeat % 2] ?? 0) <= (state.teamScores[1 - (viewerSeat % 2)] ?? 0) - 100,
     canNextHand: state.phase === 'hand_summary',
     currentTrick: state.currentTrick,
     lastTrick: state.lastTrick,
@@ -125,11 +133,37 @@ function buildSnapshotFromSoloState(
   };
 }
 
+const SP_DEFAULT_PRESET = {
+  opponentCount: 3,
+  difficulty: 'medium' as const,
+  opponents: ['random', 'random', 'random'] as const,
+  rules: { targetScore: 500 as 250 | 500, bagPenaltyEnabled: true, blindNilEnabled: false },
+};
+
+const SP_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: { targetScore: 250 as 250 | 500, bagPenaltyEnabled: true, blindNilEnabled: false },
+};
+
 export function SpadesGame({ services, initialMode }: SpadesGameProps) {
   const launch = parseSpadesLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const {
+    preset,
+    resetKey,
+    savePreset,
+    updateRules,
+    resetToDefaults,
+  } = useTablePreset(services, 'spades', SP_DEFAULT_PRESET, SP_CHILD_DEFAULTS);
+  const targetScore = preset.rules.targetScore;
+  const bagPenaltyEnabled = preset.rules.bagPenaltyEnabled;
+  const blindNilEnabled = preset.rules.blindNilEnabled;
+  const setTargetScore = useCallback(
+    (next: 250 | 500) => updateRules({ targetScore: next }),
+    [updateRules],
+  );
   const {
     audio,
     choreography,
@@ -146,7 +180,6 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
   );
-  const [targetScore, setTargetScore] = useState<250 | 500>(500);
   const [pendingBid, setPendingBid] = useState(3);
   const [soloState, setSoloState] = useState<SpadesGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
@@ -328,8 +361,17 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         })),
       ];
       const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
+      savePreset({
+        opponentCount: config.opponentCount,
+        difficulty: config.difficulty,
+        opponents: config.opponents,
+        rules: { targetScore, bagPenaltyEnabled, blindNilEnabled },
+      });
       const client = getClient();
-      const res = await client.newGame(seed, seats, targetScore);
+      const res = await client.newGame(seed, seats, targetScore, {
+        bagPenaltyEnabled,
+        blindNilEnabled,
+      });
       soloSavedElapsedRef.current = 0;
       soloElapsedStartRef.current = Date.now();
       setSoloState(res.state);
@@ -368,6 +410,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
           seatCount: 4,
           options: {
             targetScore,
+            bagPenaltyEnabled,
+            blindNilEnabled,
             cpuSpeed: cardSettings.cpuSpeed,
             tieSpeedToBanter: cardSettings.tieSpeedToBanter,
             adultBanter: effectiveAdultBanter,
@@ -529,8 +573,31 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
           title="Solo 2v2 vs. CPU"
           minOpponents={3}
           maxOpponents={3}
-          defaultOpponentCount={3}
-          defaultDifficulty="medium"
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
+          rulesSlot={
+            <>
+              <label className="hs-ct-rule-toggle">
+                <input
+                  type="checkbox"
+                  checked={bagPenaltyEnabled}
+                  onChange={(e) => updateRules({ bagPenaltyEnabled: e.target.checked })}
+                />
+                <span>Sandbag Penalty (-100 at 10 Bags)</span>
+              </label>
+              <label className="hs-ct-rule-toggle">
+                <input
+                  type="checkbox"
+                  checked={blindNilEnabled}
+                  onChange={(e) => updateRules({ blindNilEnabled: e.target.checked })}
+                />
+                <span>Blind Nil (±200 when trailing by 100+)</span>
+              </label>
+            </>
+          }
           confirmLabel={busy ? 'Starting...' : 'Deal Cards'}
           onStart={(cfg) => void handleStartSolo(cfg)}
         />
@@ -768,6 +835,52 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        faceStyle={cardSettings.cardFaceStyle}
+        howToPlay={{
+          title: 'Spades',
+          summary: 'Bid your team’s tricks with Spades always trump.',
+          activeHouseRules: [
+            `Target: ${activeSnapshot.targetScore} pts`,
+            bagPenaltyEnabled ? 'Sandbag Penalty: -100 at 10 bags' : 'Sandbag Penalty: Off',
+            ...(blindNilEnabled ? ['Blind Nil: ±200'] : []),
+          ],
+          sections: [
+            {
+              heading: 'How to Play',
+              bullets: [
+                'Each player bids 0 (Nil) to 13 tricks. Partner bids combine.',
+                'Follow the lead suit if able. Spades cannot be led until broken.',
+                'Highest Spade wins; otherwise highest card of the lead suit.',
+              ],
+            },
+            {
+              heading: 'Scoring',
+              bullets: [
+                'Make your bid: bid × 10 pts + 1 pt per overtrick (bag).',
+                'Miss your bid: −bid × 10 pts. Nil bonus/penalty: ±100 pts.',
+              ],
+            },
+          ],
+        } satisfies HowToPlayContent}
+        lastTrick={
+          activeSnapshot.lastTrick?.cards?.length
+            ? ({
+                winnerLabel:
+                  activeSnapshot.lastTrick.winnerSeat === viewerSeat
+                    ? 'You'
+                    : activeSnapshot.seats[activeSnapshot.lastTrick.winnerSeat]?.displayName,
+                entries: activeSnapshot.lastTrick.cards.map((tp) => ({
+                  seatIndex: tp.seat,
+                  seatLabel:
+                    tp.seat === viewerSeat
+                      ? 'You'
+                      : (activeSnapshot.seats[tp.seat]?.displayName ?? `Seat ${tp.seat + 1}`),
+                  card: codeToCard(tp.card),
+                  isWinner: tp.seat === activeSnapshot.lastTrick?.winnerSeat,
+                })),
+              } satisfies LastTrickData)
+            : null
+        }
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {
@@ -824,6 +937,15 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
                     >
                       Nil
                     </button>
+                    {activeSnapshot.canBidBlindNil ? (
+                      <button
+                        type="button"
+                        className="hs-sp-btn-secondary"
+                        onClick={() => void dispatchAction({ kind: 'bid_blind_nil' })}
+                      >
+                        Bid Blind Nil (±200)
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="hs-sp-btn-primary"
@@ -878,6 +1000,7 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
           <PlayerHand
             cards={myHandCards}
             faceStyle={cardSettings.cardFaceStyle}
+            tapToConfirmMode={isBidding ? 'off' : cardSettings.tapToConfirm}
             playableIndices={isBidding ? undefined : playableIndices}
             disabled={!isPlay && !isBidding}
             onCardActivate={(_card, index) => {

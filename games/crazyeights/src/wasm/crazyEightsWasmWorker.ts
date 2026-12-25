@@ -27,6 +27,7 @@ export type CrazyEightsWorkerRequest =
       readonly seed: number;
       readonly seats: readonly CrazyEightsSeat[];
       readonly drawRule: DrawRule;
+      readonly targetScore?: number;
     }
   | {
       readonly id: number;
@@ -161,7 +162,7 @@ workerScope.addEventListener('message', (event) => {
               JSON.stringify({
                 seed: req.seed,
                 seats: req.seats,
-                options: { drawRule: req.drawRule },
+                options: { drawRule: req.drawRule, targetScore: req.targetScore ?? 0 },
               }),
             ),
           ) as {

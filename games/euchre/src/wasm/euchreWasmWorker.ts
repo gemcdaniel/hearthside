@@ -27,6 +27,7 @@ export type EuchreWorkerRequest =
       readonly seats: readonly EuchreSeat[];
       readonly targetScore: number;
       readonly stickTheDealer: boolean;
+      readonly farmersHand?: boolean;
     }
   | {
       readonly id: number;
@@ -162,6 +163,7 @@ workerScope.addEventListener('message', (event) => {
                 options: {
                   targetScore: req.targetScore,
                   stickTheDealer: req.stickTheDealer,
+                  farmersHand: req.farmersHand ?? false,
                 },
               }),
             ),

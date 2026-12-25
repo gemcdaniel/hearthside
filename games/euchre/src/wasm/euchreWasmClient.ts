@@ -19,6 +19,7 @@ export interface EuchreWasmClient {
     seats: readonly EuchreSeat[],
     targetScore: number,
     stickTheDealer: boolean,
+    farmersHand?: boolean,
   ): Promise<{ state: EuchreGameState; events: readonly BanterEvent[] }>;
   applyAction(
     state: EuchreGameState,
@@ -78,8 +79,15 @@ export function createEuchreWasmClient(): EuchreWasmClient {
   }
 
   return {
-    async newGame(seed, seats, targetScore, stickTheDealer) {
-      const res = await send({ kind: 'newGame', seed, seats, targetScore, stickTheDealer });
+    async newGame(seed, seats, targetScore, stickTheDealer, farmersHand = false) {
+      const res = await send({
+        kind: 'newGame',
+        seed,
+        seats,
+        targetScore,
+        stickTheDealer,
+        farmersHand,
+      });
       if (!res.ok || (res.kind !== 'newGame' && res.kind !== 'applyAction')) {
         throw new Error('Unexpected worker response for newGame');
       }

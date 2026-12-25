@@ -1310,3 +1310,288 @@ button.hs-ct-card:focus-visible {
   flex-wrap: wrap;
   gap: var(--hs-space-2);
 }
+
+/* Header Action Buttons (Last Trick, How to Play ?, Audio) */
+.hs-ct-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  flex-shrink: 0;
+}
+
+.hs-ct-header-tool-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--hs-space-3);
+  border-radius: var(--hs-radius-pill);
+  border: 1px solid var(--hs-control-border);
+  background-color: var(--hs-control-bg);
+  color: var(--hs-text);
+  font-family: var(--hs-font-sans);
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hs-ct-help-btn {
+  padding: 0;
+  font-size: var(--hs-text-base);
+}
+
+.hs-ct-header-tool-btn:hover {
+  border-color: var(--hs-accent);
+}
+
+.hs-ct-header-tool-btn:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Two-Step Tap-to-Confirm */
+.hs-ct-hand-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-tap-confirm-bar {
+  display: flex;
+  justify-content: center;
+  z-index: 60;
+}
+
+.hs-ct-tap-confirm-btn {
+  min-height: 44px;
+  padding: 0 var(--hs-space-4);
+  border-radius: var(--hs-radius-pill);
+  border: 2px solid var(--hs-accent);
+  background-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+  font-family: var(--hs-font-sans);
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  box-shadow: var(--hs-shadow-card);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hs-ct-tap-confirm-btn:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+/* How to Play Drawer */
+.hs-ct-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  justify-content: flex-end;
+  background-color: var(--hs-backdrop);
+}
+
+.hs-ct-drawer {
+  width: min(440px, 100vw);
+  height: 100dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-4);
+  background-color: var(--hs-surface);
+  border-left: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-banner);
+  color: var(--hs-text);
+  box-sizing: border-box;
+}
+
+.hs-ct-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--hs-space-3);
+}
+
+.hs-ct-drawer-title {
+  margin: 0;
+  font-family: var(--hs-font-heading);
+  font-size: var(--hs-text-xl);
+  color: var(--hs-text);
+}
+
+.hs-ct-drawer-summary {
+  margin: var(--hs-space-1) 0 0;
+  font-size: var(--hs-text-sm);
+  color: var(--hs-text-muted);
+}
+
+.hs-ct-drawer-close {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  border: 1px solid var(--hs-control-border);
+  background-color: var(--hs-control-bg);
+  color: var(--hs-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hs-ct-drawer-close:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-ct-drawer-house-rules {
+  padding: var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-rule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-rule-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+}
+
+.hs-ct-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+}
+
+.hs-ct-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-1);
+}
+
+.hs-ct-drawer-section-heading {
+  margin: 0;
+  font-size: var(--hs-text-sm);
+  font-weight: 800;
+  color: var(--hs-text);
+}
+
+.hs-ct-drawer-list {
+  margin: 0;
+  padding-left: var(--hs-space-4);
+  font-size: var(--hs-text-sm);
+  line-height: 1.45;
+  color: var(--hs-text);
+}
+
+/* Last Trick Popover */
+.hs-ct-last-trick-anchor {
+  position: relative;
+}
+
+.hs-ct-last-trick-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 100;
+  min-width: 280px;
+  max-width: min(360px, 92vw);
+  padding: var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-banner);
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-last-trick-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-last-trick-title {
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  color: var(--hs-text);
+}
+
+.hs-ct-last-trick-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--hs-space-2);
+}
+
+.hs-ct-last-trick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--hs-radius-sm);
+  border: 2px solid transparent;
+}
+
+.hs-ct-last-trick-card.is-winner {
+  border-color: var(--hs-accent);
+  background-color: var(--hs-surface-elevated);
+}
+
+.hs-ct-last-trick-seat {
+  font-size: var(--hs-text-xs);
+  font-weight: 600;
+  color: var(--hs-text);
+}
+
+/* TableSetup House Rules Slot */
+.hs-ct-setup-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+  padding-top: var(--hs-space-2);
+  border-top: 1px solid var(--hs-border);
+}
+
+.hs-ct-rule-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  min-height: 44px;
+  font-size: var(--hs-text-sm);
+  font-weight: 600;
+  color: var(--hs-text);
+  cursor: pointer;
+}
+
+.hs-ct-rule-toggle input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--hs-accent);
+}
+
+.hs-ct-setup-actions {
+  gap: var(--hs-space-2);
+  align-items: center;
+}

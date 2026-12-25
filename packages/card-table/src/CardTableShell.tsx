@@ -1,9 +1,11 @@
-import type { CardBackId, TableThemeId } from '@hearthside/ui';
+import type { CardBackId, CardFaceStyleId, TableThemeId } from '@hearthside/ui';
 import { useState, type ReactNode } from 'react';
 import { CardFlightLayer } from './animations/CardFlightLayer';
 import type { CardChoreographyController } from './animations/types';
 import { BanterBubble } from './BanterBubble';
 import { CharacterPortrait } from './CharacterPortrait';
+import { HowToPlayDrawer, type HowToPlayContent } from './HowToPlayDrawer';
+import { LastTrickPopover, type LastTrickData } from './LastTrickPopover';
 import { OpponentCardFan } from './OpponentCardFan';
 import type { BanterMessage, SeatDisplayInfo } from './types';
 
@@ -28,6 +30,9 @@ export interface CardTableShellProps {
   readonly cpuBanterEnabled?: boolean;
   readonly cardBack?: CardBackId;
   readonly tableTheme?: TableThemeId;
+  readonly faceStyle?: CardFaceStyleId;
+  readonly howToPlay?: HowToPlayContent;
+  readonly lastTrick?: LastTrickData | null;
   readonly choreography?: CardChoreographyController;
   readonly audioControls?: TableAudioQuickControls;
   readonly onDismissBanter?: (messageId: string) => void;
@@ -71,6 +76,9 @@ export function CardTableShell({
   cpuBanterEnabled = true,
   cardBack,
   tableTheme,
+  faceStyle,
+  howToPlay,
+  lastTrick,
   choreography,
   audioControls,
   onDismissBanter,
@@ -81,6 +89,7 @@ export function CardTableShell({
   className,
 }: CardTableShellProps) {
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+  const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const visibleOpponents = opponents.slice(0, 3);
   const classes = ['hs-ct-shell', className].filter(Boolean).join(' ');
 
@@ -136,62 +145,79 @@ export function CardTableShell({
       data-opponent-count={visibleOpponents.length}
       data-table-theme={tableTheme}
     >
-      {header || audioControls ? (
+      {header || audioControls || howToPlay || lastTrick ? (
         <header className="hs-ct-header">
           <div className="hs-ct-header-main">{header}</div>
-          {audioControls ? (
-            <div className="hs-ct-audio-anchor">
-              <button
-                type="button"
-                className="hs-ct-audio-btn"
-                aria-label="Audio settings"
-                aria-expanded={audioMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setAudioMenuOpen((open) => !open)}
-              >
-                {audioControls.sfxEnabled || audioControls.musicEnabled ? 'Audio' : 'Muted'}
-              </button>
-              {audioMenuOpen ? (
-                <div className="hs-ct-audio-popover" role="menu" aria-label="Quick audio controls">
+          {audioControls || howToPlay || lastTrick ? (
+            <div className="hs-ct-header-actions">
+              {lastTrick && lastTrick.entries.length > 0 ? (
+                <LastTrickPopover lastTrick={lastTrick} faceStyle={faceStyle} />
+              ) : null}
+              {howToPlay ? (
+                <button
+                  type="button"
+                  className="hs-ct-header-tool-btn hs-ct-help-btn"
+                  aria-label="How to play"
+                  onClick={() => setHowToPlayOpen(true)}
+                >
+                  ?
+                </button>
+              ) : null}
+              {audioControls ? (
+                <div className="hs-ct-audio-anchor">
                   <button
                     type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={audioControls.sfxEnabled}
-                    className="hs-ct-audio-item"
-                    onClick={audioControls.onToggleSfx}
+                    className="hs-ct-audio-btn"
+                    aria-label="Audio settings"
+                    aria-expanded={audioMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setAudioMenuOpen((open) => !open)}
                   >
-                    SFX: {audioControls.sfxEnabled ? 'On' : 'Off'}
+                    {audioControls.sfxEnabled || audioControls.musicEnabled ? 'Audio' : 'Muted'}
                   </button>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={audioControls.musicEnabled}
-                    className="hs-ct-audio-item"
-                    onClick={audioControls.onToggleMusic}
-                  >
-                    Music: {audioControls.musicEnabled ? 'On' : 'Off'}
-                  </button>
-                  {audioControls.onToggleVoice ? (
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={Boolean(audioControls.voiceEnabled)}
-                      className="hs-ct-audio-item"
-                      onClick={audioControls.onToggleVoice}
-                    >
-                      Voices: {audioControls.voiceEnabled ? 'On' : 'Off'}
-                    </button>
-                  ) : null}
-                  {audioControls.onToggleCaptions ? (
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={Boolean(audioControls.captionsEnabled)}
-                      className="hs-ct-audio-item"
-                      onClick={audioControls.onToggleCaptions}
-                    >
-                      Captions: {audioControls.captionsEnabled ? 'On' : 'Off'}
-                    </button>
+                  {audioMenuOpen ? (
+                    <div className="hs-ct-audio-popover" role="menu" aria-label="Quick audio controls">
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={audioControls.sfxEnabled}
+                        className="hs-ct-audio-item"
+                        onClick={audioControls.onToggleSfx}
+                      >
+                        SFX: {audioControls.sfxEnabled ? 'On' : 'Off'}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={audioControls.musicEnabled}
+                        className="hs-ct-audio-item"
+                        onClick={audioControls.onToggleMusic}
+                      >
+                        Music: {audioControls.musicEnabled ? 'On' : 'Off'}
+                      </button>
+                      {audioControls.onToggleVoice ? (
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={Boolean(audioControls.voiceEnabled)}
+                          className="hs-ct-audio-item"
+                          onClick={audioControls.onToggleVoice}
+                        >
+                          Voices: {audioControls.voiceEnabled ? 'On' : 'Off'}
+                        </button>
+                      ) : null}
+                      {audioControls.onToggleCaptions ? (
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={Boolean(audioControls.captionsEnabled)}
+                          className="hs-ct-audio-item"
+                          onClick={audioControls.onToggleCaptions}
+                        >
+                          Captions: {audioControls.captionsEnabled ? 'On' : 'Off'}
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               ) : null}
@@ -246,6 +272,14 @@ export function CardTableShell({
 
       {choreography ? (
         <CardFlightLayer flights={choreography.flights} isShuffling={choreography.isShuffling} />
+      ) : null}
+
+      {howToPlay ? (
+        <HowToPlayDrawer
+          open={howToPlayOpen}
+          content={howToPlay}
+          onClose={() => setHowToPlayOpen(false)}
+        />
       ) : null}
     </section>
   );

@@ -13,6 +13,7 @@ export type GinRummyPhase = 'first_draw' | 'draw' | 'discard' | 'hand_summary' |
 export type ActionKind =
   'pass_upcard' | 'draw_stock' | 'draw_discard' | 'discard' | 'knock' | 'next_hand';
 export type GinRummyOutcome = 'gin' | 'big_gin' | 'knock' | 'undercut' | 'wall_draw';
+export type GinRummyVariant = 'standard' | 'straight_gin' | 'oklahoma';
 export type HandSortMode = 'melds' | 'rank' | 'suit';
 
 export type BanterEvent =
@@ -78,6 +79,9 @@ export interface GinRummyGameState {
   readonly activeSeat: number;
   readonly scores: readonly [number, number];
   readonly targetScore: number;
+  readonly variant?: GinRummyVariant;
+  readonly maxKnockDeadwood?: number;
+  readonly doublePoints?: boolean;
   readonly lastHandResult?: HandResult;
   readonly winnerSeat: number;
   readonly turnCount: number;
@@ -118,6 +122,9 @@ export interface GinRummySeatSnapshot {
   readonly stockCount: number;
   readonly scores: readonly [number, number];
   readonly targetScore: number;
+  readonly variant?: GinRummyVariant;
+  readonly maxKnockDeadwood?: number;
+  readonly doublePoints?: boolean;
   readonly canNextHand: boolean;
   readonly lastHandResult?: HandResult;
   readonly seats: readonly GinRummyPublicSeat[];

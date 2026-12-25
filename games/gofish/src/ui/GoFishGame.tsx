@@ -9,9 +9,11 @@ import {
   TableSetup,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type Card,
   type CharacterId,
+  type HowToPlayContent,
   type Rank,
   type SeatDisplayInfo,
   type TableSetupConfig,
@@ -94,6 +96,8 @@ function buildSnapshotFromSoloState(
     viewerSeat,
     activeSeat: state.activeSeat,
     pondCount: state.pond.length,
+    goAgainOnWish: state.goAgainOnWish ?? true,
+    emptyHandDrawCount: state.emptyHandDrawCount ?? 1,
     myHand,
     legalMoves: { targetSeats, ranks, actions },
     seats: state.seats.map((s, idx) => ({
@@ -114,11 +118,32 @@ function buildSnapshotFromSoloState(
   };
 }
 
+const GF_DEFAULT_PRESET = {
+  opponentCount: 3,
+  difficulty: 'medium' as const,
+  opponents: ['random', 'random', 'random'] as const,
+  rules: { goAgainOnWish: true, emptyHandDrawCount: 1 as 1 | 3 },
+};
+
+const GF_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: { goAgainOnWish: true, emptyHandDrawCount: 3 as 1 | 3 },
+};
+
 export function GoFishGame({ services, initialMode }: GoFishGameProps) {
   const launch = parseGoFishLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const {
+    preset,
+    resetKey,
+    savePreset,
+    updateRules,
+    resetToDefaults,
+  } = useTablePreset(services, 'gofish', GF_DEFAULT_PRESET, GF_CHILD_DEFAULTS);
+  const goAgainOnWish = preset.rules.goAgainOnWish;
+  const emptyHandDrawCount = preset.rules.emptyHandDrawCount;
   const {
     audio,
     choreography,
@@ -312,8 +337,14 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         })),
       ];
       const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
+      savePreset({
+        opponentCount: config.opponentCount,
+        difficulty: config.difficulty,
+        opponents: config.opponents,
+        rules: { goAgainOnWish, emptyHandDrawCount },
+      });
       const client = getClient();
-      const res = await client.newGame(seed, seats);
+      const res = await client.newGame(seed, seats, { goAgainOnWish, emptyHandDrawCount });
       soloSavedElapsedRef.current = 0;
       soloElapsedStartRef.current = Date.now();
       setSoloState(res.state);
@@ -352,6 +383,8 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
           gameId: 'gofish',
           seatCount: hostSeatCount,
           options: {
+            goAgainOnWish,
+            emptyHandDrawCount,
             cpuSpeed: cardSettings.cpuSpeed,
             tieSpeedToBanter: cardSettings.tieSpeedToBanter,
             adultBanter: effectiveAdultBanter,
@@ -525,8 +558,39 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
           title="Solo vs. CPU"
           minOpponents={1}
           maxOpponents={3}
-          defaultOpponentCount={3}
-          defaultDifficulty="medium"
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
+          rulesSlot={
+            <>
+              <label className="hs-ct-rule-toggle">
+                <input
+                  type="checkbox"
+                  checked={goAgainOnWish}
+                  onChange={(e) => updateRules({ goAgainOnWish: e.target.checked })}
+                />
+                <span>Go Again on Wish</span>
+              </label>
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Empty-Hand Refill</span>
+                <div className="hs-ct-setup-pills" role="group" aria-label="Empty-hand refill">
+                  {([1, 3] as const).map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      className="hs-ct-pill-btn"
+                      aria-pressed={emptyHandDrawCount === cnt}
+                      onClick={() => updateRules({ emptyHandDrawCount: cnt })}
+                    >
+                      {cnt} {cnt === 1 ? 'card' : 'cards'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          }
           confirmLabel={busy ? 'Starting...' : 'Deal Cards'}
           onStart={(cfg) => void handleStartSolo(cfg)}
         />
@@ -744,6 +808,34 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        faceStyle={cardSettings.cardFaceStyle}
+        howToPlay={{
+          title: 'Go Fish',
+          summary: 'Collect 4-of-a-kind books by asking opponents for ranks in your hand.',
+          activeHouseRules: [
+            (activeSnapshot.goAgainOnWish ?? true)
+              ? 'Go Again on Wish: On'
+              : 'Go Again on Wish: Off',
+            `Empty-Hand Refill: ${activeSnapshot.emptyHandDrawCount ?? 1}`,
+          ],
+          sections: [
+            {
+              heading: 'How to Play',
+              bullets: [
+                'Pick an opponent and ask for any rank you already hold.',
+                'If they have it, they hand over all matching cards and you go again.',
+                'If not, draw 1 card from the pond.',
+              ],
+            },
+            {
+              heading: 'Winning',
+              bullets: [
+                'Four cards of the same rank automatically form a book.',
+                'Most books when all 13 are collected wins!',
+              ],
+            },
+          ],
+        } satisfies HowToPlayContent}
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {

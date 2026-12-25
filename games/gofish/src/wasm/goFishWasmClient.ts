@@ -17,6 +17,7 @@ export interface GoFishWasmClient {
   newGame(
     seed: number,
     seats: readonly GoFishSeat[],
+    options?: { goAgainOnWish?: boolean; emptyHandDrawCount?: number },
   ): Promise<{ state: GoFishGameState; events: readonly BanterEvent[] }>;
   applyAction(
     state: GoFishGameState,
@@ -76,8 +77,14 @@ export function createGoFishWasmClient(): GoFishWasmClient {
   }
 
   return {
-    async newGame(seed, seats) {
-      const res = await send({ kind: 'newGame', seed, seats });
+    async newGame(seed, seats, options) {
+      const res = await send({
+        kind: 'newGame',
+        seed,
+        seats,
+        goAgainOnWish: options?.goAgainOnWish ?? true,
+        emptyHandDrawCount: options?.emptyHandDrawCount ?? 1,
+      });
       if (!res.ok || (res.kind !== 'newGame' && res.kind !== 'applyAction')) {
         throw new Error('Unexpected worker response for newGame');
       }

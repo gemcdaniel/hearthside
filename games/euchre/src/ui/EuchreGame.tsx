@@ -9,8 +9,11 @@ import {
   TableSetup,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type CharacterId,
+  type HowToPlayContent,
+  type LastTrickData,
   type SeatDisplayInfo,
   type Suit,
   type TableSetupConfig,
@@ -139,16 +142,57 @@ function buildSnapshotFromSoloState(
       handCount: state.hands[idx]?.length ?? 0,
       sittingOut: idx === state.sittingOutSeat,
     })),
+    canCallFarmersHand:
+      Boolean(state.farmersHand) &&
+      !state.farmersHandUsed &&
+      state.phase === 'bid_round_1' &&
+      state.activeSeat === viewerSeat &&
+      (state.hands[viewerSeat] ?? []).filter((code) => {
+        const r = codeToCard(code).rank;
+        return r === 9 || r === 10;
+      }).length >= 3 &&
+      (state.hands[viewerSeat] ?? []).every((code) => codeToCard(code).rank < 11),
+    farmersHand: Boolean(state.farmersHand),
     winnerTeam: state.winnerTeam,
     turnCount: state.turnCount,
   };
 }
+
+const EU_DEFAULT_PRESET = {
+  opponentCount: 3,
+  difficulty: 'medium' as const,
+  opponents: ['random', 'random', 'random'] as const,
+  rules: { targetScore: 10 as 5 | 10, stickTheDealer: true, farmersHand: false },
+};
+
+const EU_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: { targetScore: 5 as 5 | 10, stickTheDealer: true, farmersHand: false },
+};
 
 export function EuchreGame({ services, initialMode }: EuchreGameProps) {
   const launch = parseEuchreLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const {
+    preset,
+    resetKey,
+    savePreset,
+    updateRules,
+    resetToDefaults,
+  } = useTablePreset(services, 'euchre', EU_DEFAULT_PRESET, EU_CHILD_DEFAULTS);
+  const targetScore = preset.rules.targetScore;
+  const stickTheDealer = preset.rules.stickTheDealer;
+  const farmersHand = preset.rules.farmersHand;
+  const setTargetScore = useCallback(
+    (next: 5 | 10) => updateRules({ targetScore: next }),
+    [updateRules],
+  );
+  const setStickTheDealer = useCallback(
+    (next: boolean) => updateRules({ stickTheDealer: next }),
+    [updateRules],
+  );
   const {
     audio,
     choreography,
@@ -165,8 +209,6 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
   );
-  const [targetScore, setTargetScore] = useState<5 | 10>(10);
-  const [stickTheDealer, setStickTheDealer] = useState(true);
   const [goAloneChecked, setGoAloneChecked] = useState(false);
   const [soloState, setSoloState] = useState<EuchreGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
@@ -349,8 +391,14 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         })),
       ];
       const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
+      savePreset({
+        opponentCount: config.opponentCount,
+        difficulty: config.difficulty,
+        opponents: config.opponents,
+        rules: { targetScore, stickTheDealer, farmersHand },
+      });
       const client = getClient();
-      const res = await client.newGame(seed, seats, targetScore, stickTheDealer);
+      const res = await client.newGame(seed, seats, targetScore, stickTheDealer, farmersHand);
       soloSavedElapsedRef.current = 0;
       soloElapsedStartRef.current = Date.now();
       setSoloState(res.state);
@@ -390,6 +438,7 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
           options: {
             targetScore,
             stickTheDealer,
+            farmersHand,
             cpuSpeed: cardSettings.cpuSpeed,
             tieSpeedToBanter: cardSettings.tieSpeedToBanter,
             adultBanter: effectiveAdultBanter,
@@ -590,8 +639,21 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
           title="Solo 2v2 vs. CPU"
           minOpponents={3}
           maxOpponents={3}
-          defaultOpponentCount={3}
-          defaultDifficulty="medium"
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
+          rulesSlot={
+            <label className="hs-ct-rule-toggle">
+              <input
+                type="checkbox"
+                checked={farmersHand}
+                onChange={(e) => updateRules({ farmersHand: e.target.checked })}
+              />
+              <span>Farmer&apos;s Hand Redeal</span>
+            </label>
+          }
           confirmLabel={busy ? 'Starting...' : 'Deal Cards'}
           onStart={(cfg) => void handleStartSolo(cfg)}
         />
@@ -837,6 +899,52 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        faceStyle={cardSettings.cardFaceStyle}
+        howToPlay={{
+          title: 'Euchre',
+          summary: 'Classic 2v2 partnership trick-taking with a 24-card deck (9–A).',
+          activeHouseRules: [
+            `Target: ${activeSnapshot.targetScore} pts`,
+            activeSnapshot.stickTheDealer ? 'Stick the Dealer: On' : 'Stick the Dealer: Off',
+            ...(activeSnapshot.farmersHand ? ["Farmer's Hand Redeal: On"] : []),
+          ],
+          sections: [
+            {
+              heading: 'How to Play',
+              bullets: [
+                'Order up the turned card or call another suit in Round 2.',
+                'Right Bower (Jack of trump) is highest; Left Bower (same-color Jack) is 2nd.',
+                'Follow the effective lead suit (Left Bower counts as trump).',
+              ],
+            },
+            {
+              heading: 'Scoring',
+              bullets: [
+                '3–4 tricks = 1 pt · March (5 tricks) = 2 pts · Alone March = 4 pts.',
+                'Euchred (makers take < 3 tricks) = 2 pts to defenders.',
+              ],
+            },
+          ],
+        } satisfies HowToPlayContent}
+        lastTrick={
+          activeSnapshot.lastTrick?.cards?.length
+            ? ({
+                winnerLabel:
+                  activeSnapshot.lastTrick.winnerSeat === viewerSeat
+                    ? 'You'
+                    : activeSnapshot.seats[activeSnapshot.lastTrick.winnerSeat]?.displayName,
+                entries: activeSnapshot.lastTrick.cards.map((tp) => ({
+                  seatIndex: tp.seat,
+                  seatLabel:
+                    tp.seat === viewerSeat
+                      ? 'You'
+                      : (activeSnapshot.seats[tp.seat]?.displayName ?? `Seat ${tp.seat + 1}`),
+                  card: codeToCard(tp.card),
+                  isWinner: tp.seat === activeSnapshot.lastTrick?.winnerSeat,
+                })),
+              } satisfies LastTrickData)
+            : null
+        }
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {
@@ -939,6 +1047,15 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
               >
                 Pass
               </button>
+              {activeSnapshot.canCallFarmersHand ? (
+                <button
+                  type="button"
+                  className="hs-eu-btn-secondary"
+                  onClick={() => void dispatchAction({ kind: 'call_farmers_hand' })}
+                >
+                  Call Farmer&apos;s Hand
+                </button>
+              ) : null}
             </div>
           ) : isDiscard ? (
             <span className="hs-eu-status-pill" role="status">
@@ -981,6 +1098,7 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
           <PlayerHand
             cards={myHandCards}
             faceStyle={cardSettings.cardFaceStyle}
+            tapToConfirmMode={cardSettings.tapToConfirm}
             playableIndices={playableIndices}
             disabled={!isDiscard && !isPlay}
             onCardActivate={(_card, index) => {

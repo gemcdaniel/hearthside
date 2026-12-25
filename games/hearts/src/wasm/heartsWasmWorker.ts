@@ -3,6 +3,7 @@ import type {
   BanterEvent,
   HeartsAction,
   HeartsGameState,
+  HeartsMoonMode,
   HeartsSeat,
   HeartsSeatSnapshot,
 } from '../types';
@@ -26,6 +27,8 @@ export type HeartsWorkerRequest =
       readonly seed: number;
       readonly seats: readonly HeartsSeat[];
       readonly targetScore: number;
+      readonly jackOfDiamonds?: boolean;
+      readonly moonMode?: HeartsMoonMode;
     }
   | {
       readonly id: number;
@@ -158,7 +161,11 @@ workerScope.addEventListener('message', (event) => {
               JSON.stringify({
                 seed: req.seed,
                 seats: req.seats,
-                options: { targetScore: req.targetScore },
+                options: {
+                  targetScore: req.targetScore,
+                  jackOfDiamonds: req.jackOfDiamonds ?? false,
+                  moonMode: req.moonMode ?? 'add_others',
+                },
               }),
             ),
           ) as {

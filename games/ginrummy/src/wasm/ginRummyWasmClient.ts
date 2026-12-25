@@ -5,6 +5,7 @@ import type {
   GinRummyGameState,
   GinRummySeat,
   GinRummySeatSnapshot,
+  GinRummyVariant,
 } from '../types';
 import type { GinRummyWorkerRequest, GinRummyWorkerResponse } from './ginRummyWasmWorker';
 
@@ -18,6 +19,7 @@ export interface GinRummyWasmClient {
     seed: number,
     seats: readonly GinRummySeat[],
     targetScore: number,
+    variant?: GinRummyVariant,
   ): Promise<{ state: GinRummyGameState; events: readonly BanterEvent[] }>;
   applyAction(
     state: GinRummyGameState,
@@ -77,8 +79,8 @@ export function createGinRummyWasmClient(): GinRummyWasmClient {
   }
 
   return {
-    async newGame(seed, seats, targetScore) {
-      const res = await send({ kind: 'newGame', seed, seats, targetScore });
+    async newGame(seed, seats, targetScore, variant = 'standard') {
+      const res = await send({ kind: 'newGame', seed, seats, targetScore, variant });
       if (!res.ok || (res.kind !== 'newGame' && res.kind !== 'applyAction')) {
         throw new Error('Unexpected worker response for newGame');
       }

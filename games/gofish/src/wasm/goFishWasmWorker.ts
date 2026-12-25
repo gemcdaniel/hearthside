@@ -25,6 +25,8 @@ export type GoFishWorkerRequest =
       readonly kind: 'newGame';
       readonly seed: number;
       readonly seats: readonly GoFishSeat[];
+      readonly goAgainOnWish?: boolean;
+      readonly emptyHandDrawCount?: number;
     }
   | {
       readonly id: number;
@@ -157,6 +159,10 @@ workerScope.addEventListener('message', (event) => {
               JSON.stringify({
                 seed: req.seed,
                 seats: req.seats,
+                options: {
+                  goAgainOnWish: req.goAgainOnWish ?? true,
+                  emptyHandDrawCount: req.emptyHandDrawCount ?? 1,
+                },
               }),
             ),
           ) as {

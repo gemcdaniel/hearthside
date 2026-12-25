@@ -19,6 +19,7 @@ export interface CrazyEightsWasmClient {
     seed: number,
     seats: readonly CrazyEightsSeat[],
     drawRule: DrawRule,
+    targetScore?: number,
   ): Promise<{ state: CrazyEightsGameState; events: readonly BanterEvent[] }>;
   applyAction(
     state: CrazyEightsGameState,
@@ -81,8 +82,8 @@ export function createCrazyEightsWasmClient(): CrazyEightsWasmClient {
   }
 
   return {
-    async newGame(seed, seats, drawRule) {
-      const res = await send({ kind: 'newGame', seed, seats, drawRule });
+    async newGame(seed, seats, drawRule, targetScore = 0) {
+      const res = await send({ kind: 'newGame', seed, seats, drawRule, targetScore });
       if (!res.ok || (res.kind !== 'newGame' && res.kind !== 'applyAction')) {
         throw new Error('Unexpected worker response for newGame');
       }

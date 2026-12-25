@@ -10,7 +10,7 @@ import {
 } from '@hearthside/card-table';
 
 export type SpadesPhase = 'bidding' | 'playing' | 'hand_summary' | 'finished';
-export type ActionKind = 'bid' | 'play_card' | 'next_hand';
+export type ActionKind = 'bid' | 'bid_blind_nil' | 'play_card' | 'next_hand';
 
 export type BanterEvent =
   | 'game_start'
@@ -36,6 +36,7 @@ export interface SpadesSeat {
 export interface SpadesAction {
   readonly kind: ActionKind;
   readonly bid?: number;
+  readonly blindNil?: boolean;
   readonly card?: string;
 }
 
@@ -79,6 +80,9 @@ export interface SpadesGameState {
   readonly tricksWon: readonly [number, number, number, number];
   readonly teamScores: readonly [number, number];
   readonly teamBags: readonly [number, number];
+  readonly bagPenaltyEnabled?: boolean;
+  readonly blindNilEnabled?: boolean;
+  readonly blindNilSeats?: readonly [boolean, boolean, boolean, boolean];
   readonly lastHandBreakdown?: readonly TeamHandBreakdown[];
   readonly targetScore: number;
   readonly activeSeat: number;
@@ -112,6 +116,7 @@ export interface SpadesSeatSnapshot {
   readonly myHand: readonly string[];
   readonly legalCards: readonly string[];
   readonly canBid: boolean;
+  readonly canBidBlindNil?: boolean;
   readonly canNextHand: boolean;
   readonly currentTrick: SpadesTrick;
   readonly lastTrick?: SpadesTrick;
@@ -120,6 +125,9 @@ export interface SpadesSeatSnapshot {
   readonly tricksWon: readonly [number, number, number, number];
   readonly teamScores: readonly [number, number];
   readonly teamBags: readonly [number, number];
+  readonly bagPenaltyEnabled?: boolean;
+  readonly blindNilEnabled?: boolean;
+  readonly blindNilSeats?: readonly [boolean, boolean, boolean, boolean];
   readonly lastHandBreakdown?: readonly TeamHandBreakdown[];
   readonly targetScore: number;
   readonly seats: readonly SpadesPublicSeat[];

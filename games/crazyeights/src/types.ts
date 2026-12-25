@@ -10,7 +10,8 @@ import { formatCardCode, parseCardCode } from '@hearthside/card-table';
 
 export type DrawRule = 'draw_one_then_pass' | 'draw_until_playable';
 export type RoundStatus = 'playing' | 'finished';
-export type ActionKind = 'play_card' | 'draw_card' | 'pass_turn';
+export type CrazyEightsPhase = 'playing' | 'hand_summary' | 'finished';
+export type ActionKind = 'play_card' | 'draw_card' | 'pass_turn' | 'next_hand';
 export type BanterEvent =
   | 'game_start'
   | 'big_play'
@@ -58,6 +59,12 @@ export interface CrazyEightsGameState {
   readonly voidSuits?: Readonly<Record<string, readonly Suit[]>>;
   readonly winnerSeat: number;
   readonly scores: readonly number[];
+  readonly totalScores?: readonly number[];
+  readonly targetScore?: number;
+  readonly handNumber?: number;
+  readonly handPointsAwarded?: number;
+  readonly lastHandWinnerSeat?: number;
+  readonly phase?: CrazyEightsPhase;
   readonly turnCount: number;
   readonly status: RoundStatus;
   readonly rngState: number;
@@ -75,10 +82,12 @@ export interface CrazyEightsPublicSeat {
   readonly expression: Expression;
   readonly handCount: number;
   readonly score: number;
+  readonly totalScore?: number;
 }
 
 export interface CrazyEightsSeatSnapshot {
   readonly status: RoundStatus;
+  readonly phase?: CrazyEightsPhase;
   readonly viewerSeat: number;
   readonly activeSeat: number;
   readonly activeSuit: Suit;
@@ -91,6 +100,12 @@ export interface CrazyEightsSeatSnapshot {
   readonly legalMoves: CrazyEightsLegalMoves;
   readonly seats: readonly CrazyEightsPublicSeat[];
   readonly winnerSeat: number;
+  readonly targetScore?: number;
+  readonly handNumber?: number;
+  readonly handPointsAwarded?: number;
+  readonly lastHandWinnerSeat?: number;
+  readonly totalScores?: readonly number[];
+  readonly canNextHand?: boolean;
   readonly turnCount: number;
   readonly finishReason?: string;
 }
@@ -100,6 +115,9 @@ export interface CrazyEightsRoundSummary {
   readonly finishReason: string;
   readonly turnCount: number;
   readonly scores: readonly number[];
+  readonly totalScores?: readonly number[];
+  readonly targetScore?: number;
+  readonly handNumber?: number;
   readonly seats: readonly CrazyEightsPublicSeat[];
 }
 

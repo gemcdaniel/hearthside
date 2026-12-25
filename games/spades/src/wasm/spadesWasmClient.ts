@@ -18,6 +18,7 @@ export interface SpadesWasmClient {
     seed: number,
     seats: readonly SpadesSeat[],
     targetScore: number,
+    options?: { bagPenaltyEnabled?: boolean; blindNilEnabled?: boolean },
   ): Promise<{ state: SpadesGameState; events: readonly BanterEvent[] }>;
   applyAction(
     state: SpadesGameState,
@@ -77,8 +78,15 @@ export function createSpadesWasmClient(): SpadesWasmClient {
   }
 
   return {
-    async newGame(seed, seats, targetScore) {
-      const res = await send({ kind: 'newGame', seed, seats, targetScore });
+    async newGame(seed, seats, targetScore, options) {
+      const res = await send({
+        kind: 'newGame',
+        seed,
+        seats,
+        targetScore,
+        bagPenaltyEnabled: options?.bagPenaltyEnabled ?? true,
+        blindNilEnabled: options?.blindNilEnabled ?? false,
+      });
       if (!res.ok || (res.kind !== 'newGame' && res.kind !== 'applyAction')) {
         throw new Error('Unexpected worker response for newGame');
       }

@@ -9,8 +9,11 @@ import {
   TableSetup,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type CharacterId,
+  type HowToPlayContent,
+  type LastTrickData,
   type SeatDisplayInfo,
   type TableSetupConfig,
 } from '@hearthside/card-table';
@@ -24,6 +27,7 @@ import {
   sortHeartsHandCodes,
   type HeartsAction,
   type HeartsGameState,
+  type HeartsMoonMode,
   type HeartsRoundSummary,
   type HeartsSaveState,
   type HeartsSeat,
@@ -144,6 +148,9 @@ function buildSnapshotFromSoloState(
       totalScore: state.totalScores[idx] ?? 0,
       hasSubmittedPass: Boolean(state.passSubmitted[idx]),
     })),
+    jackWinnerSeat: state.jackWinnerSeat ?? -1,
+    jackOfDiamonds: state.jackOfDiamonds ?? false,
+    moonMode: state.moonMode ?? 'add_others',
     winnerSeats: state.winnerSeats,
     turnCount: state.turnCount,
   };
@@ -167,11 +174,45 @@ function nextSoloBotSeat(state: HeartsGameState): number {
   return -1;
 }
 
+const HT_DEFAULT_PRESET = {
+  opponentCount: 3,
+  difficulty: 'medium' as const,
+  opponents: ['random', 'random', 'random'] as const,
+  rules: {
+    targetScore: 100 as 50 | 100,
+    jackOfDiamonds: false,
+    moonMode: 'add_others' as HeartsMoonMode,
+  },
+};
+
+const HT_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: {
+    targetScore: 50 as 50 | 100,
+    jackOfDiamonds: false,
+    moonMode: 'add_others' as HeartsMoonMode,
+  },
+};
+
 export function HeartsGame({ services, initialMode }: HeartsGameProps) {
   const launch = parseHeartsLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const {
+    preset,
+    resetKey,
+    savePreset,
+    updateRules,
+    resetToDefaults,
+  } = useTablePreset(services, 'hearts', HT_DEFAULT_PRESET, HT_CHILD_DEFAULTS);
+  const targetScore = preset.rules.targetScore;
+  const jackOfDiamonds = preset.rules.jackOfDiamonds;
+  const moonMode = preset.rules.moonMode;
+  const setTargetScore = useCallback(
+    (next: 50 | 100) => updateRules({ targetScore: next }),
+    [updateRules],
+  );
   const {
     audio,
     choreography,
@@ -188,7 +229,6 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
   );
-  const [targetScore, setTargetScore] = useState<50 | 100>(100);
   const [soloState, setSoloState] = useState<HeartsGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
   const [selectedPassCodes, setSelectedPassCodes] = useState<string[]>([]);
@@ -364,8 +404,14 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
         })),
       ];
       const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
+      savePreset({
+        opponentCount: config.opponentCount,
+        difficulty: config.difficulty,
+        opponents: config.opponents,
+        rules: { targetScore, jackOfDiamonds, moonMode },
+      });
       const client = getClient();
-      const res = await client.newGame(seed, seats, targetScore);
+      const res = await client.newGame(seed, seats, targetScore, { jackOfDiamonds, moonMode });
       soloSavedElapsedRef.current = 0;
       soloElapsedStartRef.current = Date.now();
       setSoloState(res.state);
@@ -404,6 +450,8 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
           seatCount: 4,
           options: {
             targetScore,
+            jackOfDiamonds,
+            moonMode,
             cpuSpeed: cardSettings.cpuSpeed,
             tieSpeedToBanter: cardSettings.tieSpeedToBanter,
             adultBanter: effectiveAdultBanter,
@@ -584,8 +632,44 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
           title="Solo vs. CPU (4 Players)"
           minOpponents={3}
           maxOpponents={3}
-          defaultOpponentCount={3}
-          defaultDifficulty="medium"
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
+          rulesSlot={
+            <>
+              <label className="hs-ct-rule-toggle">
+                <input
+                  type="checkbox"
+                  checked={jackOfDiamonds}
+                  onChange={(e) => updateRules({ jackOfDiamonds: e.target.checked })}
+                />
+                <span>Jack of Diamonds (-10)</span>
+              </label>
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Shoot the Moon</span>
+                <div className="hs-ct-setup-pills" role="group" aria-label="Shoot the Moon mode">
+                  <button
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={moonMode === 'add_others'}
+                    onClick={() => updateRules({ moonMode: 'add_others' })}
+                  >
+                    +26 Others
+                  </button>
+                  <button
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={moonMode === 'subtract_self'}
+                    onClick={() => updateRules({ moonMode: 'subtract_self' })}
+                  >
+                    -26 Self
+                  </button>
+                </div>
+              </div>
+            </>
+          }
           confirmLabel={busy ? 'Starting...' : 'Deal Cards'}
           onStart={(cfg) => void handleStartSolo(cfg)}
         />
@@ -824,6 +908,58 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
 
   const viewerSeatMeta = activeSnapshot.seats[viewerSeat];
 
+  const lastTrickData: LastTrickData | null = activeSnapshot.lastTrick?.cards?.length
+    ? {
+        winnerLabel:
+          activeSnapshot.lastTrick.winnerSeat === viewerSeat
+            ? 'You'
+            : activeSnapshot.seats[activeSnapshot.lastTrick.winnerSeat]?.displayName,
+        points: activeSnapshot.lastTrick.points,
+        entries: activeSnapshot.lastTrick.cards.map((tp) => ({
+          seatIndex: tp.seat,
+          seatLabel:
+            tp.seat === viewerSeat
+              ? 'You'
+              : (activeSnapshot.seats[tp.seat]?.displayName ?? `Seat ${tp.seat + 1}`),
+          card: codeToCard(tp.card),
+          isWinner: tp.seat === activeSnapshot.lastTrick?.winnerSeat,
+        })),
+      }
+    : null;
+
+  const activeHouseRules: string[] = [`Target: ${activeSnapshot.targetScore} pts`];
+  if (activeSnapshot.jackOfDiamonds) {
+    activeHouseRules.push('Jack of Diamonds (-10)');
+  }
+  activeHouseRules.push(
+    activeSnapshot.moonMode === 'subtract_self'
+      ? 'Shoot the Moon: -26 Self'
+      : 'Shoot the Moon: +26 Others',
+  );
+
+  const howToPlay: HowToPlayContent = {
+    title: 'Hearts',
+    summary: 'Avoid taking Hearts and the Queen of Spades. Lowest score wins.',
+    activeHouseRules,
+    sections: [
+      {
+        heading: 'How to Play',
+        bullets: [
+          'Pass 3 cards before each hand (Left, Right, Across, Hold).',
+          'Follow the lead suit if you can. 2♣ leads Trick 1.',
+          'Hearts cannot be led until broken.',
+        ],
+      },
+      {
+        heading: 'Scoring',
+        bullets: [
+          'Each Heart = 1 pt · Queen of Spades = 13 pts.',
+          'Take all 26 points to Shoot the Moon!',
+        ],
+      },
+    ],
+  };
+
   return (
     <>
       <CardTableShell
@@ -864,6 +1000,9 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        faceStyle={cardSettings.cardFaceStyle}
+        howToPlay={howToPlay}
+        lastTrick={lastTrickData}
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {
@@ -948,8 +1087,9 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
           <PlayerHand
             cards={myHandCards}
             faceStyle={cardSettings.cardFaceStyle}
+            tapToConfirmMode={isPassing ? 'off' : cardSettings.tapToConfirm}
             playableIndices={playableIndices}
-            selectedIndices={selectedIndices}
+            selectedIndices={isPassing ? selectedIndices : undefined}
             disabled={!isMyPlayTurn && !(isPassing && !activeSnapshot.hasSubmittedPass)}
             onCardActivate={(_card, index) => handleHandCardActivate(index)}
           />
@@ -961,6 +1101,9 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
         handNumber={activeSnapshot.handNumber}
         targetScore={activeSnapshot.targetScore}
         moonShooterSeat={activeSnapshot.moonShooterSeat}
+        moonMode={activeSnapshot.moonMode}
+        jackWinnerSeat={activeSnapshot.jackWinnerSeat}
+        jackOfDiamonds={activeSnapshot.jackOfDiamonds}
         seats={activeSnapshot.seats}
         viewerSeat={viewerSeat}
         onNextHand={() => void dispatchAction({ kind: 'next_hand' })}

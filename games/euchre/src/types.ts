@@ -13,7 +13,14 @@ import {
 export type EuchrePhase =
   'bid_round_1' | 'dealer_discard' | 'bid_round_2' | 'playing' | 'hand_summary' | 'finished';
 
-export type ActionKind = 'pass' | 'order_up' | 'call_trump' | 'discard' | 'play_card' | 'next_hand';
+export type ActionKind =
+  | 'pass'
+  | 'order_up'
+  | 'call_trump'
+  | 'call_farmers_hand'
+  | 'discard'
+  | 'play_card'
+  | 'next_hand';
 
 export type BanterEvent =
   | 'game_start'
@@ -88,6 +95,8 @@ export interface EuchreGameState {
   readonly lastHandResult?: EuchreHandResult;
   readonly targetScore: number;
   readonly stickTheDealer: boolean;
+  readonly farmersHand?: boolean;
+  readonly farmersHandUsed?: boolean;
   readonly bidPasses: number;
   readonly activeSeat: number;
   readonly winnerTeam: number;
@@ -126,6 +135,8 @@ export interface EuchreSeatSnapshot {
   readonly legalCallSuits: readonly Suit[];
   readonly canPass: boolean;
   readonly canOrderUp: boolean;
+  readonly canCallFarmersHand?: boolean;
+  readonly farmersHand?: boolean;
   readonly canNextHand: boolean;
   readonly currentTrick: EuchreTrick;
   readonly lastTrick?: EuchreTrick;

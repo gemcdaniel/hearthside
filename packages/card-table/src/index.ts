@@ -61,10 +61,27 @@ export {
   getCharacterById,
 } from './characters';
 export { CharacterPortrait, type CharacterPortraitProps } from './CharacterPortrait';
+export {
+  HowToPlayDrawer,
+  type HowToPlayContent,
+  type HowToPlayDrawerProps,
+  type HowToPlaySection,
+} from './HowToPlayDrawer';
+export {
+  LastTrickPopover,
+  type LastTrickData,
+  type LastTrickEntry,
+  type LastTrickPopoverProps,
+} from './LastTrickPopover';
 export { OpponentCardFan, type OpponentCardFanProps } from './OpponentCardFan';
 export { PlayerHand, type PlayerHandProps } from './PlayerHand';
 export { CardBack, PlayingCard, type CardBackProps, type PlayingCardProps } from './PlayingCard';
 export { TableSetup, type TableSetupProps } from './TableSetup';
+export {
+  useTablePreset,
+  type TablePresetData,
+  type UseTablePresetResult,
+} from './useTablePreset';
 export {
   CARD_GAMES_SETTINGS_KEY,
   DEFAULT_CARD_GAMES_SETTINGS,
@@ -93,4 +110,5 @@ export {
   type SeatDisplayInfo,
   type Suit,
   type TableSetupConfig,
+  type TapToConfirmMode,
 } from './types';

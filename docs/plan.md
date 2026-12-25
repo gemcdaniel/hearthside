@@ -1251,15 +1251,17 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 2. Extended `engine/crazyeights` with multi-round `targetScore`, `hand_summary` → `next_hand`, and cumulative `totalScores`.
 3. Extended `engine/gofish`, `engine/hearts`, `engine/euchre`, `engine/spades`, and `engine/ginrummy` with optional rule flags, updated all 6 `cardrooms` drivers, rebuilt all 6 card WASM binaries, and added `-race` tests.
 
-### 38.2 Run 2: Frontend optional-rule pickers & per-game helpers + E2E (Next)
+### 38.2 Run 2: Frontend optional-rule pickers & per-game helpers + E2E (Completed)
 
-1. Expose the optional house-rule selectors across all 6 card game Setup / Online Host screens, add multi-round Crazy Eights `HandSummaryModal`, verify with Playwright E2E, and sign off Phase 27.
+1. Added `HowToPlayDrawer` (`?` button in `CardTableShell`), `LastTrickPopover` (for Hearts, Euchre, Spades), two-step `tapToConfirm` (`auto` | `on` | `off`, default `auto` on `< 640px`/touch), `useTablePreset` (`localStorage` keyed by `[profileId, gameId]` with Reset to Defaults), and smart `isChild` defaults (Easy + shorter targets).
+2. Wired multi-round Crazy Eights (`targetScore`, live scoreboard, `hand_summary` → `Next Hand`) and all D75 house-rule controls across all 6 card games (`crazyeights`, `gofish`, `hearts`, `euchre`, `spades`, `ginrummy`).
+3. Added `packages/card-table/src/helpers.test.tsx` and `apps/web/e2e/card-rules-helpers.spec.ts` (including 4-theme WCAG 2.1 AA Axe audits on `TableSetup`, `HowToPlayDrawer`, and `LastTrickPopover`).
 
-### 38.3 Phase 27 exit checklist (In progress)
+### 38.3 Phase 27 exit checklist (Completed)
 
 - [x] Run 1: ADR D75, multi-round Crazy Eights, optional rules in all 6 Go engines, `cardrooms` pass-through, WASM rebuild, and `-race` tests complete.
-- [ ] Run 2: Frontend optional-rule UI, multi-round Crazy Eights modal, E2E verification, and Phase 27 sign-off complete.
+- [x] Run 2: Frontend optional-rule UI, multi-round Crazy Eights modal, E2E verification, and Phase 27 sign-off complete.
 
 ## 39. Next step
 
-**Phase 27, Run 2: Frontend optional house-rule controls & multi-round Crazy Eights UI** across all 6 card games.
+**Phase 28, Run 1: Play Screen Shortcuts, Card Stats, CPU Takeover & `v3.0.0` Sign-Off**.

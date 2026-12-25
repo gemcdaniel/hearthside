@@ -84,6 +84,7 @@ export const CARD_GAMES_SETTINGS_KEY = 'cards';
 
 export type HolidayMusicMode = 'auto' | 'off';
 export type AmbientTrackId = 'fireside_acoustic' | 'evening_lounge';
+export type TapToConfirmMode = 'auto' | 'on' | 'off';
 
 export interface CardGamesSettings {
   readonly cpuBanterEnabled: boolean;
@@ -99,6 +100,7 @@ export interface CardGamesSettings {
   readonly voiceVolume: number; // 0..1
   readonly captionsEnabled: boolean;
   readonly adultBanter: boolean;
+  readonly tapToConfirm: TapToConfirmMode;
 }
 
 export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
@@ -115,6 +117,7 @@ export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
   voiceVolume: 0.85,
   captionsEnabled: true,
   adultBanter: false,
+  tapToConfirm: 'auto',
 };
 
 export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettings {
@@ -132,6 +135,7 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
   const rawVoiceVol = section['voiceVolume'];
   const rawCaptions = section['captionsEnabled'];
   const rawAdult = section['adultBanter'];
+  const rawTapToConfirm = section['tapToConfirm'];
   return {
     cpuBanterEnabled:
       typeof rawBanter === 'boolean' ? rawBanter : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled,
@@ -166,6 +170,10 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
     captionsEnabled:
       typeof rawCaptions === 'boolean' ? rawCaptions : DEFAULT_CARD_GAMES_SETTINGS.captionsEnabled,
     adultBanter: typeof rawAdult === 'boolean' ? rawAdult : DEFAULT_CARD_GAMES_SETTINGS.adultBanter,
+    tapToConfirm:
+      rawTapToConfirm === 'auto' || rawTapToConfirm === 'on' || rawTapToConfirm === 'off'
+        ? rawTapToConfirm
+        : DEFAULT_CARD_GAMES_SETTINGS.tapToConfirm,
   };
 }
 

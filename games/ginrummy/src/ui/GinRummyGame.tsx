@@ -10,8 +10,10 @@ import {
   TableSetup,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type CharacterId,
+  type HowToPlayContent,
   type SeatDisplayInfo,
   type TableSetupConfig,
 } from '@hearthside/card-table';
@@ -28,6 +30,7 @@ import {
   type GinRummySaveState,
   type GinRummySeat,
   type GinRummySeatSnapshot,
+  type GinRummyVariant,
   type HandSortMode,
 } from '../types';
 import { createGinRummyWasmClient, type GinRummyWasmClient } from '../wasm/ginRummyWasmClient';
@@ -53,11 +56,40 @@ function pickCpuOpponent(config: TableSetupConfig): { id: CharacterId; name: str
   return { id: chosen.id, name: chosen.name };
 }
 
+const GR_DEFAULT_PRESET = {
+  opponentCount: 1,
+  difficulty: 'medium' as const,
+  opponents: ['random'] as const,
+  rules: { targetScore: 100 as 50 | 100, variant: 'standard' as GinRummyVariant },
+};
+
+const GR_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: { targetScore: 50 as 50 | 100, variant: 'standard' as GinRummyVariant },
+};
+
 export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const launch = parseGinRummyLaunchMode(initialMode);
   const isGuest = Boolean(services.activeProfile.isGuest);
   const cardSettings = getCardGamesSettings(services.settings);
   const cpuBanterEnabled = cardSettings.cpuBanterEnabled;
+  const {
+    preset,
+    resetKey,
+    savePreset,
+    updateRules,
+    resetToDefaults,
+  } = useTablePreset(services, 'ginrummy', GR_DEFAULT_PRESET, GR_CHILD_DEFAULTS);
+  const targetScore = preset.rules.targetScore;
+  const variant = preset.rules.variant;
+  const setTargetScore = useCallback(
+    (next: 50 | 100) => updateRules({ targetScore: next }),
+    [updateRules],
+  );
+  const setVariant = useCallback(
+    (next: GinRummyVariant) => updateRules({ variant: next }),
+    [updateRules],
+  );
   const {
     audio,
     choreography,
@@ -74,7 +106,6 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
   );
-  const [targetScore, setTargetScore] = useState<50 | 100>(100);
   const [sortMode, setSortMode] = useState<HandSortMode>('melds');
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
   const [soloState, setSoloState] = useState<GinRummyGameState | null>(null);
@@ -282,8 +313,14 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         },
       ];
       const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
+      savePreset({
+        opponentCount: config.opponentCount,
+        difficulty: config.difficulty,
+        opponents: config.opponents,
+        rules: { targetScore, variant },
+      });
       const client = getClient();
-      const res = await client.newGame(seed, seats, targetScore);
+      const res = await client.newGame(seed, seats, targetScore, variant);
       const snap = await client.snapshotForSeat(res.state, 0);
       soloSavedElapsedRef.current = 0;
       soloElapsedStartRef.current = Date.now();
@@ -313,6 +350,7 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
           seatCount: 2,
           options: {
             targetScore,
+            variant,
             cpuSpeed: cardSettings.cpuSpeed,
             tieSpeedToBanter: cardSettings.tieSpeedToBanter,
             adultBanter: effectiveAdultBanter,
@@ -486,8 +524,35 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
           title="Solo 1v1 vs. CPU"
           minOpponents={1}
           maxOpponents={1}
-          defaultOpponentCount={1}
-          defaultDifficulty="medium"
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
+          rulesSlot={
+            <div className="hs-ct-setup-group">
+              <span className="hs-ct-setup-label">Variant</span>
+              <div className="hs-ct-setup-pills" role="group" aria-label="Gin Rummy variant">
+                {(
+                  [
+                    { id: 'standard', label: 'Standard' },
+                    { id: 'straight_gin', label: 'Straight Gin' },
+                    { id: 'oklahoma', label: 'Oklahoma Gin' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={variant === opt.id}
+                    onClick={() => setVariant(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          }
           confirmLabel={busy ? 'Starting...' : 'Deal Cards'}
           onStart={(cfg) => void handleStartSolo(cfg)}
         />
@@ -725,6 +790,36 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        faceStyle={cardSettings.cardFaceStyle}
+        howToPlay={{
+          title: 'Gin Rummy',
+          summary: 'Form sets and runs to minimize deadwood and knock or go Gin.',
+          activeHouseRules: [
+            `Target: ${activeSnapshot.targetScore} pts`,
+            activeSnapshot.variant === 'oklahoma'
+              ? `Oklahoma Gin (Max Knock: ${activeSnapshot.maxKnockDeadwood ?? 10}${activeSnapshot.doublePoints ? ', 2× Spades' : ''})`
+              : activeSnapshot.variant === 'straight_gin'
+                ? 'Straight Gin (0 deadwood only)'
+                : 'Standard Gin Rummy (Max Knock: 10)',
+          ],
+          sections: [
+            {
+              heading: 'How to Play',
+              bullets: [
+                'Draw 1 card from Stock or Discard, then discard 1 card.',
+                'Melds are sets (3–4 same rank) or runs (3+ consecutive same suit).',
+                'Knock when your deadwood is at or below the hand limit.',
+              ],
+            },
+            {
+              heading: 'Scoring',
+              bullets: [
+                'Knock: difference in deadwood after opponent layoffs.',
+                'Gin: +25 bonus · Big Gin (11 cards melded): +31 · Undercut: +25.',
+              ],
+            },
+          ],
+        } satisfies HowToPlayContent}
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {
@@ -745,6 +840,14 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
               <span className="hs-gr-status-pill" aria-live="polite">
                 Deadwood: {activeSnapshot.selfEval.deadwoodPoints}
               </span>
+              {activeSnapshot.variant === 'oklahoma' ? (
+                <span className="hs-gr-status-pill">
+                  Max Knock: {activeSnapshot.maxKnockDeadwood ?? 10}
+                  {activeSnapshot.doublePoints ? ' · 2× Spades' : ''}
+                </span>
+              ) : activeSnapshot.variant === 'straight_gin' ? (
+                <span className="hs-gr-status-pill">Straight Gin</span>
+              ) : null}
             </div>
 
             <div className="hs-gr-piles">

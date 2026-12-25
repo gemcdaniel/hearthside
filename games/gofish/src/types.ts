@@ -74,6 +74,8 @@ export interface GoFishGameState {
   readonly turnCount: number;
   readonly winnerSeats: readonly number[];
   readonly status: RoundStatus;
+  readonly goAgainOnWish?: boolean;
+  readonly emptyHandDrawCount?: number;
   readonly askHistory: readonly GoFishAskRecord[];
   readonly lastEvent?: GoFishTurnEvent;
   readonly rngState: number;
@@ -97,6 +99,8 @@ export interface GoFishSeatSnapshot {
   readonly viewerSeat: number;
   readonly activeSeat: number;
   readonly pondCount: number;
+  readonly goAgainOnWish?: boolean;
+  readonly emptyHandDrawCount?: number;
   readonly myHand: readonly string[];
   readonly legalMoves: GoFishLegalMoves;
   readonly seats: readonly GoFishPublicSeat[];

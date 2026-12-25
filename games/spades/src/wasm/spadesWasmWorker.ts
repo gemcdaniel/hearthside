@@ -26,6 +26,8 @@ export type SpadesWorkerRequest =
       readonly seed: number;
       readonly seats: readonly SpadesSeat[];
       readonly targetScore: number;
+      readonly bagPenaltyEnabled?: boolean;
+      readonly blindNilEnabled?: boolean;
     }
   | {
       readonly id: number;
@@ -158,7 +160,11 @@ workerScope.addEventListener('message', (event) => {
               JSON.stringify({
                 seed: req.seed,
                 seats: req.seats,
-                options: { targetScore: req.targetScore },
+                options: {
+                  targetScore: req.targetScore,
+                  bagPenaltyEnabled: req.bagPenaltyEnabled ?? true,
+                  blindNilEnabled: req.blindNilEnabled ?? false,
+                },
               }),
             ),
           ) as {

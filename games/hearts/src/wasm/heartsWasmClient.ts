@@ -3,6 +3,7 @@ import type {
   BanterEvent,
   HeartsAction,
   HeartsGameState,
+  HeartsMoonMode,
   HeartsSeat,
   HeartsSeatSnapshot,
 } from '../types';
@@ -18,6 +19,7 @@ export interface HeartsWasmClient {
     seed: number,
     seats: readonly HeartsSeat[],
     targetScore: number,
+    options?: { jackOfDiamonds?: boolean; moonMode?: HeartsMoonMode },
   ): Promise<{ state: HeartsGameState; events: readonly BanterEvent[] }>;
   applyAction(
     state: HeartsGameState,
@@ -77,8 +79,15 @@ export function createHeartsWasmClient(): HeartsWasmClient {
   }
 
   return {
-    async newGame(seed, seats, targetScore) {
-      const res = await send({ kind: 'newGame', seed, seats, targetScore });
+    async newGame(seed, seats, targetScore, options) {
+      const res = await send({
+        kind: 'newGame',
+        seed,
+        seats,
+        targetScore,
+        jackOfDiamonds: options?.jackOfDiamonds ?? false,
+        moonMode: options?.moonMode ?? 'add_others',
+      });
       if (!res.ok || (res.kind !== 'newGame' && res.kind !== 'applyAction')) {
         throw new Error('Unexpected worker response for newGame');
       }

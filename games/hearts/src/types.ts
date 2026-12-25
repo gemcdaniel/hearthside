@@ -11,6 +11,7 @@ import {
 
 export type HeartsPhase = 'passing' | 'playing' | 'hand_summary' | 'finished';
 export type PassDirection = 'left' | 'right' | 'across' | 'hold';
+export type HeartsMoonMode = 'add_others' | 'subtract_self';
 export type ActionKind = 'submit_pass' | 'play_card' | 'next_hand';
 
 export type BanterEvent =
@@ -71,6 +72,9 @@ export interface HeartsGameState {
   readonly handPoints: readonly number[];
   readonly totalScores: readonly number[];
   readonly moonShooterSeat: number;
+  readonly jackWinnerSeat?: number;
+  readonly jackOfDiamonds?: boolean;
+  readonly moonMode?: HeartsMoonMode;
   readonly targetScore: number;
   readonly activeSeat: number;
   readonly winnerSeats: readonly number[];
@@ -111,6 +115,9 @@ export interface HeartsSeatSnapshot {
   readonly handPoints: readonly number[];
   readonly totalScores: readonly number[];
   readonly moonShooterSeat: number;
+  readonly jackWinnerSeat?: number;
+  readonly jackOfDiamonds?: boolean;
+  readonly moonMode?: HeartsMoonMode;
   readonly targetScore: number;
   readonly seats: readonly HeartsPublicSeat[];
   readonly winnerSeats: readonly number[];

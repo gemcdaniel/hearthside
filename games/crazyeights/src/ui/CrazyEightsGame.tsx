@@ -12,9 +12,11 @@ import {
   TableSetup,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type Card,
   type CharacterId,
+  type HowToPlayContent,
   type SeatDisplayInfo,
   type Suit,
   type TableSetupConfig,
@@ -105,6 +107,7 @@ function buildSnapshotFromSoloState(
 
   return {
     status: state.status,
+    phase: state.phase ?? (state.status === 'finished' ? 'finished' : 'playing'),
     viewerSeat,
     activeSeat: state.activeSeat,
     activeSuit: state.activeSuit,
@@ -126,12 +129,33 @@ function buildSnapshotFromSoloState(
       expression: s.expression,
       handCount: state.hands[idx]?.length ?? 0,
       score: state.scores[idx] ?? 0,
+      totalScore: state.totalScores?.[idx] ?? 0,
     })),
     winnerSeat: state.winnerSeat,
+    targetScore: state.targetScore ?? 0,
+    handNumber: state.handNumber ?? 1,
+    handPointsAwarded: state.handPointsAwarded ?? 0,
+    lastHandWinnerSeat: state.lastHandWinnerSeat ?? -1,
+    totalScores: state.totalScores,
+    canNextHand: state.phase === 'hand_summary',
     turnCount: state.turnCount,
     finishReason: state.finishReason,
   };
 }
+
+const CE_DEFAULT_PRESET = {
+  opponentCount: 3,
+  difficulty: 'medium' as const,
+  opponents: ['random', 'random', 'random'] as const,
+  rules: { drawRule: 'draw_one_then_pass' as DrawRule, targetScore: 0 },
+};
+
+const CE_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: { drawRule: 'draw_one_then_pass' as DrawRule, targetScore: 0 },
+};
+
+const CE_TARGET_OPTIONS = [0, 100, 150, 200] as const;
 
 export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps) {
   const launch = parseCrazyEightsLaunchMode(initialMode);
@@ -151,10 +175,27 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   const prevSnapRef = useRef<CrazyEightsSeatSnapshot | null>(null);
   const lastEnqueuedBanterRef = useRef<string | null>(null);
 
+  const {
+    preset,
+    resetKey,
+    savePreset,
+    updateRules,
+    resetToDefaults,
+  } = useTablePreset(services, 'crazyeights', CE_DEFAULT_PRESET, CE_CHILD_DEFAULTS);
+
   const [viewMode, setViewMode] = useState<'setup' | 'solo' | 'online_entry' | 'online_room'>(
     launch.mode === 'online' && !isGuest ? 'online_entry' : 'setup',
   );
-  const [drawRule, setDrawRule] = useState<DrawRule>('draw_one_then_pass');
+  const drawRule = preset.rules.drawRule;
+  const targetScore = preset.rules.targetScore;
+  const setDrawRule = useCallback(
+    (next: DrawRule) => updateRules({ drawRule: next }),
+    [updateRules],
+  );
+  const setTargetScore = useCallback(
+    (next: number) => updateRules({ targetScore: next }),
+    [updateRules],
+  );
   const [soloState, setSoloState] = useState<CrazyEightsGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -332,8 +373,14 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
         })),
       ];
       const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
+      savePreset({
+        opponentCount: config.opponentCount,
+        difficulty: config.difficulty,
+        opponents: config.opponents,
+        rules: { drawRule, targetScore },
+      });
       const client = getClient();
-      const res = await client.newGame(seed, seats, drawRule);
+      const res = await client.newGame(seed, seats, drawRule, targetScore);
       soloSavedElapsedRef.current = 0;
       soloElapsedStartRef.current = Date.now();
       setSoloState(res.state);
@@ -372,6 +419,7 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
           seatCount: hostSeatCount,
           options: {
             drawRule,
+            targetScore,
             cpuSpeed: cardSettings.cpuSpeed,
             tieSpeedToBanter: cardSettings.tieSpeedToBanter,
             adultBanter: effectiveAdultBanter,
@@ -544,8 +592,29 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
           title="Solo vs. CPU"
           minOpponents={1}
           maxOpponents={3}
-          defaultOpponentCount={3}
-          defaultDifficulty="medium"
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
+          rulesSlot={
+            <div className="hs-ct-setup-group">
+              <span className="hs-ct-setup-label">Match Length</span>
+              <div className="hs-ct-setup-pills" role="group" aria-label="Target score">
+                {CE_TARGET_OPTIONS.map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={targetScore === val}
+                    onClick={() => setTargetScore(val)}
+                  >
+                    {val === 0 ? 'Single Hand' : `First to ${val}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          }
           confirmLabel={busy ? 'Starting...' : 'Deal Cards'}
           onStart={(cfg) => void handleStartSolo(cfg)}
         />
@@ -665,8 +734,13 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   }
 
   const isOnline = viewMode === 'online_room';
+  const activePhase = activeSnapshot.phase ?? (activeSnapshot.status === 'finished' ? 'finished' : 'playing');
+  const activeTarget = activeSnapshot.targetScore ?? 0;
+  const isHandSummary = activePhase === 'hand_summary';
   const isMyTurn =
-    activeSnapshot.status === 'playing' && activeSnapshot.activeSeat === activeSnapshot.viewerSeat;
+    activePhase === 'playing' &&
+    activeSnapshot.status === 'playing' &&
+    activeSnapshot.activeSeat === activeSnapshot.viewerSeat;
   const topDiscardCard = codeToCard(activeSnapshot.topDiscard);
   const myHandCards = activeSnapshot.myHand.map(codeToCard);
   const playableSet = new Set<number>();
@@ -707,6 +781,37 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
   const activeSeatMeta = activeSnapshot.seats[activeSnapshot.activeSeat];
   const activeSuitRed = isRedSuit(activeSnapshot.activeSuit);
 
+  const activeHouseRules: string[] = [];
+  if (activeTarget > 0) {
+    activeHouseRules.push(`Multi-Round to ${activeTarget}`);
+  }
+  activeHouseRules.push(
+    activeSnapshot.drawRule === 'draw_until_playable' ? 'Draw Until Playable' : 'Draw 1 & Pass',
+  );
+
+  const howToPlay: HowToPlayContent = {
+    title: 'Crazy Eights',
+    summary: 'Be the first to play all cards in your hand by matching suit or rank.',
+    activeHouseRules,
+    sections: [
+      {
+        heading: 'How to Play',
+        bullets: [
+          'Play any card matching the active suit or top discard rank.',
+          '8s are wild—play an 8 anytime and choose the next active suit.',
+          'If you cannot play, draw from the stock pile.',
+        ],
+      },
+      {
+        heading: 'Scoring',
+        bullets: [
+          '8s = 50 pts · K, Q, J, 10 = 10 pts · Ace = 1 pt · 2–9 = face value.',
+          'In multi-round matches, the hand winner earns the sum of opponents’ remaining cards.',
+        ],
+      },
+    ],
+  };
+
   return (
     <>
       <CardTableShell
@@ -746,6 +851,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
         cpuBanterEnabled={cpuBanterEnabled}
         cardBack={cardSettings.cardBack}
         tableTheme={cardSettings.tableTheme}
+        faceStyle={cardSettings.cardFaceStyle}
+        howToPlay={howToPlay}
         choreography={choreography}
         audioControls={audioControls}
         onDismissBanter={(id) => {
@@ -802,6 +909,20 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
               <span>Active Suit: {SUIT_NAMES[activeSnapshot.activeSuit]}</span>
             </div>
 
+            {activeTarget > 0 ? (
+              <div className="hs-ce-header-meta" aria-label="Match scoreboard">
+                <span className="hs-ce-turn-pill">
+                  Hand {activeSnapshot.handNumber ?? 1} · Target {activeTarget}
+                </span>
+                {activeSnapshot.seats.map((s) => (
+                  <span key={s.index} className="hs-ce-pile-label">
+                    {s.index === activeSnapshot.viewerSeat ? 'You' : s.displayName}:{' '}
+                    {s.totalScore ?? 0}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
             {errorMsg ? (
               <p className="hs-ce-error" role="alert">
                 {errorMsg}
@@ -824,6 +945,7 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
           <PlayerHand
             cards={myHandCards}
             faceStyle={cardSettings.cardFaceStyle}
+            tapToConfirmMode={cardSettings.tapToConfirm}
             playableIndices={playableSet}
             disabled={!isMyTurn}
             onCardActivate={(card, index) => handleCardActivate(card, activeSnapshot.myHand, index)}
@@ -844,13 +966,22 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
       />
 
       <RoundEndModal
-        open={activeSnapshot.status === 'finished'}
-        winnerSeat={activeSnapshot.winnerSeat}
+        open={activeSnapshot.status === 'finished' || isHandSummary}
+        winnerSeat={
+          isHandSummary
+            ? (activeSnapshot.lastHandWinnerSeat ?? activeSnapshot.winnerSeat)
+            : activeSnapshot.winnerSeat
+        }
         finishReason={activeSnapshot.finishReason}
         seats={activeSnapshot.seats}
         viewerSeat={activeSnapshot.viewerSeat}
         isHost={viewerIsHost}
         isOnline={isOnline}
+        isHandSummary={isHandSummary}
+        handNumber={activeSnapshot.handNumber ?? 1}
+        handPointsAwarded={activeSnapshot.handPointsAwarded ?? 0}
+        targetScore={activeTarget}
+        onNextHand={() => void dispatchPlayerAction({ kind: 'next_hand' })}
         onPlayAgain={() => {
           if (isOnline) {
             cardRoom.rematch();

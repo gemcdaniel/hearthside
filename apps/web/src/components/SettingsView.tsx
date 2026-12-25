@@ -5,6 +5,7 @@ import {
   type AmbientTrackId,
   type CpuSpeed,
   type HolidayMusicMode,
+  type TapToConfirmMode,
 } from '@hearthside/card-table';
 import {
   updateGameSettings,
@@ -150,6 +151,7 @@ export function SettingsView({
       voiceVolume: number;
       captionsEnabled: boolean;
       adultBanter: boolean;
+      tapToConfirm: TapToConfirmMode;
     }>,
   ) {
     onUpdateSettings(updateGameSettings(settings, CARD_GAMES_SETTINGS_KEY, patch));
@@ -558,6 +560,24 @@ export function SettingsView({
               />
               <span>Wait for banter before next CPU turn</span>
             </label>
+
+            <div className="hs-theme-group">
+              <label className="hs-field-label" htmlFor="hs-tap-to-confirm-select">
+                Tap-to-Confirm Card Play
+              </label>
+              <select
+                id="hs-tap-to-confirm-select"
+                className="hs-select-control"
+                value={cardSettings.tapToConfirm}
+                onChange={(event) =>
+                  updateCardTheme({ tapToConfirm: event.target.value as TapToConfirmMode })
+                }
+              >
+                <option value="auto">Auto (Mobile / Touch)</option>
+                <option value="on">Always On</option>
+                <option value="off">Always Off</option>
+              </select>
+            </div>
 
             {canUseAdultBanter ? (
               <label className="hs-checkbox-label">
