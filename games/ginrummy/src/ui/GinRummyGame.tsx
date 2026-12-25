@@ -204,13 +204,10 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
             won: next.winnerSeat === 0,
             highlights: res
               ? {
-                  ...((res.outcome === 'gin' || res.outcome === 'big_gin') &&
-                  res.scoringSeat === 0
+                  ...((res.outcome === 'gin' || res.outcome === 'big_gin') && res.scoringSeat === 0
                     ? { gins: 1 }
                     : {}),
-                  ...(res.outcome === 'undercut' && res.scoringSeat === 0
-                    ? { undercuts: 1 }
-                    : {}),
+                  ...(res.outcome === 'undercut' && res.scoringSeat === 0 ? { undercuts: 1 } : {}),
                 }
               : undefined,
           });

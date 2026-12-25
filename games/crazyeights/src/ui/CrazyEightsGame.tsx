@@ -789,11 +789,11 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
         disconnectedAt: roomSeat?.disconnectedAt,
         canHostTakeover: Boolean(
           isOnline &&
-            viewerIsHost &&
-            activeSnapshot.status === 'playing' &&
-            s.kind === 'human' &&
-            roomSeat &&
-            !roomSeat.connected,
+          viewerIsHost &&
+          activeSnapshot.status === 'playing' &&
+          s.kind === 'human' &&
+          roomSeat &&
+          !roomSeat.connected,
         ),
         isActiveTurn: activeSnapshot.activeSeat === s.index && activeSnapshot.status === 'playing',
         expression:

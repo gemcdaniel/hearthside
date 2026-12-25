@@ -664,15 +664,17 @@ export function PlayView({
         </div>
       </section>
 
-      {!activeProfile.isGuest && headToHead?.signedIn && headToHead.online && openTables.length > 0 ? (
+      {!activeProfile.isGuest &&
+      headToHead?.signedIn &&
+      headToHead.online &&
+      openTables.length > 0 ? (
         <section className="hs-open-tables-section" aria-label="Open Family Tables">
           <div className="hs-screen-header">
             <h2 className="hs-section-title">Open Family Tables</h2>
           </div>
           <div className="hs-open-tables-list">
             {openTables.map((table) => {
-              const gameName =
-                cardGames.find((g) => g.id === table.gameId)?.name ?? table.gameId;
+              const gameName = cardGames.find((g) => g.id === table.gameId)?.name ?? table.gameId;
               return (
                 <article key={table.roomCode} className="hs-open-table-card">
                   <div className="hs-continue-info">

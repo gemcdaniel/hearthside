@@ -345,81 +345,81 @@ export function LeaderboardsView({
         </div>
 
         {lbCategory === 'puzzles' ? (
-        <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
-          {(
-            [
-              'sudoku',
-              'wordtiles',
-              'wordsearch',
-              'lettergrid',
-              'nonograms',
-              'clearings',
-              'crowns',
-            ] as const
-          ).map((gid, idx, arr) => {
-            const selected = gameId === gid;
-            const label =
-              gid === 'sudoku'
-                ? 'Sudoku'
-                : gid === 'wordtiles'
-                  ? 'Wordtiles'
-                  : gid === 'wordsearch'
-                    ? 'Word Search'
-                    : gid === 'lettergrid'
-                      ? 'Lettergrid'
-                      : gid === 'nonograms'
-                        ? 'Nonograms'
-                        : gid === 'clearings'
-                          ? 'Clearings'
-                          : 'Crowns';
-            return (
-              <button
-                key={gid}
-                ref={(el) => {
-                  gameTabRefs.current[idx] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                tabIndex={selected ? 0 : -1}
-                className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                onClick={() => {
-                  setGameId(gid);
-                  if (gid !== 'sudoku') {
-                    setModeKind('daily');
-                  }
-                }}
-                onKeyDown={(event) => {
-                  let nextIdx: number | null = null;
-                  if (event.key === 'ArrowRight') {
-                    nextIdx = (idx + 1) % arr.length;
-                  } else if (event.key === 'ArrowLeft') {
-                    nextIdx = (idx - 1 + arr.length) % arr.length;
-                  } else if (event.key === 'Home') {
-                    nextIdx = 0;
-                  } else if (event.key === 'End') {
-                    nextIdx = arr.length - 1;
-                  }
-                  if (nextIdx === null) {
-                    return;
-                  }
-                  event.preventDefault();
-                  const nextGid = arr[nextIdx];
-                  if (!nextGid) {
-                    return;
-                  }
-                  setGameId(nextGid);
-                  if (nextGid !== 'sudoku') {
-                    setModeKind('daily');
-                  }
-                  gameTabRefs.current[nextIdx]?.focus();
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+          <div className="hs-scroll-tablist" role="tablist" aria-label="Leaderboard game">
+            {(
+              [
+                'sudoku',
+                'wordtiles',
+                'wordsearch',
+                'lettergrid',
+                'nonograms',
+                'clearings',
+                'crowns',
+              ] as const
+            ).map((gid, idx, arr) => {
+              const selected = gameId === gid;
+              const label =
+                gid === 'sudoku'
+                  ? 'Sudoku'
+                  : gid === 'wordtiles'
+                    ? 'Wordtiles'
+                    : gid === 'wordsearch'
+                      ? 'Word Search'
+                      : gid === 'lettergrid'
+                        ? 'Lettergrid'
+                        : gid === 'nonograms'
+                          ? 'Nonograms'
+                          : gid === 'clearings'
+                            ? 'Clearings'
+                            : 'Crowns';
+              return (
+                <button
+                  key={gid}
+                  ref={(el) => {
+                    gameTabRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                  onClick={() => {
+                    setGameId(gid);
+                    if (gid !== 'sudoku') {
+                      setModeKind('daily');
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    let nextIdx: number | null = null;
+                    if (event.key === 'ArrowRight') {
+                      nextIdx = (idx + 1) % arr.length;
+                    } else if (event.key === 'ArrowLeft') {
+                      nextIdx = (idx - 1 + arr.length) % arr.length;
+                    } else if (event.key === 'Home') {
+                      nextIdx = 0;
+                    } else if (event.key === 'End') {
+                      nextIdx = arr.length - 1;
+                    }
+                    if (nextIdx === null) {
+                      return;
+                    }
+                    event.preventDefault();
+                    const nextGid = arr[nextIdx];
+                    if (!nextGid) {
+                      return;
+                    }
+                    setGameId(nextGid);
+                    if (nextGid !== 'sudoku') {
+                      setModeKind('daily');
+                    }
+                    gameTabRefs.current[nextIdx]?.focus();
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         ) : null}
       </div>
 
@@ -430,299 +430,301 @@ export function LeaderboardsView({
           refreshVersion={refreshVersion}
         />
       ) : (
-      <>
-      {signedIn ? (
-        <FamilyDailyCard
-          gameId={gameId}
-          signedIn={signedIn}
-          activeRemoteProfileId={activeRemoteProfileId}
-          dateYYYYMMDD={todayDateYYYYMMDD}
-          refreshVersion={refreshVersion}
-          hideHeaderAction
-        />
-      ) : null}
-
-      {!signedIn ? (
-        <section className="hs-card hs-lb-card" aria-label="Leaderboard Standings">
-          <div className="hs-lb-empty" role="status">
-            <p className="hs-account-meta">
-              Sign in with Google in Settings to view the Family Leaderboard. Offline solo play
-              stays saved locally on your device.
-            </p>
-            {onOpenAccountSettings ? (
-              <button
-                type="button"
-                className="hs-btn hs-btn-primary"
-                onClick={onOpenAccountSettings}
-              >
-                Open Account &amp; Sync
-              </button>
-            ) : null}
-          </div>
-        </section>
-      ) : (
-        <section className="hs-card hs-lb-card" aria-label="Leaderboard Standings">
-          {!activeRemoteProfileId ? (
-            <p className="hs-account-meta" role="status">
-              Your active local profile is not linked yet. Link or switch profiles in Family or
-              Settings to submit your own times.
-            </p>
+        <>
+          {signedIn ? (
+            <FamilyDailyCard
+              gameId={gameId}
+              signedIn={signedIn}
+              activeRemoteProfileId={activeRemoteProfileId}
+              dateYYYYMMDD={todayDateYYYYMMDD}
+              refreshVersion={refreshVersion}
+              hideHeaderAction
+            />
           ) : null}
 
-          <div className="hs-lb-toolbar">
-            <span className="hs-settings-subheading">Family Leaderboard</span>
-
-            {gameId === 'wordtiles' ? (
-              <button
-                type="button"
-                className={`hs-btn ${hardModeOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                aria-pressed={hardModeOnly}
-                onClick={() => setHardModeOnly((prev) => !prev)}
-              >
-                Hard Mode Only
-              </button>
-            ) : gameId === 'sudoku' ? (
-              <button
-                type="button"
-                className={`hs-btn ${noHintsOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                aria-pressed={noHintsOnly}
-                onClick={() => setNoHintsOnly((prev) => !prev)}
-              >
-                No-Hint Only
-              </button>
-            ) : null}
-          </div>
-
-          {gameId === 'wordtiles' ? (
-            <div className="hs-lb-daily-controls">
-              <div className="hs-btn-group" role="group" aria-label="Wordtiles mode">
-                {WORDTILES_MODES.map((tier) => (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    className={`hs-btn ${wtMode === tier.id ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                    aria-pressed={wtMode === tier.id}
-                    onClick={() => setWtMode(tier.id)}
-                  >
-                    {tier.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="hs-btn-group" role="group" aria-label="Daily date">
-                <button
-                  type="button"
-                  className="hs-btn hs-btn-secondary"
-                  onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, -1))}
-                >
-                  Previous Day
-                </button>
-                <span className="hs-lb-date-label">{dailyDate}</span>
-                <button
-                  type="button"
-                  className="hs-btn hs-btn-secondary"
-                  disabled={dailyDate >= todayDateYYYYMMDD}
-                  onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, 1))}
-                >
-                  Next Day
-                </button>
-                {dailyDate !== todayDateYYYYMMDD ? (
+          {!signedIn ? (
+            <section className="hs-card hs-lb-card" aria-label="Leaderboard Standings">
+              <div className="hs-lb-empty" role="status">
+                <p className="hs-account-meta">
+                  Sign in with Google in Settings to view the Family Leaderboard. Offline solo play
+                  stays saved locally on your device.
+                </p>
+                {onOpenAccountSettings ? (
                   <button
                     type="button"
-                    className="hs-btn hs-btn-secondary"
-                    onClick={() => setDailyDate(todayDateYYYYMMDD)}
+                    className="hs-btn hs-btn-primary"
+                    onClick={onOpenAccountSettings}
                   >
-                    Today
+                    Open Account &amp; Sync
                   </button>
                 ) : null}
               </div>
-            </div>
-          ) : modeKind === 'daily' ? (
-            <div className="hs-lb-daily-controls">
-              <div className="hs-btn-group" role="group" aria-label="Daily difficulty">
-                {(gameId === 'lettergrid'
-                  ? LETTERGRID_DIFFICULTIES
-                  : gameId === 'nonograms'
-                    ? NONOGRAMS_DIFFICULTIES
-                    : gameId === 'clearings'
-                      ? CLEARINGS_DIFFICULTIES
-                      : gameId === 'crowns'
-                        ? CROWNS_DIFFICULTIES
-                        : DIFFICULTIES
-                ).map((tier) => (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    className={`hs-btn ${difficulty === tier.id ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
-                    aria-pressed={difficulty === tier.id}
-                    onClick={() => setDifficulty(tier.id)}
-                  >
-                    {tier.label}
-                  </button>
-                ))}
-              </div>
+            </section>
+          ) : (
+            <section className="hs-card hs-lb-card" aria-label="Leaderboard Standings">
+              {!activeRemoteProfileId ? (
+                <p className="hs-account-meta" role="status">
+                  Your active local profile is not linked yet. Link or switch profiles in Family or
+                  Settings to submit your own times.
+                </p>
+              ) : null}
 
-              <div className="hs-btn-group" role="group" aria-label="Daily date">
-                <button
-                  type="button"
-                  className="hs-btn hs-btn-secondary"
-                  onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, -1))}
-                >
-                  Previous Day
-                </button>
-                <span className="hs-lb-date-label">{dailyDate}</span>
-                <button
-                  type="button"
-                  className="hs-btn hs-btn-secondary"
-                  disabled={dailyDate >= todayDateYYYYMMDD}
-                  onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, 1))}
-                >
-                  Next Day
-                </button>
-                {dailyDate !== todayDateYYYYMMDD ? (
+              <div className="hs-lb-toolbar">
+                <span className="hs-settings-subheading">Family Leaderboard</span>
+
+                {gameId === 'wordtiles' ? (
                   <button
                     type="button"
-                    className="hs-btn hs-btn-secondary"
-                    onClick={() => setDailyDate(todayDateYYYYMMDD)}
+                    className={`hs-btn ${hardModeOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                    aria-pressed={hardModeOnly}
+                    onClick={() => setHardModeOnly((prev) => !prev)}
                   >
-                    Today
+                    Hard Mode Only
+                  </button>
+                ) : gameId === 'sudoku' ? (
+                  <button
+                    type="button"
+                    className={`hs-btn ${noHintsOnly ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                    aria-pressed={noHintsOnly}
+                    onClick={() => setNoHintsOnly((prev) => !prev)}
+                  >
+                    No-Hint Only
                   </button>
                 ) : null}
               </div>
-            </div>
-          ) : (
-            <div className="hs-lb-daily-controls">
-              <span className="hs-badge" data-tone="success">
-                This Puzzle
-              </span>
-              <button
-                type="button"
-                className="hs-btn hs-btn-secondary"
-                onClick={() => {
-                  setModeKind('daily');
-                  setDailyDate(todayDateYYYYMMDD);
-                }}
-              >
-                Switch to Daily Boards
-              </button>
-            </div>
-          )}
 
-          {loadState === 'loading' ? (
-            <p className="hs-account-meta" role="status">
-              Loading verified times…
-            </p>
-          ) : loadState === 'offline' ? (
-            <div className="hs-lb-empty" role="status">
-              <p className="hs-account-meta">
-                Offline — connect to your home server to load leaderboard standings.
-              </p>
-              <button
-                type="button"
-                className="hs-btn hs-btn-secondary"
-                onClick={() => void fetchBoard()}
-              >
-                Retry
-              </button>
-            </div>
-          ) : loadState === 'error' ? (
-            <div className="hs-lb-empty" role="status">
-              <p className="hs-account-meta">
-                {errorMessage ?? 'Unable to load leaderboard standings right now.'}
-              </p>
-              <button
-                type="button"
-                className="hs-btn hs-btn-secondary"
-                onClick={() => void fetchBoard()}
-              >
-                Retry
-              </button>
-            </div>
-          ) : entries.length === 0 ? (
-            <div className="hs-lb-empty" role="status">
-              <p className="hs-account-meta">No verified times yet — be the first!</p>
-            </div>
-          ) : (
-            <ol className="hs-lb-list" aria-label="Ranked verified times">
-              {entries.map((entry) => {
-                const avatarId = isAvatarId(entry.presetAvatarId) ? entry.presetAvatarId : 'fox';
-                const accentColor = isProfileAccentId(entry.accent) ? entry.accent : 'cobalt';
-                const isSelf = activeRemoteProfileId === entry.userId;
-                return (
-                  <li
-                    key={entry.userId}
-                    className="hs-lb-row"
-                    data-self={isSelf ? 'true' : 'false'}
+              {gameId === 'wordtiles' ? (
+                <div className="hs-lb-daily-controls">
+                  <div className="hs-btn-group" role="group" aria-label="Wordtiles mode">
+                    {WORDTILES_MODES.map((tier) => (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        className={`hs-btn ${wtMode === tier.id ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                        aria-pressed={wtMode === tier.id}
+                        onClick={() => setWtMode(tier.id)}
+                      >
+                        {tier.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="hs-btn-group" role="group" aria-label="Daily date">
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, -1))}
+                    >
+                      Previous Day
+                    </button>
+                    <span className="hs-lb-date-label">{dailyDate}</span>
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      disabled={dailyDate >= todayDateYYYYMMDD}
+                      onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, 1))}
+                    >
+                      Next Day
+                    </button>
+                    {dailyDate !== todayDateYYYYMMDD ? (
+                      <button
+                        type="button"
+                        className="hs-btn hs-btn-secondary"
+                        onClick={() => setDailyDate(todayDateYYYYMMDD)}
+                      >
+                        Today
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : modeKind === 'daily' ? (
+                <div className="hs-lb-daily-controls">
+                  <div className="hs-btn-group" role="group" aria-label="Daily difficulty">
+                    {(gameId === 'lettergrid'
+                      ? LETTERGRID_DIFFICULTIES
+                      : gameId === 'nonograms'
+                        ? NONOGRAMS_DIFFICULTIES
+                        : gameId === 'clearings'
+                          ? CLEARINGS_DIFFICULTIES
+                          : gameId === 'crowns'
+                            ? CROWNS_DIFFICULTIES
+                            : DIFFICULTIES
+                    ).map((tier) => (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        className={`hs-btn ${difficulty === tier.id ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                        aria-pressed={difficulty === tier.id}
+                        onClick={() => setDifficulty(tier.id)}
+                      >
+                        {tier.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="hs-btn-group" role="group" aria-label="Daily date">
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, -1))}
+                    >
+                      Previous Day
+                    </button>
+                    <span className="hs-lb-date-label">{dailyDate}</span>
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-secondary"
+                      disabled={dailyDate >= todayDateYYYYMMDD}
+                      onClick={() => setDailyDate((d) => shiftDateYYYYMMDD(d, 1))}
+                    >
+                      Next Day
+                    </button>
+                    {dailyDate !== todayDateYYYYMMDD ? (
+                      <button
+                        type="button"
+                        className="hs-btn hs-btn-secondary"
+                        onClick={() => setDailyDate(todayDateYYYYMMDD)}
+                      >
+                        Today
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <div className="hs-lb-daily-controls">
+                  <span className="hs-badge" data-tone="success">
+                    This Puzzle
+                  </span>
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-secondary"
+                    onClick={() => {
+                      setModeKind('daily');
+                      setDailyDate(todayDateYYYYMMDD);
+                    }}
                   >
-                    <div className="hs-lb-row-left">
-                      <RankBadge rank={entry.rank} />
-                      <ProfileAvatar
-                        avatarId={avatarId}
-                        accentColor={accentColor}
-                        avatarSource={entry.avatarSource}
-                        avatarUrl={entry.avatarUrl}
-                        name={entry.nickname}
-                        size="sm"
-                      />
-                      <div className="hs-lb-row-names">
-                        <span className="hs-profile-row-name">{entry.nickname}</span>
-                        <div className="hs-lb-row-tags">
-                          {entry.isChild ? (
-                            <span className="hs-badge" data-tone="warning">
-                              Child
-                            </span>
-                          ) : null}
+                    Switch to Daily Boards
+                  </button>
+                </div>
+              )}
+
+              {loadState === 'loading' ? (
+                <p className="hs-account-meta" role="status">
+                  Loading verified times…
+                </p>
+              ) : loadState === 'offline' ? (
+                <div className="hs-lb-empty" role="status">
+                  <p className="hs-account-meta">
+                    Offline — connect to your home server to load leaderboard standings.
+                  </p>
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-secondary"
+                    onClick={() => void fetchBoard()}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : loadState === 'error' ? (
+                <div className="hs-lb-empty" role="status">
+                  <p className="hs-account-meta">
+                    {errorMessage ?? 'Unable to load leaderboard standings right now.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="hs-btn hs-btn-secondary"
+                    onClick={() => void fetchBoard()}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : entries.length === 0 ? (
+                <div className="hs-lb-empty" role="status">
+                  <p className="hs-account-meta">No verified times yet — be the first!</p>
+                </div>
+              ) : (
+                <ol className="hs-lb-list" aria-label="Ranked verified times">
+                  {entries.map((entry) => {
+                    const avatarId = isAvatarId(entry.presetAvatarId)
+                      ? entry.presetAvatarId
+                      : 'fox';
+                    const accentColor = isProfileAccentId(entry.accent) ? entry.accent : 'cobalt';
+                    const isSelf = activeRemoteProfileId === entry.userId;
+                    return (
+                      <li
+                        key={entry.userId}
+                        className="hs-lb-row"
+                        data-self={isSelf ? 'true' : 'false'}
+                      >
+                        <div className="hs-lb-row-left">
+                          <RankBadge rank={entry.rank} />
+                          <ProfileAvatar
+                            avatarId={avatarId}
+                            accentColor={accentColor}
+                            avatarSource={entry.avatarSource}
+                            avatarUrl={entry.avatarUrl}
+                            name={entry.nickname}
+                            size="sm"
+                          />
+                          <div className="hs-lb-row-names">
+                            <span className="hs-profile-row-name">{entry.nickname}</span>
+                            <div className="hs-lb-row-tags">
+                              {entry.isChild ? (
+                                <span className="hs-badge" data-tone="warning">
+                                  Child
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
 
-                    <div className="hs-lb-row-metrics">
-                      {gameId === 'wordtiles' && entry.guessesUsed !== undefined ? (
-                        <>
-                          <span className="hs-lb-time">
-                            {`${entry.guessesUsed}/${entry.maxGuesses ?? 6}`}
-                          </span>
-                          <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
-                          {entry.hardMode ? (
-                            <span className="hs-badge" data-tone="accent">
-                              Hard
-                            </span>
-                          ) : null}
-                        </>
-                      ) : gameId === 'wordsearch' ||
-                        gameId === 'nonograms' ||
-                        gameId === 'clearings' ||
-                        gameId === 'crowns' ? (
-                        <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
-                      ) : gameId === 'lettergrid' ? (
-                        <>
-                          <span className="hs-lb-time">{`${entry.score ?? 0} pts`}</span>
-                          <span className="hs-badge" data-tone="neutral">
-                            {`${entry.wordsFound ?? 0} ${entry.wordsFound === 1 ? 'word' : 'words'}`}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
-                          <span
-                            className="hs-badge"
-                            data-tone={entry.hintsUsed === 0 ? 'success' : 'warning'}
-                          >
-                            {entry.hintsUsed === 0
-                              ? 'Clean'
-                              : `${entry.hintsUsed} ${entry.hintsUsed === 1 ? 'hint' : 'hints'}`}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+                        <div className="hs-lb-row-metrics">
+                          {gameId === 'wordtiles' && entry.guessesUsed !== undefined ? (
+                            <>
+                              <span className="hs-lb-time">
+                                {`${entry.guessesUsed}/${entry.maxGuesses ?? 6}`}
+                              </span>
+                              <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
+                              {entry.hardMode ? (
+                                <span className="hs-badge" data-tone="accent">
+                                  Hard
+                                </span>
+                              ) : null}
+                            </>
+                          ) : gameId === 'wordsearch' ||
+                            gameId === 'nonograms' ||
+                            gameId === 'clearings' ||
+                            gameId === 'crowns' ? (
+                            <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
+                          ) : gameId === 'lettergrid' ? (
+                            <>
+                              <span className="hs-lb-time">{`${entry.score ?? 0} pts`}</span>
+                              <span className="hs-badge" data-tone="neutral">
+                                {`${entry.wordsFound ?? 0} ${entry.wordsFound === 1 ? 'word' : 'words'}`}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="hs-lb-time">{formatMMSS(entry.elapsedMs)}</span>
+                              <span
+                                className="hs-badge"
+                                data-tone={entry.hintsUsed === 0 ? 'success' : 'warning'}
+                              >
+                                {entry.hintsUsed === 0
+                                  ? 'Clean'
+                                  : `${entry.hintsUsed} ${entry.hintsUsed === 1 ? 'hint' : 'hints'}`}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
           )}
-        </section>
-      )}
-      </>
+        </>
       )}
     </section>
   );

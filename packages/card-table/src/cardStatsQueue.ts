@@ -1,12 +1,7 @@
 import type { ShellServices } from '@hearthside/game-core';
 
 export type CardGameStatsId =
-  | 'crazyeights'
-  | 'gofish'
-  | 'hearts'
-  | 'euchre'
-  | 'spades'
-  | 'ginrummy';
+  'crazyeights' | 'gofish' | 'hearts' | 'euchre' | 'spades' | 'ginrummy';
 
 export interface PendingCardStatRecord {
   readonly matchId: string;
@@ -86,10 +81,7 @@ export async function flushPendingCardStats(profileId: string): Promise<void> {
   writeQueue(profileId, remaining);
 }
 
-export function recordSoloCardMatch(
-  services: ShellServices,
-  record: PendingCardStatRecord,
-): void {
+export function recordSoloCardMatch(services: ShellServices, record: PendingCardStatRecord): void {
   if (services.activeProfile.isGuest) {
     return;
   }

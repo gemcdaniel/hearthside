@@ -99,23 +99,19 @@ export function CardLeaderboardSection({
             const winPct = Math.round(entry.winRate * 100);
             const hlEntries = Object.entries(entry.highlights ?? {}).filter(([, val]) => val > 0);
             return (
-              <li
-                key={entry.userId}
-                className="hs-lb-row"
-                data-me={isMe ? 'true' : undefined}
-              >
+              <li key={entry.userId} className="hs-lb-row" data-me={isMe ? 'true' : undefined}>
                 <span className="hs-lb-rank" data-top={idx < 3 ? String(idx + 1) : 'other'}>
                   #{idx + 1}
                 </span>
-                  <ProfileAvatar
-                    avatarId={isAvatarId(entry.avatarId) ? entry.avatarId : 'fox'}
-                    avatarUrl={entry.avatarUrl}
-                    accentColor={
-                      isProfileAccentId(entry.accentColor) ? entry.accentColor : 'terracotta'
-                    }
-                    name={entry.displayName}
-                    size="sm"
-                  />
+                <ProfileAvatar
+                  avatarId={isAvatarId(entry.avatarId) ? entry.avatarId : 'fox'}
+                  avatarUrl={entry.avatarUrl}
+                  accentColor={
+                    isProfileAccentId(entry.accentColor) ? entry.accentColor : 'terracotta'
+                  }
+                  name={entry.displayName}
+                  size="sm"
+                />
                 <div className="hs-lb-player-meta">
                   <span className="hs-lb-player-name">
                     {entry.displayName}
