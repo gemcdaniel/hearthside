@@ -11,6 +11,7 @@ import (
 	"github.com/gemcdaniel/hearthside/engine/sudoku"
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/cardrooms"
+	"github.com/gemcdaniel/hearthside/services/api/internal/cardstats"
 	"github.com/gemcdaniel/hearthside/services/api/internal/challenges"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/leaderboards"
@@ -60,6 +61,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	}
 
 	var store *auth.Store
+	var cardStatsStore *cardstats.Store
 	puzzleSvc := deps.Puzzles
 	syncSvc := deps.Sync
 	lbSvc := deps.Leaderboards
@@ -68,6 +70,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	cardRoomMgr := deps.CardRooms
 	if deps.DB != nil {
 		store = auth.NewStore(deps.DB, deps.Now)
+		cardStatsStore = cardstats.NewStore(deps.DB, deps.Now)
 		if puzzleSvc == nil {
 			puzzleSvc = puzzles.NewService(deps.DB, cfg.Puzzles, logger, deps.Now)
 		}
@@ -91,6 +94,9 @@ func NewHandler(deps Dependencies) http.Handler {
 		cardRoomMgr = cardrooms.NewManager(cardrooms.ManagerOptions{
 			Logger: logger,
 			Now:    deps.Now,
+			OnMatchFinished: func(ev cardrooms.MatchFinishedEvent) {
+				recordOnlineCardMatch(cardStatsStore, logger, ev)
+			},
 		})
 	}
 	oidcClient := auth.NewOIDCClient(cfg.OIDC, cfg.PublicBaseURL, deps.OIDCHTTPClient)
@@ -151,10 +157,16 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("GET /api/v1/rooms/{code}", requireApproved(store, getRoomSummaryHandler(roomMgr, logger)))
 	mux.Handle("GET /api/v1/ws/rooms/{code}", requireApproved(store, wsRoomHandler(roomMgr, cfg.PublicBaseURL, logger)))
 
-	// Approved-user mixed Human + CPU multiplayer card room routes (Phase 17, Run 3).
+	// Approved-user mixed Human + CPU multiplayer card room routes (Phase 17, Run 3; Phase 28, Run 1).
+	mux.Handle("GET /api/v1/card-rooms/open", requireApproved(store, listOpenCardRoomsHandler(cardRoomMgr)))
 	mux.Handle("POST /api/v1/card-rooms", requireApproved(store, createCardRoomHandler(cardRoomMgr, logger)))
 	mux.Handle("GET /api/v1/card-rooms/{code}", requireApproved(store, getCardRoomSummaryHandler(cardRoomMgr, logger)))
+	mux.Handle("POST /api/v1/card-rooms/{code}/seats/{seatIndex}/takeover-cpu", requireApproved(store, takeoverCardRoomSeatHandler(cardRoomMgr, logger)))
 	mux.Handle("GET /api/v1/card-rooms/{code}/ws", requireApproved(store, wsCardRoomHandler(cardRoomMgr, cfg.PublicBaseURL, logger)))
+
+	// Approved-user card game stats & Family Card Room standings (Phase 28, Run 1 / D76).
+	mux.Handle("POST /api/v1/card-stats/record", requireApproved(store, recordCardStatsHandler(cardStatsStore, logger)))
+	mux.Handle("GET /api/v1/leaderboards/cards", requireApproved(store, cardLeaderboardHandler(cardStatsStore, logger)))
 
 	// Strict /api boundary so unmatched API paths never fall through to SPA index.html.
 	mux.HandleFunc("/api", apiNotFoundHandler)

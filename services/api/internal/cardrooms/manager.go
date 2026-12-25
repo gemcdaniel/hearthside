@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -29,12 +30,14 @@ const (
 
 // ManagerOptions configures a cardrooms Manager.
 type ManagerOptions struct {
-	MaxRooms       int
-	ReconnectGrace time.Duration
-	BotTurnDelay   time.Duration
-	Logger         *slog.Logger
-	Now            func() time.Time
-	SeedFunc       func() uint64
+	MaxRooms        int
+	ReconnectGrace  time.Duration
+	TakeoverGrace   time.Duration
+	BotTurnDelay    time.Duration
+	Logger          *slog.Logger
+	Now             func() time.Time
+	SeedFunc        func() uint64
+	OnMatchFinished func(MatchFinishedEvent)
 }
 
 // Subscription represents one active WebSocket connection seated in a card room.
@@ -55,9 +58,11 @@ func (s *Subscription) closeDone() {
 }
 
 type seatRecord struct {
-	slot       SeatSlot
-	sub        *Subscription
-	graceTimer *time.Timer
+	slot           SeatSlot
+	sub            *Subscription
+	graceTimer     *time.Timer
+	disconnectedAt *time.Time
+	left           bool
 }
 
 type room struct {
@@ -77,24 +82,28 @@ type room struct {
 	lastBanterDurMs  int
 	turnBeat         int
 	banterSeq        uint64
+	matchSeq         uint64
 	botTimer         *time.Timer
 	botGen           uint64
 	nextConnID       uint64
+	createdAt        time.Time
 	lastUpdated      time.Time
 }
 
 // Manager orchestrates in-memory multiplayer card rooms with hidden-hand redaction.
 type Manager struct {
-	mu             sync.Mutex
-	drivers        map[string]CardGameDriver
-	rooms          map[string]*room
-	maxRooms       int
-	reconnectGrace time.Duration
-	botTurnDelay   time.Duration
-	logger         *slog.Logger
-	now            func() time.Time
-	seedFunc       func() uint64
-	closed         bool
+	mu              sync.Mutex
+	drivers         map[string]CardGameDriver
+	rooms           map[string]*room
+	maxRooms        int
+	reconnectGrace  time.Duration
+	takeoverGrace   time.Duration
+	botTurnDelay    time.Duration
+	logger          *slog.Logger
+	now             func() time.Time
+	seedFunc        func() uint64
+	onMatchFinished func(MatchFinishedEvent)
+	closed          bool
 }
 
 // NewManager creates a new card room Manager.
@@ -106,6 +115,12 @@ func NewManager(opts ManagerOptions) *Manager {
 	grace := opts.ReconnectGrace
 	if grace <= 0 {
 		grace = DefaultReconnectGrace
+	}
+	takeoverGrace := opts.TakeoverGrace
+	if takeoverGrace == 0 {
+		takeoverGrace = grace
+	} else if takeoverGrace < 0 {
+		takeoverGrace = 0
 	}
 	botDelay := opts.BotTurnDelay
 	if botDelay < 0 {
@@ -127,14 +142,16 @@ func NewManager(opts ManagerOptions) *Manager {
 		seedFunc = cryptoSeed
 	}
 	m := &Manager{
-		drivers:        make(map[string]CardGameDriver),
-		rooms:          make(map[string]*room),
-		maxRooms:       maxRooms,
-		reconnectGrace: grace,
-		botTurnDelay:   botDelay,
-		logger:         logger,
-		now:            now,
-		seedFunc:       seedFunc,
+		drivers:         make(map[string]CardGameDriver),
+		rooms:           make(map[string]*room),
+		maxRooms:        maxRooms,
+		reconnectGrace:  grace,
+		takeoverGrace:   takeoverGrace,
+		botTurnDelay:    botDelay,
+		logger:          logger,
+		now:             now,
+		seedFunc:        seedFunc,
+		onMatchFinished: opts.OnMatchFinished,
 	}
 	m.drivers["crazyeights"] = NewCrazyEightsDriver()
 	m.drivers["gofish"] = NewGoFishDriver()
@@ -237,6 +254,7 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 		tieToBanter = *parsedOpts.TieSpeedToBanter
 	}
 
+	nowUTC := m.now().UTC()
 	r := &room{
 		code:             code,
 		gameID:           gameID,
@@ -248,7 +266,8 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 		tieSpeedToBanter: tieToBanter,
 		hostUserID:       host.UserID,
 		seats:            seats,
-		lastUpdated:      m.now().UTC(),
+		createdAt:        nowUTC,
+		lastUpdated:      nowUTC,
 	}
 	m.rooms[code] = r
 	return r.snapshotForSeatLocked(0), nil
@@ -361,6 +380,9 @@ func (m *Manager) JoinOrReconnect(rawCode string, player PlayerIdentity) (*Subsc
 			sr.sub.closeDone()
 		}
 		sr.slot.Connected = true
+		sr.slot.DisconnectedAt = ""
+		sr.disconnectedAt = nil
+		sr.left = false
 		sr.slot.DisplayName = player.Nickname
 		sr.slot.AvatarID = player.AvatarID
 		sr.slot.AvatarURL = player.AvatarURL
@@ -417,6 +439,12 @@ func (m *Manager) HandleMessage(rawCode, userID string, connID uint64, cmd Clien
 		return m.handleRematchLocked(r, userID)
 	case ClientMsgLeave:
 		return m.handleLeaveLocked(r, seatIdx)
+	case ClientMsgTakeoverCPU:
+		if cmd.SeatIndex == nil {
+			return fmt.Errorf("%w: missing seatIndex", ErrInvalidInput)
+		}
+		_, err := m.takeoverSeatWithCPULocked(r, userID, *cmd.SeatIndex)
+		return err
 	default:
 		return fmt.Errorf("%w: unknown message type %q", ErrInvalidInput, cmd.Type)
 	}
@@ -585,6 +613,7 @@ func (m *Manager) startRoundLocked(r *room) error {
 	}
 
 	r.stopBotTimerLocked()
+	r.matchSeq++
 	r.gameState = state
 	r.summary = nil
 	r.status = StatusPlaying
@@ -678,6 +707,20 @@ func (m *Manager) applyDriverActionLocked(r *room, seatIdx int, action json.RawM
 		summary, sumErr := r.driver.Summary(next)
 		if sumErr == nil {
 			r.summary = summary
+		}
+		if m.onMatchFinished != nil {
+			seatsCopy := make([]SeatSlot, len(r.seats))
+			for i, sr := range r.seats {
+				seatsCopy[i] = sr.slot
+			}
+			ev := MatchFinishedEvent{
+				MatchID: fmt.Sprintf("room:%s:%d", r.code, r.matchSeq),
+				GameID:  r.gameID,
+				Seats:   seatsCopy,
+				Summary: append(json.RawMessage(nil), r.summary...),
+			}
+			cb := m.onMatchFinished
+			go cb(ev)
 		}
 	}
 
@@ -850,6 +893,131 @@ func (m *Manager) handleLeaveLocked(r *room, seatIdx int) error {
 	return nil
 }
 
+// ListOpenRooms returns joinable lobby rooms sorted newest first (D76).
+func (m *Manager) ListOpenRooms() []OpenRoomSummary {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	out := make([]OpenRoomSummary, 0)
+	for _, r := range m.rooms {
+		if r.status != StatusLobby {
+			continue
+		}
+		if r.findFirstOpenCPUSeatLocked() < 0 {
+			continue
+		}
+		humans := 0
+		hostName := "Family Host"
+		for _, sr := range r.seats {
+			if sr.slot.Kind == cards.SeatHuman {
+				humans++
+				if sr.slot.UserID == r.hostUserID && strings.TrimSpace(sr.slot.DisplayName) != "" {
+					hostName = sr.slot.DisplayName
+				}
+			}
+		}
+		var optsCopy json.RawMessage
+		if len(r.options) > 0 {
+			optsCopy = append(json.RawMessage(nil), r.options...)
+		}
+		out = append(out, OpenRoomSummary{
+			RoomCode:     r.code,
+			GameID:       r.gameID,
+			HostName:     hostName,
+			SeatedHumans: humans,
+			MaxSeats:     len(r.seats),
+			CreatedAt:    r.createdAt.UTC().Format(time.RFC3339),
+			Options:      optsCopy,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CreatedAt != out[j].CreatedAt {
+			return out[i].CreatedAt > out[j].CreatedAt
+		}
+		return out[i].RoomCode < out[j].RoomCode
+	})
+	return out
+}
+
+// TakeoverSeatWithCPU converts a disconnected (past grace) human seat into a CPU bot (D76).
+func (m *Manager) TakeoverSeatWithCPU(rawCode, requesterUserID string, seatIndex int) (RoomSnapshot, error) {
+	code, err := NormalizeCode(rawCode)
+	if err != nil {
+		return RoomSnapshot{}, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	r, ok := m.rooms[code]
+	if !ok {
+		return RoomSnapshot{}, ErrRoomNotFound
+	}
+	return m.takeoverSeatWithCPULocked(r, requesterUserID, seatIndex)
+}
+
+func (m *Manager) takeoverSeatWithCPULocked(r *room, requesterUserID string, seatIndex int) (RoomSnapshot, error) {
+	if r.status != StatusPlaying || r.gameState == nil {
+		return RoomSnapshot{}, ErrInvalidState
+	}
+	if requesterUserID != r.hostUserID {
+		return RoomSnapshot{}, ErrNotHost
+	}
+	if seatIndex < 0 || seatIndex >= len(r.seats) {
+		return RoomSnapshot{}, ErrInvalidSeat
+	}
+	sr := r.seats[seatIndex]
+	if sr.slot.Kind != cards.SeatHuman {
+		return RoomSnapshot{}, ErrInvalidState
+	}
+	if sr.slot.Connected || sr.sub != nil {
+		return RoomSnapshot{}, ErrSeatConnected
+	}
+	if !sr.left {
+		if sr.disconnectedAt == nil || m.now().Sub(*sr.disconnectedAt) < m.takeoverGrace {
+			return RoomSnapshot{}, ErrGraceNotElapsed
+		}
+	}
+
+	if sr.graceTimer != nil {
+		sr.graceTimer.Stop()
+		sr.graceTimer = nil
+	}
+
+	used := make(map[cards.CharacterID]bool)
+	for _, other := range r.seats {
+		if other.slot.Kind == cards.SeatCPU && other.slot.CharacterID != "" {
+			used[cards.CharacterID(other.slot.CharacterID)] = true
+		}
+	}
+	roster := cards.Characters()
+	chosen := roster[0]
+	for _, ch := range roster {
+		if !used[ch.ID] {
+			chosen = ch
+			break
+		}
+	}
+	prevName := sr.slot.DisplayName
+	sr.slot = SeatSlot{
+		Index:       seatIndex,
+		Kind:        cards.SeatCPU,
+		CharacterID: string(chosen.ID),
+		DisplayName: chosen.Name,
+		Difficulty:  cards.DifficultyMedium,
+		Connected:   true,
+		Expression:  cards.ExprIdle,
+	}
+	sr.disconnectedAt = nil
+	sr.left = false
+	r.lastUpdated = m.now().UTC()
+	r.broadcastNoticeLocked(fmt.Sprintf("%s took over for %s.", chosen.Name, prevName))
+	r.broadcastSnapshotsLocked()
+	m.maybeScheduleBotTurnLocked(r)
+
+	viewer := r.findSeatByUserLocked(requesterUserID)
+	return r.snapshotForSeatLocked(viewer), nil
+}
+
 // Disconnect marks a human seat disconnected and starts the 60s reconnect grace timer (D52).
 func (m *Manager) Disconnect(rawCode, userID string, connID uint64) {
 	code, err := NormalizeCode(rawCode)
@@ -872,7 +1040,10 @@ func (m *Manager) Disconnect(rawCode, userID string, connID uint64) {
 	}
 	sr.sub.closeDone()
 	sr.sub = nil
+	nowUTC := m.now().UTC()
 	sr.slot.Connected = false
+	sr.slot.DisconnectedAt = nowUTC.Format(time.RFC3339)
+	sr.disconnectedAt = &nowUTC
 	if sr.graceTimer != nil {
 		sr.graceTimer.Stop()
 	}
@@ -1004,6 +1175,25 @@ func (r *room) broadcastSnapshotsLocked() {
 			Room: &snap,
 		})
 		if err != nil {
+			continue
+		}
+		select {
+		case sr.sub.SendCh <- payload:
+		default:
+		}
+	}
+}
+
+func (r *room) broadcastNoticeLocked(notice string) {
+	payload, err := json.Marshal(ServerMessage{
+		Type:   ServerMsgSystemNotice,
+		Notice: notice,
+	})
+	if err != nil {
+		return
+	}
+	for _, sr := range r.seats {
+		if sr.sub == nil {
 			continue
 		}
 		select {

@@ -1,0 +1,332 @@
+// Package cardstats stores lifetime card-game statistics and serves unified
+// Family Card Room standings across online and Solo vs. CPU matches (D76).
+package cardstats
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	maxMatchIDLen      = 128
+	maxHighlightPerKey = 1000
+)
+
+var (
+	// ErrInvalidInput indicates a malformed card stats payload or parameter.
+	ErrInvalidInput = errors.New("invalid card stats input")
+)
+
+var validGames = map[string]bool{
+	"crazyeights": true,
+	"gofish":      true,
+	"hearts":      true,
+	"euchre":      true,
+	"spades":      true,
+	"ginrummy":    true,
+}
+
+var allowedHighlights = map[string]bool{
+	"booksCompleted": true,
+	"moonShots":      true,
+	"euchres":        true,
+	"loneMarches":    true,
+	"nilsMade":       true,
+	"gins":           true,
+	"undercuts":      true,
+	"multiRoundWins": true,
+}
+
+// ValidGameID reports whether gameID is one of the 6 Hearthside card games.
+func ValidGameID(gameID string) bool {
+	return validGames[strings.ToLower(strings.TrimSpace(gameID))]
+}
+
+// RecordInput describes a single completed card match result for one user.
+type RecordInput struct {
+	MatchID    string
+	UserID     string
+	GameID     string
+	Won        bool
+	Highlights map[string]int
+}
+
+// UserStats represents a user's lifetime stats for one game (or overall).
+type UserStats struct {
+	UserID      string         `json:"userId"`
+	DisplayName string         `json:"displayName"`
+	AvatarID    string         `json:"avatarId,omitempty"`
+	AvatarURL   string         `json:"avatarUrl,omitempty"`
+	AccentColor string         `json:"accentColor,omitempty"`
+	GameID      string         `json:"gameId"`
+	GamesPlayed int            `json:"gamesPlayed"`
+	GamesWon    int            `json:"gamesWon"`
+	WinRate     float64        `json:"winRate"`
+	Highlights  map[string]int `json:"highlights"`
+	UpdatedAt   string         `json:"updatedAt,omitempty"`
+}
+
+// RecordResult reports whether the match was newly recorded or deduplicated.
+type RecordResult struct {
+	Recorded  bool      `json:"recorded"`
+	Duplicate bool      `json:"duplicate"`
+	Stats     UserStats `json:"stats"`
+}
+
+// Store persists card game statistics in SQLite.
+type Store struct {
+	db  *sql.DB
+	now func() time.Time
+}
+
+// NewStore creates a new cardstats Store.
+func NewStore(db *sql.DB, now func() time.Time) *Store {
+	if now == nil {
+		now = time.Now
+	}
+	return &Store{db: db, now: now}
+}
+
+// RecordMatch atomically deduplicates matchID and updates card_game_stats.
+func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, error) {
+	if s == nil || s.db == nil {
+		return RecordResult{}, errors.New("cardstats store unavailable")
+	}
+	matchID := strings.TrimSpace(in.MatchID)
+	userID := strings.TrimSpace(in.UserID)
+	gameID := strings.ToLower(strings.TrimSpace(in.GameID))
+	if matchID == "" || len(matchID) > maxMatchIDLen {
+		return RecordResult{}, fmt.Errorf("%w: invalid matchId", ErrInvalidInput)
+	}
+	if userID == "" {
+		return RecordResult{}, fmt.Errorf("%w: missing userId", ErrInvalidInput)
+	}
+	if !ValidGameID(gameID) {
+		return RecordResult{}, fmt.Errorf("%w: unknown gameId %q", ErrInvalidInput, gameID)
+	}
+
+	sanitized := make(map[string]int, len(in.Highlights))
+	for k, v := range in.Highlights {
+		if !allowedHighlights[k] {
+			continue
+		}
+		if v < 0 || v > maxHighlightPerKey {
+			return RecordResult{}, fmt.Errorf("%w: highlight %q value %d out of range", ErrInvalidInput, k, v)
+		}
+		if v > 0 {
+			sanitized[k] = v
+		}
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RecordResult{}, fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	nowStr := s.now().UTC().Format(time.RFC3339)
+
+	// Deduplicate by match_id (per user-scoped matchId; client sends unique IDs, online rooms scope by code:seed:userID).
+	res, err := tx.ExecContext(ctx,
+		`INSERT OR IGNORE INTO card_match_dedup (match_id, user_id, game_id, recorded_at) VALUES (?, ?, ?, ?)`,
+		matchID, userID, gameID, nowStr,
+	)
+	if err != nil {
+		return RecordResult{}, fmt.Errorf("insert dedup: %w", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return RecordResult{}, fmt.Errorf("rows affected: %w", err)
+	}
+
+	var played, won int
+	var hlRaw string
+	var updatedAt string
+	err = tx.QueryRowContext(ctx,
+		`SELECT games_played, games_won, highlights_json, updated_at FROM card_game_stats WHERE user_id = ? AND game_id = ?`,
+		userID, gameID,
+	).Scan(&played, &won, &hlRaw, &updatedAt)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return RecordResult{}, fmt.Errorf("read existing stats: %w", err)
+	}
+
+	highlights := decodeHighlights(hlRaw)
+	if affected == 0 {
+		if err := tx.Commit(); err != nil {
+			return RecordResult{}, fmt.Errorf("commit duplicate tx: %w", err)
+		}
+		return RecordResult{
+			Recorded:  false,
+			Duplicate: true,
+			Stats: UserStats{
+				UserID:      userID,
+				GameID:      gameID,
+				GamesPlayed: played,
+				GamesWon:    won,
+				WinRate:     computeWinRate(won, played),
+				Highlights:  highlights,
+				UpdatedAt:   updatedAt,
+			},
+		}, nil
+	}
+
+	played++
+	if in.Won {
+		won++
+	}
+	for k, v := range sanitized {
+		highlights[k] += v
+	}
+	hlBytes, err := json.Marshal(highlights)
+	if err != nil {
+		return RecordResult{}, fmt.Errorf("marshal highlights: %w", err)
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO card_game_stats (user_id, game_id, games_played, games_won, highlights_json, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(user_id, game_id) DO UPDATE SET
+			games_played = excluded.games_played,
+			games_won = excluded.games_won,
+			highlights_json = excluded.highlights_json,
+			updated_at = excluded.updated_at
+	`, userID, gameID, played, won, string(hlBytes), nowStr)
+	if err != nil {
+		return RecordResult{}, fmt.Errorf("upsert stats: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return RecordResult{}, fmt.Errorf("commit tx: %w", err)
+	}
+
+	return RecordResult{
+		Recorded:  true,
+		Duplicate: false,
+		Stats: UserStats{
+			UserID:      userID,
+			GameID:      gameID,
+			GamesPlayed: played,
+			GamesWon:    won,
+			WinRate:     computeWinRate(won, played),
+			Highlights:  highlights,
+			UpdatedAt:   nowStr,
+		},
+	}, nil
+}
+
+// Leaderboard returns approved family standings for one card game or overall ("all" / "").
+func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, error) {
+	if s == nil || s.db == nil {
+		return nil, errors.New("cardstats store unavailable")
+	}
+	normalized := strings.ToLower(strings.TrimSpace(gameID))
+	if normalized == "" {
+		normalized = "all"
+	}
+	if normalized != "all" && !ValidGameID(normalized) {
+		return nil, fmt.Errorf("%w: unknown gameId %q", ErrInvalidInput, gameID)
+	}
+
+	var rows *sql.Rows
+	var err error
+	if normalized == "all" {
+		rows, err = s.db.QueryContext(ctx, `
+			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
+			       s.games_played, s.games_won, s.highlights_json, s.updated_at
+			FROM card_game_stats s
+			JOIN users u ON u.id = s.user_id
+			WHERE u.status = 'approved'
+		`)
+	} else {
+		rows, err = s.db.QueryContext(ctx, `
+			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
+			       s.games_played, s.games_won, s.highlights_json, s.updated_at
+			FROM card_game_stats s
+			JOIN users u ON u.id = s.user_id
+			WHERE u.status = 'approved' AND s.game_id = ?
+		`, normalized)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query leaderboard: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	byUser := make(map[string]*UserStats)
+	for rows.Next() {
+		var uid, nickname, presetAvatar, googleAvatar, avatarSource, accent, hlRaw, updatedAt string
+		var played, won int
+		if err := rows.Scan(&uid, &nickname, &presetAvatar, &googleAvatar, &avatarSource, &accent, &played, &won, &hlRaw, &updatedAt); err != nil {
+			return nil, fmt.Errorf("scan leaderboard row: %w", err)
+		}
+		avatarURL := ""
+		if avatarSource == "google" && googleAvatar != "" {
+			avatarURL = "/api/v1/users/" + uid + "/avatar"
+		}
+		entry, ok := byUser[uid]
+		if !ok {
+			entry = &UserStats{
+				UserID:      uid,
+				DisplayName: nickname,
+				AvatarID:    presetAvatar,
+				AvatarURL:   avatarURL,
+				AccentColor: accent,
+				GameID:      normalized,
+				Highlights:  make(map[string]int),
+				UpdatedAt:   updatedAt,
+			}
+			byUser[uid] = entry
+		}
+		entry.GamesPlayed += played
+		entry.GamesWon += won
+		if updatedAt > entry.UpdatedAt {
+			entry.UpdatedAt = updatedAt
+		}
+		for k, v := range decodeHighlights(hlRaw) {
+			entry.Highlights[k] += v
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate leaderboard: %w", err)
+	}
+
+	out := make([]UserStats, 0, len(byUser))
+	for _, entry := range byUser {
+		entry.WinRate = computeWinRate(entry.GamesWon, entry.GamesPlayed)
+		out = append(out, *entry)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].GamesWon != out[j].GamesWon {
+			return out[i].GamesWon > out[j].GamesWon
+		}
+		if out[i].WinRate != out[j].WinRate {
+			return out[i].WinRate > out[j].WinRate
+		}
+		if out[i].GamesPlayed != out[j].GamesPlayed {
+			return out[i].GamesPlayed > out[j].GamesPlayed
+		}
+		return out[i].DisplayName < out[j].DisplayName
+	})
+	return out, nil
+}
+
+func decodeHighlights(raw string) map[string]int {
+	out := make(map[string]int)
+	if strings.TrimSpace(raw) == "" {
+		return out
+	}
+	_ = json.Unmarshal([]byte(raw), &out)
+	return out
+}
+
+func computeWinRate(won, played int) float64 {
+	if played <= 0 {
+		return 0
+	}
+	return float64(won) / float64(played)
+}

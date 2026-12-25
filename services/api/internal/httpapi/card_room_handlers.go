@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,6 +55,43 @@ func createCardRoomHandler(mgr *cardrooms.Manager, logger *slog.Logger) http.Han
 			return
 		}
 		WriteJSON(w, http.StatusCreated, cardRoomEnvelopeResponse{Room: snap})
+	}
+}
+
+func listOpenCardRoomsHandler(mgr *cardrooms.Manager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if mgr == nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "service_unavailable", "card room service unavailable")
+			return
+		}
+		WriteJSON(w, http.StatusOK, map[string]any{
+			"rooms": mgr.ListOpenRooms(),
+		})
+	}
+}
+
+func takeoverCardRoomSeatHandler(mgr *cardrooms.Manager, logger *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if mgr == nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "service_unavailable", "card room service unavailable")
+			return
+		}
+		sc, ok := sessionFromContext(r.Context())
+		if !ok {
+			WriteError(w, r, http.StatusUnauthorized, "unauthorized", "authentication required")
+			return
+		}
+		seatIdx, err := strconv.Atoi(r.PathValue("seatIndex"))
+		if err != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_seat", "invalid seat index")
+			return
+		}
+		snap, err := mgr.TakeoverSeatWithCPU(r.PathValue("code"), sc.User.ID, seatIdx)
+		if err != nil {
+			writeCardRoomHTTPError(w, r, logger, "cpu takeover failed", err)
+			return
+		}
+		WriteJSON(w, http.StatusOK, cardRoomEnvelopeResponse{Room: snap})
 	}
 }
 
@@ -256,6 +294,10 @@ func cardRoomErrorCode(err error) string {
 		return "too_many_rooms"
 	case errors.Is(err, cardrooms.ErrInvalidInput):
 		return "invalid_input"
+	case errors.Is(err, cardrooms.ErrSeatConnected):
+		return "seat_connected"
+	case errors.Is(err, cardrooms.ErrGraceNotElapsed):
+		return "grace_not_elapsed"
 	default:
 		return "card_room_error"
 	}
@@ -276,7 +318,9 @@ func writeCardRoomHTTPError(w http.ResponseWriter, r *http.Request, logger *slog
 		WriteError(w, r, http.StatusForbidden, code, err.Error())
 	case errors.Is(err, cardrooms.ErrRoomFull),
 		errors.Is(err, cardrooms.ErrMatchInProgress),
-		errors.Is(err, cardrooms.ErrInvalidState):
+		errors.Is(err, cardrooms.ErrInvalidState),
+		errors.Is(err, cardrooms.ErrSeatConnected),
+		errors.Is(err, cardrooms.ErrGraceNotElapsed):
 		WriteError(w, r, http.StatusConflict, code, err.Error())
 	case errors.Is(err, cardrooms.ErrTooManyRooms):
 		WriteError(w, r, http.StatusServiceUnavailable, code, err.Error())

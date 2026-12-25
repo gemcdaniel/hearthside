@@ -1262,6 +1262,24 @@ Done when: `go vet ./engine/... ./services/api/...`, `go test -race ./engine/...
 - [x] Run 1: ADR D75, multi-round Crazy Eights, optional rules in all 6 Go engines, `cardrooms` pass-through, WASM rebuild, and `-race` tests complete.
 - [x] Run 2: Frontend optional-rule UI, multi-round Crazy Eights modal, E2E verification, and Phase 27 sign-off complete.
 
-## 39. Next step
+## 39. Phase 28 in detail (Family Room Polish, Card Stats & v3.0.0 Sign-Off)
 
-**Phase 28, Run 1: Play Screen Shortcuts, Card Stats, CPU Takeover & `v3.0.0` Sign-Off**.
+### 39.1 Run 1: Open Family Tables, Card Stats API & Host CPU Takeover (Completed)
+
+1. Added ADR D76 (`0076-open-family-tables-card-stats-and-cpu-takeover.md`).
+2. Added SQLite migration `0010_card_game_stats.sql` and `services/api/internal/cardstats` (`POST /api/v1/card-stats/record` with `matchId` dedup, `GET /api/v1/leaderboards/cards`, and automatic online `cardrooms` recording on finish).
+3. Extended `services/api/internal/cardrooms` with `ListOpenRooms()` (`GET /api/v1/card-rooms/open`), `disconnectedAt` tracking, and Host-only `TakeoverSeatWithCPU()` (`POST /api/v1/card-rooms/{code}/seats/{seatIndex}/takeover-cpu` + WS `takeover_cpu`).
+4. Added `-race` unit and HTTP integration tests across `cardstats`, `cardrooms`, and `httpapi`.
+
+### 39.2 Run 2: Play Screen Shortcuts, Card Stats UI, CPU Takeover & v3.0.0 Sign-Off (Next)
+
+1. Surface Open Family Tables, Card Leaderboards & Stats, and Host Takeover with CPU controls in `apps/web` and `packages/card-table`, verify with Playwright E2E + 4-theme Axe, and sign off `v3.0.0`.
+
+### 39.3 Phase 28 exit checklist (In progress)
+
+- [x] Run 1: ADR D76, `0010_card_game_stats.sql`, `cardstats` API, `ListOpenRooms()`, `TakeoverSeatWithCPU()`, and `-race` tests complete.
+- [ ] Run 2: Play screen shortcuts, Card Stats & Leaderboard UI, CPU Takeover UI, E2E verification, and `v3.0.0` sign-off complete.
+
+## 40. Next step
+
+**Phase 28, Run 2: Play Screen Shortcuts, Card Stats, CPU Takeover UI & `v3.0.0` Sign-Off**.

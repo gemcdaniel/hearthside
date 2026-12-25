@@ -24,6 +24,8 @@ var (
 	ErrPlayerNotInRoom = errors.New("player is not seated in this room")
 	ErrTooManyRooms    = errors.New("too many active card rooms")
 	ErrInvalidInput    = errors.New("invalid card room input")
+	ErrSeatConnected   = errors.New("seat is still connected")
+	ErrGraceNotElapsed = errors.New("reconnect grace window has not elapsed")
 )
 
 // RoomStatus represents the lifecycle phase of a card room.
@@ -84,6 +86,7 @@ type SeatSlot struct {
 	CharacterID     string           `json:"characterId,omitempty"`
 	Difficulty      cards.Difficulty `json:"difficulty"`
 	Connected       bool             `json:"connected"`
+	DisconnectedAt  string           `json:"disconnectedAt,omitempty"`
 	Expression      cards.Expression `json:"expression"`
 	IsHost          bool             `json:"isHost,omitempty"`
 	RandomCharacter bool             `json:"randomCharacter,omitempty"`
@@ -94,6 +97,25 @@ type CreateRoomOptions struct {
 	GameID    string          `json:"gameId"`
 	SeatCount int             `json:"seatCount"`
 	Options   json.RawMessage `json:"options,omitempty"`
+}
+
+// OpenRoomSummary is returned by GET /api/v1/card-rooms/open for joinable family lobby rooms.
+type OpenRoomSummary struct {
+	RoomCode     string          `json:"roomCode"`
+	GameID       string          `json:"gameId"`
+	HostName     string          `json:"hostName"`
+	SeatedHumans int             `json:"seatedHumans"`
+	MaxSeats     int             `json:"maxSeats"`
+	CreatedAt    string          `json:"createdAt"`
+	Options      json.RawMessage `json:"options,omitempty"`
+}
+
+// MatchFinishedEvent is delivered to ManagerOptions.OnMatchFinished once a match finishes.
+type MatchFinishedEvent struct {
+	MatchID string
+	GameID  string
+	Seats   []SeatSlot
+	Summary json.RawMessage
 }
 
 // RoomSummary is returned by GET /api/v1/card-rooms/{code}.
@@ -153,6 +175,7 @@ const (
 	ClientMsgAction       = "action"
 	ClientMsgRematch      = "rematch"
 	ClientMsgLeave        = "leave"
+	ClientMsgTakeoverCPU  = "takeover_cpu"
 )
 
 // ClientMessage is a JSON command sent from a WebSocket client.
@@ -169,6 +192,7 @@ type ClientMessage struct {
 const (
 	ServerMsgStateSnapshot = "state_snapshot"
 	ServerMsgBanter        = "banter"
+	ServerMsgSystemNotice  = "system_notice"
 	ServerMsgError         = "error"
 )
 
@@ -183,5 +207,6 @@ type ServerMessage struct {
 	Type   string         `json:"type"`
 	Room   *RoomSnapshot  `json:"room,omitempty"`
 	Banter *BanterPayload `json:"banter,omitempty"`
+	Notice string         `json:"notice,omitempty"`
 	Error  *ErrorPayload  `json:"error,omitempty"`
 }
