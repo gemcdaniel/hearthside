@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gemcdaniel/hearthside/engine/cards"
@@ -33,6 +34,10 @@ func recordCardStatsHandler(store *cardstats.Store, logger *slog.Logger) http.Ha
 		}
 		var req recordCardStatsRequest
 		if !decodeJSON(w, r, &req) {
+			return
+		}
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.MatchID)), "room:") {
+			WriteError(w, r, http.StatusBadRequest, "invalid_input", "room: matchId prefix is reserved for server-recorded matches")
 			return
 		}
 		res, err := store.RecordMatch(r.Context(), cardstats.RecordInput{

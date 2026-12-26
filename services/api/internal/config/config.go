@@ -157,6 +157,9 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 		}
 		cfg.TestAuthEnabled = b
 	}
+	if cfg.TestAuthEnabled && (cfg.CookieSecure || !IsLoopbackURL(cfg.PublicBaseURL)) {
+		return Config{}, fmt.Errorf("HEARTHSIDE_TEST_AUTH requires HEARTHSIDE_COOKIE_SECURE=false and a loopback HEARTHSIDE_PUBLIC_BASE_URL")
+	}
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_CARD_TAKEOVER_GRACE_MS"); ok {
 		ms, err := strconv.Atoi(v)
 		if err != nil {
@@ -227,6 +230,20 @@ func loadOIDC(lookup LookupFunc) (OIDCConfig, error) {
 		ProviderName: providerName,
 		Scopes:       strings.Fields(scopesStr),
 	}, nil
+}
+
+// IsLoopbackURL reports whether raw parses as a URL pointing at localhost or a loopback IP.
+func IsLoopbackURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
+	if host == "localhost" {
+		return true
+	}
+	addr, err := netip.ParseAddr(host)
+	return err == nil && addr.Unmap().IsLoopback()
 }
 
 func validateHTTPURL(name, raw string) error {

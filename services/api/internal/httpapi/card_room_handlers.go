@@ -163,9 +163,20 @@ func wsCardRoomHandler(mgr *cardrooms.Manager, publicBaseURL string, logger *slo
 
 		connCtx, cancelConn := context.WithCancel(r.Context())
 		writerDone := make(chan struct{})
-		go runCardWSWriter(connCtx, cancelConn, conn, sub, writerDone)
-
 		explicitLeave := false
+		defer func() {
+			if rec := recover(); rec != nil {
+				logger.Error("card room websocket panic", slog.String("request_id", RequestIDFromContext(r.Context())))
+			}
+			cancelConn()
+			if !explicitLeave {
+				mgr.Disconnect(sub.RoomCode, sub.UserID, sub.ConnID)
+			}
+			<-writerDone
+			_ = conn.CloseNow()
+		}()
+		go runCardWSWriter(connCtx, cancelConn, conn, sub, logger, writerDone)
+
 		for {
 			msgType, rawPayload, readErr := conn.Read(connCtx)
 			if readErr != nil {
@@ -182,7 +193,7 @@ func wsCardRoomHandler(mgr *cardrooms.Manager, publicBaseURL string, logger *slo
 			}
 
 			if err := mgr.HandleMessage(sub.RoomCode, sub.UserID, sub.ConnID, cmd); err != nil {
-				sendCardWSError(connCtx, conn, cardRoomErrorCode(err), err.Error())
+				sendCardWSError(connCtx, conn, cardRoomErrorCode(err), safeCardRoomWSErrorMessage(logger, err))
 				continue
 			}
 
@@ -191,13 +202,6 @@ func wsCardRoomHandler(mgr *cardrooms.Manager, publicBaseURL string, logger *slo
 				break
 			}
 		}
-
-		cancelConn()
-		if !explicitLeave {
-			mgr.Disconnect(sub.RoomCode, sub.UserID, sub.ConnID)
-		}
-		<-writerDone
-		_ = conn.CloseNow()
 	}
 }
 
@@ -206,9 +210,19 @@ func runCardWSWriter(
 	cancelConn context.CancelFunc,
 	conn *websocket.Conn,
 	sub *cardrooms.Subscription,
+	logger *slog.Logger,
 	done chan<- struct{},
 ) {
 	defer close(done)
+	defer func() {
+		if rec := recover(); rec != nil {
+			if logger != nil {
+				logger.Error("card room websocket writer panic")
+			}
+			cancelConn()
+			_ = conn.CloseNow()
+		}
+	}()
 
 	ticker := time.NewTicker(wsPingInterval)
 	defer ticker.Stop()
@@ -265,6 +279,43 @@ func cardPlayerIdentity(u *auth.User) cardrooms.PlayerIdentity {
 		AvatarURL:   u.AvatarURL,
 		AccentColor: u.Accent,
 		IsChild:     u.IsChild,
+	}
+}
+
+func safeCardRoomWSErrorMessage(logger *slog.Logger, err error) string {
+	switch {
+	case errors.Is(err, cardrooms.ErrInvalidRoomCode):
+		return cardrooms.ErrInvalidRoomCode.Error()
+	case errors.Is(err, cardrooms.ErrRoomNotFound):
+		return cardrooms.ErrRoomNotFound.Error()
+	case errors.Is(err, cardrooms.ErrUnknownGame):
+		return cardrooms.ErrUnknownGame.Error()
+	case errors.Is(err, cardrooms.ErrRoomFull):
+		return cardrooms.ErrRoomFull.Error()
+	case errors.Is(err, cardrooms.ErrMatchInProgress):
+		return cardrooms.ErrMatchInProgress.Error()
+	case errors.Is(err, cardrooms.ErrNotHost):
+		return cardrooms.ErrNotHost.Error()
+	case errors.Is(err, cardrooms.ErrInvalidSeat):
+		return cardrooms.ErrInvalidSeat.Error()
+	case errors.Is(err, cardrooms.ErrInvalidState):
+		return cardrooms.ErrInvalidState.Error()
+	case errors.Is(err, cardrooms.ErrInvalidAction),
+		errors.Is(err, cardrooms.ErrInvalidInput):
+		return err.Error()
+	case errors.Is(err, cardrooms.ErrPlayerNotInRoom):
+		return cardrooms.ErrPlayerNotInRoom.Error()
+	case errors.Is(err, cardrooms.ErrTooManyRooms):
+		return cardrooms.ErrTooManyRooms.Error()
+	case errors.Is(err, cardrooms.ErrSeatConnected):
+		return cardrooms.ErrSeatConnected.Error()
+	case errors.Is(err, cardrooms.ErrGraceNotElapsed):
+		return cardrooms.ErrGraceNotElapsed.Error()
+	default:
+		if logger != nil {
+			logger.Error("card room websocket error", slog.String("error", err.Error()))
+		}
+		return "card room operation failed"
 	}
 }
 

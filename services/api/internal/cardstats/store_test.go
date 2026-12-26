@@ -105,4 +105,65 @@ func TestCardStatsPersistenceIdempotencyAndLeaderboard(t *testing.T) {
 	}); err == nil {
 		t.Fatalf("expected out-of-range highlight error")
 	}
+
+	// Reject cross-game, unknown, negative, and over-limit highlights.
+	invalidCases := []struct {
+		name string
+		in   RecordInput
+	}{
+		{
+			name: "cross-game highlight",
+			in:   RecordInput{MatchID: "inv-cross", UserID: alice.User.ID, GameID: "gofish", Highlights: map[string]int{"moonShots": 1}},
+		},
+		{
+			name: "unknown highlight",
+			in:   RecordInput{MatchID: "inv-unk", UserID: alice.User.ID, GameID: "hearts", Highlights: map[string]int{"bogusKey": 1}},
+		},
+		{
+			name: "negative highlight",
+			in:   RecordInput{MatchID: "inv-neg", UserID: alice.User.ID, GameID: "hearts", Highlights: map[string]int{"moonShots": -1}},
+		},
+		{
+			name: "gofish books > 13",
+			in:   RecordInput{MatchID: "inv-gf", UserID: alice.User.ID, GameID: "gofish", Highlights: map[string]int{"booksCompleted": 14}},
+		},
+		{
+			name: "crazyeights multiRoundWins > 1",
+			in:   RecordInput{MatchID: "inv-ce", UserID: alice.User.ID, GameID: "crazyeights", Highlights: map[string]int{"multiRoundWins": 2}},
+		},
+		{
+			name: "crazyeights multiRoundWins with won=false",
+			in:   RecordInput{MatchID: "inv-ce-loss", UserID: alice.User.ID, GameID: "crazyeights", Won: false, Highlights: map[string]int{"multiRoundWins": 1}},
+		},
+		{
+			name: "control char in matchId",
+			in:   RecordInput{MatchID: "inv\nbad", UserID: alice.User.ID, GameID: "hearts"},
+		},
+	}
+	for _, tc := range invalidCases {
+		if _, err := store.RecordMatch(ctx, tc.in); err == nil {
+			t.Fatalf("%s: expected error, got nil", tc.name)
+		}
+	}
+
+	// Cross-user dedup isolation: Alice and Bob may both submit the same matchId without poisoning each other.
+	aShared, err := store.RecordMatch(ctx, RecordInput{
+		MatchID: "shared-match-id", UserID: alice.User.ID, GameID: "gofish", Won: true, Highlights: map[string]int{"booksCompleted": 5},
+	})
+	if err != nil || !aShared.Recorded || aShared.Duplicate {
+		t.Fatalf("alice shared matchId failed: %+v err=%v", aShared, err)
+	}
+	bShared, err := store.RecordMatch(ctx, RecordInput{
+		MatchID: "shared-match-id", UserID: bob.User.ID, GameID: "gofish", Won: false, Highlights: map[string]int{"booksCompleted": 2},
+	})
+	if err != nil || !bShared.Recorded || bShared.Duplicate {
+		t.Fatalf("bob shared matchId should not be blocked by alice: %+v err=%v", bShared, err)
+	}
+	// Re-submitting as Alice still deduplicates cleanly.
+	aSharedDup, err := store.RecordMatch(ctx, RecordInput{
+		MatchID: "shared-match-id", UserID: alice.User.ID, GameID: "gofish", Won: true, Highlights: map[string]int{"booksCompleted": 5},
+	})
+	if err != nil || aSharedDup.Recorded || !aSharedDup.Duplicate {
+		t.Fatalf("alice duplicate shared matchId should deduplicate: %+v err=%v", aSharedDup, err)
+	}
 }

@@ -22,15 +22,28 @@ const (
 	DefaultReconnectGrace = 60 * time.Second
 	// DefaultBotTurnDelay gives CPU turns a natural, readable cadence.
 	DefaultBotTurnDelay = 750 * time.Millisecond
+	// DefaultEmptyRoomTTL evicts card rooms with zero connected sockets.
+	DefaultEmptyRoomTTL = 5 * time.Minute
+	// DefaultIdleRoomTTL evicts inactive card rooms regardless of open sockets.
+	DefaultIdleRoomTTL = 30 * time.Minute
+	// DefaultMaxRoomsPerHost limits concurrent open/active rooms hosted by one user.
+	DefaultMaxRoomsPerHost = 4
+	// DefaultSweepInterval controls background stale card room eviction cadence.
+	DefaultSweepInterval = 1 * time.Minute
 
-	codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-	codeLength   = 6
-	sendBufSize  = 32
+	maxRoomOptionsBytes = 4096
+	codeAlphabet        = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+	codeLength          = 6
+	sendBufSize         = 32
 )
 
 // ManagerOptions configures a cardrooms Manager.
 type ManagerOptions struct {
 	MaxRooms        int
+	MaxRoomsPerHost int
+	EmptyRoomTTL    time.Duration
+	IdleRoomTTL     time.Duration
+	SweepInterval   time.Duration
 	ReconnectGrace  time.Duration
 	TakeoverGrace   time.Duration
 	BotTurnDelay    time.Duration
@@ -96,6 +109,10 @@ type Manager struct {
 	drivers         map[string]CardGameDriver
 	rooms           map[string]*room
 	maxRooms        int
+	maxRoomsPerHost int
+	emptyRoomTTL    time.Duration
+	idleRoomTTL     time.Duration
+	sweepInterval   time.Duration
 	reconnectGrace  time.Duration
 	takeoverGrace   time.Duration
 	botTurnDelay    time.Duration
@@ -104,6 +121,10 @@ type Manager struct {
 	seedFunc        func() uint64
 	onMatchFinished func(MatchFinishedEvent)
 	closed          bool
+	reaperRunning   bool
+	stopCh          chan struct{}
+	stopOnce        sync.Once
+	wg              sync.WaitGroup
 }
 
 // NewManager creates a new card room Manager.
@@ -111,6 +132,22 @@ func NewManager(opts ManagerOptions) *Manager {
 	maxRooms := opts.MaxRooms
 	if maxRooms <= 0 {
 		maxRooms = DefaultMaxRooms
+	}
+	maxRoomsPerHost := opts.MaxRoomsPerHost
+	if maxRoomsPerHost <= 0 {
+		maxRoomsPerHost = DefaultMaxRoomsPerHost
+	}
+	emptyTTL := opts.EmptyRoomTTL
+	if emptyTTL <= 0 {
+		emptyTTL = DefaultEmptyRoomTTL
+	}
+	idleTTL := opts.IdleRoomTTL
+	if idleTTL <= 0 {
+		idleTTL = DefaultIdleRoomTTL
+	}
+	sweepInterval := opts.SweepInterval
+	if sweepInterval <= 0 {
+		sweepInterval = DefaultSweepInterval
 	}
 	grace := opts.ReconnectGrace
 	if grace <= 0 {
@@ -145,6 +182,10 @@ func NewManager(opts ManagerOptions) *Manager {
 		drivers:         make(map[string]CardGameDriver),
 		rooms:           make(map[string]*room),
 		maxRooms:        maxRooms,
+		maxRoomsPerHost: maxRoomsPerHost,
+		emptyRoomTTL:    emptyTTL,
+		idleRoomTTL:     idleTTL,
+		sweepInterval:   sweepInterval,
 		reconnectGrace:  grace,
 		takeoverGrace:   takeoverGrace,
 		botTurnDelay:    botDelay,
@@ -152,6 +193,7 @@ func NewManager(opts ManagerOptions) *Manager {
 		now:             now,
 		seedFunc:        seedFunc,
 		onMatchFinished: opts.OnMatchFinished,
+		stopCh:          make(chan struct{}),
 	}
 	m.drivers["crazyeights"] = NewCrazyEightsDriver()
 	m.drivers["gofish"] = NewGoFishDriver()
@@ -198,6 +240,12 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 	if seatCount < 2 || seatCount > 4 {
 		return RoomSnapshot{}, fmt.Errorf("%w: seatCount must be between 2 and 4", ErrInvalidInput)
 	}
+	if len(opts.Options) > maxRoomOptionsBytes {
+		return RoomSnapshot{}, fmt.Errorf("%w: options payload too large", ErrInvalidInput)
+	}
+	if len(opts.Options) > 0 && !json.Valid(opts.Options) {
+		return RoomSnapshot{}, fmt.Errorf("%w: options must be valid JSON", ErrInvalidInput)
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -205,11 +253,22 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 	if m.closed {
 		return RoomSnapshot{}, ErrInvalidState
 	}
+	nowUTC := m.now().UTC()
+	m.evictStaleRoomsLocked(nowUTC)
 	driver, ok := m.drivers[gameID]
 	if !ok {
 		return RoomSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownGame, gameID)
 	}
 	if len(m.rooms) >= m.maxRooms {
+		return RoomSnapshot{}, ErrTooManyRooms
+	}
+	hosted := 0
+	for _, existing := range m.rooms {
+		if existing.hostUserID == host.UserID {
+			hosted++
+		}
+	}
+	if hosted >= m.maxRoomsPerHost {
 		return RoomSnapshot{}, ErrTooManyRooms
 	}
 
@@ -247,6 +306,19 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 	if len(opts.Options) > 0 {
 		optsCopy = append(json.RawMessage(nil), opts.Options...)
 		_ = json.Unmarshal(opts.Options, &parsedOpts)
+		if host.IsChild {
+			var optsMap map[string]any
+			if err := json.Unmarshal(optsCopy, &optsMap); err == nil && optsMap != nil {
+				delete(optsMap, "adultBanter")
+				if scrubbed, marshalErr := json.Marshal(optsMap); marshalErr == nil {
+					optsCopy = scrubbed
+				}
+			}
+		}
+	}
+	adultBanterReq := parsedOpts.AdultBanter
+	if host.IsChild {
+		adultBanterReq = false
 	}
 	cpuSpeed := normalizeCPUSpeed(parsedOpts.CPUSpeed)
 	tieToBanter := true
@@ -254,7 +326,6 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 		tieToBanter = *parsedOpts.TieSpeedToBanter
 	}
 
-	nowUTC := m.now().UTC()
 	r := &room{
 		code:             code,
 		gameID:           gameID,
@@ -262,7 +333,7 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 		options:          optsCopy,
 		status:           StatusLobby,
 		cpuSpeed:         cpuSpeed,
-		adultBanterReq:   parsedOpts.AdultBanter,
+		adultBanterReq:   adultBanterReq,
 		tieSpeedToBanter: tieToBanter,
 		hostUserID:       host.UserID,
 		seats:            seats,
@@ -270,6 +341,7 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 		lastUpdated:      nowUTC,
 	}
 	m.rooms[code] = r
+	m.ensureReaperLocked()
 	return r.snapshotForSeatLocked(0), nil
 }
 
@@ -317,13 +389,17 @@ func (m *Manager) GetSummary(rawCode, userID string) (RoomSummary, error) {
 	}
 	seated := r.findSeatByUserLocked(userID) >= 0
 	joinable := r.status == StatusLobby && r.findFirstOpenCPUSeatLocked() >= 0
+	hostUserID := ""
+	if seated {
+		hostUserID = r.hostUserID
+	}
 	return RoomSummary{
 		Code:       r.code,
 		GameID:     r.gameID,
 		Status:     r.status,
 		SeatCount:  len(r.seats),
 		HumanCount: humanCount,
-		HostUserID: r.hostUserID,
+		HostUserID: hostUserID,
 		Joinable:   joinable,
 		Seated:     seated,
 	}, nil
@@ -387,6 +463,11 @@ func (m *Manager) JoinOrReconnect(rawCode string, player PlayerIdentity) (*Subsc
 		sr.slot.AvatarID = player.AvatarID
 		sr.slot.AvatarURL = player.AvatarURL
 		sr.slot.AccentColor = player.AccentColor
+		sr.slot.IsChild = player.IsChild
+	}
+
+	if r.banter != nil {
+		r.banter.SetAllowAdult(m.effectiveAdultBanterLocked(r))
 	}
 
 	r.nextConnID++
@@ -470,6 +551,9 @@ func (m *Manager) handleSwapSeatLocked(r *room, callerSeat int, userID string, c
 	}
 	if src == dst {
 		return nil
+	}
+	if userID != r.hostUserID && r.seats[dst].slot.Kind != cards.SeatCPU {
+		return ErrNotHost
 	}
 
 	r.seats[src], r.seats[dst] = r.seats[dst], r.seats[src]
@@ -720,7 +804,14 @@ func (m *Manager) applyDriverActionLocked(r *room, seatIdx int, action json.RawM
 				Summary: append(json.RawMessage(nil), r.summary...),
 			}
 			cb := m.onMatchFinished
-			go cb(ev)
+			go func() {
+				defer func() {
+					if rec := recover(); rec != nil {
+						m.logger.Error("cardroom onMatchFinished panic", slog.String("room_code", r.code))
+					}
+				}()
+				cb(ev)
+			}()
 		}
 	}
 
@@ -827,6 +918,11 @@ func (m *Manager) maybeScheduleBotTurnLocked(r *room) {
 }
 
 func (m *Manager) runBotTurn(code string, gen uint64) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			m.logger.Error("cardroom bot turn panic", slog.String("room_code", code))
+		}
+	}()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -898,6 +994,7 @@ func (m *Manager) ListOpenRooms() []OpenRoomSummary {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	m.evictStaleRoomsLocked(m.now().UTC())
 	out := make([]OpenRoomSummary, 0)
 	for _, r := range m.rooms {
 		if r.status != StatusLobby {
@@ -967,6 +1064,9 @@ func (m *Manager) takeoverSeatWithCPULocked(r *room, requesterUserID string, sea
 	}
 	sr := r.seats[seatIndex]
 	if sr.slot.Kind != cards.SeatHuman {
+		return RoomSnapshot{}, ErrInvalidState
+	}
+	if sr.slot.UserID == requesterUserID {
 		return RoomSnapshot{}, ErrInvalidState
 	}
 	if sr.slot.Connected || sr.sub != nil {
@@ -1056,6 +1156,11 @@ func (m *Manager) Disconnect(rawCode, userID string, connID uint64) {
 }
 
 func (m *Manager) expireGrace(code, userID string) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			m.logger.Error("cardroom expire grace panic", slog.String("room_code", code))
+		}
+	}()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -1077,10 +1182,12 @@ func (m *Manager) expireGrace(code, userID string) {
 	_ = m.handleLeaveLocked(r, seatIdx)
 }
 
-// Close stops all timers and closes every active WebSocket subscription cleanly.
+// Close stops all timers, the background reaper, and closes every active WebSocket subscription cleanly.
 func (m *Manager) Close() {
+	m.stopOnce.Do(func() {
+		close(m.stopCh)
+	})
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.closed = true
 	for _, r := range m.rooms {
 		r.stopAllTimersLocked()
@@ -1092,6 +1199,65 @@ func (m *Manager) Close() {
 		}
 	}
 	clear(m.rooms)
+	m.mu.Unlock()
+	m.wg.Wait()
+}
+
+func (m *Manager) ensureReaperLocked() {
+	if m.closed || m.reaperRunning {
+		return
+	}
+	m.reaperRunning = true
+	m.wg.Add(1)
+	go m.runReaper()
+}
+
+func (m *Manager) runReaper() {
+	defer m.wg.Done()
+	defer func() {
+		if rec := recover(); rec != nil {
+			m.logger.Error("cardroom reaper panic")
+		}
+	}()
+	ticker := time.NewTicker(m.sweepInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-m.stopCh:
+			return
+		case <-ticker.C:
+			m.mu.Lock()
+			if m.closed {
+				m.mu.Unlock()
+				return
+			}
+			m.evictStaleRoomsLocked(m.now().UTC())
+			m.mu.Unlock()
+		}
+	}
+}
+
+func (m *Manager) evictStaleRoomsLocked(now time.Time) {
+	for code, r := range m.rooms {
+		hasConnected := false
+		for _, sr := range r.seats {
+			if sr.sub != nil {
+				hasConnected = true
+				break
+			}
+		}
+		age := now.Sub(r.lastUpdated)
+		if (!hasConnected && age >= m.emptyRoomTTL) || age >= m.idleRoomTTL {
+			r.stopAllTimersLocked()
+			for _, sr := range r.seats {
+				if sr.sub != nil {
+					sr.sub.closeDone()
+					sr.sub = nil
+				}
+			}
+			delete(m.rooms, code)
+		}
+	}
 }
 
 func (r *room) findSeatByUserLocked(userID string) int {

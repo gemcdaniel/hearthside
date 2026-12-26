@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -295,7 +296,11 @@ func TestSecurityHeadersAndConditionalHSTS(t *testing.T) {
 				t.Fatalf("path=%s secure=%v Permissions-Policy=%q", path, cookieSecure, got)
 			}
 			csp := rec.Header().Get("Content-Security-Policy")
-			if !strings.Contains(csp, "script-src 'self' 'wasm-unsafe-eval'") || !strings.Contains(csp, "worker-src 'self'") || !strings.Contains(csp, "font-src 'self' data:") {
+			if !strings.Contains(csp, "script-src 'self' 'wasm-unsafe-eval'") ||
+				!strings.Contains(csp, "style-src-elem 'self'") ||
+				!strings.Contains(csp, "style-src-attr 'unsafe-inline'") ||
+				!strings.Contains(csp, "worker-src 'self'") ||
+				!strings.Contains(csp, "font-src 'self' data:") {
 				t.Fatalf("path=%s secure=%v unexpected CSP=%q", path, cookieSecure, csp)
 			}
 			hsts := rec.Header().Get("Strict-Transport-Security")
@@ -449,5 +454,24 @@ func TestPIIFreeLogAudit(t *testing.T) {
 		if strings.Contains(loggedLower, strings.ToLower(canary)) {
 			t.Fatalf("PII/secret canary %q leaked into slog output:\n%s", canary, logBuf.String())
 		}
+	}
+}
+
+func TestRateLimitAuthTierIncludesCardStatsAndTestLogin(t *testing.T) {
+	if got := classifyRateLimitTier("/api/v1/card-stats/record"); got != tierAuth {
+		t.Fatalf("expected /api/v1/card-stats/record in tierAuth, got %v", got)
+	}
+	if got := classifyRateLimitTier("/api/v1/auth/test-login"); got != tierAuth {
+		t.Fatalf("expected /api/v1/auth/test-login in tierAuth, got %v", got)
+	}
+}
+
+func TestSafeWSErrorMessagesMaskInternalErrors(t *testing.T) {
+	internalErr := errors.New("sqlite disk I/O secret path /data/hearthside.db")
+	if got := safeCardRoomWSErrorMessage(nil, internalErr); got != "card room operation failed" {
+		t.Fatalf("safeCardRoomWSErrorMessage leaked: %q", got)
+	}
+	if got := safeRoomWSErrorMessage(nil, internalErr); got != "room operation failed" {
+		t.Fatalf("safeRoomWSErrorMessage leaked: %q", got)
 	}
 }

@@ -146,4 +146,101 @@ func TestPhase28OpenRoomsCardStatsAndTakeoverHTTP(t *testing.T) {
 	if lbResp.StatusCode != http.StatusOK || len(lbData.Entries) != 1 || lbData.Entries[0].GamesPlayed != 1 || lbData.Entries[0].Highlights["gins"] != 1 {
 		t.Fatalf("unexpected card leaderboard: status=%d data=%+v", lbResp.StatusCode, lbData)
 	}
+
+	// Verify 401 unauthenticated and 403 pending/denied on protected endpoints.
+	pendingRes, err := store.LoginWithGoogleOIDC(ctx, &auth.OIDCClaims{
+		Subject: "p28-pending", Email: "pending@other.example", EmailVerified: true, DisplayName: "Pending",
+	}, testAdminEmail, "ua")
+	if err != nil {
+		t.Fatalf("pending login: %v", err)
+	}
+	protected := []struct {
+		method string
+		path   string
+		body   []byte
+	}{
+		{http.MethodGet, "/api/v1/card-rooms/open", nil},
+		{http.MethodPost, "/api/v1/card-stats/record", statBody},
+		{http.MethodGet, "/api/v1/leaderboards/cards?gameId=all", nil},
+		{http.MethodPost, "/api/v1/card-rooms/" + created.Room.Code + "/seats/1/takeover-cpu", []byte(`{}`)},
+		{http.MethodGet, "/api/v1/admin/users", nil},
+	}
+	for _, ep := range protected {
+		unauthReq, _ := http.NewRequest(ep.method, srv.URL+ep.path, bytes.NewReader(ep.body))
+		if ep.body != nil {
+			unauthReq.Header.Set("Content-Type", "application/json")
+			unauthReq.Header.Set("Origin", cfg.PublicBaseURL)
+		}
+		unauthResp, err := http.DefaultClient.Do(unauthReq)
+		if err != nil {
+			t.Fatalf("unauth %s %s: %v", ep.method, ep.path, err)
+		}
+		_ = unauthResp.Body.Close()
+		if unauthResp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("unauth %s %s = %d, want 401", ep.method, ep.path, unauthResp.StatusCode)
+		}
+
+		pendReq, _ := http.NewRequest(ep.method, srv.URL+ep.path, bytes.NewReader(ep.body))
+		if ep.body != nil {
+			pendReq.Header.Set("Content-Type", "application/json")
+			pendReq.Header.Set("Origin", cfg.PublicBaseURL)
+		}
+		pendReq.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: pendingRes.Token})
+		pendResp, err := http.DefaultClient.Do(pendReq)
+		if err != nil {
+			t.Fatalf("pending %s %s: %v", ep.method, ep.path, err)
+		}
+		_ = pendResp.Body.Close()
+		if pendResp.StatusCode != http.StatusForbidden {
+			t.Fatalf("pending %s %s = %d, want 403", ep.method, ep.path, pendResp.StatusCode)
+		}
+	}
+
+	// Reject reserved "room:" matchId prefix and invalid highlights via HTTP.
+	for _, badBody := range []string{
+		`{"matchId":"room:ABC123:1:u1","gameId":"hearts","won":true}`,
+		`{"matchId":"neg-hl-1","gameId":"hearts","won":true,"highlights":{"moonShots":-1}}`,
+		`{"matchId":"cross-hl-1","gameId":"gofish","won":true,"highlights":{"moonShots":1}}`,
+		`{"matchId":"absurd-hl-1","gameId":"gofish","won":true,"highlights":{"booksCompleted":99}}`,
+	} {
+		br, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/card-stats/record", bytes.NewBufferString(badBody))
+		br.Header.Set("Content-Type", "application/json")
+		br.Header.Set("Origin", cfg.PublicBaseURL)
+		br.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: hostRes.Token})
+		bResp, err := http.DefaultClient.Do(br)
+		if err != nil {
+			t.Fatalf("bad stat request: %v", err)
+		}
+		_ = bResp.Body.Close()
+		if bResp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("expected 400 for %s, got %d", badBody, bResp.StatusCode)
+		}
+	}
+
+	// Non-host takeover-cpu returns 403 not_host.
+	hostSub, err := cardMgr.JoinOrReconnect(created.Room.Code, cardPlayerIdentity(&hostRes.User))
+	if err != nil {
+		t.Fatalf("host join room: %v", err)
+	}
+	bobSub, err := cardMgr.JoinOrReconnect(created.Room.Code, cardPlayerIdentity(&bobRes.User))
+	if err != nil {
+		t.Fatalf("bob join room: %v", err)
+	}
+	if err := cardMgr.HandleMessage(created.Room.Code, hostRes.User.ID, hostSub.ConnID, cardrooms.ClientMessage{Type: cardrooms.ClientMsgStartGame}); err != nil {
+		t.Fatalf("start room: %v", err)
+	}
+	cardMgr.Disconnect(created.Room.Code, bobRes.User.ID, bobSub.ConnID)
+
+	takeoverReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/card-rooms/"+created.Room.Code+"/seats/1/takeover-cpu", bytes.NewBufferString(`{}`))
+	takeoverReq.Header.Set("Content-Type", "application/json")
+	takeoverReq.Header.Set("Origin", cfg.PublicBaseURL)
+	takeoverReq.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: bobRes.Token})
+	takeoverResp, err := http.DefaultClient.Do(takeoverReq)
+	if err != nil {
+		t.Fatalf("non-host takeover: %v", err)
+	}
+	_ = takeoverResp.Body.Close()
+	if takeoverResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("non-host takeover status = %d, want 403", takeoverResp.StatusCode)
+	}
 }

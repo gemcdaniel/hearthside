@@ -276,3 +276,36 @@ func TestTrustedProxiesAndRateLimitToggle(t *testing.T) {
 		t.Fatalf("expected empty TrustedProxies for none, got %v", noneCfg.TrustedProxies)
 	}
 }
+
+func TestTestAuthRequiresLoopbackAndInsecureCookie(t *testing.T) {
+	// Reject when CookieSecure is true.
+	if _, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_TEST_AUTH":       "true",
+		"HEARTHSIDE_COOKIE_SECURE":   "true",
+		"HEARTHSIDE_PUBLIC_BASE_URL": "http://127.0.0.1:8080",
+	})); err == nil {
+		t.Fatal("expected error when HEARTHSIDE_TEST_AUTH=true and CookieSecure=true")
+	}
+
+	// Reject when PublicBaseURL is non-loopback.
+	if _, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_TEST_AUTH":       "true",
+		"HEARTHSIDE_COOKIE_SECURE":   "false",
+		"HEARTHSIDE_PUBLIC_BASE_URL": "https://hearthside.example.com",
+	})); err == nil {
+		t.Fatal("expected error when HEARTHSIDE_TEST_AUTH=true and PublicBaseURL is non-loopback")
+	}
+
+	// Allow when CookieSecure=false and PublicBaseURL is loopback.
+	cfg, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_TEST_AUTH":       "true",
+		"HEARTHSIDE_COOKIE_SECURE":   "false",
+		"HEARTHSIDE_PUBLIC_BASE_URL": "http://127.0.0.1:8080",
+	}))
+	if err != nil {
+		t.Fatalf("expected loopback test auth config to succeed, got: %v", err)
+	}
+	if !cfg.TestAuthEnabled {
+		t.Fatal("expected TestAuthEnabled=true")
+	}
+}

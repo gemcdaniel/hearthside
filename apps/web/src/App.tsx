@@ -1,4 +1,4 @@
-import { flushPendingCardStats } from '@hearthside/card-table';
+import { clearPendingCardStats, flushPendingCardStats } from '@hearthside/card-table';
 import {
   APP_DISPLAY_NAME,
   createDefaultProfileSettings,
@@ -533,6 +533,13 @@ export function App() {
     try {
       await logout().catch(() => {});
       await clearCachedMe().catch(() => {});
+      clearPendingCardStats(activeProfileIdRef.current);
+      if (remoteUser?.id && remoteUser.id !== activeProfileIdRef.current) {
+        clearPendingCardStats(remoteUser.id);
+      }
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        await window.caches.delete('hearthside-user-avatars').catch(() => {});
+      }
       setGuestModeEnabled(false);
       syncManager.setSessionActive(false);
       setRemoteUser(null);
@@ -547,7 +554,7 @@ export function App() {
     } finally {
       setAuthBusy(false);
     }
-  }, [syncManager]);
+  }, [remoteUser, syncManager]);
 
   const handleUserUpdated = useCallback(async (updated: RemoteUser) => {
     setRemoteUser(updated);

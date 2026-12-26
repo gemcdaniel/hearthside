@@ -19,8 +19,27 @@ const (
 	avatarFetchTimeout   = 5 * time.Second
 	avatarMaxBytes       = 2 * 1024 * 1024
 	avatarMaxCacheItems  = 128
-	avatarCacheHeaderVal = "public, max-age=86400"
+	avatarCacheHeaderVal = "private, no-store"
 )
+
+var allowedAvatarContentTypes = map[string]bool{
+	"image/png":  true,
+	"image/jpeg": true,
+	"image/webp": true,
+	"image/gif":  true,
+	"image/avif": true,
+}
+
+func isAllowedGoogleAvatarHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "" {
+		return false
+	}
+	return h == "googleusercontent.com" ||
+		strings.HasSuffix(h, ".googleusercontent.com") ||
+		h == "ggpht.com" ||
+		strings.HasSuffix(h, ".ggpht.com")
+}
 
 type cachedAvatar struct {
 	contentType string
@@ -44,15 +63,47 @@ func (c *avatarCache) get(key string, now time.Time) (cachedAvatar, bool) {
 	c.mu.RLock()
 	entry, ok := c.entries[key]
 	c.mu.RUnlock()
-	if !ok || now.After(entry.expiresAt) {
+	if !ok {
+		return cachedAvatar{}, false
+	}
+	if now.After(entry.expiresAt) {
+		c.mu.Lock()
+		if curr, exists := c.entries[key]; exists && now.After(curr.expiresAt) {
+			delete(c.entries, key)
+			for i, k := range c.order {
+				if k == key {
+					c.order = append(c.order[:i], c.order[i+1:]...)
+					break
+				}
+			}
+		}
+		c.mu.Unlock()
 		return cachedAvatar{}, false
 	}
 	return entry, true
 }
 
-func (c *avatarCache) set(key string, entry cachedAvatar) {
+func (c *avatarCache) evictExpiredLocked(now time.Time) {
+	if len(c.order) == 0 {
+		return
+	}
+	kept := c.order[:0]
+	for _, k := range c.order {
+		if entry, exists := c.entries[k]; exists {
+			if now.After(entry.expiresAt) {
+				delete(c.entries, k)
+				continue
+			}
+			kept = append(kept, k)
+		}
+	}
+	c.order = kept
+}
+
+func (c *avatarCache) set(key string, entry cachedAvatar, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.evictExpiredLocked(now)
 	if _, exists := c.entries[key]; !exists {
 		if len(c.order) >= avatarMaxCacheItems {
 			oldest := c.order[0]
@@ -64,9 +115,21 @@ func (c *avatarCache) set(key string, entry cachedAvatar) {
 	c.entries[key] = entry
 }
 
+func (c *avatarCache) len() int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return len(c.entries)
+}
+
 func userAvatarHandler(store *auth.Store, httpClient *http.Client, cache *avatarCache, nowFn func() time.Time, logger *slog.Logger) http.HandlerFunc {
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: avatarFetchTimeout}
+	isDefaultClient := httpClient == nil
+	if isDefaultClient {
+		httpClient = &http.Client{
+			Timeout: avatarFetchTimeout,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
 	if cache == nil {
 		cache = newAvatarCache()
@@ -76,9 +139,20 @@ func userAvatarHandler(store *auth.Store, httpClient *http.Client, cache *avatar
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
+		sc, ok := sessionFromContext(r.Context())
+		if !ok {
+			WriteError(w, r, http.StatusUnauthorized, "unauthorized", "authentication required")
+			return
+		}
+
 		userID := strings.TrimSpace(r.PathValue("id"))
 		if userID == "" {
 			WriteError(w, r, http.StatusBadRequest, "invalid_input", "user id is required")
+			return
+		}
+
+		if sc.User.Status != auth.StatusApproved && sc.User.ID != userID {
+			WriteError(w, r, http.StatusForbidden, "forbidden", "approved account required to view other user avatars")
 			return
 		}
 
@@ -102,7 +176,11 @@ func userAvatarHandler(store *auth.Store, httpClient *http.Client, cache *avatar
 		}
 
 		parsedURL, err := url.Parse(user.GoogleAvatarURL)
-		if err != nil || (parsedURL.Scheme != "https" && parsedURL.Scheme != "http") || parsedURL.Host == "" {
+		if err != nil || parsedURL.Host == "" || (parsedURL.Scheme != "https" && (isDefaultClient || parsedURL.Scheme != "http")) {
+			WriteError(w, r, http.StatusNotFound, "not_found", "avatar not found")
+			return
+		}
+		if isDefaultClient && !isAllowedGoogleAvatarHost(parsedURL.Hostname()) {
 			WriteError(w, r, http.StatusNotFound, "not_found", "avatar not found")
 			return
 		}
@@ -140,8 +218,8 @@ func userAvatarHandler(store *auth.Store, httpClient *http.Client, cache *avatar
 			return
 		}
 
-		contentType := strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0])
-		if !strings.HasPrefix(strings.ToLower(contentType), "image/") {
+		contentType := strings.ToLower(strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0]))
+		if !allowedAvatarContentTypes[contentType] {
 			WriteError(w, r, http.StatusBadGateway, "invalid_avatar_content", "upstream avatar is not an image")
 			return
 		}
@@ -160,7 +238,7 @@ func userAvatarHandler(store *auth.Store, httpClient *http.Client, cache *avatar
 			contentType: contentType,
 			data:        data,
 			expiresAt:   now.Add(avatarCacheTTL),
-		})
+		}, now)
 		writeAvatarResponse(w, contentType, data)
 	}
 }

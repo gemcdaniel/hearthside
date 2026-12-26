@@ -125,7 +125,7 @@ type RoomSummary struct {
 	Status     RoomStatus `json:"status"`
 	SeatCount  int        `json:"seatCount"`
 	HumanCount int        `json:"humanCount"`
-	HostUserID string     `json:"hostUserId"`
+	HostUserID string     `json:"hostUserId,omitempty"`
 	Joinable   bool       `json:"joinable"`
 	Seated     bool       `json:"seated"`
 }

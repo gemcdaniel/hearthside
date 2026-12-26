@@ -163,9 +163,20 @@ func wsRoomHandler(roomMgr *rooms.Manager, publicBaseURL string, logger *slog.Lo
 
 		connCtx, cancelConn := context.WithCancel(r.Context())
 		writerDone := make(chan struct{})
-		go runWSWriter(connCtx, cancelConn, conn, sub, writerDone)
-
 		explicitLeave := false
+		defer func() {
+			if rec := recover(); rec != nil {
+				logger.Error("room websocket panic", slog.String("request_id", RequestIDFromContext(r.Context())))
+			}
+			cancelConn()
+			if !explicitLeave {
+				roomMgr.Disconnect(sub.RoomCode, sub.ProfileID, sub.ConnID)
+			}
+			<-writerDone
+			_ = conn.CloseNow()
+		}()
+		go runWSWriter(connCtx, cancelConn, conn, sub, logger, writerDone)
+
 		for {
 			msgType, rawPayload, readErr := conn.Read(connCtx)
 			if readErr != nil {
@@ -182,7 +193,7 @@ func wsRoomHandler(roomMgr *rooms.Manager, publicBaseURL string, logger *slog.Lo
 			}
 
 			if err := roomMgr.HandleMessage(sub.RoomCode, sub.ProfileID, sub.ConnID, cmd); err != nil {
-				sendWSError(connCtx, conn, roomErrorCode(err), err.Error())
+				sendWSError(connCtx, conn, roomErrorCode(err), safeRoomWSErrorMessage(logger, err))
 				continue
 			}
 
@@ -191,13 +202,6 @@ func wsRoomHandler(roomMgr *rooms.Manager, publicBaseURL string, logger *slog.Lo
 				break
 			}
 		}
-
-		cancelConn()
-		if !explicitLeave {
-			roomMgr.Disconnect(sub.RoomCode, sub.ProfileID, sub.ConnID)
-		}
-		<-writerDone
-		_ = conn.CloseNow()
 	}
 }
 
@@ -206,9 +210,19 @@ func runWSWriter(
 	cancelConn context.CancelFunc,
 	conn *websocket.Conn,
 	sub *rooms.Subscription,
+	logger *slog.Logger,
 	done chan<- struct{},
 ) {
 	defer close(done)
+	defer func() {
+		if rec := recover(); rec != nil {
+			if logger != nil {
+				logger.Error("room websocket writer panic")
+			}
+			cancelConn()
+			_ = conn.CloseNow()
+		}
+	}()
 
 	ticker := time.NewTicker(wsPingInterval)
 	defer ticker.Stop()
@@ -265,6 +279,44 @@ func playerIdentityFromUser(u *auth.User) rooms.PlayerIdentity {
 		AvatarURL:   u.AvatarURL,
 		AccentColor: u.Accent,
 		IsChild:     u.IsChild,
+	}
+}
+
+func safeRoomWSErrorMessage(logger *slog.Logger, err error) string {
+	switch {
+	case errors.Is(err, rooms.ErrInvalidRoomCode):
+		return rooms.ErrInvalidRoomCode.Error()
+	case errors.Is(err, rooms.ErrRoomNotFound):
+		return rooms.ErrRoomNotFound.Error()
+	case errors.Is(err, rooms.ErrRoomFull):
+		return rooms.ErrRoomFull.Error()
+	case errors.Is(err, rooms.ErrMatchInProgress):
+		return rooms.ErrMatchInProgress.Error()
+	case errors.Is(err, rooms.ErrNotHost):
+		return rooms.ErrNotHost.Error()
+	case errors.Is(err, rooms.ErrNotEnoughPlayers):
+		return rooms.ErrNotEnoughPlayers.Error()
+	case errors.Is(err, rooms.ErrNotAllReady):
+		return rooms.ErrNotAllReady.Error()
+	case errors.Is(err, rooms.ErrInvalidState):
+		return rooms.ErrInvalidState.Error()
+	case errors.Is(err, rooms.ErrInvalidSolution):
+		return rooms.ErrInvalidSolution.Error()
+	case errors.Is(err, rooms.ErrInvalidWord),
+		errors.Is(err, rooms.ErrHardModeViolation),
+		errors.Is(err, rooms.ErrInvalidInput):
+		return err.Error()
+	case errors.Is(err, rooms.ErrPlayerNotInRoom):
+		return rooms.ErrPlayerNotInRoom.Error()
+	case errors.Is(err, rooms.ErrPlayerForfeited):
+		return rooms.ErrPlayerForfeited.Error()
+	case errors.Is(err, rooms.ErrTooManyRooms):
+		return rooms.ErrTooManyRooms.Error()
+	default:
+		if logger != nil {
+			logger.Error("room websocket error", slog.String("error", err.Error()))
+		}
+		return "room operation failed"
 	}
 }
 

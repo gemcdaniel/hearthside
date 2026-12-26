@@ -66,6 +66,17 @@ async function postStatRecord(item: PendingCardStatRecord): Promise<boolean> {
   }
 }
 
+export function clearPendingCardStats(profileId: string): void {
+  if (typeof window === 'undefined' || !window.localStorage || !profileId) {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(queueKey(profileId));
+  } catch {
+    // Ignore storage cleanup errors.
+  }
+}
+
 export async function flushPendingCardStats(profileId: string): Promise<void> {
   const queue = readQueue(profileId);
   if (queue.length === 0) {

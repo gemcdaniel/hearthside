@@ -29,6 +29,7 @@ export {
   type UseBanterQueueResult,
 } from './useBanterQueue';
 export {
+  clearPendingCardStats,
   flushPendingCardStats,
   recordSoloCardMatch,
   type CardGameStatsId,

@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+describe('PWA / Service Worker API caching policy', () => {
+  const viteConfigPath = resolve(import.meta.dirname, '../vite.config.ts');
+  const viteConfigSource = readFileSync(viteConfigPath, 'utf8');
+
+  it('excludes /api/ from Workbox navigateFallback and legacy avatar cache', () => {
+    expect(viteConfigSource).toMatch(/navigateFallbackDenylist:.*\\\/api\\\//);
+    expect(viteConfigSource).not.toContain('hearthside-user-avatars');
+  });
+
+  it('registers NetworkOnly for same-origin /api/ routes and keeps no caching rule for /api/', () => {
+    expect(viteConfigSource).toMatch(
+      /urlPattern:\s*\(\{\s*sameOrigin,\s*url\s*\}\)\s*=>\s*sameOrigin\s*&&\s*url\.pathname\.startsWith\('\/api\/'\),\s*handler:\s*'NetworkOnly'/,
+    );
+    expect(viteConfigSource).not.toMatch(/\/api\/v1\/users\//);
+  });
+});

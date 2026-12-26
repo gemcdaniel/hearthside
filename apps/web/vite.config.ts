@@ -145,18 +145,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: /^\/api\/v1\/users\/[^/]+\/avatar$/,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'hearthside-user-avatars',
-              expiration: {
-                maxEntries: 64,
-                maxAgeSeconds: 60 * 60 * 24 * 7,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/api/'),
+            handler: 'NetworkOnly',
           },
           {
             urlPattern: /^\/assets\/audio\/voices\//,

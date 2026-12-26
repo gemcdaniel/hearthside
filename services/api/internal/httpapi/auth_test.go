@@ -265,8 +265,8 @@ func TestAdminEndpointsLastAdminAndAvatarProxyCache(t *testing.T) {
 	if av1.Code != http.StatusOK {
 		t.Fatalf("avatar proxy 1 = %d, body=%s", av1.Code, av1.Body.String())
 	}
-	if got := av1.Header().Get("Cache-Control"); got != "public, max-age=86400" {
-		t.Fatalf("Cache-Control = %q, want public, max-age=86400", got)
+	if got := av1.Header().Get("Cache-Control"); got != "private, no-store" {
+		t.Fatalf("Cache-Control = %q, want private, no-store", got)
 	}
 	if !bytes.Equal(av1.Body.Bytes(), fakePNG) {
 		t.Fatalf("avatar body mismatch")
@@ -293,6 +293,54 @@ func TestAdminEndpointsLastAdminAndAvatarProxyCache(t *testing.T) {
 	}
 	if member.ID == "" {
 		t.Fatalf("member ID should not be empty")
+	}
+
+	// Pending user cannot fetch another user's avatar (403), but can fetch their own.
+	pendingUser, pendingCookie := env.seedSession(t, "sub-pend-av", "pend-av@other.example", "PendingAv", upstream.URL+"/avatar.png", false, false)
+	if rec := env.doJSON(t, http.MethodGet, "/api/v1/users/"+member.ID+"/avatar", nil, pendingCookie, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("pending GET other avatar = %d, want 403", rec.Code)
+	}
+	if rec := env.doJSON(t, http.MethodGet, "/api/v1/users/"+pendingUser.ID+"/avatar", nil, pendingCookie, nil); rec.Code != http.StatusOK {
+		t.Fatalf("pending GET own avatar = %d, want 200", rec.Code)
+	}
+
+	// Upstream image/svg+xml avatar response is rejected with 502 invalid_avatar_content.
+	svgUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`))
+	}))
+	defer svgUpstream.Close()
+	svgEnv := newTestAPIEnvWithClient(t, svgUpstream.Client(), nil)
+	svgUser, svgCookie := svgEnv.seedSession(t, "sub-svg", testAdminEmail, "SvgAdmin", svgUpstream.URL+"/bad.svg", true, false)
+	if rec := svgEnv.doJSON(t, http.MethodGet, "/api/v1/users/"+svgUser.ID+"/avatar", nil, svgCookie, nil); rec.Code != http.StatusBadGateway {
+		t.Fatalf("svg avatar status = %d, want 502", rec.Code)
+	}
+
+	// Default production client rejects non-Google avatar hosts and HTTP schemes with 404.
+	defaultEnv := newTestAPIEnv(t, nil)
+	evilUser, evilCookie := defaultEnv.seedSession(t, "sub-evil", testAdminEmail, "EvilAdmin", "https://evil.example/a.png", true, false)
+	if rec := defaultEnv.doJSON(t, http.MethodGet, "/api/v1/users/"+evilUser.ID+"/avatar", nil, evilCookie, nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("non-google avatar host status = %d, want 404", rec.Code)
+	}
+	httpUser, httpCookie := defaultEnv.seedSession(t, "sub-http", "http@family.example", "HttpMember", "http://127.0.0.1/a.png", true, false)
+	if rec := defaultEnv.doJSON(t, http.MethodGet, "/api/v1/users/"+httpUser.ID+"/avatar", nil, httpCookie, nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("http avatar scheme status = %d, want 404", rec.Code)
+	}
+
+	// Verify avatarCache evicts expired entries on get and set.
+	c := newAvatarCache()
+	base := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	c.set("k1", cachedAvatar{contentType: "image/png", data: []byte{1}, expiresAt: base.Add(time.Minute)}, base)
+	c.set("k2", cachedAvatar{contentType: "image/png", data: []byte{2}, expiresAt: base.Add(2 * time.Minute)}, base)
+	if _, ok := c.get("k1", base.Add(90*time.Second)); ok {
+		t.Fatal("expected k1 expired")
+	}
+	if c.len() != 1 {
+		t.Fatalf("expected k1 evicted on get, len=%d", c.len())
+	}
+	c.set("k3", cachedAvatar{contentType: "image/png", data: []byte{3}, expiresAt: base.Add(10 * time.Minute)}, base.Add(3*time.Minute))
+	if c.len() != 1 {
+		t.Fatalf("expected k2 evicted on set, len=%d", c.len())
 	}
 }
 
@@ -382,5 +430,28 @@ func TestTestAuthEndpointGating(t *testing.T) {
 	}
 	if pendingPayload.User.Status != auth.StatusPending {
 		t.Fatalf("expected pending status, got %+v", pendingPayload.User)
+	}
+
+	// TestAuthEnabled=true is NOT mounted when CookieSecure=true or PublicBaseURL is non-loopback.
+	for _, tc := range []struct {
+		name   string
+		secure bool
+		base   string
+	}{
+		{name: "cookie secure", secure: true, base: testPublicBaseURL},
+		{name: "non-loopback", secure: false, base: "https://hearthside.example.com"},
+	} {
+		guardedEnv := newTestAPIEnv(t, func(cfg *config.Config) {
+			cfg.TestAuthEnabled = true
+			cfg.CookieSecure = tc.secure
+			cfg.PublicBaseURL = tc.base
+		})
+		gRec := guardedEnv.doJSON(t, http.MethodPost, "/api/v1/auth/test-login", map[string]any{
+			"email": testAdminEmail,
+			"name":  "Admin",
+		}, nil, map[string]string{"Origin": tc.base})
+		if gRec.Code != http.StatusNotFound {
+			t.Fatalf("%s: expected 404 for guarded test-login, got %d", tc.name, gRec.Code)
+		}
 	}
 }

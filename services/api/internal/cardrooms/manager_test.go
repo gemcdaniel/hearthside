@@ -3,8 +3,12 @@ package cardrooms
 import (
 	"encoding/json"
 	"errors"
+	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/gemcdaniel/hearthside/engine/cards"
 )
 
 func recvServerMsg(t *testing.T, sub *Subscription) ServerMessage {
@@ -291,4 +295,255 @@ func TestAdultBanterChildSafetyGateAndCPUSpeedPacing(t *testing.T) {
 		t.Fatalf("fast delay without banter tie = %v, want 400ms", got)
 	}
 	mgr.mu.Unlock()
+}
+
+func TestGetSummaryOmitsHostUserIDForNonSeatedCallers(t *testing.T) {
+	mgr := NewManager(ManagerOptions{BotTurnDelay: 500 * time.Millisecond})
+	defer mgr.Close()
+	mgr.RegisterDriver("mock", NewMockDriver())
+
+	host := PlayerIdentity{UserID: "u-host-secret", Nickname: "Alice"}
+	snap, err := mgr.CreateRoom(host, CreateRoomOptions{GameID: "mock", SeatCount: 2})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+
+	nonSeated, err := mgr.GetSummary(snap.Code, "u-outsider")
+	if err != nil {
+		t.Fatalf("GetSummary outsider: %v", err)
+	}
+	if nonSeated.HostUserID != "" {
+		t.Fatalf("expected empty HostUserID for non-seated caller, got %q", nonSeated.HostUserID)
+	}
+
+	seated, err := mgr.GetSummary(snap.Code, host.UserID)
+	if err != nil {
+		t.Fatalf("GetSummary host: %v", err)
+	}
+	if seated.HostUserID != host.UserID {
+		t.Fatalf("expected HostUserID=%q for seated caller, got %q", host.UserID, seated.HostUserID)
+	}
+}
+
+type panickingDriver struct {
+	MockDriver
+}
+
+func (p *panickingDriver) ComputeBotAction(_ GameState, _ int, _ cards.BotConfig) (json.RawMessage, error) {
+	panic("simulated bot panic")
+}
+
+func TestSecurityHardeningChildSafetySwapEvictionPanicAndSixDriverSecrecy(t *testing.T) {
+	// 1. Child host requesting adultBanter has it forced false and stripped from ListOpenRooms().
+	var mu sync.Mutex
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	nowFn := func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return now
+	}
+	mgr := NewManager(ManagerOptions{
+		MaxRoomsPerHost: 2,
+		EmptyRoomTTL:    1 * time.Minute,
+		IdleRoomTTL:     10 * time.Minute,
+		SweepInterval:   10 * time.Second,
+		BotTurnDelay:    5 * time.Millisecond,
+		TakeoverGrace:   -1,
+		Now:             nowFn,
+	})
+	defer mgr.Close()
+
+	kid := PlayerIdentity{UserID: "u-kid", Nickname: "Sam", IsChild: true}
+	adult := PlayerIdentity{UserID: "u-adult", Nickname: "Alice", IsChild: false}
+
+	childRoom, err := mgr.CreateRoom(kid, CreateRoomOptions{
+		GameID:    "hearts",
+		SeatCount: 4,
+		Options:   json.RawMessage(`{"adultBanter":true,"cpuSpeed":"fast"}`),
+	})
+	if err != nil {
+		t.Fatalf("child CreateRoom: %v", err)
+	}
+	open := mgr.ListOpenRooms()
+	if len(open) != 1 || strings.Contains(string(open[0].Options), `"adultBanter"`) {
+		t.Fatalf("expected adultBanter stripped from open room options, got %+v", open)
+	}
+	mgr.mu.Lock()
+	if mgr.effectiveAdultBanterLocked(mgr.rooms[childRoom.Code]) {
+		mgr.mu.Unlock()
+		t.Fatal("child-hosted room must have effectiveAdultBanter=false")
+	}
+	mgr.mu.Unlock()
+
+	// 2. Oversized and malformed options JSON rejected.
+	oversized := `{"pad":"` + strings.Repeat("a", maxRoomOptionsBytes) + `"}`
+	if _, err := mgr.CreateRoom(adult, CreateRoomOptions{
+		GameID: "hearts", SeatCount: 4, Options: json.RawMessage(oversized),
+	}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for oversized options, got %v", err)
+	}
+	if _, err := mgr.CreateRoom(adult, CreateRoomOptions{
+		GameID: "hearts", SeatCount: 4, Options: json.RawMessage(`{not-json`),
+	}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for malformed options, got %v", err)
+	}
+
+	// 3. Per-host room limit enforced.
+	rA, err := mgr.CreateRoom(adult, CreateRoomOptions{
+		GameID: "hearts", SeatCount: 4, Options: json.RawMessage(`{"adultBanter":true}`),
+	})
+	if err != nil {
+		t.Fatalf("adult room 1: %v", err)
+	}
+	if _, err := mgr.CreateRoom(adult, CreateRoomOptions{GameID: "hearts", SeatCount: 4}); err != nil {
+		t.Fatalf("adult room 2: %v", err)
+	}
+	if _, err := mgr.CreateRoom(adult, CreateRoomOptions{GameID: "hearts", SeatCount: 4}); !errors.Is(err, ErrTooManyRooms) {
+		t.Fatalf("expected ErrTooManyRooms for 3rd room, got %v", err)
+	}
+
+	// 4. Non-host swap_seat cannot displace host/human; host cannot self-takeover; reconnect updates IsChild.
+	hostSub, err := mgr.JoinOrReconnect(rA.Code, adult)
+	if err != nil {
+		t.Fatalf("host join: %v", err)
+	}
+	guest := PlayerIdentity{UserID: "u-guest", Nickname: "Bob", IsChild: false}
+	guestSub, err := mgr.JoinOrReconnect(rA.Code, guest)
+	if err != nil {
+		t.Fatalf("guest join: %v", err)
+	}
+	hostSeat := 0
+	if err := mgr.HandleMessage(rA.Code, guest.UserID, guestSub.ConnID, ClientMessage{
+		Type: ClientMsgSwapSeat, TargetSeat: &hostSeat,
+	}); !errors.Is(err, ErrNotHost) {
+		t.Fatalf("expected ErrNotHost when non-host swaps onto host seat, got %v", err)
+	}
+	cpuSeat := 2
+	if err := mgr.HandleMessage(rA.Code, guest.UserID, guestSub.ConnID, ClientMessage{
+		Type: ClientMsgSwapSeat, TargetSeat: &cpuSeat,
+	}); err != nil {
+		t.Fatalf("non-host swap onto CPU seat failed: %v", err)
+	}
+	if err := mgr.HandleMessage(rA.Code, adult.UserID, hostSub.ConnID, ClientMessage{
+		Type: ClientMsgStartGame,
+	}); err != nil {
+		t.Fatalf("start game: %v", err)
+	}
+	// Host cannot self-takeover.
+	mgr.Disconnect(rA.Code, adult.UserID, hostSub.ConnID)
+	if _, err := mgr.TakeoverSeatWithCPU(rA.Code, adult.UserID, 0); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for host self-takeover, got %v", err)
+	}
+	// Reconnecting with IsChild=true immediately disables banter.AllowAdult().
+	guestChild := guest
+	guestChild.IsChild = true
+	if _, err := mgr.JoinOrReconnect(rA.Code, guestChild); err != nil {
+		t.Fatalf("guest reconnect as child: %v", err)
+	}
+	mgr.mu.Lock()
+	r := mgr.rooms[rA.Code]
+	if r.banter != nil && r.banter.AllowAdult() {
+		mgr.mu.Unlock()
+		t.Fatal("expected banter.AllowAdult() forced false after reconnect with IsChild=true")
+	}
+	mgr.mu.Unlock()
+
+	// 5. EmptyRoomTTL evicts abandoned rooms with no active sockets.
+	mu.Lock()
+	now = now.Add(2 * time.Minute)
+	mu.Unlock()
+	if openAfter := mgr.ListOpenRooms(); len(openAfter) != 0 {
+		t.Fatalf("expected abandoned rooms evicted, got %+v", openAfter)
+	}
+
+	// 6. Panic in bot turn is recovered without leaving Manager locked or crashing.
+	panicMgr := NewManager(ManagerOptions{BotTurnDelay: 5 * time.Millisecond})
+	defer panicMgr.Close()
+	panicMgr.RegisterDriver("panic", &panickingDriver{})
+	pr, err := panicMgr.CreateRoom(adult, CreateRoomOptions{GameID: "panic", SeatCount: 2})
+	if err != nil {
+		t.Fatalf("panic CreateRoom: %v", err)
+	}
+	psub, err := panicMgr.JoinOrReconnect(pr.Code, adult)
+	if err != nil {
+		t.Fatalf("panic Join: %v", err)
+	}
+	if err := panicMgr.HandleMessage(pr.Code, adult.UserID, psub.ConnID, ClientMessage{Type: ClientMsgStartGame}); err != nil {
+		t.Fatalf("panic start: %v", err)
+	}
+	snap := drainToLatestSnapshot(t, psub)
+	var ds mockSnapshot
+	if err := json.Unmarshal(snap.DriverState, &ds); err != nil {
+		t.Fatalf("unmarshal ds: %v", err)
+	}
+	actBytes, _ := json.Marshal(mockAction{Card: ds.MyHand[0]})
+	if err := panicMgr.HandleMessage(pr.Code, adult.UserID, psub.ConnID, ClientMessage{
+		Type: ClientMsgAction, Action: actBytes,
+	}); err != nil {
+		t.Fatalf("panic trigger action: %v", err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if _, err := panicMgr.GetSummary(pr.Code, adult.UserID); err != nil {
+		t.Fatalf("manager should remain usable after bot panic: %v", err)
+	}
+
+	// 7. Zero private card leakage across all 6 real card game drivers.
+	games := []struct {
+		id    string
+		seats int
+	}{
+		{"crazyeights", 4},
+		{"gofish", 4},
+		{"hearts", 4},
+		{"euchre", 4},
+		{"spades", 4},
+		{"ginrummy", 2},
+	}
+	for _, g := range games {
+		secMgr := NewManager(ManagerOptions{BotTurnDelay: 10 * time.Second})
+		created, err := secMgr.CreateRoom(adult, CreateRoomOptions{GameID: g.id, SeatCount: g.seats})
+		if err != nil {
+			secMgr.Close()
+			t.Fatalf("%s CreateRoom: %v", g.id, err)
+		}
+		hSub, err := secMgr.JoinOrReconnect(created.Code, adult)
+		if err != nil {
+			secMgr.Close()
+			t.Fatalf("%s host join: %v", g.id, err)
+		}
+		gSub, err := secMgr.JoinOrReconnect(created.Code, guest)
+		if err != nil {
+			secMgr.Close()
+			t.Fatalf("%s guest join: %v", g.id, err)
+		}
+		if err := secMgr.HandleMessage(created.Code, adult.UserID, hSub.ConnID, ClientMessage{Type: ClientMsgStartGame}); err != nil {
+			secMgr.Close()
+			t.Fatalf("%s start: %v", g.id, err)
+		}
+		s0 := drainToLatestSnapshot(t, hSub)
+		s1 := drainToLatestSnapshot(t, gSub)
+		var hand0, hand1 struct {
+			MyHand []string `json:"myHand"`
+		}
+		if err := json.Unmarshal(s0.DriverState, &hand0); err != nil {
+			secMgr.Close()
+			t.Fatalf("%s unmarshal seat 0: %v", g.id, err)
+		}
+		if err := json.Unmarshal(s1.DriverState, &hand1); err != nil {
+			secMgr.Close()
+			t.Fatalf("%s unmarshal seat 1: %v", g.id, err)
+		}
+		if len(hand0.MyHand) == 0 || len(hand1.MyHand) == 0 {
+			secMgr.Close()
+			t.Fatalf("%s expected non-empty hands, got %d / %d", g.id, len(hand0.MyHand), len(hand1.MyHand))
+		}
+		raw0 := string(s0.DriverState)
+		for _, c := range hand1.MyHand {
+			if strings.Contains(raw0, `"`+c+`"`) {
+				secMgr.Close()
+				t.Fatalf("%s private card leak: seat 0 snapshot contains seat 1 card %q", g.id, c)
+			}
+		}
+		secMgr.Close()
+	}
 }

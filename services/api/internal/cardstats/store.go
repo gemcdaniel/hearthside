@@ -11,11 +11,11 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const (
-	maxMatchIDLen      = 128
-	maxHighlightPerKey = 1000
+	maxMatchIDLen = 128
 )
 
 var (
@@ -32,15 +32,13 @@ var validGames = map[string]bool{
 	"ginrummy":    true,
 }
 
-var allowedHighlights = map[string]bool{
-	"booksCompleted": true,
-	"moonShots":      true,
-	"euchres":        true,
-	"loneMarches":    true,
-	"nilsMade":       true,
-	"gins":           true,
-	"undercuts":      true,
-	"multiRoundWins": true,
+var gameHighlightLimits = map[string]map[string]int{
+	"crazyeights": {"multiRoundWins": 1},
+	"gofish":      {"booksCompleted": 13},
+	"hearts":      {"moonShots": 20},
+	"euchre":      {"euchres": 20, "loneMarches": 20},
+	"spades":      {"nilsMade": 20},
+	"ginrummy":    {"gins": 20, "undercuts": 20},
 }
 
 // ValidGameID reports whether gameID is one of the 6 Hearthside card games.
@@ -104,6 +102,11 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 	if matchID == "" || len(matchID) > maxMatchIDLen {
 		return RecordResult{}, fmt.Errorf("%w: invalid matchId", ErrInvalidInput)
 	}
+	for _, r := range matchID {
+		if unicode.IsControl(r) {
+			return RecordResult{}, fmt.Errorf("%w: matchId must not contain control characters", ErrInvalidInput)
+		}
+	}
 	if userID == "" {
 		return RecordResult{}, fmt.Errorf("%w: missing userId", ErrInvalidInput)
 	}
@@ -111,17 +114,25 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 		return RecordResult{}, fmt.Errorf("%w: unknown gameId %q", ErrInvalidInput, gameID)
 	}
 
+	if len(in.Highlights) > 16 {
+		return RecordResult{}, fmt.Errorf("%w: too many highlight keys", ErrInvalidInput)
+	}
+	limits := gameHighlightLimits[gameID]
 	sanitized := make(map[string]int, len(in.Highlights))
 	for k, v := range in.Highlights {
-		if !allowedHighlights[k] {
-			continue
+		maxAllowed, ok := limits[k]
+		if !ok {
+			return RecordResult{}, fmt.Errorf("%w: highlight %q is not valid for %s", ErrInvalidInput, k, gameID)
 		}
-		if v < 0 || v > maxHighlightPerKey {
-			return RecordResult{}, fmt.Errorf("%w: highlight %q value %d out of range", ErrInvalidInput, k, v)
+		if v < 0 || v > maxAllowed {
+			return RecordResult{}, fmt.Errorf("%w: highlight %q value %d out of range (0..%d)", ErrInvalidInput, k, v, maxAllowed)
 		}
 		if v > 0 {
 			sanitized[k] = v
 		}
+	}
+	if gameID == "crazyeights" && sanitized["multiRoundWins"] > 0 && !in.Won {
+		return RecordResult{}, fmt.Errorf("%w: multiRoundWins requires won=true", ErrInvalidInput)
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -132,10 +143,11 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 
 	nowStr := s.now().UTC().Format(time.RFC3339)
 
-	// Deduplicate by match_id (per user-scoped matchId; client sends unique IDs, online rooms scope by code:seed:userID).
+	// Scope deduplication key per user so one player cannot poison another player's matchId.
+	dedupKey := userID + ":" + matchID
 	res, err := tx.ExecContext(ctx,
 		`INSERT OR IGNORE INTO card_match_dedup (match_id, user_id, game_id, recorded_at) VALUES (?, ?, ?, ?)`,
-		matchID, userID, gameID, nowStr,
+		dedupKey, userID, gameID, nowStr,
 	)
 	if err != nil {
 		return RecordResult{}, fmt.Errorf("insert dedup: %w", err)
