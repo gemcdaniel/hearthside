@@ -86,8 +86,53 @@ export interface TableSetupConfig {
 export const CARD_GAMES_SETTINGS_KEY = 'cards';
 
 export type HolidayMusicMode = 'auto' | 'off';
-export type AmbientTrackId = 'fireside_acoustic' | 'evening_lounge';
+export type AmbientTrackId =
+  'fireside_acoustic' | 'evening_lounge' | 'cabin_jazz' | 'rainy_parlor' | 'parlor_ragtime';
 export type TapToConfirmMode = 'auto' | 'on' | 'off';
+
+export interface AmbientTrackOption {
+  readonly id: AmbientTrackId;
+  readonly label: string;
+  readonly description: string;
+}
+
+export const AMBIENT_TRACK_OPTIONS: readonly AmbientTrackOption[] = [
+  {
+    id: 'fireside_acoustic',
+    label: 'Fireside Acoustic',
+    description: 'Warm plucked acoustic arpeggios (3/4 feel)',
+  },
+  {
+    id: 'evening_lounge',
+    label: 'Evening Lounge',
+    description: 'Smooth electric-piano jazz chords & soft brush',
+  },
+  {
+    id: 'cabin_jazz',
+    label: 'Cabin Jazz',
+    description: 'Upbeat walking upright bass & Rhodes comping',
+  },
+  {
+    id: 'rainy_parlor',
+    label: 'Rainy Parlor',
+    description: 'Mellow felt-piano nocturne',
+  },
+  {
+    id: 'parlor_ragtime',
+    label: 'Parlor Ragtime',
+    description: 'Playful, bouncy vintage card-parlor motif',
+  },
+];
+
+export function isAmbientTrackId(value: unknown): value is AmbientTrackId {
+  return (
+    value === 'fireside_acoustic' ||
+    value === 'evening_lounge' ||
+    value === 'cabin_jazz' ||
+    value === 'rainy_parlor' ||
+    value === 'parlor_ragtime'
+  );
+}
 
 export interface CardGamesSettings {
   readonly cpuBanterEnabled: boolean;
@@ -152,10 +197,9 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
       rawHolidayMusic === 'auto' || rawHolidayMusic === 'off'
         ? rawHolidayMusic
         : DEFAULT_CARD_GAMES_SETTINGS.holidayMusicMode,
-    ambientTrack:
-      rawAmbient === 'fireside_acoustic' || rawAmbient === 'evening_lounge'
-        ? rawAmbient
-        : DEFAULT_CARD_GAMES_SETTINGS.ambientTrack,
+    ambientTrack: isAmbientTrackId(rawAmbient)
+      ? rawAmbient
+      : DEFAULT_CARD_GAMES_SETTINGS.ambientTrack,
     cpuSpeed:
       rawCpuSpeed === 'slow' || rawCpuSpeed === 'normal' || rawCpuSpeed === 'fast'
         ? rawCpuSpeed

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AMBIENT_TRACK_OPTIONS } from '../types';
 import { TableAudioEngine } from './TableAudioEngine';
 
 function makeFakeAudioContext() {
@@ -63,7 +64,6 @@ describe('TableAudioEngine', () => {
       initialConfig: { sfxEnabled: true, sfxVolume: 0.75, musicEnabled: false },
     });
 
-    // Before unlock: no-op
     engine.playCardSnap();
     expect(fakeCtx.createOscillator).not.toHaveBeenCalled();
 
@@ -83,7 +83,6 @@ describe('TableAudioEngine', () => {
     expect(fakeCtx.createOscillator.mock.calls.length).toBeGreaterThanOrEqual(7);
     expect(fakeCtx.createBufferSource.mock.calls.length).toBeGreaterThanOrEqual(10);
 
-    // Muted: no new nodes
     const oscBefore = fakeCtx.createOscillator.mock.calls.length;
     engine.updateConfig({ sfxEnabled: false });
     engine.playTurnPing();
@@ -92,7 +91,31 @@ describe('TableAudioEngine', () => {
     engine.dispose();
   });
 
-  it('selects seasonal holiday motifs when holidayMusicMode is auto and falls back to ambientTrack when off', () => {
+  it('switches immediately across all 5 ambient tracks via setAmbientTrack', async () => {
+    vi.useFakeTimers();
+    const fakeCtx = makeFakeAudioContext();
+    const engine = new TableAudioEngine({
+      createAudioContext: () => fakeCtx as unknown as AudioContext,
+      now: () => new Date(2026, 4, 15),
+      initialConfig: { musicEnabled: true, holidayMusicMode: 'off', musicVolume: 0.5 },
+    });
+
+    await engine.unlock();
+    expect(AMBIENT_TRACK_OPTIONS).toHaveLength(5);
+
+    for (const option of AMBIENT_TRACK_OPTIONS) {
+      const before = fakeCtx.createOscillator.mock.calls.length;
+      engine.setAmbientTrack(option.id);
+      expect(engine.getActiveMotif()).toBe(option.id);
+      if (option.id !== 'fireside_acoustic') {
+        expect(fakeCtx.createOscillator.mock.calls.length).toBeGreaterThan(before);
+      }
+    }
+
+    engine.dispose();
+  });
+
+  it('selects seasonal holiday motifs for auto dates and manual holidayThemeMode overrides', () => {
     const fakeCtx = makeFakeAudioContext();
     const dec = new TableAudioEngine({
       createAudioContext: () => fakeCtx as unknown as AudioContext,
@@ -101,17 +124,50 @@ describe('TableAudioEngine', () => {
     });
     expect(dec.getActiveMotif()).toBe('winter_holidays');
 
-    dec.updateConfig({ holidayMusicMode: 'off' });
+    dec.setHolidayMusic('off');
     expect(dec.getActiveMotif()).toBe('evening_lounge');
+
+    dec.setHolidayMusic('auto');
+    dec.setHolidayTheme('halloween');
+    expect(dec.getActiveMotif()).toBe('halloween');
     dec.dispose();
 
     const may = new TableAudioEngine({
       createAudioContext: () => fakeCtx as unknown as AudioContext,
       now: () => new Date(2026, 4, 15),
-      initialConfig: { holidayMusicMode: 'auto', ambientTrack: 'fireside_acoustic' },
+      initialConfig: { holidayMusicMode: 'auto', ambientTrack: 'cabin_jazz' },
     });
-    expect(may.getActiveMotif()).toBe('fireside_acoustic');
+    expect(may.getActiveMotif()).toBe('cabin_jazz');
+    may.setHolidayTheme('autumn');
+    expect(may.getActiveMotif()).toBe('autumn');
     may.dispose();
+  });
+
+  it('supports live track preview and stops cleanly', async () => {
+    vi.useFakeTimers();
+    const fakeCtx = makeFakeAudioContext();
+    const engine = new TableAudioEngine({
+      createAudioContext: () => fakeCtx as unknown as AudioContext,
+      now: () => new Date(2026, 4, 15),
+      initialConfig: {
+        musicEnabled: false,
+        holidayMusicMode: 'off',
+        ambientTrack: 'parlor_ragtime',
+      },
+    });
+
+    await engine.startPreview();
+    expect(engine.isPreviewing()).toBe(true);
+    expect(engine.getActiveMotif()).toBe('parlor_ragtime');
+    expect(fakeCtx.createOscillator.mock.calls.length).toBeGreaterThan(0);
+
+    engine.stopPreview();
+    expect(engine.isPreviewing()).toBe(false);
+    const afterStop = fakeCtx.createOscillator.mock.calls.length;
+    vi.advanceTimersByTime(5_000);
+    expect(fakeCtx.createOscillator.mock.calls.length).toBe(afterStop);
+
+    engine.dispose();
   });
 
   it('starts music loop when unlocked and enabled, pauses on hidden visibilitychange', async () => {
@@ -126,7 +182,6 @@ describe('TableAudioEngine', () => {
     const initialCalls = fakeCtx.createOscillator.mock.calls.length;
     expect(initialCalls).toBeGreaterThan(0);
 
-    // Simulate tab hidden -> interval stops
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       get: () => 'hidden',
@@ -135,7 +190,6 @@ describe('TableAudioEngine', () => {
     vi.advanceTimersByTime(10_000);
     expect(fakeCtx.createOscillator.mock.calls.length).toBe(initialCalls);
 
-    // Restore visible -> resumes
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       get: () => 'visible',

@@ -1,8 +1,12 @@
 import {
+  AMBIENT_TRACK_OPTIONS,
+  CARD_DECK_OPTIONS,
   CARD_GAMES_SETTINGS_KEY,
   CardBack,
   PlayingCard,
+  TableAudioEngine,
   getCardGamesSettings,
+  normalizeCardDeckId,
   type AmbientTrackId,
   type CpuSpeed,
   type HolidayMusicMode,
@@ -17,7 +21,6 @@ import {
 } from '@hearthside/game-core';
 import {
   CARD_BACK_OPTIONS,
-  CARD_FACE_OPTIONS,
   HOLIDAY_LABELS,
   HOLIDAY_OPTIONS,
   TABLE_THEME_OPTIONS,
@@ -115,6 +118,8 @@ export function SettingsView({
   );
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [previewingMusic, setPreviewingMusic] = useState(false);
+  const previewEngineRef = useRef<TableAudioEngine | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const appTitle = getAppTitle();
@@ -148,6 +153,68 @@ export function SettingsView({
 
   const cardSettings = getCardGamesSettings(settings);
   const detectedHoliday = resolveActiveHoliday(new Date(), cardSettings.holidayThemeMode);
+  const activeHolidayMusic = cardSettings.holidayMusicMode === 'auto' ? detectedHoliday : null;
+  const activeDeckId = normalizeCardDeckId(cardSettings.cardFaceStyle);
+
+  useEffect(() => {
+    const engine = previewEngineRef.current;
+    if (engine) {
+      engine.updateConfig({
+        musicVolume: settings.musicVolume,
+        holidayMusicMode: cardSettings.holidayMusicMode,
+        holidayThemeMode: cardSettings.holidayThemeMode,
+        ambientTrack: cardSettings.ambientTrack,
+      });
+    }
+  }, [
+    settings.musicVolume,
+    cardSettings.holidayMusicMode,
+    cardSettings.holidayThemeMode,
+    cardSettings.ambientTrack,
+  ]);
+
+  useEffect(() => {
+    if (activeTab !== 'audio' && previewEngineRef.current) {
+      previewEngineRef.current.stopPreview();
+      setPreviewingMusic(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    return () => {
+      previewEngineRef.current?.dispose();
+      previewEngineRef.current = null;
+    };
+  }, []);
+
+  function handleToggleMusicPreview() {
+    if (previewingMusic) {
+      previewEngineRef.current?.stopPreview();
+      setPreviewingMusic(false);
+      return;
+    }
+    if (!previewEngineRef.current) {
+      previewEngineRef.current = new TableAudioEngine({
+        initialConfig: {
+          sfxEnabled: false,
+          musicEnabled: false,
+          musicVolume: Math.max(0.35, settings.musicVolume),
+          holidayMusicMode: cardSettings.holidayMusicMode,
+          holidayThemeMode: cardSettings.holidayThemeMode,
+          ambientTrack: cardSettings.ambientTrack,
+        },
+      });
+    } else {
+      previewEngineRef.current.updateConfig({
+        musicVolume: Math.max(0.35, settings.musicVolume),
+        holidayMusicMode: cardSettings.holidayMusicMode,
+        holidayThemeMode: cardSettings.holidayThemeMode,
+        ambientTrack: cardSettings.ambientTrack,
+      });
+    }
+    void previewEngineRef.current.startPreview();
+    setPreviewingMusic(true);
+  }
 
   function updateCardTheme(
     patch: Partial<{
@@ -366,35 +433,51 @@ export function SettingsView({
                 </div>
 
                 <div className="hs-theme-group hs-settings-divider">
-                  <span className="hs-field-label">Card Face Style</span>
-                  <div className="hs-deck-face-grid" role="group" aria-label="Card Face Style">
-                    {CARD_FACE_OPTIONS.map((opt) => {
-                      const selected = cardSettings.cardFaceStyle === opt.id;
+                  <span className="hs-field-label">Card Face Style &amp; Decks</span>
+                  <div className="hs-deck-gallery-grid" role="group" aria-label="Card Face Style">
+                    {CARD_DECK_OPTIONS.map((deck) => {
+                      const selected = activeDeckId === deck.id;
                       return (
                         <button
-                          key={opt.id}
+                          key={deck.id}
                           type="button"
-                          className="hs-deck-preview-card"
+                          className="hs-deck-preview-card hs-deck-gallery-card"
                           aria-pressed={selected}
-                          onClick={() => updateCardTheme({ cardFaceStyle: opt.id })}
+                          onClick={() => updateCardTheme({ cardFaceStyle: deck.id })}
                         >
                           <span
-                            className="hs-deck-face-stage"
-                            data-card-face={opt.id}
+                            className="hs-deck-face-stage hs-deck-gallery-stage"
+                            data-card-face={deck.id}
                             aria-hidden="true"
                           >
                             <PlayingCard
-                              card={{ suit: 'H', rank: 14 }}
-                              faceStyle={opt.id}
-                              size="md"
+                              card={{ suit: 'S', rank: 14 }}
+                              faceStyle={deck.id}
+                              size="sm"
                             />
                             <PlayingCard
-                              card={{ suit: 'S', rank: 13 }}
-                              faceStyle={opt.id}
-                              size="md"
+                              card={{ suit: 'H', rank: 12 }}
+                              faceStyle={deck.id}
+                              size="sm"
                             />
+                            <PlayingCard
+                              card={{ suit: 'C', rank: 13 }}
+                              faceStyle={deck.id}
+                              size="sm"
+                            />
+                            <CardBack size="sm" pattern={deck.defaultBack} deckId={deck.id} />
                           </span>
-                          <span className="hs-swatch-label">{opt.label}</span>
+                          <span className="hs-deck-gallery-meta">
+                            <span className="hs-swatch-label">{deck.name}</span>
+                            <span className="hs-deck-gallery-desc">{deck.description}</span>
+                            <span className="hs-deck-tag-row">
+                              {deck.tags.map((tag) => (
+                                <span key={tag} className="hs-badge">
+                                  {tag}
+                                </span>
+                              ))}
+                            </span>
+                          </span>
                         </button>
                       );
                     })}
@@ -519,24 +602,47 @@ export function SettingsView({
                     />
                   </div>
 
+                  {activeHolidayMusic ? (
+                    <div className="hs-holiday-music-banner" role="status">
+                      <span className="hs-badge" data-tone="warning">
+                        Holiday Override Active: {HOLIDAY_LABELS[activeHolidayMusic]}
+                      </span>
+                    </div>
+                  ) : null}
+
                   <div className="hs-settings-select-grid">
                     <div className="hs-theme-group">
                       <label className="hs-field-label" htmlFor="hs-ambient-track-select">
                         Ambient Track
                       </label>
-                      <select
-                        id="hs-ambient-track-select"
-                        className="hs-select-control"
-                        value={cardSettings.ambientTrack}
-                        onChange={(event) =>
-                          updateCardTheme({
-                            ambientTrack: event.target.value as AmbientTrackId,
-                          })
-                        }
-                      >
-                        <option value="fireside_acoustic">Fireside Acoustic</option>
-                        <option value="evening_lounge">Evening Lounge</option>
-                      </select>
+                      <div className="hs-track-preview-row">
+                        <select
+                          id="hs-ambient-track-select"
+                          className="hs-select-control"
+                          value={cardSettings.ambientTrack}
+                          onChange={(event) =>
+                            updateCardTheme({
+                              ambientTrack: event.target.value as AmbientTrackId,
+                            })
+                          }
+                        >
+                          {AMBIENT_TRACK_OPTIONS.map((track) => (
+                            <option key={track.id} value={track.id}>
+                              {track.label}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className={
+                            previewingMusic ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
+                          }
+                          aria-pressed={previewingMusic}
+                          onClick={handleToggleMusicPreview}
+                        >
+                          {previewingMusic ? 'Stop Preview' : 'Preview'}
+                        </button>
+                      </div>
                     </div>
 
                     <div className="hs-theme-group">

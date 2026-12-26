@@ -40,12 +40,28 @@
   .hs-ct-shell {
     --hs-ct-card-w: 86px;
     --hs-ct-card-h: 124px;
-    --hs-ct-portrait-size: 66px;
+    --hs-ct-portrait-size: 92px;
     --hs-ct-fan-overlap: clamp(
       -34px,
       calc((min(100vw, 1020px) - 120px) / var(--hs-ct-hand-count, 7) - var(--hs-ct-card-w)),
       -8px
     );
+  }
+
+  .hs-ct-compass-2,
+  .hs-ct-compass-3 {
+    grid-template-columns: minmax(132px, auto) minmax(0, 1fr) minmax(132px, auto);
+  }
+}
+
+@media (min-width: 1440px) {
+  .hs-ct-shell {
+    --hs-ct-portrait-size: 104px;
+  }
+
+  .hs-ct-compass-2,
+  .hs-ct-compass-3 {
+    grid-template-columns: minmax(148px, auto) minmax(0, 1fr) minmax(148px, auto);
   }
 }
 
@@ -734,6 +750,17 @@ button.hs-ct-card:focus-visible {
   letter-spacing: 0.04em;
 }
 
+.hs-ct-card-bold-idx .hs-ct-card-rank {
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.hs-ct-card-ornate {
+  box-shadow:
+    inset 0 0 0 2px var(--hs-ct-court-gold-soft),
+    var(--hs-ct-card-shadow);
+}
+
 .hs-ct-card-back {
   background-color: var(--hs-ct-back-bg);
   border-color: var(--hs-ct-back-border);
@@ -807,6 +834,24 @@ button.hs-ct-card:focus-visible {
   height: calc(var(--hs-ct-portrait-size, 52px) * 0.85);
   min-width: 36px;
   min-height: 36px;
+}
+
+@media (min-width: 1024px) {
+  .hs-ct-seat-sm .hs-ct-portrait-wrap {
+    width: 82px;
+    height: 82px;
+  }
+
+  .hs-ct-seat-meta {
+    max-width: 132px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .hs-ct-seat-sm .hs-ct-portrait-wrap {
+    width: 96px;
+    height: 96px;
+  }
 }
 
 .hs-ct-sprite-frame {

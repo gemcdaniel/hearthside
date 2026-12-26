@@ -83,6 +83,11 @@ describe('SettingsView', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Card Decks & Tabletop' }));
 
+    expect(screen.getByRole('button', { name: /Classic Ivory/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Crisp High-Contrast/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Royal Hearth/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Midnight Gilded/ })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Navy Linen' }));
     expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.tableTheme).toBe('navy_linen');
 
@@ -91,26 +96,37 @@ describe('SettingsView', () => {
       'midnight_star',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Crisp High-Contrast' }));
-    expect(onUpdateSettings.mock.calls[2]?.[0]?.gameSettings?.cards?.cardFaceStyle).toBe('crisp');
+    fireEvent.click(screen.getByRole('button', { name: /Crisp High-Contrast/ }));
+    expect(onUpdateSettings.mock.calls[2]?.[0]?.gameSettings?.cards?.cardFaceStyle).toBe(
+      'crisp_contrast',
+    );
   });
 
-  it('renders Sound, Music & Voices tab and updates Ambient Track and Holiday Music', () => {
+  it('renders Sound, Music & Voices tab with 5 ambient tracks, Holiday Override badge, and Preview button', () => {
     const { onUpdateSettings } = renderSettings();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Sound, Music & Voices' }));
 
-    fireEvent.change(screen.getByLabelText('Ambient Track'), {
-      target: { value: 'evening_lounge' },
+    const trackSelect = screen.getByLabelText('Ambient Track');
+    expect(trackSelect.querySelectorAll('option')).toHaveLength(5);
+
+    fireEvent.change(trackSelect, {
+      target: { value: 'parlor_ragtime' },
     });
     expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.ambientTrack).toBe(
-      'evening_lounge',
+      'parlor_ragtime',
     );
 
     fireEvent.change(screen.getByLabelText('Holiday Music'), {
       target: { value: 'off' },
     });
     expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.holidayMusicMode).toBe('off');
+
+    const previewBtn = screen.getByRole('button', { name: 'Preview' });
+    fireEvent.click(previewBtn);
+    expect(screen.getByRole('button', { name: 'Stop Preview' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop Preview' }));
+    expect(screen.getByRole('button', { name: 'Preview' })).toBeInTheDocument();
   });
 
   it('renders Gameplay & Pacing CPU Banter toggle defaulting ON and gates Adult Banter', () => {

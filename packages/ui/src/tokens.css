@@ -929,9 +929,11 @@
   --hs-ct-felt-ring: rgba(247, 239, 229, 0.24);
 }
 
-/* Card Face Styles */
+/* Card Face Styles & SVG Deck Palettes */
 :root[data-card-face='classic'],
-[data-card-face='classic'] {
+[data-card-face='classic'],
+:root[data-card-face='classic_ivory'],
+[data-card-face='classic_ivory'] {
   --hs-ct-card-bg: #fcf8ef;
   --hs-ct-card-border: #9a8d78;
   --hs-ct-suit-red: #a61c1c;
@@ -942,7 +944,9 @@
 }
 
 :root[data-card-face='crisp'],
-[data-card-face='crisp'] {
+[data-card-face='crisp'],
+:root[data-card-face='crisp_contrast'],
+[data-card-face='crisp_contrast'] {
   --hs-ct-card-bg: #ffffff;
   --hs-ct-card-border: #475569;
   --hs-ct-suit-red: #b91c1c;
@@ -950,6 +954,28 @@
   --hs-ct-court-gold: #ca8a04;
   --hs-ct-court-gold-soft: rgba(202, 138, 4, 0.16);
   --hs-ct-court-frame: rgba(2, 6, 23, 0.34);
+}
+
+:root[data-card-face='royal_hearth'],
+[data-card-face='royal_hearth'] {
+  --hs-ct-card-bg: #f6ecdb;
+  --hs-ct-card-border: #8b4a2b;
+  --hs-ct-suit-red: #8e1f2d;
+  --hs-ct-suit-black: #2b211a;
+  --hs-ct-court-gold: #b56a2c;
+  --hs-ct-court-gold-soft: rgba(181, 106, 44, 0.22);
+  --hs-ct-court-frame: rgba(139, 74, 43, 0.42);
+}
+
+:root[data-card-face='midnight_gilded'],
+[data-card-face='midnight_gilded'] {
+  --hs-ct-card-bg: #1e2430;
+  --hs-ct-card-border: #d4a64a;
+  --hs-ct-suit-red: #f28473;
+  --hs-ct-suit-black: #f3ead3;
+  --hs-ct-court-gold: #e6be67;
+  --hs-ct-court-gold-soft: rgba(230, 190, 103, 0.18);
+  --hs-ct-court-frame: rgba(230, 190, 103, 0.42);
 }
 
 /* Seasonal / Holiday Tabletop Accents (WCAG-safe subtle corner filigree + border tint) */

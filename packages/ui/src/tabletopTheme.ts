@@ -1,6 +1,7 @@
 export type TableThemeId = 'classic_felt' | 'navy_linen' | 'warm_terracotta' | 'cabin_wood';
 export type CardBackId = 'botanical' | 'geometric_quilt' | 'midnight_star' | 'holiday_seasonal';
-export type CardFaceStyleId = 'classic' | 'crisp';
+export type CardFaceStyleId =
+  'classic' | 'crisp' | 'classic_ivory' | 'crisp_contrast' | 'royal_hearth' | 'midnight_gilded';
 export type HolidayId =
   | 'winter_holidays'
   | 'new_year'
@@ -38,8 +39,10 @@ export const CARD_BACK_OPTIONS: readonly TabletopOption<CardBackId>[] = [
 ];
 
 export const CARD_FACE_OPTIONS: readonly TabletopOption<CardFaceStyleId>[] = [
-  { id: 'classic', label: 'Classic Ivory' },
-  { id: 'crisp', label: 'Crisp High-Contrast' },
+  { id: 'classic_ivory', label: 'Classic Ivory' },
+  { id: 'crisp_contrast', label: 'Crisp High-Contrast' },
+  { id: 'royal_hearth', label: 'Royal Hearth' },
+  { id: 'midnight_gilded', label: 'Midnight Gilded' },
 ];
 
 export const HOLIDAY_OPTIONS: readonly TabletopOption<HolidayId>[] = [
@@ -88,7 +91,14 @@ export function isCardBackId(value: unknown): value is CardBackId {
 }
 
 export function isCardFaceStyleId(value: unknown): value is CardFaceStyleId {
-  return value === 'classic' || value === 'crisp';
+  return (
+    value === 'classic' ||
+    value === 'crisp' ||
+    value === 'classic_ivory' ||
+    value === 'crisp_contrast' ||
+    value === 'royal_hearth' ||
+    value === 'midnight_gilded'
+  );
 }
 
 export function isHolidayId(value: unknown): value is HolidayId {

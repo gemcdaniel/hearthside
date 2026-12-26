@@ -95,6 +95,7 @@ export function useCardTableRuntime(
     musicEnabled,
     musicVolume: services.settings.musicVolume,
     holidayMusicMode: cardSettings.holidayMusicMode,
+    holidayThemeMode: cardSettings.holidayThemeMode,
     ambientTrack: cardSettings.ambientTrack,
   });
 

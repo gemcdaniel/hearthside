@@ -11,6 +11,7 @@ const VIEWPORTS = [
   { name: 'mobile 390x844', width: 390, height: 844 },
   { name: 'tablet 820x1180', width: 820, height: 1180 },
   { name: 'desktop 1280x800', width: 1280, height: 800 },
+  { name: 'desktop 1440x900', width: 1440, height: 900 },
 ] as const;
 
 const TABLE_THEMES = ['classic_felt', 'navy_linen', 'warm_terracotta', 'cabin_wood'] as const;
@@ -67,9 +68,13 @@ test.describe('Phase 24 Card Table Polish, Compass Seating & Themes E2E', () => 
     await goToTab(page, 'Settings');
     await page.getByLabel(/Holiday Themes/).selectOption('halloween');
     await openSettingsTab(page, 'Card Decks & Tabletop');
+    await expect(page.getByRole('button', { name: /Classic Ivory/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Crisp High-Contrast/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Royal Hearth/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Midnight Gilded/ })).toBeVisible();
     await page.getByRole('button', { name: 'Navy Linen' }).click();
     await page.getByRole('button', { name: 'Midnight Star' }).click();
-    await page.getByRole('button', { name: 'Crisp High-Contrast' }).click();
+    await page.getByRole('button', { name: /Crisp High-Contrast/ }).click();
 
     const applied = await page.evaluate(() => ({
       tableTheme: document.documentElement.dataset.tableTheme,
@@ -80,9 +85,12 @@ test.describe('Phase 24 Card Table Polish, Compass Seating & Themes E2E', () => 
     expect(applied).toEqual({
       tableTheme: 'navy_linen',
       cardBack: 'midnight_star',
-      cardFace: 'crisp',
+      cardFace: 'crisp_contrast',
       holidayTheme: 'halloween',
     });
+
+    // Wait briefly for async IndexedDB settings write before reload.
+    await page.waitForTimeout(150);
 
     // Reload and verify persistence.
     await page.reload();
@@ -111,7 +119,9 @@ test.describe('Phase 24 Card Table Polish, Compass Seating & Themes E2E', () => 
     await expect(northSlot).toBeVisible();
     await expect(northSlot.locator('.hs-ct-opp-fan')).toHaveAttribute('data-orientation', 'north');
     await expect(northSlot.locator('[data-card-back="midnight_star"]').first()).toBeVisible();
-    await expect(page.locator('.hs-ct-hand-wrap [data-card-face="crisp"]').first()).toBeVisible();
+    await expect(
+      page.locator('.hs-ct-hand-wrap [data-card-face="crisp_contrast"]').first(),
+    ).toBeVisible();
     await expect(page.locator('.hs-ct-shell[data-table-theme="navy_linen"]')).toBeVisible();
 
     for (const vp of VIEWPORTS) {

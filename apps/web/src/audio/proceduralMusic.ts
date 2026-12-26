@@ -1,6 +1,21 @@
 import type { MusicChannel } from './musicChannel';
 
-export const AMBIENT_TRACK_IDS = ['clean-minimal', 'warm-hearthside'] as const;
+export const AMBIENT_TRACK_IDS = [
+  'clean-minimal',
+  'warm-hearthside',
+  'fireside_acoustic',
+  'evening_lounge',
+  'cabin_jazz',
+  'rainy_parlor',
+  'parlor_ragtime',
+  'winter_holidays',
+  'new_year',
+  'valentines',
+  'spring',
+  'summer_fourth',
+  'halloween',
+  'autumn',
+] as const;
 export type AmbientSoundscapeId = (typeof AMBIENT_TRACK_IDS)[number];
 
 interface AmbientPreset {
@@ -73,9 +88,125 @@ const RAMP_PAUSE_SEC = 0.22;
 const RAMP_CROSSFADE_SEC = 0.28;
 const LAYER_CLEANUP_DELAY_MS = 340;
 
+const EXTRA_PRESETS: Readonly<Record<string, AmbientPreset>> = {
+  fireside_acoustic: WARM_HEARTHSIDE_PRESET,
+  evening_lounge: {
+    ...CLEAN_MINIMAL_PRESET,
+    id: 'evening_lounge',
+    filterHz: 1400,
+    phraseIntervalMs: 4600,
+    chordsHz: [
+      [261.63, 311.13, 392.0, 493.88],
+      [220.0, 261.63, 329.63, 392.0],
+      [174.61, 220.0, 261.63, 329.63],
+      [196.0, 246.94, 293.66, 440.0],
+    ],
+  },
+  cabin_jazz: {
+    ...WARM_HEARTHSIDE_PRESET,
+    id: 'cabin_jazz',
+    filterHz: 1550,
+    phraseIntervalMs: 3600,
+    chordsHz: [
+      [233.08, 293.66, 349.23, 440.0],
+      [196.0, 246.94, 293.66, 392.0],
+      [261.63, 329.63, 392.0, 466.16],
+      [174.61, 220.0, 261.63, 349.23],
+    ],
+  },
+  rainy_parlor: {
+    ...WARM_HEARTHSIDE_PRESET,
+    id: 'rainy_parlor',
+    filterHz: 720,
+    phraseIntervalMs: 5200,
+    chordsHz: [
+      [164.81, 196.0, 246.94, 293.66],
+      [130.81, 164.81, 196.0, 246.94],
+      [146.83, 174.61, 220.0, 261.63],
+      [123.47, 146.83, 196.0, 246.94],
+    ],
+  },
+  parlor_ragtime: {
+    ...CLEAN_MINIMAL_PRESET,
+    id: 'parlor_ragtime',
+    filterHz: 1950,
+    phraseIntervalMs: 3000,
+    primaryType: 'triangle',
+    chordsHz: [
+      [261.63, 329.63, 392.0],
+      [293.66, 369.99, 440.0],
+      [196.0, 246.94, 349.23],
+      [261.63, 329.63, 392.0],
+    ],
+  },
+  winter_holidays: {
+    ...CLEAN_MINIMAL_PRESET,
+    id: 'winter_holidays',
+    filterHz: 2100,
+    phraseIntervalMs: 3800,
+    chordsHz: [
+      [261.63, 329.63, 392.0, 523.25],
+      [293.66, 349.23, 440.0, 587.33],
+      [246.94, 293.66, 392.0, 493.88],
+      [261.63, 329.63, 392.0, 523.25],
+    ],
+  },
+  halloween: {
+    ...WARM_HEARTHSIDE_PRESET,
+    id: 'halloween',
+    filterHz: 940,
+    phraseIntervalMs: 3700,
+    chordsHz: [
+      [146.83, 174.61, 220.0, 261.63],
+      [130.81, 155.56, 196.0, 233.08],
+      [116.54, 146.83, 174.61, 220.0],
+      [110.0, 138.59, 164.81, 207.65],
+    ],
+  },
+  autumn: {
+    ...WARM_HEARTHSIDE_PRESET,
+    id: 'autumn',
+    filterHz: 980,
+    phraseIntervalMs: 4300,
+    chordsHz: [
+      [164.81, 196.0, 246.94, 293.66],
+      [130.81, 164.81, 196.0, 246.94],
+      [146.83, 174.61, 220.0, 261.63],
+      [123.47, 164.81, 196.0, 246.94],
+    ],
+  },
+  spring: {
+    ...CLEAN_MINIMAL_PRESET,
+    id: 'spring',
+    filterHz: 1850,
+    phraseIntervalMs: 3900,
+  },
+  valentines: {
+    ...WARM_HEARTHSIDE_PRESET,
+    id: 'valentines',
+    filterHz: 1350,
+    phraseIntervalMs: 4400,
+  },
+  new_year: {
+    ...CLEAN_MINIMAL_PRESET,
+    id: 'new_year',
+    filterHz: 2200,
+    phraseIntervalMs: 3400,
+  },
+  summer_fourth: {
+    ...CLEAN_MINIMAL_PRESET,
+    id: 'summer_fourth',
+    filterHz: 2050,
+    phraseIntervalMs: 3500,
+  },
+};
+
 function resolvePreset(trackId: string | null): AmbientPreset {
   if (trackId === 'clean-minimal') {
     return CLEAN_MINIMAL_PRESET;
+  }
+  if (trackId && EXTRA_PRESETS[trackId]) {
+    return EXTRA_PRESETS[trackId]!;
   }
   return WARM_HEARTHSIDE_PRESET;
 }

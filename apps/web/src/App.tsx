@@ -18,7 +18,12 @@ import {
   type SyncStatusState,
 } from '@hearthside/game-core';
 import { getCardGamesSettings } from '@hearthside/card-table';
-import { applyTabletopThemeToDocument, applyThemeToDocument, type ThemeMode } from '@hearthside/ui';
+import {
+  applyTabletopThemeToDocument,
+  applyThemeToDocument,
+  resolveActiveHoliday,
+  type ThemeMode,
+} from '@hearthside/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createRoom,
@@ -126,15 +131,22 @@ function createInitialFallbackSettings(): ProfileSettings {
   };
 }
 
-function syncAudioFromSettings(settings: ProfileSettings) {
+function syncAudioFromSettings(settings: ProfileSettings, suppressMusic = false) {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.reducedMotion = settings.reducedMotion ? 'true' : 'false';
   }
+  const cardSettings = getCardGamesSettings(settings);
+  const holiday =
+    cardSettings.holidayMusicMode === 'auto'
+      ? resolveActiveHoliday(new Date(), cardSettings.holidayThemeMode)
+      : null;
+  const activeTrack = holiday ?? cardSettings.ambientTrack;
+
   audioService.setSfxEnabled(settings.sfxEnabled);
   audioService.setSfxVolume(settings.sfxVolume);
-  audioService.playMusicTrack(settings.theme);
+  audioService.playMusicTrack(activeTrack);
   audioService.setMusicVolume(settings.musicVolume);
-  audioService.setMusicEnabled(settings.musicEnabled);
+  audioService.setMusicEnabled(suppressMusic ? false : settings.musicEnabled);
 }
 
 type AuthGate = 'loading' | 'sign_in' | 'pending' | 'denied' | 'guest' | 'approved';
@@ -200,6 +212,12 @@ export function App() {
   const isApproved = authGate === 'approved' && remoteUser !== null;
 
   const games = shellGameRegistry.listMetadata();
+  const isCardGameActive =
+    activeLaunch !== null &&
+    shellGameRegistry.get(activeLaunch.gameId)?.metadata.category === 'card';
+  useEffect(() => {
+    syncAudioFromSettings(settings, isCardGameActive);
+  }, [settings, isCardGameActive]);
   const activeGameName =
     activeLaunch !== null
       ? (shellGameRegistry.get(activeLaunch.gameId)?.metadata.name ?? null)

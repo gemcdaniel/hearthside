@@ -35,6 +35,7 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
     config.musicEnabled,
     config.musicVolume,
     config.holidayMusicMode,
+    config.holidayThemeMode,
     config.ambientTrack,
   ]);
 

@@ -93,17 +93,29 @@ export {
 export { TableSetup, type TableSetupProps } from './TableSetup';
 export { useTablePreset, type TablePresetData, type UseTablePresetResult } from './useTablePreset';
 export {
+  CARD_DECK_OPTIONS,
+  DECK_REGISTRY,
+  DEFAULT_CARD_DECK_ID,
+  normalizeCardDeckId,
+  registerCardDeck,
+  resolveCardDeck,
+} from './decks/registry';
+export type { CardDeckDefinition, CardDeckId, CardDeckPalette } from './decks/types';
+export {
+  AMBIENT_TRACK_OPTIONS,
   CARD_GAMES_SETTINGS_KEY,
   DEFAULT_CARD_GAMES_SETTINGS,
   formatCardCode,
   formatCardLabel,
   getCardGamesSettings,
+  isAmbientTrackId,
   isRedSuit,
   parseCardCode,
   RANK_LABELS,
   RANK_NAMES,
   SUIT_NAMES,
   type AmbientTrackId,
+  type AmbientTrackOption,
   type BanterMessage,
   type BanterTier,
   type Card,

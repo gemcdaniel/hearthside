@@ -1,4 +1,4 @@
-import { resolveActiveHoliday, type HolidayId } from '@hearthside/ui';
+import { resolveActiveHoliday, type HolidayId, type HolidayThemeMode } from '@hearthside/ui';
 import type { AmbientTrackId, HolidayMusicMode } from '../types';
 
 export type TableMusicMotifId = AmbientTrackId | HolidayId;
@@ -9,6 +9,7 @@ export interface TableAudioConfig {
   readonly musicEnabled: boolean;
   readonly musicVolume: number; // 0..1
   readonly holidayMusicMode: HolidayMusicMode;
+  readonly holidayThemeMode: HolidayThemeMode;
   readonly ambientTrack: AmbientTrackId;
 }
 
@@ -24,114 +25,359 @@ const DEFAULT_CONFIG: TableAudioConfig = {
   musicEnabled: false,
   musicVolume: 0.35,
   holidayMusicMode: 'auto',
+  holidayThemeMode: 'auto',
   ambientTrack: 'fireside_acoustic',
 };
 
-interface MotifSpec {
+interface MotifArrangement {
   readonly filterHz: number;
-  readonly chordIntervalMs: number;
-  readonly chordsHz: readonly (readonly number[])[];
+  readonly stepMs: number;
   readonly wave: OscillatorType;
+  readonly melodyWave: OscillatorType;
+  readonly chordsHz: readonly (readonly number[])[];
+  readonly bassHz: readonly number[];
+  readonly melodyHz: readonly (number | null)[];
+  readonly pattern:
+    | 'arpeggio_3_4'
+    | 'lounge_brush'
+    | 'walking_jazz'
+    | 'nocturne'
+    | 'ragtime'
+    | 'waltz_bells'
+    | 'pizzicato'
+    | 'folk'
+    | 'harp_flute'
+    | 'chimes';
+  readonly attackSec: number;
+  readonly releaseRatio: number;
+  readonly brushAccent?: boolean;
 }
 
-const MOTIF_SPECS: Readonly<Record<TableMusicMotifId, MotifSpec>> = {
+const MOTIF_ARRANGEMENTS: Readonly<Record<TableMusicMotifId, MotifArrangement>> = {
+  // 5 Standard Cozy Tabletop Tracks
   fireside_acoustic: {
-    filterHz: 900,
-    chordIntervalMs: 4200,
+    filterHz: 1100,
+    stepMs: 420,
     wave: 'triangle',
+    melodyWave: 'sine',
+    pattern: 'arpeggio_3_4',
+    attackSec: 0.02,
+    releaseRatio: 2.2,
     chordsHz: [
       [174.61, 220.0, 261.63, 329.63],
-      [146.83, 220.0, 261.63, 329.63],
+      [146.83, 220.0, 261.63, 293.66],
       [233.08, 293.66, 349.23, 440.0],
-      [196.0, 246.94, 293.66, 392.0],
+      [196.0, 246.94, 293.66, 349.23],
+    ],
+    bassHz: [87.31, 73.42, 116.54, 98.0],
+    melodyHz: [
+      329.63,
+      null,
+      293.66,
+      261.63,
+      null,
+      220.0,
+      293.66,
+      null,
+      349.23,
+      329.63,
+      null,
+      261.63,
     ],
   },
   evening_lounge: {
-    filterHz: 1400,
-    chordIntervalMs: 4600,
+    filterHz: 1450,
+    stepMs: 520,
     wave: 'sine',
+    melodyWave: 'triangle',
+    pattern: 'lounge_brush',
+    attackSec: 0.08,
+    releaseRatio: 3.1,
+    brushAccent: true,
     chordsHz: [
-      [261.63, 329.63, 392.0, 493.88],
+      [261.63, 311.13, 392.0, 493.88],
       [220.0, 261.63, 329.63, 392.0],
       [174.61, 220.0, 261.63, 329.63],
-      [196.0, 293.66, 349.23, 440.0],
+      [196.0, 246.94, 293.66, 440.0],
+    ],
+    bassHz: [65.41, 110.0, 87.31, 98.0],
+    melodyHz: [493.88, null, 440.0, 392.0, null, 329.63, 392.0, null, 440.0, 493.88, null, null],
+  },
+  cabin_jazz: {
+    filterHz: 1650,
+    stepMs: 360,
+    wave: 'triangle',
+    melodyWave: 'sine',
+    pattern: 'walking_jazz',
+    attackSec: 0.03,
+    releaseRatio: 1.9,
+    brushAccent: true,
+    chordsHz: [
+      [233.08, 293.66, 349.23, 440.0],
+      [196.0, 246.94, 293.66, 392.0],
+      [261.63, 329.63, 392.0, 466.16],
+      [174.61, 220.0, 261.63, 349.23],
+    ],
+    bassHz: [116.54, 130.81, 146.83, 155.56, 98.0, 110.0, 123.47, 130.81],
+    melodyHz: [440.0, null, 523.25, 493.88, null, 440.0, 392.0, null, 466.16, 440.0, 349.23, null],
+  },
+  rainy_parlor: {
+    filterHz: 860,
+    stepMs: 680,
+    wave: 'sine',
+    melodyWave: 'sine',
+    pattern: 'nocturne',
+    attackSec: 0.14,
+    releaseRatio: 3.6,
+    chordsHz: [
+      [164.81, 196.0, 246.94, 293.66],
+      [130.81, 164.81, 196.0, 246.94],
+      [146.83, 174.61, 220.0, 261.63],
+      [123.47, 146.83, 196.0, 246.94],
+    ],
+    bassHz: [82.41, 65.41, 73.42, 61.74],
+    melodyHz: [392.0, null, null, 329.63, 293.66, null, 246.94, null, 329.63, null, 293.66, null],
+  },
+  parlor_ragtime: {
+    filterHz: 2100,
+    stepMs: 250,
+    wave: 'triangle',
+    melodyWave: 'square',
+    pattern: 'ragtime',
+    attackSec: 0.015,
+    releaseRatio: 1.3,
+    chordsHz: [
+      [261.63, 329.63, 392.0],
+      [293.66, 369.99, 440.0],
+      [196.0, 246.94, 349.23],
+      [261.63, 329.63, 392.0],
+    ],
+    bassHz: [130.81, 98.0, 146.83, 110.0, 98.0, 123.47, 130.81, 98.0],
+    melodyHz: [
+      523.25,
+      587.33,
+      659.25,
+      523.25,
+      659.25,
+      null,
+      587.33,
+      440.0,
+      493.88,
+      587.33,
+      523.25,
+      null,
     ],
   },
+
+  // 7 Seasonal Holiday Arrangements
   winter_holidays: {
-    filterHz: 1650,
-    chordIntervalMs: 3600,
+    filterHz: 2200,
+    stepMs: 390,
     wave: 'sine',
+    melodyWave: 'sine',
+    pattern: 'waltz_bells',
+    attackSec: 0.015,
+    releaseRatio: 2.8,
     chordsHz: [
       [261.63, 329.63, 392.0, 523.25],
       [293.66, 349.23, 440.0, 587.33],
       [246.94, 293.66, 392.0, 493.88],
       [261.63, 329.63, 392.0, 523.25],
     ],
+    bassHz: [130.81, 146.83, 98.0, 130.81],
+    melodyHz: [
+      659.25,
+      659.25,
+      659.25,
+      659.25,
+      783.99,
+      523.25,
+      587.33,
+      659.25,
+      null,
+      698.46,
+      659.25,
+      523.25,
+    ],
   },
   new_year: {
-    filterHz: 1900,
-    chordIntervalMs: 3400,
+    filterHz: 2300,
+    stepMs: 340,
     wave: 'triangle',
+    melodyWave: 'sine',
+    pattern: 'chimes',
+    attackSec: 0.02,
+    releaseRatio: 2.4,
     chordsHz: [
       [293.66, 369.99, 440.0, 587.33],
       [246.94, 293.66, 369.99, 493.88],
       [196.0, 246.94, 293.66, 392.0],
       [220.0, 277.18, 329.63, 440.0],
     ],
+    bassHz: [146.83, 123.47, 98.0, 110.0],
+    melodyHz: [
+      587.33,
+      null,
+      739.99,
+      880.0,
+      739.99,
+      null,
+      587.33,
+      659.25,
+      739.99,
+      587.33,
+      null,
+      null,
+    ],
   },
   valentines: {
-    filterHz: 1150,
-    chordIntervalMs: 4400,
+    filterHz: 1500,
+    stepMs: 460,
     wave: 'sine',
+    melodyWave: 'sine',
+    pattern: 'harp_flute',
+    attackSec: 0.06,
+    releaseRatio: 2.8,
     chordsHz: [
       [220.0, 277.18, 329.63, 415.3],
       [174.61, 220.0, 277.18, 329.63],
       [146.83, 185.0, 220.0, 277.18],
       [164.81, 207.65, 246.94, 329.63],
     ],
+    bassHz: [110.0, 87.31, 73.42, 82.41],
+    melodyHz: [
+      554.37,
+      null,
+      659.25,
+      554.37,
+      493.88,
+      null,
+      440.0,
+      493.88,
+      554.37,
+      null,
+      415.3,
+      null,
+    ],
   },
   spring: {
-    filterHz: 1750,
-    chordIntervalMs: 3800,
+    filterHz: 1850,
+    stepMs: 380,
     wave: 'sine',
+    melodyWave: 'sine',
+    pattern: 'harp_flute',
+    attackSec: 0.04,
+    releaseRatio: 2.6,
     chordsHz: [
       [196.0, 246.94, 293.66, 392.0],
       [220.0, 261.63, 329.63, 440.0],
       [261.63, 329.63, 392.0, 493.88],
       [293.66, 369.99, 440.0, 523.25],
     ],
+    bassHz: [98.0, 110.0, 130.81, 146.83],
+    melodyHz: [
+      587.33,
+      493.88,
+      392.0,
+      523.25,
+      440.0,
+      null,
+      659.25,
+      587.33,
+      493.88,
+      null,
+      392.0,
+      null,
+    ],
   },
   summer_fourth: {
-    filterHz: 1850,
-    chordIntervalMs: 3500,
+    filterHz: 2050,
+    stepMs: 320,
     wave: 'triangle',
+    melodyWave: 'sine',
+    pattern: 'chimes',
+    attackSec: 0.02,
+    releaseRatio: 2.0,
     chordsHz: [
       [261.63, 329.63, 392.0, 440.0],
       [174.61, 220.0, 261.63, 349.23],
       [196.0, 246.94, 293.66, 392.0],
       [261.63, 329.63, 392.0, 523.25],
     ],
+    bassHz: [130.81, 87.31, 98.0, 130.81],
+    melodyHz: [
+      523.25,
+      659.25,
+      783.99,
+      null,
+      698.46,
+      659.25,
+      587.33,
+      null,
+      523.25,
+      587.33,
+      659.25,
+      null,
+    ],
   },
   halloween: {
-    filterHz: 820,
-    chordIntervalMs: 4100,
+    filterHz: 980,
+    stepMs: 310,
     wave: 'triangle',
+    melodyWave: 'triangle',
+    pattern: 'pizzicato',
+    attackSec: 0.01,
+    releaseRatio: 0.95,
     chordsHz: [
       [146.83, 174.61, 220.0, 261.63],
       [130.81, 155.56, 196.0, 233.08],
       [116.54, 146.83, 174.61, 220.0],
       [110.0, 138.59, 164.81, 207.65],
     ],
+    bassHz: [73.42, 110.0, 65.41, 98.0, 58.27, 87.31, 55.0, 82.41],
+    melodyHz: [
+      440.0,
+      null,
+      349.23,
+      329.63,
+      293.66,
+      null,
+      415.3,
+      392.0,
+      349.23,
+      329.63,
+      293.66,
+      null,
+    ],
   },
   autumn: {
-    filterHz: 950,
-    chordIntervalMs: 4300,
+    filterHz: 1120,
+    stepMs: 440,
     wave: 'triangle',
+    melodyWave: 'sine',
+    pattern: 'folk',
+    attackSec: 0.04,
+    releaseRatio: 2.5,
     chordsHz: [
       [164.81, 196.0, 246.94, 293.66],
       [130.81, 164.81, 196.0, 246.94],
       [146.83, 174.61, 220.0, 261.63],
       [123.47, 164.81, 196.0, 246.94],
+    ],
+    bassHz: [82.41, 65.41, 73.42, 61.74],
+    melodyHz: [
+      392.0,
+      329.63,
+      293.66,
+      null,
+      329.63,
+      261.63,
+      293.66,
+      null,
+      349.23,
+      329.63,
+      246.94,
+      null,
     ],
   },
 };
@@ -169,16 +415,19 @@ export class TableAudioEngine {
   private ctx: AudioContext | null = null;
   private musicGain: GainNode | null = null;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
-  private chordIndex = 0;
+  private stepIndex = 0;
   private unlocked = false;
   private hidden = false;
   private disposed = false;
+  private previewing = false;
+  private previewMotif: TableMusicMotifId | null = null;
   private activeMotif: TableMusicMotifId;
+
   private readonly handleVisibility = () => {
     this.hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     if (this.hidden) {
       this.stopMusicLoop();
-    } else if (this.config.musicEnabled && this.unlocked) {
+    } else if (this.shouldPlayMusic() && this.unlocked) {
       this.startMusicLoop();
     }
   };
@@ -203,18 +452,55 @@ export class TableAudioEngine {
     return this.unlocked;
   }
 
+  public isPreviewing(): boolean {
+    return this.previewing;
+  }
+
   public getActiveMotif(): TableMusicMotifId {
-    return this.activeMotif;
+    return this.previewMotif ?? this.activeMotif;
   }
 
   public resolveMusicMotif(date: Date = this.now()): TableMusicMotifId {
     if (this.config.holidayMusicMode === 'auto') {
-      const holiday = resolveActiveHoliday(date, 'auto');
+      const holiday = resolveActiveHoliday(date, this.config.holidayThemeMode);
       if (holiday) {
         return holiday;
       }
     }
     return this.config.ambientTrack;
+  }
+
+  public setAmbientTrack(trackId: AmbientTrackId): void {
+    this.updateConfig({ ambientTrack: trackId });
+  }
+
+  public setHolidayMusic(mode: HolidayMusicMode): void {
+    this.updateConfig({ holidayMusicMode: mode });
+  }
+
+  public setHolidayTheme(mode: HolidayThemeMode): void {
+    this.updateConfig({ holidayThemeMode: mode });
+  }
+
+  public async startPreview(motif?: TableMusicMotifId): Promise<void> {
+    this.previewing = true;
+    this.previewMotif = motif ?? null;
+    this.activeMotif = this.resolveMusicMotif(this.now());
+    await this.unlock();
+    this.restartMusicLoop();
+  }
+
+  public stopPreview(): void {
+    if (!this.previewing) {
+      return;
+    }
+    this.previewing = false;
+    this.previewMotif = null;
+    if (!this.config.musicEnabled || this.hidden) {
+      this.stopMusicLoop();
+    } else if (this.unlocked) {
+      this.restartMusicLoop();
+    }
   }
 
   public async unlock(): Promise<void> {
@@ -231,18 +517,17 @@ export class TableAudioEngine {
       try {
         await this.ctx.resume();
       } catch {
-        // Autoplay policy rejected; leave locked until next gesture.
         return;
       }
     }
     this.unlocked = true;
-    if (this.config.musicEnabled && !this.hidden) {
+    if (this.shouldPlayMusic() && !this.hidden) {
       this.startMusicLoop();
     }
   }
 
   public updateConfig(patch: Partial<TableAudioConfig>): void {
-    const prevMotif = this.activeMotif;
+    const prevEffective = this.getActiveMotif();
     this.config = {
       ...this.config,
       ...patch,
@@ -250,20 +535,21 @@ export class TableAudioEngine {
       musicVolume: clamp01(patch.musicVolume ?? this.config.musicVolume),
     };
     this.activeMotif = this.resolveMusicMotif(this.now());
+    const nextEffective = this.getActiveMotif();
 
     if (this.musicGain && this.ctx) {
-      const target = this.config.musicEnabled && !this.hidden ? this.config.musicVolume * 0.14 : 0;
+      const target = this.shouldPlayMusic() && !this.hidden ? this.getEffectiveMusicGain() : 0;
       this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
     }
 
-    if (!this.config.musicEnabled || this.hidden) {
+    if (!this.shouldPlayMusic() || this.hidden) {
       this.stopMusicLoop();
     } else if (this.unlocked) {
-      if (prevMotif !== this.activeMotif) {
-        this.stopMusicLoop();
-        this.chordIndex = 0;
+      if (prevEffective !== nextEffective) {
+        this.restartMusicLoop();
+      } else {
+        this.startMusicLoop();
       }
-      this.startMusicLoop();
     }
   }
 
@@ -313,6 +599,8 @@ export class TableAudioEngine {
       return;
     }
     this.disposed = true;
+    this.previewing = false;
+    this.previewMotif = null;
     this.stopMusicLoop();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibility);
@@ -322,6 +610,17 @@ export class TableAudioEngine {
     }
     this.ctx = null;
     this.musicGain = null;
+  }
+
+  private shouldPlayMusic(): boolean {
+    return this.previewing || this.config.musicEnabled;
+  }
+
+  private getEffectiveMusicGain(): number {
+    const baseVol = this.previewing
+      ? Math.max(0.35, this.config.musicVolume)
+      : this.config.musicVolume;
+    return baseVol * 0.18;
   }
 
   private canPlaySfx(): boolean {
@@ -406,51 +705,167 @@ export class TableAudioEngine {
     return this.musicGain;
   }
 
-  private playMusicChord(): void {
-    if (this.disposed || this.hidden || !this.config.musicEnabled || !this.ctx) {
+  private resetMusicBusForTrackSwitch(): void {
+    if (this.musicGain && this.ctx) {
+      const oldBus = this.musicGain;
+      oldBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+      this.musicGain = null;
+    }
+  }
+
+  private playVoice(
+    bus: GainNode,
+    hz: number,
+    wave: OscillatorType,
+    attackSec: number,
+    durSec: number,
+    level: number,
+    filterHz: number,
+  ): void {
+    if (!this.ctx) {
+      return;
+    }
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(filterHz, this.ctx.currentTime);
+    filter.connect(bus);
+
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    const start = this.ctx.currentTime;
+    osc.type = wave;
+    osc.frequency.setValueAtTime(hz, start);
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(level, start + attackSec);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + durSec);
+    osc.connect(env);
+    env.connect(filter);
+    osc.start(start);
+    osc.stop(start + durSec + 0.04);
+  }
+
+  private playBrushTick(bus: GainNode): void {
+    if (!this.ctx || typeof this.ctx.createBuffer !== 'function') {
+      return;
+    }
+    const durSec = 0.055;
+    const sampleRate = this.ctx.sampleRate || 44100;
+    const frameCount = Math.max(1, Math.floor(sampleRate * durSec));
+    const buffer = this.ctx.createBuffer(1, frameCount, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frameCount; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(2400, this.ctx.currentTime);
+    const gain = this.ctx.createGain();
+    const start = this.ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(0.055, start + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + durSec);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(bus);
+    src.start(start);
+    src.stop(start + durSec + 0.02);
+  }
+
+  private playMusicStep(): void {
+    if (this.disposed || this.hidden || !this.shouldPlayMusic() || !this.ctx) {
       return;
     }
     const bus = this.ensureMusicBus();
     if (!bus) {
       return;
     }
-    const spec = MOTIF_SPECS[this.activeMotif];
-    const chord = spec.chordsHz[this.chordIndex % spec.chordsHz.length] ?? spec.chordsHz[0]!;
-    this.chordIndex += 1;
+    const motif = this.getActiveMotif();
+    const spec = MOTIF_ARRANGEMENTS[motif];
+    const step = this.stepIndex;
+    this.stepIndex += 1;
 
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(spec.filterHz, this.ctx.currentTime);
-    filter.connect(bus);
+    const barIndex = Math.floor(step / 3) % spec.chordsHz.length;
+    const chord = spec.chordsHz[barIndex] ?? spec.chordsHz[0]!;
+    const stepSec = spec.stepMs / 1000;
+    const durSec = stepSec * spec.releaseRatio;
 
-    const start = this.ctx.currentTime;
-    const durSec = spec.chordIntervalMs / 1000;
-    for (const hz of chord) {
-      const osc = this.ctx.createOscillator();
-      const env = this.ctx.createGain();
-      osc.type = spec.wave;
-      osc.frequency.setValueAtTime(hz, start);
-      env.gain.setValueAtTime(0.0001, start);
-      env.gain.linearRampToValueAtTime(0.22, start + 0.45);
-      env.gain.exponentialRampToValueAtTime(0.0001, start + durSec);
-      osc.connect(env);
-      env.connect(filter);
-      osc.start(start);
-      osc.stop(start + durSec + 0.05);
+    // Arpeggiated chord note per step (keeps loops lively and distinct).
+    const chordNote = chord[step % chord.length] ?? chord[0]!;
+    this.playVoice(bus, chordNote, spec.wave, spec.attackSec, durSec, 0.24, spec.filterHz);
+
+    // Downbeat bass note + full chord shimmer on bar start.
+    if (step % 3 === 0) {
+      const bassNote = spec.bassHz[Math.floor(step / 3) % spec.bassHz.length] ?? spec.bassHz[0]!;
+      this.playVoice(
+        bus,
+        bassNote,
+        'triangle',
+        spec.attackSec,
+        durSec * 1.15,
+        0.28,
+        spec.filterHz * 0.8,
+      );
+      if (
+        spec.pattern === 'lounge_brush' ||
+        spec.pattern === 'nocturne' ||
+        spec.pattern === 'folk'
+      ) {
+        for (const hz of chord) {
+          this.playVoice(
+            bus,
+            hz,
+            spec.wave,
+            spec.attackSec * 1.5,
+            durSec * 1.1,
+            0.09,
+            spec.filterHz,
+          );
+        }
+      }
+    }
+
+    // Distinct melodic voice when step has a melody pitch.
+    const melNote = spec.melodyHz[step % spec.melodyHz.length];
+    if (melNote !== null && melNote !== undefined) {
+      this.playVoice(
+        bus,
+        melNote,
+        spec.melodyWave,
+        spec.attackSec,
+        stepSec * 1.55,
+        0.16,
+        spec.filterHz * 1.2,
+      );
+    }
+
+    // Soft brushed percussion for lounge / walking jazz.
+    if (spec.brushAccent && step % 2 === 1) {
+      this.playBrushTick(bus);
+    }
+  }
+
+  private restartMusicLoop(): void {
+    this.stopMusicLoop();
+    this.resetMusicBusForTrackSwitch();
+    this.stepIndex = 0;
+    if (this.shouldPlayMusic() && !this.hidden && this.unlocked) {
+      this.startMusicLoop();
     }
   }
 
   private startMusicLoop(): void {
-    if (this.musicTimer !== null || this.disposed || this.hidden || !this.config.musicEnabled) {
+    if (this.musicTimer !== null || this.disposed || this.hidden || !this.shouldPlayMusic()) {
       return;
     }
     const bus = this.ensureMusicBus();
     if (bus && this.ctx) {
-      bus.gain.setTargetAtTime(this.config.musicVolume * 0.14, this.ctx.currentTime, 0.2);
+      bus.gain.setTargetAtTime(this.getEffectiveMusicGain(), this.ctx.currentTime, 0.12);
     }
-    const spec = MOTIF_SPECS[this.activeMotif];
-    this.playMusicChord();
-    this.musicTimer = setInterval(() => this.playMusicChord(), spec.chordIntervalMs);
+    const spec = MOTIF_ARRANGEMENTS[this.getActiveMotif()];
+    this.playMusicStep();
+    this.musicTimer = setInterval(() => this.playMusicStep(), spec.stepMs);
   }
 
   private stopMusicLoop(): void {
@@ -459,7 +874,7 @@ export class TableAudioEngine {
       this.musicTimer = null;
     }
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
+      this.musicGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
     }
   }
 }
