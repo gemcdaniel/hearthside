@@ -34,6 +34,7 @@ export {
   type CardGameStatsId,
   type PendingCardStatRecord,
 } from './cardStatsQueue';
+export { createOfflineBanter } from './offlineBanter';
 export { BanterBubble, DEFAULT_BANTER_DURATION_MS, type BanterBubbleProps } from './BanterBubble';
 export { CardTableLobby, formatCardRoomCode, type CardTableLobbyProps } from './CardTableLobby';
 export {

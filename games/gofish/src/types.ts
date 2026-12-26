@@ -3,7 +3,6 @@ import {
   parseCardCode,
   RANK_LABELS,
   RANK_NAMES,
-  type BanterMessage,
   type Card,
   type CharacterId,
   type CpuDifficulty,
@@ -213,41 +212,4 @@ export function sortHandCodes(codes: readonly string[]): string[] {
   });
 }
 
-const OFFLINE_BANTER_LINES: Readonly<Record<BanterEvent, readonly string[]>> = {
-  game_start: ['Time to go fishing!', 'Ready to collect some books?'],
-  big_play: ['Whoa, what a catch!', 'Nice book!'],
-  got_blocked: ['Aw, Go Fish!', 'Take a dip in the pond!'],
-  bad_draw: ['Hmm, just a minnow...', 'Better luck next cast!'],
-  win_trick: ['Fished my wish!', 'Hand those right over!'],
-  win_round: ['What a catch! Good game!', 'Reel em in — great round!'],
-  lose_round: ['Well played! Rematch?', 'Nice fishing!'],
-  human_hesitating: ['Take your time!', 'Pick a rank whenever you are ready!'],
-};
-
-const BANTER_EXPR: Readonly<Record<BanterEvent, Expression>> = {
-  game_start: 'happy',
-  big_play: 'happy',
-  got_blocked: 'shocked',
-  bad_draw: 'shocked',
-  win_trick: 'happy',
-  win_round: 'celebrating',
-  lose_round: 'idle',
-  human_hesitating: 'thinking',
-};
-
-export function createOfflineBanter(
-  seatIndex: number,
-  characterId: CharacterId,
-  event: BanterEvent,
-  seq: number,
-): BanterMessage {
-  const pool = OFFLINE_BANTER_LINES[event];
-  const line = pool[seq % pool.length] ?? pool[0] ?? 'Go Fish!';
-  return {
-    id: `solo-gf-b-${seq}`,
-    seatIndex,
-    characterId,
-    expression: BANTER_EXPR[event],
-    line,
-  };
-}
+export { createOfflineBanter } from '@hearthside/card-table';

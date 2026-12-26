@@ -313,6 +313,2310 @@
       "attribution": "Undercase Type (Fraunces)",
       "tool": "Fontsource / npm package",
       "termsUrl": "https://openfontlicense.org/"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/aurelia/aurelia_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/barnaby/barnaby_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/captain_sal/captain_sal_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/leo/leo_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/maya/maya_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/nana_ruth/nana_ruth_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/pip/pip_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_adult_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_bad_draw_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_bad_draw_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_bad_draw_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_big_play_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_big_play_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_big_play_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_game_start_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_game_start_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_game_start_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_got_blocked_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_got_blocked_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_got_blocked_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_human_hesitating_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_human_hesitating_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_human_hesitating_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_lose_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_lose_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_lose_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_win_round_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_win_round_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_win_round_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_win_trick_01.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_win_trick_02.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/audio/voices/zorp/zorp_win_trick_03.ogg",
+      "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
+      "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
+      "attribution": "Hearthside / Google Cloud Text-to-Speech",
+      "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
+      "termsUrl": "https://cloud.google.com/terms/service-terms"
     }
   ]
 }

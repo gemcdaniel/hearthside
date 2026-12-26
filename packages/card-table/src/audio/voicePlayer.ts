@@ -148,6 +148,7 @@ export class CharacterVoicePlayer {
           if (myToken !== this.token) {
             return;
           }
+          console.warn(`[voice] Failed to load voice clip: ${src}`);
           this.activeEl = null;
           if (fallbackSrc) {
             tryPlay(fallbackSrc, null);
@@ -163,10 +164,11 @@ export class CharacterVoicePlayer {
             }, durationMs);
           }
         };
-        el.play().catch(() => {
+        el.play().catch((err: unknown) => {
           if (myToken !== this.token) {
             return;
           }
+          console.warn(`[voice] Failed to play voice clip: ${src}`, err);
           this.activeEl = null;
           if (fallbackSrc) {
             tryPlay(fallbackSrc, null);

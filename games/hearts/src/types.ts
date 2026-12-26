@@ -1,7 +1,6 @@
 import {
   formatCardCode,
   parseCardCode,
-  type BanterMessage,
   type Card,
   type CharacterId,
   type CpuDifficulty,
@@ -187,41 +186,4 @@ export function formatPassDirection(dir: PassDirection): string {
   }
 }
 
-const OFFLINE_BANTER_LINES: Readonly<Record<BanterEvent, readonly string[]>> = {
-  game_start: ['Watch out for the Queen of Spades!', 'Good luck — keep those hearts low!'],
-  big_play: ['Whoa, what a drop!', 'Now that shakes up the table!'],
-  got_blocked: ['Ouch! Those hearts sting!', 'Not the trick I wanted to win!'],
-  bad_draw: ['Oof, tough hand!', 'Gotta dodge that Queen!'],
-  win_trick: ['Clean trick!', 'Nice play!'],
-  win_round: ['What a match! Good game!', 'Keeping it low pays off!'],
-  lose_round: ['Well played! Ready for another?', 'Nice win!'],
-  human_hesitating: ['Take your time!', 'Pick carefully!'],
-};
-
-const BANTER_EXPR: Readonly<Record<BanterEvent, Expression>> = {
-  game_start: 'happy',
-  big_play: 'happy',
-  got_blocked: 'shocked',
-  bad_draw: 'shocked',
-  win_trick: 'happy',
-  win_round: 'celebrating',
-  lose_round: 'idle',
-  human_hesitating: 'thinking',
-};
-
-export function createOfflineBanter(
-  seatIndex: number,
-  characterId: CharacterId,
-  event: BanterEvent,
-  seq: number,
-): BanterMessage {
-  const pool = OFFLINE_BANTER_LINES[event];
-  const line = pool[seq % pool.length] ?? pool[0] ?? 'Good game!';
-  return {
-    id: `solo-ht-b-${seq}`,
-    seatIndex,
-    characterId,
-    expression: BANTER_EXPR[event],
-    line,
-  };
-}
+export { createOfflineBanter } from '@hearthside/card-table';

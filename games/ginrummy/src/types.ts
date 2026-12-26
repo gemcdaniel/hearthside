@@ -1,7 +1,6 @@
 import {
   formatCardCode,
   parseCardCode,
-  type BanterMessage,
   type Card,
   type CharacterId,
   type CpuDifficulty,
@@ -245,41 +244,4 @@ export function formatOutcomeLabel(outcome: GinRummyOutcome): string {
   }
 }
 
-const OFFLINE_BANTER_LINES: Readonly<Record<BanterEvent, readonly string[]>> = {
-  game_start: ['Ready for some Gin Rummy!', 'Let’s build those melds!'],
-  big_play: ['Clean meld! Getting close!', 'What a sharp knock!'],
-  got_blocked: ['Oof, undercut!', 'Caught me holding deadwood!'],
-  bad_draw: ['Not quite the card I hoped for!', 'Hmm, trimming deadwood...'],
-  win_trick: ['Ooh, nice draw!', 'That fits right in!'],
-  win_round: ['What a match! Gin!', 'Great game! Rematch?'],
-  lose_round: ['Well played! Nice melds!', 'Good game!'],
-  human_hesitating: ['Take your time checking your melds!', 'Stock or discard?'],
-};
-
-const BANTER_EXPR: Readonly<Record<BanterEvent, Expression>> = {
-  game_start: 'happy',
-  big_play: 'happy',
-  got_blocked: 'shocked',
-  bad_draw: 'shocked',
-  win_trick: 'happy',
-  win_round: 'celebrating',
-  lose_round: 'idle',
-  human_hesitating: 'thinking',
-};
-
-export function createOfflineBanter(
-  seatIndex: number,
-  characterId: CharacterId,
-  event: BanterEvent,
-  seq: number,
-): BanterMessage {
-  const pool = OFFLINE_BANTER_LINES[event];
-  const line = pool[seq % pool.length] ?? pool[0] ?? 'Good game!';
-  return {
-    id: `solo-gr-b-${seq}`,
-    seatIndex,
-    characterId,
-    expression: BANTER_EXPR[event],
-    line,
-  };
-}
+export { createOfflineBanter } from '@hearthside/card-table';
