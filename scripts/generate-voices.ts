@@ -1,16 +1,24 @@
 /**
- * Batch voice-clip generator template for Hearthside's 8-character CPU cast (D74).
+ * Batch voice-clip generator for Hearthside's 8-character CPU cast (D74).
  *
  * Reads `assets/audio/voices/manifest.json` (exported via
- * `go run ./engine/cards/cmd/export-banter-manifest`) and supports pluggable
- * local/offline TTS rendering into `assets/audio/voices/{characterId}/{lineId}.ogg`.
+ * `go run ./engine/cards/cmd/export-banter-manifest`) and synthesizes native
+ * Opus `.ogg` clips via the Google Cloud Text-to-Speech REST API (`OGG_OPUS`),
+ * with zero external dependencies (no `ffmpeg` required).
  *
  * Usage:
- *   bun run scripts/generate-voices.ts --dry-run
- *   bun run scripts/generate-voices.ts --character zorp --tier family --dry-run
+ *   GOOGLE_TTS_API_KEY=... bun run scripts/generate-voices.ts
+ *   GOOGLE_TTS_ACCESS_TOKEN=$(gcloud auth print-access-token) bun run scripts/generate-voices.ts
+ *   bun run scripts/generate-voices.ts --character zorp --tier family --limit 2
+ *   bun run scripts/generate-voices.ts --dry-run --limit 8
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+const TTS_ENDPOINT = 'https://texttospeech.googleapis.com/v1/text:synthesize';
+const MAX_CONCURRENCY = 4;
+const MAX_RETRIES = 3;
+const BASE_BACKOFF_MS = 600;
 
 interface VoiceManifestEntry {
   readonly lineId: string;
@@ -31,6 +39,91 @@ interface VoiceManifest {
   readonly entries: readonly VoiceManifestEntry[];
 }
 
+interface CharacterVoiceConfig {
+  readonly name: string;
+  readonly languageCode: string;
+  readonly pitchOffsetSemitones: number;
+  readonly rateMultiplier: number;
+}
+
+const CHARACTER_VOICES: Readonly<Record<string, CharacterVoiceConfig>> = {
+  zorp: {
+    name: 'en-US-Neural2-D',
+    languageCode: 'en-US',
+    pitchOffsetSemitones: 1.5,
+    rateMultiplier: 1.0,
+  },
+  pip: {
+    name: 'en-US-Neural2-H',
+    languageCode: 'en-US',
+    pitchOffsetSemitones: 2.0,
+    rateMultiplier: 1.05,
+  },
+  aurelia: {
+    name: 'en-GB-Neural2-A',
+    languageCode: 'en-GB',
+    pitchOffsetSemitones: 0,
+    rateMultiplier: 1.0,
+  },
+  barnaby: {
+    name: 'en-GB-Neural2-B',
+    languageCode: 'en-GB',
+    pitchOffsetSemitones: -1.5,
+    rateMultiplier: 0.98,
+  },
+  nana_ruth: {
+    name: 'en-US-Neural2-E',
+    languageCode: 'en-US',
+    pitchOffsetSemitones: -0.5,
+    rateMultiplier: 0.94,
+  },
+  leo: {
+    name: 'en-US-Neural2-J',
+    languageCode: 'en-US',
+    pitchOffsetSemitones: 0,
+    rateMultiplier: 1.02,
+  },
+  captain_sal: {
+    name: 'en-AU-Neural2-D',
+    languageCode: 'en-AU',
+    pitchOffsetSemitones: -2.0,
+    rateMultiplier: 0.97,
+  },
+  maya: {
+    name: 'en-US-Neural2-F',
+    languageCode: 'en-US',
+    pitchOffsetSemitones: 0,
+    rateMultiplier: 1.03,
+  },
+};
+
+const DEFAULT_VOICE: CharacterVoiceConfig = {
+  name: 'en-US-Neural2-D',
+  languageCode: 'en-US',
+  pitchOffsetSemitones: 0,
+  rateMultiplier: 1.0,
+};
+
+function printHelp(): void {
+  console.log(`Usage: bun run scripts/generate-voices.ts [options]
+
+Synthesizes Opus .ogg voice clips for Hearthside's 8 CPU characters using the
+Google Cloud Text-to-Speech REST API (native OGG_OPUS encoding, no ffmpeg).
+
+Environment variables (one required unless --dry-run is set):
+  GOOGLE_TTS_API_KEY       Google Cloud API key (sent via X-Goog-Api-Key)
+  GOOGLE_TTS_ACCESS_TOKEN  OAuth2 bearer token fallback (e.g. gcloud auth print-access-token)
+
+Options:
+  --help                   Show this help message and exit
+  --dry-run                List selected entries and resolved voices without calling the API
+  --force                  Overwrite existing non-empty .ogg files
+  --character <id>         Filter to a single character (e.g. zorp, pip, aurelia, barnaby,
+                           nana_ruth, leo, captain_sal, maya)
+  --tier <family|adult>    Filter by banter tier
+  --limit <n>              Cap the number of selected clips (handy for sampling)`);
+}
+
 function getArg(name: string): string | undefined {
   const idx = process.argv.indexOf(name);
   if (idx === -1 || idx + 1 >= process.argv.length) {
@@ -39,36 +132,240 @@ function getArg(name: string): string | undefined {
   return process.argv[idx + 1];
 }
 
-const dryRun = process.argv.includes('--dry-run');
-const charFilter = getArg('--character');
-const tierFilter = getArg('--tier');
-const manifestPath = resolve('assets/audio/voices/manifest.json');
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
 
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as VoiceManifest;
-const filtered = manifest.entries.filter((entry) => {
-  if (charFilter && entry.characterId !== charFilter) {
+function resolveVoiceParams(entry: VoiceManifestEntry): {
+  readonly voiceName: string;
+  readonly languageCode: string;
+  readonly speakingRate: number;
+  readonly pitch: number;
+} {
+  const cfg = CHARACTER_VOICES[entry.characterId] ?? DEFAULT_VOICE;
+  const rawMultiplier = entry.voiceProfile.pitch > 0 ? entry.voiceProfile.pitch : 1;
+  const semitonesFromManifest = 12 * Math.log2(rawMultiplier);
+  const pitch = Number(clamp(semitonesFromManifest + cfg.pitchOffsetSemitones, -20, 20).toFixed(2));
+  const rawRate = entry.voiceProfile.rate > 0 ? entry.voiceProfile.rate : 1;
+  const speakingRate = Number(clamp(rawRate * cfg.rateMultiplier, 0.25, 4.0).toFixed(2));
+  return {
+    voiceName: cfg.name,
+    languageCode: cfg.languageCode,
+    speakingRate,
+    pitch,
+  };
+}
+
+function isNonEmptyFile(filePath: string): boolean {
+  if (!existsSync(filePath)) {
     return false;
   }
-  if (tierFilter && entry.tier !== tierFilter) {
+  try {
+    return statSync(filePath).size > 0;
+  } catch {
     return false;
   }
-  return true;
-});
+}
 
-console.log(
-  `Voice manifest v${manifest.version}: ${filtered.length}/${manifest.entries.length} entries selected (dryRun=${dryRun})`,
-);
-for (const entry of filtered.slice(0, 12)) {
-  const target = `assets/audio/voices/${entry.characterId}/${entry.lineId}.ogg`;
+async function sleep(ms: number): Promise<void> {
+  await new Promise((r) => setTimeout(r, ms));
+}
+
+interface SynthAuth {
+  readonly apiKey?: string;
+  readonly accessToken?: string;
+}
+
+async function synthesizeClip(
+  entry: VoiceManifestEntry,
+  auth: SynthAuth,
+): Promise<Buffer> {
+  const params = resolveVoiceParams(entry);
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (auth.apiKey) {
+    headers['X-Goog-Api-Key'] = auth.apiKey;
+  } else if (auth.accessToken) {
+    headers['Authorization'] = `Bearer ${auth.accessToken}`;
+  }
+
+  const body = JSON.stringify({
+    input: { text: entry.text },
+    voice: {
+      languageCode: params.languageCode,
+      name: params.voiceName,
+    },
+    audioConfig: {
+      audioEncoding: 'OGG_OPUS',
+      speakingRate: params.speakingRate,
+      pitch: params.pitch,
+    },
+  });
+
+  let lastErr: Error | null = null;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      const res = await fetch(TTS_ENDPOINT, {
+        method: 'POST',
+        headers,
+        body,
+      });
+
+      if (res.status === 429 || res.status >= 500) {
+        const errText = await res.text().catch(() => '');
+        lastErr = new Error(`HTTP ${res.status} from Google TTS: ${errText.slice(0, 200)}`);
+        if (attempt < MAX_RETRIES) {
+          await sleep(BASE_BACKOFF_MS * 2 ** attempt);
+          continue;
+        }
+        throw lastErr;
+      }
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} from Google TTS: ${errText.slice(0, 300)}`);
+      }
+
+      const payload = (await res.json()) as { audioContent?: string };
+      if (!payload.audioContent) {
+        throw new Error('Google TTS response missing audioContent');
+      }
+      return Buffer.from(payload.audioContent, 'base64');
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err));
+      if (attempt < MAX_RETRIES) {
+        await sleep(BASE_BACKOFF_MS * 2 ** attempt);
+        continue;
+      }
+      throw lastErr;
+    }
+  }
+  throw lastErr ?? new Error('Unknown synthesis failure');
+}
+
+async function main(): Promise<void> {
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    printHelp();
+    process.exit(0);
+  }
+
+  const dryRun = process.argv.includes('--dry-run');
+  const force = process.argv.includes('--force');
+  const charFilter = getArg('--character');
+  const tierFilter = getArg('--tier');
+  const limitRaw = getArg('--limit');
+
+  if (tierFilter && tierFilter !== 'family' && tierFilter !== 'adult') {
+    console.error(`Invalid --tier value "${tierFilter}". Expected "family" or "adult".`);
+    process.exit(1);
+  }
+
+  let limit: number | undefined;
+  if (limitRaw !== undefined) {
+    const parsed = Number.parseInt(limitRaw, 10);
+    if (!Number.isFinite(parsed) || parsed <= 0 || String(parsed) !== limitRaw) {
+      console.error(`Invalid --limit value "${limitRaw}". Expected a positive integer.`);
+      process.exit(1);
+    }
+    limit = parsed;
+  }
+
+  const apiKey = process.env['GOOGLE_TTS_API_KEY']?.trim() || undefined;
+  const accessToken = process.env['GOOGLE_TTS_ACCESS_TOKEN']?.trim() || undefined;
+  if (!dryRun && !apiKey && !accessToken) {
+    console.error(
+      [
+        'Error: Missing Google Cloud Text-to-Speech credentials.',
+        '',
+        'Set one of the following environment variables:',
+        '  export GOOGLE_TTS_API_KEY="your-api-key"',
+        '  export GOOGLE_TTS_ACCESS_TOKEN="$(gcloud auth print-access-token)"',
+        '',
+        'Or run with --dry-run to preview entries without calling the API.',
+      ].join('\n'),
+    );
+    process.exit(1);
+  }
+
+  const manifestPath = resolve('assets/audio/voices/manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as VoiceManifest;
+  let selected = manifest.entries.filter((entry) => {
+    if (charFilter && entry.characterId !== charFilter) {
+      return false;
+    }
+    if (tierFilter && entry.tier !== tierFilter) {
+      return false;
+    }
+    return true;
+  });
+  if (limit !== undefined) {
+    selected = selected.slice(0, limit);
+  }
+
   console.log(
-    `  [${entry.tier}] ${entry.characterId} (${entry.voiceProfile.voiceHint}, pitch=${entry.voiceProfile.pitch}, rate=${entry.voiceProfile.rate}) -> ${target}`,
+    `Voice manifest v${manifest.version}: ${selected.length}/${manifest.entries.length} entries selected (dryRun=${dryRun}, force=${force})`,
   );
+
+  if (dryRun) {
+    for (const entry of selected) {
+      const params = resolveVoiceParams(entry);
+      const target = `assets/audio/voices/${entry.characterId}/${entry.lineId}.ogg`;
+      console.log(
+        `  [${entry.tier}] ${entry.characterId} -> ${params.voiceName} (rate=${params.speakingRate}, pitch=${params.pitch}st) -> ${target}`,
+      );
+    }
+    return;
+  }
+
+  const auth: SynthAuth = { apiKey, accessToken };
+  const total = selected.length;
+  let nextIndex = 0;
+  let generated = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  async function worker(): Promise<void> {
+    while (true) {
+      const idx = nextIndex;
+      nextIndex += 1;
+      if (idx >= total) {
+        return;
+      }
+      const entry = selected[idx];
+      if (!entry) {
+        return;
+      }
+      const relPath = `assets/audio/voices/${entry.characterId}/${entry.lineId}.ogg`;
+      const absPath = resolve(relPath);
+
+      if (!force && isNonEmptyFile(absPath)) {
+        skipped += 1;
+        console.log(`[${idx + 1}/${total}] Skipped ${relPath} (exists)`);
+        continue;
+      }
+
+      try {
+        const audio = await synthesizeClip(entry, auth);
+        mkdirSync(dirname(absPath), { recursive: true });
+        writeFileSync(absPath, audio);
+        generated += 1;
+        console.log(`[${idx + 1}/${total}] Generated ${relPath} (${audio.byteLength} B)`);
+      } catch (err) {
+        failed += 1;
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error(`[${idx + 1}/${total}] Failed ${relPath}: ${msg}`);
+      }
+    }
+  }
+
+  const workerCount = Math.min(MAX_CONCURRENCY, total);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  console.log(`Done: ${generated} generated, ${skipped} skipped, ${failed} failed.`);
+  if (failed > 0) {
+    process.exit(1);
+  }
 }
-if (filtered.length > 12) {
-  console.log(`  ... and ${filtered.length - 12} more entries.`);
-}
-if (!dryRun) {
-  console.log(
-    'No local TTS provider configured. Pass --dry-run to inspect, or plug your licensed TTS engine into scripts/generate-voices.ts.',
-  );
-}
+
+void main();
