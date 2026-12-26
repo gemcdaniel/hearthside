@@ -9,6 +9,7 @@ import {
   expectAllVisibleImagesLoaded,
   goToTab,
   launchStandardSudoku,
+  openSettingsTab,
 } from './helpers/shell';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -33,19 +34,16 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     await completeOfflineOnboarding(page);
 
     const metaThemeColor = page.locator('meta[name="theme-color"]');
-    await expect(metaThemeColor).toHaveAttribute('content', '#f8fafc');
+    await expect(metaThemeColor).toHaveAttribute('content', '#faf7f2');
 
-    // Switch through all 4 theme x mode pairs in Settings and confirm dynamic meta[name="theme-color"]
+    // Switch through Warm Hearthside Light/Dark modes in Settings and confirm dynamic meta[name="theme-color"]
     await goToTab(page, 'Settings');
-    const lookAndSound = page.getByRole('region', { name: 'Look and Sound' });
+    const appearance = page.getByRole('region', { name: 'Appearance' });
 
-    await lookAndSound.getByRole('button', { name: 'Dark' }).click();
-    await expect(metaThemeColor).toHaveAttribute('content', '#0b1120');
-
-    await lookAndSound.getByRole('button', { name: 'Warm Hearthside' }).click();
+    await appearance.getByRole('button', { name: 'Dark' }).click();
     await expect(metaThemeColor).toHaveAttribute('content', '#1c1917');
 
-    await lookAndSound.getByRole('button', { name: 'Light' }).click();
+    await appearance.getByRole('button', { name: 'Light' }).click();
     await expect(metaThemeColor).toHaveAttribute('content', '#faf7f2');
 
     await goToTab(page, 'Play');
@@ -106,6 +104,7 @@ test.describe('PWA Offline, Theme-Color Sync & Performance Hardening', () => {
     await expect(nav.getByRole('button', { name: 'Family' })).toHaveCount(0);
 
     await goToTab(page, 'Settings');
+    await openSettingsTab(page, 'Profile & Account');
     const dataCard = page.getByRole('region', { name: 'Data and Diagnostics' });
     await dataCard.getByText('Data & Diagnostics').click();
     await dataCard.getByText('Developer Diagnostics').click();

@@ -84,6 +84,7 @@ test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E'
       // Settings exposes Sign in with Google upgrade card
       await page.getByRole('button', { name: 'Back to Play' }).click();
       await goToTab(page, 'Settings');
+      await openSettingsTab(page, 'Profile & Account');
       const signInCard = page.getByRole('region', { name: 'Sign in with Google' });
       await expect(signInCard).toBeVisible();
       await expect(signInCard.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(

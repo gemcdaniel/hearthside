@@ -5,6 +5,7 @@ import {
   goToTab,
   launchDailyEasy,
   launchStandardSudoku,
+  openSettingsTab,
 } from './helpers/shell';
 
 test.describe('Phase 5/16 Cloud Sync E2E (v3.0.0 1-Account-1-Player)', () => {
@@ -53,6 +54,7 @@ test.describe('Phase 5/16 Cloud Sync E2E (v3.0.0 1-Account-1-Player)', () => {
 
     // Trigger explicit sync on Device A so save + prefs are pushed before Device B opens.
     await goToTab(pageA, 'Settings');
+    await openSettingsTab(pageA, 'Profile & Account');
     const syncBtn = pageA.getByRole('button', { name: 'Sync Now' });
     await expect(syncBtn).toBeVisible();
     await syncBtn.click();

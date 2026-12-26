@@ -247,6 +247,7 @@ test.describe('Phase 11 Word Search E2E & WCAG 2.1 AA Suite', () => {
       await context.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await completeOfflineOnboarding(page);
+      await selectGameCategory(page, 'Word & Letter');
       await expect(wsCard).toBeVisible({ timeout: 15_000 });
       await wsCard.getByRole('button', { name: /^Easy/ }).click();
       await expect(page.getByRole('grid', { name: '8 by 8 Word Search grid' })).toBeVisible({

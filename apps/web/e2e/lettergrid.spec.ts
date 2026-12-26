@@ -1302,6 +1302,7 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       await context.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await completeOfflineOnboarding(page);
+      await selectGameCategory(page, 'Word & Letter');
       await expect(lgCard).toBeVisible({ timeout: 15_000 });
       await lgCard.getByRole('button', { name: /^Easy/ }).click();
       await expect(page.getByRole('grid', { name: '4 by 4 Lettergrid board' })).toBeVisible({

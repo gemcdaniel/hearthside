@@ -10,6 +10,7 @@ import {
   expectAllVisibleImagesLoaded,
   expectNoSevereAxeViolations,
   goToTab,
+  openSettingsTab,
   selectGameCategory,
   THEME_MODES,
 } from './helpers/shell';
@@ -131,11 +132,13 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
         await expect(page.getByRole('grid', { name: gridName })).toBeVisible({ timeout: 20_000 });
         await expectZeroOverflowAndHiddenNav(page, `Wordtiles ${label} Desktop`);
         await page.getByRole('button', { name: 'Back to Play' }).click();
+        await selectGameCategory(page, 'Word & Letter');
         await expect(wordtilesCard).toBeVisible();
       }
 
-      // Enable Hard Mode in Settings -> Gameplay -> Wordtiles
+      // Enable Hard Mode in Settings -> Gameplay & Pacing -> Wordtiles
       await goToTab(page, 'Settings');
+      await openSettingsTab(page, 'Gameplay & Pacing');
       const hardModeCheckbox = page.getByLabel(
         'Hard Mode (revealed hints must be used in subsequent guesses)',
       );
@@ -143,6 +146,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await expect(hardModeCheckbox).toBeChecked();
 
       await goToTab(page, 'Play');
+      await selectGameCategory(page, 'Word & Letter');
       await wordtilesCard.getByRole('button', { name: '5-Letter', exact: true }).click();
       await expect(page.getByRole('grid', { name: '6 by 5 Wordtiles board' })).toBeVisible({
         timeout: 20_000,

@@ -287,6 +287,7 @@ test.describe('Phase 13 Nonograms E2E & WCAG 2.1 AA Suite', () => {
 
       // Reload & resume confirms IndexedDB persistence.
       await page.reload();
+      await selectGameCategory(page, 'Logic & Grid');
       await page
         .getByRole('article')
         .filter({ has: page.getByRole('heading', { name: 'Nonograms', exact: true }) })
