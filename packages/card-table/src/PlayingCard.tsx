@@ -149,15 +149,28 @@ function CourtCardSvg({ rank, suit }: { readonly rank: 11 | 12 | 13; readonly su
           />
           <rect x="13" y="22" width="22" height="3.5" rx="1.5" fill="var(--hs-ct-court-gold)" />
           {/* Bust silhouette */}
-          <circle cx="24" cy="29.5" r="5" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
-          <path
-            d="M11 54c1-11 6-16 13-16s12 5 13 16z"
-            fill="currentColor"
-            opacity="0.9"
+          <circle
+            cx="24"
+            cy="29.5"
+            r="5"
+            fill="var(--hs-ct-court-gold-soft)"
+            stroke="currentColor"
+            strokeWidth="1.4"
           />
-          <path d="M17 40l7 10 7-10" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+          <path d="M11 54c1-11 6-16 13-16s12 5 13 16z" fill="currentColor" opacity="0.9" />
+          <path
+            d="M17 40l7 10 7-10"
+            fill="var(--hs-ct-court-gold)"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
           {/* Halberd */}
-          <path d="M36 16v38" stroke="var(--hs-ct-court-gold)" strokeWidth="2" strokeLinecap="round" />
+          <path
+            d="M36 16v38"
+            stroke="var(--hs-ct-court-gold)"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
           <path d="M36 19l5 3-5 4z" fill="currentColor" />
         </g>
       )}
@@ -177,17 +190,37 @@ function CourtCardSvg({ rank, suit }: { readonly rank: 11 | 12 | 13; readonly su
           <circle cx="31.5" cy="13" r="1.3" fill="currentColor" />
           {/* Draped veil & face */}
           <path d="M14 23c-3 4-3 11 0 15h20c3-4 3-11 0-15z" fill="currentColor" opacity="0.22" />
-          <circle cx="24" cy="29" r="5.2" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
-          {/* Royal gown collar */}
-          <path
-            d="M10 54c1.5-11 6.5-16 14-16s12.5 5 14 16z"
-            fill="currentColor"
-            opacity="0.92"
+          <circle
+            cx="24"
+            cy="29"
+            r="5.2"
+            fill="var(--hs-ct-court-gold-soft)"
+            stroke="currentColor"
+            strokeWidth="1.4"
           />
-          <path d="M18 39c2 4 10 4 12 0l-6 9z" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+          {/* Royal gown collar */}
+          <path d="M10 54c1.5-11 6.5-16 14-16s12.5 5 14 16z" fill="currentColor" opacity="0.92" />
+          <path
+            d="M18 39c2 4 10 4 12 0l-6 9z"
+            fill="var(--hs-ct-court-gold)"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
           {/* Scepter rose */}
-          <path d="M13 54V37" stroke="var(--hs-ct-court-gold)" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="13" cy="35.5" r="2.8" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+          <path
+            d="M13 54V37"
+            stroke="var(--hs-ct-court-gold)"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle
+            cx="13"
+            cy="35.5"
+            r="2.8"
+            fill="var(--hs-ct-court-gold)"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
         </g>
       )}
 
@@ -201,11 +234,29 @@ function CourtCardSvg({ rank, suit }: { readonly rank: 11 | 12 | 13; readonly su
             strokeWidth="1.2"
             strokeLinejoin="round"
           />
-          <path d="M24 5.5v4M22 7.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <path
+            d="M24 5.5v4M22 7.5h4"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
           <rect x="11.5" y="21.5" width="25" height="3.5" rx="1.2" fill="currentColor" />
           {/* Bearded royal bust */}
-          <circle cx="24" cy="29.5" r="5.3" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M19 31.5c1.5 3.5 8.5 3.5 10 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <circle
+            cx="24"
+            cy="29.5"
+            r="5.3"
+            fill="var(--hs-ct-court-gold-soft)"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M19 31.5c1.5 3.5 8.5 3.5 10 0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
           {/* Mantle */}
           <path
             d="M9 54c1.2-11.5 6.5-16.5 15-16.5s13.8 5 15 16.5z"
@@ -214,8 +265,18 @@ function CourtCardSvg({ rank, suit }: { readonly rank: 11 | 12 | 13; readonly su
           />
           <path d="M21 38h6l-1.5 16h-3z" fill="var(--hs-ct-court-gold)" />
           {/* Crossed sword */}
-          <path d="M12 48l10-10" stroke="var(--hs-ct-court-gold)" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M35 45a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0z" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+          <path
+            d="M12 48l10-10"
+            stroke="var(--hs-ct-court-gold)"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M35 45a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0z"
+            fill="var(--hs-ct-court-gold)"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
         </g>
       )}
 
@@ -250,18 +311,39 @@ function JokerSvg() {
       <path d="M14 26c0-5 4-8 10-8s10 3 10 8z" fill="currentColor" opacity="0.9" />
       {/* Jester bells */}
       <circle cx="10.5" cy="14.5" r="2.6" fill="currentColor" />
-      <circle cx="24" cy="11" r="2.6" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+      <circle
+        cx="24"
+        cy="11"
+        r="2.6"
+        fill="var(--hs-ct-court-gold)"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
       <circle cx="37.5" cy="14.5" r="2.6" fill="currentColor" />
       {/* Face */}
-      <circle cx="24" cy="31" r="5.5" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M21 32.5c1.5 1.8 4.5 1.8 6 0" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      {/* Starry collar */}
-      <path
-        d="M10 49l5-10 4.5 5 4.5-6 4.5 6 4.5-5 5 10z"
-        fill="currentColor"
-        opacity="0.92"
+      <circle
+        cx="24"
+        cy="31"
+        r="5.5"
+        fill="var(--hs-ct-court-gold-soft)"
+        stroke="currentColor"
+        strokeWidth="1.4"
       />
-      <path d="M12 49h24l-2 5H14z" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+      <path
+        d="M21 32.5c1.5 1.8 4.5 1.8 6 0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      {/* Starry collar */}
+      <path d="M10 49l5-10 4.5 5 4.5-6 4.5 6 4.5-5 5 10z" fill="currentColor" opacity="0.92" />
+      <path
+        d="M12 49h24l-2 5H14z"
+        fill="var(--hs-ct-court-gold)"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
     </svg>
   );
 }

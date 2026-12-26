@@ -11,7 +11,9 @@ describe('PlayingCard court & Joker artwork', () => {
     ];
 
     for (const card of courts) {
-      const { container, unmount } = render(<PlayingCard card={{ suit: card.suit, rank: card.rank }} />);
+      const { container, unmount } = render(
+        <PlayingCard card={{ suit: card.suit, rank: card.rank }} />,
+      );
       expect(screen.getByRole('img', { name: card.label })).toBeInTheDocument();
       const svg = container.querySelector('.hs-ct-court-svg');
       expect(svg).not.toBeNull();
