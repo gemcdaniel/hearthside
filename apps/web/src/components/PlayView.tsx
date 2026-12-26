@@ -717,7 +717,11 @@ export function PlayView({
       ) : null}
 
       <div className="hs-library-tabs-bar">
-        <div className="hs-scroll-tablist hs-category-tablist" role="tablist" aria-label="Game categories">
+        <div
+          className="hs-scroll-tablist hs-category-tablist"
+          role="tablist"
+          aria-label="Game categories"
+        >
           {LIBRARY_CATEGORIES.map((cat) => {
             const selected = libraryCategory === cat.id;
             return (

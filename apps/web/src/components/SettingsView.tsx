@@ -821,7 +821,9 @@ export function SettingsView({
                     >
                       <summary className="hs-diagnostics-summary">Developer Diagnostics</summary>
                       {diagnosticsOpen ? (
-                        <Suspense fallback={<p className="hs-diag-output">Loading diagnostics...</p>}>
+                        <Suspense
+                          fallback={<p className="hs-diag-output">Loading diagnostics...</p>}
+                        >
                           <LazyDiagnosticsPanel />
                         </Suspense>
                       ) : null}
