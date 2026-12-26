@@ -3,14 +3,14 @@
  *
  * Reads `assets/audio/voices/manifest.json` (exported via
  * `go run ./engine/cards/cmd/export-banter-manifest`) and synthesizes native
- * Opus `.ogg` clips via the Google Cloud Text-to-Speech REST API (`OGG_OPUS`),
- * with zero external dependencies (no `ffmpeg` required).
+ * Opus `.ogg` clips via the Google Cloud Text-to-Speech REST API using
+ * Chirp 3: HD voices (`OGG_OPUS`), with zero external dependencies.
  *
  * Usage:
  *   GOOGLE_TTS_API_KEY=... bun run scripts/generate-voices.ts
  *   GOOGLE_TTS_ACCESS_TOKEN=$(gcloud auth print-access-token) bun run scripts/generate-voices.ts
  *   bun run scripts/generate-voices.ts --character zorp --tier family --limit 2
- *   bun run scripts/generate-voices.ts --dry-run --limit 8
+ *   bun run scripts/generate-voices.ts --dry-run --limit 10
  */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -41,74 +41,70 @@ interface VoiceManifest {
 
 interface CharacterVoiceConfig {
   readonly name: string;
-  readonly languageCode: string;
-  readonly pitchOffsetSemitones: number;
-  readonly rateMultiplier: number;
+  readonly speakingRate: number;
 }
 
 const CHARACTER_VOICES: Readonly<Record<string, CharacterVoiceConfig>> = {
-  zorp: {
-    name: 'en-US-Neural2-D',
-    languageCode: 'en-US',
-    pitchOffsetSemitones: 1.5,
-    rateMultiplier: 1.0,
-  },
-  pip: {
-    name: 'en-US-Neural2-H',
-    languageCode: 'en-US',
-    pitchOffsetSemitones: 2.0,
-    rateMultiplier: 1.05,
-  },
-  aurelia: {
-    name: 'en-GB-Neural2-A',
-    languageCode: 'en-GB',
-    pitchOffsetSemitones: 0,
-    rateMultiplier: 1.0,
-  },
-  barnaby: {
-    name: 'en-GB-Neural2-B',
-    languageCode: 'en-GB',
-    pitchOffsetSemitones: -1.5,
-    rateMultiplier: 0.98,
-  },
-  nana_ruth: {
-    name: 'en-US-Neural2-E',
-    languageCode: 'en-US',
-    pitchOffsetSemitones: -0.5,
-    rateMultiplier: 0.94,
-  },
-  leo: {
-    name: 'en-US-Neural2-J',
-    languageCode: 'en-US',
-    pitchOffsetSemitones: 0,
-    rateMultiplier: 1.02,
-  },
-  captain_sal: {
-    name: 'en-AU-Neural2-D',
-    languageCode: 'en-AU',
-    pitchOffsetSemitones: -2.0,
-    rateMultiplier: 0.97,
-  },
-  maya: {
-    name: 'en-US-Neural2-F',
-    languageCode: 'en-US',
-    pitchOffsetSemitones: 0,
-    rateMultiplier: 1.03,
-  },
+  zorp: { name: 'en-US-Chirp3-HD-Puck', speakingRate: 1.03 },
+  pip: { name: 'en-US-Chirp3-HD-Zephyr', speakingRate: 1.05 },
+  aurelia: { name: 'en-GB-Chirp3-HD-Aoede', speakingRate: 1.0 },
+  barnaby: { name: 'en-GB-Chirp3-HD-Orus', speakingRate: 0.97 },
+  nana_ruth: { name: 'en-US-Chirp3-HD-Leda', speakingRate: 0.94 },
+  leo: { name: 'en-US-Chirp3-HD-Fenrir', speakingRate: 1.02 },
+  captain_sal: { name: 'en-AU-Chirp3-HD-Charon', speakingRate: 0.96 },
+  maya: { name: 'en-US-Chirp3-HD-Kore', speakingRate: 1.04 },
 };
 
 const DEFAULT_VOICE: CharacterVoiceConfig = {
-  name: 'en-US-Neural2-D',
-  languageCode: 'en-US',
-  pitchOffsetSemitones: 0,
-  rateMultiplier: 1.0,
+  name: 'en-US-Chirp3-HD-Puck',
+  speakingRate: 1.0,
 };
+
+const SPOKEN_REPLACEMENTS: readonly [RegExp, string][] = [
+  [/\bhmph\b/gi, 'Hmm'],
+  [/\bpfft+\b/gi, 'Pah'],
+  [/\bgrr+\b/gi, 'Ugh'],
+  [/\btsk\b/gi, 'Tch'],
+  [/\bshh+\b/gi, 'Shush'],
+  [/\bzzz+\b/gi, '...'],
+  [/\bbw(?:a?ha)+\b/gi, 'Ha ha ha'],
+  [/\bmu(?:a?ha)+\b/gi, 'Ha ha ha'],
+  [/\bmeh\b/gi, 'Meh.'],
+  [/\buh-oh\b/gi, 'Uh oh'],
+];
+
+/**
+ * Normalizes vowel-less comic interjections and repeated punctuation for TTS
+ * without mutating manifest text or UI captions.
+ */
+export function toSpokenText(rawText: string): string {
+  let out = rawText;
+  for (const [pattern, replacement] of SPOKEN_REPLACEMENTS) {
+    out = out.replace(pattern, replacement);
+  }
+  out = out
+    .replace(/\.{4,}/g, '...')
+    .replace(/(?:\.\.\.\s*){2,}/g, '... ')
+    .replace(/(?<!\.)\.{2}(?!\.)/g, '.')
+    .replace(/([!?])\1+/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return out;
+}
+
+function languageCodeFromVoiceName(voiceName: string): string {
+  const parts = voiceName.split('-');
+  if (parts.length >= 2 && parts[0] && parts[1]) {
+    return `${parts[0]}-${parts[1]}`;
+  }
+  return 'en-US';
+}
 
 function printHelp(): void {
   console.log(`Usage: bun run scripts/generate-voices.ts [options]
 
 Synthesizes Opus .ogg voice clips for Hearthside's 8 CPU characters using the
-Google Cloud Text-to-Speech REST API (native OGG_OPUS encoding, no ffmpeg).
+Google Cloud Text-to-Speech REST API (Chirp 3: HD voices, native OGG_OPUS).
 
 Environment variables (one required unless --dry-run is set):
   GOOGLE_TTS_API_KEY       Google Cloud API key (sent via X-Goog-Api-Key)
@@ -116,7 +112,7 @@ Environment variables (one required unless --dry-run is set):
 
 Options:
   --help                   Show this help message and exit
-  --dry-run                List selected entries and resolved voices without calling the API
+  --dry-run                List selected entries, voices, and spokenText transforms
   --force                  Overwrite existing non-empty .ogg files
   --character <id>         Filter to a single character (e.g. zorp, pip, aurelia, barnaby,
                            nana_ruth, leo, captain_sal, maya)
@@ -140,19 +136,13 @@ function resolveVoiceParams(entry: VoiceManifestEntry): {
   readonly voiceName: string;
   readonly languageCode: string;
   readonly speakingRate: number;
-  readonly pitch: number;
 } {
   const cfg = CHARACTER_VOICES[entry.characterId] ?? DEFAULT_VOICE;
-  const rawMultiplier = entry.voiceProfile.pitch > 0 ? entry.voiceProfile.pitch : 1;
-  const semitonesFromManifest = 12 * Math.log2(rawMultiplier);
-  const pitch = Number(clamp(semitonesFromManifest + cfg.pitchOffsetSemitones, -20, 20).toFixed(2));
-  const rawRate = entry.voiceProfile.rate > 0 ? entry.voiceProfile.rate : 1;
-  const speakingRate = Number(clamp(rawRate * cfg.rateMultiplier, 0.25, 4.0).toFixed(2));
+  const speakingRate = Number(clamp(cfg.speakingRate, 0.94, 1.06).toFixed(2));
   return {
     voiceName: cfg.name,
-    languageCode: cfg.languageCode,
+    languageCode: languageCodeFromVoiceName(cfg.name),
     speakingRate,
-    pitch,
   };
 }
 
@@ -178,6 +168,7 @@ interface SynthAuth {
 
 async function synthesizeClip(entry: VoiceManifestEntry, auth: SynthAuth): Promise<Buffer> {
   const params = resolveVoiceParams(entry);
+  const spokenText = toSpokenText(entry.text);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -188,7 +179,7 @@ async function synthesizeClip(entry: VoiceManifestEntry, auth: SynthAuth): Promi
   }
 
   const body = JSON.stringify({
-    input: { text: entry.text },
+    input: { text: spokenText },
     voice: {
       languageCode: params.languageCode,
       name: params.voiceName,
@@ -196,7 +187,6 @@ async function synthesizeClip(entry: VoiceManifestEntry, auth: SynthAuth): Promi
     audioConfig: {
       audioEncoding: 'OGG_OPUS',
       speakingRate: params.speakingRate,
-      pitch: params.pitch,
     },
   });
 
@@ -307,10 +297,15 @@ async function main(): Promise<void> {
   if (dryRun) {
     for (const entry of selected) {
       const params = resolveVoiceParams(entry);
+      const spokenText = toSpokenText(entry.text);
       const target = `assets/audio/voices/${entry.characterId}/${entry.lineId}.ogg`;
       console.log(
-        `  [${entry.tier}] ${entry.characterId} -> ${params.voiceName} (rate=${params.speakingRate}, pitch=${params.pitch}st) -> ${target}`,
+        `  [${entry.tier}] ${entry.characterId} -> ${params.voiceName} (${params.languageCode}, rate=${params.speakingRate}) -> ${target}`,
       );
+      if (spokenText !== entry.text) {
+        console.log(`    raw:    ${entry.text}`);
+        console.log(`    spoken: ${spokenText}`);
+      }
     }
     return;
   }
@@ -365,4 +360,6 @@ async function main(): Promise<void> {
   }
 }
 
-void main();
+if (import.meta.main) {
+  void main();
+}
