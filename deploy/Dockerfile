@@ -48,6 +48,7 @@ RUN bun install --frozen-lockfile
 COPY packages ./packages
 COPY games ./games
 COPY apps/web ./apps/web
+COPY assets/audio ./assets/audio
 COPY assets/avatars ./assets/avatars
 COPY assets/branding ./assets/branding
 COPY assets/characters ./assets/characters
