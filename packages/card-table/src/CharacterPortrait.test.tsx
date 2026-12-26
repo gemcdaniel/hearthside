@@ -26,7 +26,8 @@ describe('CharacterPortrait', () => {
       expect(sprite).toHaveAttribute('data-character-id', char.id);
       expect(sprite).toHaveAttribute('data-frame-index', '0');
       expect(screen.getByText(char.name)).toBeInTheDocument();
-      expect(screen.getByText('7')).toBeInTheDocument();
+      expect(screen.getByLabelText(new RegExp(`${char.name}, 7 cards`))).toBeInTheDocument();
+      expect(document.querySelector('.hs-ct-card-count')).toBeNull();
       unmount();
     }
   });
@@ -69,6 +70,7 @@ describe('CharacterPortrait', () => {
       />,
     );
     expect(screen.getByText('Alice')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Alice, 5 cards/)).toBeInTheDocument();
+    expect(document.querySelector('.hs-ct-card-count')).toBeNull();
   });
 });

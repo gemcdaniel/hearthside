@@ -353,6 +353,8 @@ export function SettingsView({
           </div>
         </div>
 
+        <h4 className="hs-subsection-title hs-settings-divider">Sound &amp; Music</h4>
+
         <div className="hs-setting-row">
           <label className="hs-checkbox-label">
             <input

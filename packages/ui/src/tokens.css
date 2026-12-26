@@ -245,6 +245,9 @@
   --hs-ct-card-disabled-bg: #f1f5f9;
   --hs-ct-suit-red: #b91c1c;
   --hs-ct-suit-black: #0f172a;
+  --hs-ct-court-gold: #c9972b;
+  --hs-ct-court-gold-soft: rgba(201, 151, 43, 0.22);
+  --hs-ct-court-frame: rgba(15, 23, 42, 0.24);
   --hs-ct-playable-border: #1d4ed8;
   --hs-ct-playable-glow: rgba(29, 78, 216, 0.24);
   --hs-ct-selected-border: #1e40af;
@@ -561,6 +564,9 @@
   --hs-ct-card-disabled-bg: #cbd5e1;
   --hs-ct-suit-red: #b91c1c;
   --hs-ct-suit-black: #0f172a;
+  --hs-ct-court-gold: #b5841d;
+  --hs-ct-court-gold-soft: rgba(181, 132, 29, 0.22);
+  --hs-ct-court-frame: rgba(15, 23, 42, 0.28);
   --hs-ct-playable-border: #60a5fa;
   --hs-ct-playable-glow: rgba(96, 165, 250, 0.36);
   --hs-ct-selected-border: #93c5fd;
@@ -839,6 +845,9 @@
   --hs-ct-card-disabled-bg: #efe8dc;
   --hs-ct-suit-red: #b42318;
   --hs-ct-suit-black: #24211e;
+  --hs-ct-court-gold: #b88422;
+  --hs-ct-court-gold-soft: rgba(184, 132, 34, 0.2);
+  --hs-ct-court-frame: rgba(36, 33, 30, 0.22);
   --hs-ct-playable-border: #b84a27;
   --hs-ct-playable-glow: rgba(184, 74, 39, 0.26);
   --hs-ct-selected-border: #96391c;
@@ -1123,6 +1132,9 @@
   --hs-ct-card-disabled-bg: #ddd4c6;
   --hs-ct-suit-red: #b42318;
   --hs-ct-suit-black: #24211e;
+  --hs-ct-court-gold: #c28e2b;
+  --hs-ct-court-gold-soft: rgba(194, 142, 43, 0.22);
+  --hs-ct-court-frame: rgba(36, 33, 30, 0.26);
   --hs-ct-playable-border: #f29d80;
   --hs-ct-playable-glow: rgba(242, 157, 128, 0.36);
   --hs-ct-selected-border: #f7b8a2;
@@ -1444,6 +1456,9 @@
   --hs-ct-card-border: #9a8d78;
   --hs-ct-suit-red: #a61c1c;
   --hs-ct-suit-black: #1c1917;
+  --hs-ct-court-gold: #b88623;
+  --hs-ct-court-gold-soft: rgba(184, 134, 35, 0.2);
+  --hs-ct-court-frame: rgba(28, 25, 23, 0.24);
 }
 
 :root[data-card-face='crisp'],
@@ -1452,6 +1467,9 @@
   --hs-ct-card-border: #475569;
   --hs-ct-suit-red: #b91c1c;
   --hs-ct-suit-black: #020617;
+  --hs-ct-court-gold: #ca8a04;
+  --hs-ct-court-gold-soft: rgba(202, 138, 4, 0.16);
+  --hs-ct-court-frame: rgba(2, 6, 23, 0.34);
 }
 
 /* Seasonal / Holiday Tabletop Accents (WCAG-safe subtle corner filigree + border tint) */

@@ -305,21 +305,23 @@ export function LeaderboardsView({
         <div>
           <h2 className="hs-section-title">Leaderboards</h2>
           <p className="hs-library-caption">
-            {gameId === 'wordtiles'
-              ? `Daily Wordtiles · ${dailyDate}`
-              : gameId === 'wordsearch'
-                ? `Daily Word Search · ${dailyDate}`
-                : gameId === 'lettergrid'
-                  ? `Daily Lettergrid · ${dailyDate}`
-                  : gameId === 'nonograms'
-                    ? `Daily Nonograms · ${dailyDate}`
-                    : gameId === 'clearings'
-                      ? `Daily Clearings · ${dailyDate}`
-                      : gameId === 'crowns'
-                        ? `Daily Crowns · ${dailyDate}`
-                        : modeKind === 'puzzle'
-                          ? puzzleLabel
-                          : `Daily Sudoku · ${dailyDate}`}
+            {lbCategory === 'cards'
+              ? 'Family Card Room Standings'
+              : gameId === 'wordtiles'
+                ? `Daily Wordtiles · ${dailyDate}`
+                : gameId === 'wordsearch'
+                  ? `Daily Word Search · ${dailyDate}`
+                  : gameId === 'lettergrid'
+                    ? `Daily Lettergrid · ${dailyDate}`
+                    : gameId === 'nonograms'
+                      ? `Daily Nonograms · ${dailyDate}`
+                      : gameId === 'clearings'
+                        ? `Daily Clearings · ${dailyDate}`
+                        : gameId === 'crowns'
+                          ? `Daily Crowns · ${dailyDate}`
+                          : modeKind === 'puzzle'
+                            ? puzzleLabel
+                            : `Daily Sudoku · ${dailyDate}`}
           </p>
         </div>
 

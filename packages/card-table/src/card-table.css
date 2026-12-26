@@ -38,12 +38,12 @@
 
 @media (min-width: 1024px) {
   .hs-ct-shell {
-    --hs-ct-card-w: 76px;
-    --hs-ct-card-h: 110px;
-    --hs-ct-portrait-size: 58px;
+    --hs-ct-card-w: 86px;
+    --hs-ct-card-h: 124px;
+    --hs-ct-portrait-size: 66px;
     --hs-ct-fan-overlap: clamp(
-      -32px,
-      calc((min(100vw, 960px) - 120px) / var(--hs-ct-hand-count, 7) - var(--hs-ct-card-w)),
+      -34px,
+      calc((min(100vw, 1020px) - 120px) / var(--hs-ct-hand-count, 7) - var(--hs-ct-card-w)),
       -8px
     );
   }
@@ -51,6 +51,7 @@
 
 .hs-ct-header {
   position: relative;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -97,7 +98,7 @@
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 60;
+  z-index: 70;
   min-width: 140px;
   display: flex;
   flex-direction: column;
@@ -135,7 +136,7 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 55;
+  z-index: 25;
   overflow: hidden;
 }
 
@@ -467,18 +468,20 @@
   justify-content: center;
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .hs-ct-player-zone {
   display: flex;
   flex-direction: column;
   gap: var(--hs-space-1);
-  padding: var(--hs-space-1) var(--hs-space-2) max(var(--hs-space-2), env(safe-area-inset-bottom));
+  padding: var(--hs-space-1) var(--hs-space-2) max(16px, env(safe-area-inset-bottom));
   min-width: 0;
 }
 
 .hs-ct-footer {
+  position: relative;
+  z-index: 35;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -491,6 +494,7 @@
   justify-content: center;
   align-items: flex-end;
   min-width: 0;
+  min-height: calc(var(--hs-ct-card-h) + var(--hs-space-4) + 16px);
   overflow-x: auto;
   overflow-y: visible;
   scrollbar-width: none;
@@ -502,7 +506,7 @@
   align-items: flex-end;
   justify-content: safe center;
   max-width: 100%;
-  padding: 0 var(--hs-space-2) var(--hs-space-1);
+  padding: 0 var(--hs-space-2) 14px;
 }
 
 .hs-ct-hand-slot {
@@ -692,6 +696,44 @@ button.hs-ct-card:focus-visible {
   line-height: 1;
 }
 
+.hs-ct-court-svg {
+  width: 72%;
+  height: 70%;
+  display: block;
+}
+
+.hs-ct-court-frame {
+  fill: none;
+  stroke: var(--hs-ct-court-frame);
+  stroke-width: 1.2;
+}
+
+.hs-ct-court-inner-frame {
+  fill: var(--hs-ct-court-gold-soft);
+  stroke: var(--hs-ct-court-gold);
+  stroke-width: 1;
+}
+
+.hs-ct-court-divider {
+  stroke: var(--hs-ct-court-frame);
+  stroke-width: 0.7;
+  stroke-dasharray: 2 2;
+}
+
+.hs-ct-court-medallion {
+  fill: var(--hs-ct-card-bg);
+  stroke: var(--hs-ct-court-gold);
+  stroke-width: 1.2;
+}
+
+.hs-ct-joker-index {
+  font-family: var(--hs-font-heading);
+  font-size: 0.65rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
 .hs-ct-card-back {
   background-color: var(--hs-ct-back-bg);
   border-color: var(--hs-ct-back-border);
@@ -782,25 +824,6 @@ button.hs-ct-card:focus-visible {
   object-fit: cover;
 }
 
-.hs-ct-card-count {
-  position: absolute;
-  right: -6px;
-  bottom: -4px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  border-radius: var(--hs-radius-pill);
-  background-color: var(--hs-ct-badge-bg);
-  color: var(--hs-ct-badge-text);
-  font-size: var(--hs-text-xs);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--hs-ct-seat-bg);
-}
-
 .hs-ct-seat-meta {
   display: flex;
   flex-direction: column;
@@ -828,7 +851,7 @@ button.hs-ct-card:focus-visible {
 /* Banter Speech Bubbles */
 .hs-ct-banter {
   position: absolute;
-  z-index: 20;
+  z-index: 45;
   max-width: 190px;
   min-width: 120px;
   padding: 6px 10px;
@@ -955,7 +978,8 @@ button.hs-ct-card:focus-visible {
 
 .hs-ct-setup-card {
   width: 100%;
-  max-width: 560px;
+  max-width: 100%;
+  box-sizing: border-box;
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   display: flex;
@@ -966,6 +990,10 @@ button.hs-ct-card:focus-visible {
   background-color: var(--hs-surface);
   border: 1px solid var(--hs-border);
   box-shadow: var(--hs-shadow-banner);
+}
+
+.hs-ct-setup-backdrop .hs-ct-setup-card {
+  max-width: 560px;
 }
 
 .hs-ct-setup-header {
@@ -1363,7 +1391,7 @@ button.hs-ct-card:focus-visible {
 .hs-ct-tap-confirm-bar {
   display: flex;
   justify-content: center;
-  z-index: 60;
+  z-index: 38;
 }
 
 .hs-ct-tap-confirm-btn {

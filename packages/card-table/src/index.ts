@@ -82,7 +82,14 @@ export {
 } from './LastTrickPopover';
 export { OpponentCardFan, type OpponentCardFanProps } from './OpponentCardFan';
 export { PlayerHand, type PlayerHandProps } from './PlayerHand';
-export { CardBack, PlayingCard, type CardBackProps, type PlayingCardProps } from './PlayingCard';
+export {
+  CardBack,
+  JokerCard,
+  PlayingCard,
+  type CardBackProps,
+  type JokerCardProps,
+  type PlayingCardProps,
+} from './PlayingCard';
 export { TableSetup, type TableSetupProps } from './TableSetup';
 export { useTablePreset, type TablePresetData, type UseTablePresetResult } from './useTablePreset';
 export {

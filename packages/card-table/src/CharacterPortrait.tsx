@@ -83,9 +83,6 @@ export function CharacterPortrait({
             size={size === 'sm' ? 'sm' : 'md'}
           />
         )}
-        <span className="hs-ct-card-count" aria-hidden="true">
-          {seat.cardCount}
-        </span>
       </div>
 
       <div className="hs-ct-seat-meta">

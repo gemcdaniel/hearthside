@@ -115,6 +115,237 @@ function CardBackSvg({ pattern }: { readonly pattern: CardBackId }) {
   );
 }
 
+function CourtCardSvg({ rank, suit }: { readonly rank: 11 | 12 | 13; readonly suit: Suit }) {
+  const suitPath =
+    suit === 'H'
+      ? 'M0 4.2C-.4 3.9-3.8 1.2-3.8-1.3c0-1.3 1-2.3 2.2-2.3.7 0 1.2.4 1.6.9.4-.5.9-.9 1.6-.9 1.2 0 2.2 1 2.2 2.3C3.8 1.2.4 3.9 0 4.2z'
+      : suit === 'D'
+        ? 'M0-4.2L3.6 0 0 4.2-3.6 0z'
+        : suit === 'C'
+          ? 'M0-4.2a1.8 1.8 0 0 1 1.6 2.5 1.8 1.8 0 1 1-.8 3.1c.1.8.3 1.5.9 2.3H-1.7c.6-.8.8-1.5.9-2.3a1.8 1.8 0 1 1-.8-3.1A1.8 1.8 0 0 1 0-4.2z'
+          : 'M0-4.2C-.5-3.6-3.5-1.2-3.5.8a1.8 1.8 0 0 0 2.8 1.5c-.1.7-.4 1.3-.9 2h3.2c-.5-.7-.8-1.3-.9-2A1.8 1.8 0 0 0 3.5.8c0-2-3-4.4-3.5-5z';
+
+  return (
+    <svg
+      viewBox="0 0 48 64"
+      className="hs-ct-court-svg"
+      data-court-rank={rank}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="2" y="2" width="44" height="60" rx="4" className="hs-ct-court-frame" />
+      <rect x="5" y="5" width="38" height="54" rx="2.5" className="hs-ct-court-inner-frame" />
+      <path d="M5 32h38" className="hs-ct-court-divider" />
+
+      {rank === 11 && (
+        <g className="hs-ct-court-figure">
+          {/* Plumed cap & crest (Jack) */}
+          <path d="M14 23l3-11 7 4 7-4 3 11z" fill="currentColor" opacity="0.92" />
+          <path
+            d="M32 14c4-3 7-1 8 3-3 0-5 2-7 4"
+            fill="var(--hs-ct-court-gold)"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
+          <rect x="13" y="22" width="22" height="3.5" rx="1.5" fill="var(--hs-ct-court-gold)" />
+          {/* Bust silhouette */}
+          <circle cx="24" cy="29.5" r="5" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
+          <path
+            d="M11 54c1-11 6-16 13-16s12 5 13 16z"
+            fill="currentColor"
+            opacity="0.9"
+          />
+          <path d="M17 40l7 10 7-10" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+          {/* Halberd */}
+          <path d="M36 16v38" stroke="var(--hs-ct-court-gold)" strokeWidth="2" strokeLinecap="round" />
+          <path d="M36 19l5 3-5 4z" fill="currentColor" />
+        </g>
+      )}
+
+      {rank === 12 && (
+        <g className="hs-ct-court-figure">
+          {/* Jeweled coronet (Queen) */}
+          <path
+            d="M13 23l3.5-9 4.5 5 3-7 3 7 4.5-5L35 23z"
+            fill="var(--hs-ct-court-gold)"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <circle cx="24" cy="10.5" r="1.8" fill="currentColor" />
+          <circle cx="16.5" cy="13" r="1.3" fill="currentColor" />
+          <circle cx="31.5" cy="13" r="1.3" fill="currentColor" />
+          {/* Draped veil & face */}
+          <path d="M14 23c-3 4-3 11 0 15h20c3-4 3-11 0-15z" fill="currentColor" opacity="0.22" />
+          <circle cx="24" cy="29" r="5.2" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
+          {/* Royal gown collar */}
+          <path
+            d="M10 54c1.5-11 6.5-16 14-16s12.5 5 14 16z"
+            fill="currentColor"
+            opacity="0.92"
+          />
+          <path d="M18 39c2 4 10 4 12 0l-6 9z" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+          {/* Scepter rose */}
+          <path d="M13 54V37" stroke="var(--hs-ct-court-gold)" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="13" cy="35.5" r="2.8" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+        </g>
+      )}
+
+      {rank === 13 && (
+        <g className="hs-ct-court-figure">
+          {/* Sovereign crown (King) */}
+          <path
+            d="M12 23l2-10 5.5 5L24 9l4.5 9 5.5-5 2 10z"
+            fill="var(--hs-ct-court-gold)"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <path d="M24 5.5v4M22 7.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <rect x="11.5" y="21.5" width="25" height="3.5" rx="1.2" fill="currentColor" />
+          {/* Bearded royal bust */}
+          <circle cx="24" cy="29.5" r="5.3" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M19 31.5c1.5 3.5 8.5 3.5 10 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          {/* Mantle */}
+          <path
+            d="M9 54c1.2-11.5 6.5-16.5 15-16.5s13.8 5 15 16.5z"
+            fill="currentColor"
+            opacity="0.95"
+          />
+          <path d="M21 38h6l-1.5 16h-3z" fill="var(--hs-ct-court-gold)" />
+          {/* Crossed sword */}
+          <path d="M12 48l10-10" stroke="var(--hs-ct-court-gold)" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M35 45a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0z" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+        </g>
+      )}
+
+      {/* Suit emblem medallion */}
+      <g transform="translate(24 47)">
+        <circle cx="0" cy="0" r="6.2" className="hs-ct-court-medallion" />
+        <path d={suitPath} fill="currentColor" />
+      </g>
+    </svg>
+  );
+}
+
+function JokerSvg() {
+  return (
+    <svg
+      viewBox="0 0 48 64"
+      className="hs-ct-court-svg hs-ct-joker-svg"
+      data-court-rank="joker"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="2" y="2" width="44" height="60" rx="4" className="hs-ct-court-frame" />
+      <rect x="5" y="5" width="38" height="54" rx="2.5" className="hs-ct-court-inner-frame" />
+      {/* Jester cap */}
+      <path
+        d="M11 26c-2-9 5-16 11-11l2 6 2-6c6-5 13 2 11 11z"
+        fill="var(--hs-ct-court-gold)"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path d="M14 26c0-5 4-8 10-8s10 3 10 8z" fill="currentColor" opacity="0.9" />
+      {/* Jester bells */}
+      <circle cx="10.5" cy="14.5" r="2.6" fill="currentColor" />
+      <circle cx="24" cy="11" r="2.6" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+      <circle cx="37.5" cy="14.5" r="2.6" fill="currentColor" />
+      {/* Face */}
+      <circle cx="24" cy="31" r="5.5" fill="var(--hs-ct-court-gold-soft)" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M21 32.5c1.5 1.8 4.5 1.8 6 0" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      {/* Starry collar */}
+      <path
+        d="M10 49l5-10 4.5 5 4.5-6 4.5 6 4.5-5 5 10z"
+        fill="currentColor"
+        opacity="0.92"
+      />
+      <path d="M12 49h24l-2 5H14z" fill="var(--hs-ct-court-gold)" stroke="currentColor" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export interface JokerCardProps {
+  readonly color?: 'red' | 'black';
+  readonly faceStyle?: CardFaceStyleId;
+  readonly playable?: boolean;
+  readonly selected?: boolean;
+  readonly disabled?: boolean;
+  readonly size?: CardSize;
+  readonly className?: string;
+  readonly onClick?: () => void;
+  readonly ariaLabel?: string;
+}
+
+export function JokerCard({
+  color = 'red',
+  faceStyle,
+  playable = false,
+  selected = false,
+  disabled = false,
+  size = 'md',
+  className,
+  onClick,
+  ariaLabel = 'Joker',
+}: JokerCardProps) {
+  const classes = [
+    'hs-ct-card',
+    `hs-ct-card-${size}`,
+    'hs-ct-card-face',
+    color === 'red' ? 'hs-ct-suit-red' : 'hs-ct-suit-black',
+    playable && !disabled && 'hs-ct-card-playable',
+    selected && 'hs-ct-card-selected',
+    disabled && 'hs-ct-card-disabled',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const content = (
+    <>
+      <span className="hs-ct-card-corner hs-ct-card-corner-top" aria-hidden="true">
+        <span className="hs-ct-joker-index">J</span>
+      </span>
+      <span className="hs-ct-card-center" aria-hidden="true">
+        <JokerSvg />
+      </span>
+      <span className="hs-ct-card-corner hs-ct-card-corner-bottom" aria-hidden="true">
+        <span className="hs-ct-joker-index">J</span>
+      </span>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={classes}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-pressed={selected}
+        data-card={`JOKER-${color.toUpperCase()}`}
+        data-card-face={faceStyle}
+        onClick={onClick}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <div
+      className={classes}
+      role="img"
+      aria-label={ariaLabel}
+      data-card={`JOKER-${color.toUpperCase()}`}
+      data-card-face={faceStyle}
+    >
+      {content}
+    </div>
+  );
+}
+
 export interface CardBackProps {
   readonly size?: CardSize;
   readonly pattern?: CardBackId;
@@ -214,11 +445,8 @@ export function PlayingCard({
         <SuitGlyph suit={card.suit} className="hs-ct-card-suit-sm" />
       </span>
       <span className="hs-ct-card-center" aria-hidden="true">
-        {card.rank >= 11 && card.rank <= 13 ? (
-          <span className="hs-ct-card-face-glyph">
-            <span className="hs-ct-card-face-letter" data-rank={rankLabel} />
-            <SuitGlyph suit={card.suit} className="hs-ct-card-suit-lg" />
-          </span>
+        {card.rank === 11 || card.rank === 12 || card.rank === 13 ? (
+          <CourtCardSvg rank={card.rank} suit={card.suit} />
         ) : (
           <SuitGlyph suit={card.suit} className="hs-ct-card-suit-lg" />
         )}

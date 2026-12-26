@@ -60,6 +60,8 @@
   justify-content: center;
   gap: var(--hs-space-4);
   flex-wrap: wrap;
+  overflow: visible;
+  padding-top: 10px;
 }
 
 .hs-gf-pond-wrap {
@@ -67,17 +69,20 @@
   flex-direction: column;
   align-items: center;
   gap: var(--hs-space-1);
+  overflow: visible;
 }
 
 .hs-gf-pond-anchor {
   position: relative;
   display: inline-flex;
+  overflow: visible;
+  padding: 6px 8px 0 0;
 }
 
 .hs-gf-pond-badge {
   position: absolute;
-  top: -6px;
-  right: -8px;
+  top: 0;
+  right: 0;
   min-width: 24px;
   height: 24px;
   padding: 0 6px;
@@ -91,6 +96,7 @@
   align-items: center;
   justify-content: center;
   border: 2px solid var(--hs-ct-felt-surface);
+  z-index: 2;
 }
 
 .hs-gf-pile-label {
