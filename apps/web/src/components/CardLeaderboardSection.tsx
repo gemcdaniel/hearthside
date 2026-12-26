@@ -129,7 +129,8 @@ export function CardLeaderboardSection({
                 </div>
                 <div className="hs-card-lb-metrics">
                   <span className="hs-tabular hs-card-lb-primary">
-                    {entry.gamesWon}W / {entry.gamesPlayed}G
+                    {entry.gamesWon}W{(entry.gamesTied ?? 0) > 0 ? ` / ${entry.gamesTied}T` : ''} /{' '}
+                    {entry.gamesPlayed}G
                   </span>
                   <span className="hs-tabular hs-card-lb-secondary">{winPct}%</span>
                 </div>

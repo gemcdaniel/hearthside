@@ -166,4 +166,25 @@ func TestCardStatsPersistenceIdempotencyAndLeaderboard(t *testing.T) {
 	if err != nil || aSharedDup.Recorded || !aSharedDup.Duplicate {
 		t.Fatalf("alice duplicate shared matchId should deduplicate: %+v err=%v", aSharedDup, err)
 	}
+
+	// Tied match increments games_played and games_tied without incrementing games_won.
+	tieRes, err := store.RecordMatch(ctx, RecordInput{
+		MatchID: "tie-match-1", UserID: alice.User.ID, GameID: "crazyeights", Won: false, Tied: true,
+	})
+	if err != nil || !tieRes.Recorded || tieRes.Stats.GamesPlayed != 1 || tieRes.Stats.GamesWon != 0 || tieRes.Stats.GamesTied != 1 || tieRes.Stats.WinRate != 0 {
+		t.Fatalf("expected tied match stats (1P/0W/1T/0%%), got %+v err=%v", tieRes, err)
+	}
+	// Duplicate tie returns GamesTied preserved.
+	tieDup, err := store.RecordMatch(ctx, RecordInput{
+		MatchID: "tie-match-1", UserID: alice.User.ID, GameID: "crazyeights", Won: false, Tied: true,
+	})
+	if err != nil || !tieDup.Duplicate || tieDup.Stats.GamesTied != 1 {
+		t.Fatalf("expected duplicate tie to preserve GamesTied=1, got %+v err=%v", tieDup, err)
+	}
+	// Reject won=true && tied=true.
+	if _, err := store.RecordMatch(ctx, RecordInput{
+		MatchID: "bad-win-tie", UserID: alice.User.ID, GameID: "gofish", Won: true, Tied: true,
+	}); err == nil {
+		t.Fatalf("expected error for won=true && tied=true")
+	}
 }

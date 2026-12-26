@@ -85,8 +85,10 @@ function buildSnapshotFromSoloState(
   const topCode = state.discard[state.discard.length - 1] ?? '2C';
   const top = codeToCard(topCode);
   const myHand = state.hands[viewerSeat] ?? [];
+  const phase = state.phase ?? (state.status === 'finished' ? 'finished' : 'playing');
+  const isPlayingPhase = state.status === 'playing' && phase === 'playing';
   const playableCards =
-    state.status === 'playing' && state.activeSeat === viewerSeat
+    isPlayingPhase && state.activeSeat === viewerSeat
       ? myHand.filter((code) => {
           const c = codeToCard(code);
           return c.rank === 8 || c.suit === state.activeSuit || c.rank === top.rank;
@@ -94,23 +96,30 @@ function buildSnapshotFromSoloState(
       : [];
   const hasDrawSource = state.stock.length > 0 || state.discard.length > 1;
   const canDraw =
-    state.status === 'playing' &&
+    isPlayingPhase &&
     state.activeSeat === viewerSeat &&
     (state.drawRule === 'draw_until_playable'
       ? playableCards.length === 0 && hasDrawSource
       : !state.drawnThisTurn && hasDrawSource);
   const canPass =
-    state.status === 'playing' &&
+    isPlayingPhase &&
     state.activeSeat === viewerSeat &&
     (state.drawRule === 'draw_until_playable'
       ? playableCards.length === 0 && !hasDrawSource
       : state.drawnThisTurn || !hasDrawSource);
 
+  const winnerSeats =
+    state.winnerSeats && state.winnerSeats.length > 0
+      ? state.winnerSeats
+      : state.winnerSeat >= 0
+        ? [state.winnerSeat]
+        : [];
+
   return {
     status: state.status,
-    phase: state.phase ?? (state.status === 'finished' ? 'finished' : 'playing'),
+    phase,
     viewerSeat,
-    activeSeat: state.activeSeat,
+    activeSeat: isPlayingPhase ? state.activeSeat : -1,
     activeSuit: state.activeSuit,
     topDiscard: topCode,
     stockCount: state.stock.length,
@@ -133,6 +142,8 @@ function buildSnapshotFromSoloState(
       totalScore: state.totalScores?.[idx] ?? 0,
     })),
     winnerSeat: state.winnerSeat,
+    winnerSeats,
+    isTie: winnerSeats.length > 1,
     targetScore: state.targetScore ?? 0,
     handNumber: state.handNumber ?? 1,
     handPointsAwarded: state.handPointsAwarded ?? 0,
@@ -233,6 +244,9 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
 
   // Load any in-progress Solo save from IndexedDB on mount.
   useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -263,11 +277,20 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
       if (next.status === 'finished') {
         if (recordedMatchRef.current !== next.seed) {
           recordedMatchRef.current = next.seed;
-          const won = next.winnerSeat === 0;
+          const winners =
+            next.winnerSeats && next.winnerSeats.length > 0
+              ? next.winnerSeats
+              : next.winnerSeat >= 0
+                ? [next.winnerSeat]
+                : [];
+          const isTie = winners.length > 1;
+          const inTop = winners.includes(0);
+          const won = !isTie && inTop;
           recordSoloCardMatch(services, {
             matchId: `solo:crazyeights:${next.seed}`,
             gameId: 'crazyeights',
             won,
+            tied: isTie && inTop,
             highlights: won && (next.targetScore ?? 0) > 0 ? { multiRoundWins: 1 } : undefined,
           });
         }
@@ -309,7 +332,12 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
 
   // Drive solo CPU turns via WASM Worker.
   useEffect(() => {
-    if (viewMode !== 'solo' || !soloState || soloState.status !== 'playing') {
+    if (
+      viewMode !== 'solo' ||
+      !soloState ||
+      soloState.status !== 'playing' ||
+      (soloState.phase ?? 'playing') !== 'playing'
+    ) {
       return;
     }
     const activeSeat = soloState.seats[soloState.activeSeat];
@@ -530,7 +558,7 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
       void choreography.animateShuffle().then(() =>
         choreography.animateDeal(
           next.seats.map((s) => anchorFor(s.index)),
-          5,
+          seatCount === 2 ? 7 : 5,
         ),
       );
       return;
@@ -672,6 +700,41 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
 
         <div className="hs-ce-online-card">
           <h2 className="hs-ce-title">Host a Table</h2>
+          <div className="hs-ce-join-row" role="group" aria-label="Draw rule">
+            <button
+              type="button"
+              className={
+                drawRule === 'draw_one_then_pass' ? 'hs-ce-btn-primary' : 'hs-ce-btn-secondary'
+              }
+              aria-pressed={drawRule === 'draw_one_then_pass'}
+              onClick={() => setDrawRule('draw_one_then_pass')}
+            >
+              Draw 1 &amp; Pass
+            </button>
+            <button
+              type="button"
+              className={
+                drawRule === 'draw_until_playable' ? 'hs-ce-btn-primary' : 'hs-ce-btn-secondary'
+              }
+              aria-pressed={drawRule === 'draw_until_playable'}
+              onClick={() => setDrawRule('draw_until_playable')}
+            >
+              Draw Until Playable
+            </button>
+          </div>
+          <div className="hs-ct-setup-pills" role="group" aria-label="Target score">
+            {CE_TARGET_OPTIONS.map((val) => (
+              <button
+                key={val}
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={targetScore === val}
+                onClick={() => setTargetScore(val)}
+              >
+                {val === 0 ? 'Single Hand' : `First to ${val}`}
+              </button>
+            ))}
+          </div>
           <div className="hs-ce-join-row" role="group" aria-label="Seat count">
             {[2, 3, 4].map((count) => (
               <button
@@ -865,9 +928,11 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
             <span className="hs-ce-turn-pill" data-mine={isMyTurn ? 'true' : undefined}>
               {activeSnapshot.status === 'finished'
                 ? 'Round Over'
-                : isMyTurn
-                  ? 'Your Turn'
-                  : `${activeSeatMeta?.displayName ?? 'Player'}'s Turn`}
+                : isHandSummary
+                  ? `Hand ${activeSnapshot.handNumber ?? 1} Done`
+                  : isMyTurn
+                    ? 'Your Turn'
+                    : `${activeSeatMeta?.displayName ?? 'Player'}'s Turn`}
             </span>
           </div>
         }
@@ -955,7 +1020,7 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
                 {activeSnapshot.seats.map((s) => (
                   <span key={s.index} className="hs-ce-pile-label">
                     {s.index === activeSnapshot.viewerSeat ? 'You' : s.displayName}:{' '}
-                    {s.totalScore ?? 0}
+                    {s.totalScore ?? activeSnapshot.totalScores?.[s.index] ?? 0}
                   </span>
                 ))}
               </div>
@@ -1010,6 +1075,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
             ? (activeSnapshot.lastHandWinnerSeat ?? activeSnapshot.winnerSeat)
             : activeSnapshot.winnerSeat
         }
+        winnerSeats={activeSnapshot.winnerSeats}
+        totalScores={activeSnapshot.totalScores}
         finishReason={activeSnapshot.finishReason}
         seats={activeSnapshot.seats}
         viewerSeat={activeSnapshot.viewerSeat}

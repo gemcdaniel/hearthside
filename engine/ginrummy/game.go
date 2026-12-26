@@ -110,6 +110,8 @@ type GameState struct {
 	OppDiscards      [][]cards.Card `json:"oppDiscards"`
 	ActiveSeatIndex  int            `json:"activeSeat"`
 	Scores           [2]int         `json:"scores"`
+	Gins             [2]int         `json:"gins,omitempty"`
+	Undercuts        [2]int         `json:"undercuts,omitempty"`
 	TargetScore      int            `json:"targetScore"`
 	Variant          Variant        `json:"variant,omitempty"`
 	MaxKnockDeadwood int            `json:"maxKnockDeadwood"`
@@ -148,6 +150,19 @@ func (s *GameState) CanSeatAct(seatIndex int) bool {
 	}
 }
 
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	seat.Index = seatIndex
+	seat.Hand = nil
+	if seat.Expression == "" {
+		seat.Expression = cards.ExprIdle
+	}
+	s.Seats[seatIndex] = seat
+}
+
 // PublicSeatSummary exposes non-secret player metadata, hand count, and score.
 type PublicSeatSummary struct {
 	Index       int               `json:"index"`
@@ -179,6 +194,7 @@ type SeatSnapshot struct {
 	CanGin           bool                `json:"canGin"`
 	CanBigGin        bool                `json:"canBigGin"`
 	KnockDiscards    []cards.Card        `json:"knockDiscards"`
+	GinDiscards      []cards.Card        `json:"ginDiscards,omitempty"`
 	DiscardTop       *cards.Card         `json:"discardTop,omitempty"`
 	DiscardCount     int                 `json:"discardCount"`
 	StockCount       int                 `json:"stockCount"`
@@ -198,6 +214,8 @@ type SeatSnapshot struct {
 type RoundSummary struct {
 	WinnerSeat  int                 `json:"winnerSeat"`
 	Scores      [2]int              `json:"scores"`
+	Gins        [2]int              `json:"gins,omitempty"`
+	Undercuts   [2]int              `json:"undercuts,omitempty"`
 	HandNumber  int                 `json:"handNumber"`
 	TargetScore int                 `json:"targetScore"`
 	Seats       []PublicSeatSummary `json:"seats"`
@@ -244,7 +262,7 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		MaxKnockDeadwood: knockThreshold,
 		ActiveSeatIndex:  -1,
 		WinnerSeat:       -1,
-		RNGState:         seed ^ 0x243f6a8885a308d3,
+		RNGState:         cards.MaskSafeRNGState(seed ^ 0x243f6a8885a308d3),
 	}
 	st.dealHand()
 	return st, nil
@@ -266,7 +284,7 @@ func (s *GameState) effectiveKnockLimit() int {
 func (s *GameState) dealHand() {
 	rng := cards.NewRNG(s.RNGState)
 	dealSeed := rng.Uint64()
-	s.RNGState = rng.Uint64()
+	s.RNGState = cards.MaskSafeRNGState(rng.Uint64())
 
 	deck := cards.Shuffle(cards.StandardDeck(), dealSeed)
 	hands, rem, _ := cards.Deal(deck, numSeats, handSize)
@@ -337,6 +355,27 @@ func KnockDiscards(s *GameState, seatIndex int) []cards.Card {
 		rem = append(rem, hand[:i]...)
 		rem = append(rem, hand[i+1:]...)
 		if EvaluateHand(rem).DeadwoodPoints <= s.effectiveKnockLimit() {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// GinDiscards returns all legal discards whose removal leaves seatIndex with 0 deadwood.
+func GinDiscards(s *GameState, seatIndex int) []cards.Card {
+	if s == nil || s.Phase != PhaseDiscard || s.ActiveSeatIndex != seatIndex {
+		return []cards.Card{}
+	}
+	hand := s.Hands[seatIndex]
+	out := []cards.Card{}
+	for i, c := range hand {
+		if s.DrawnFromDiscard != nil && c == *s.DrawnFromDiscard {
+			continue
+		}
+		rem := make([]cards.Card, 0, len(hand)-1)
+		rem = append(rem, hand[:i]...)
+		rem = append(rem, hand[i+1:]...)
+		if EvaluateHand(rem).DeadwoodPoints == 0 {
 			out = append(out, c)
 		}
 	}
@@ -464,9 +503,14 @@ func applyDiscard(next *GameState, seatIndex int, card cards.Card) (*GameState, 
 	// Stock exhaustion (wall draw): when <= 2 cards remain in stock after discarding.
 	if len(next.Stock) <= wallStockLimit {
 		next.LastHandResult = &HandResult{
-			Outcome:     OutcomeWallDraw,
-			KnockerSeat: -1,
-			ScoringSeat: -1,
+			Outcome:          OutcomeWallDraw,
+			KnockerSeat:      -1,
+			ScoringSeat:      -1,
+			KnockerMelds:     [][]cards.Card{},
+			KnockerDeadwood:  []cards.Card{},
+			DefenderMelds:    [][]cards.Card{},
+			DefenderDeadwood: []cards.Card{},
+			LaidOff:          []cards.Card{},
 		}
 		next.Phase = PhaseHandSummary
 		next.ActiveSeatIndex = -1
@@ -541,9 +585,11 @@ func applyKnock(next *GameState, seatIndex int, discardCard *cards.Card) (*GameS
 	switch outcome {
 	case OutcomeBigGin:
 		pts = bigGinBonus + defDW
+		next.Gins[scoringSeat]++
 		events = append(events, cards.EventBigPlay)
 	case OutcomeGin:
 		pts = ginBonus + defDW
+		next.Gins[scoringSeat]++
 		events = append(events, cards.EventBigPlay)
 	default:
 		if knockerEval.DeadwoodPoints < defDW {
@@ -552,6 +598,7 @@ func applyKnock(next *GameState, seatIndex int, discardCard *cards.Card) (*GameS
 			outcome = OutcomeUndercut
 			scoringSeat = defSeat
 			pts = undercutBonus + (knockerEval.DeadwoodPoints - defDW)
+			next.Undercuts[scoringSeat]++
 			events = append(events, cards.EventBigPlay)
 		}
 	}
@@ -628,6 +675,7 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 	var selfEval HandEval
 	var canKnock, canGin, canBigGin bool
 	var knockDiscards []cards.Card
+	var ginDiscards []cards.Card
 	if viewerSeat >= 0 && viewerSeat < len(s.Hands) {
 		myHand = cloneCards(s.Hands[viewerSeat])
 		selfEval = EvaluateHand(myHand)
@@ -638,10 +686,14 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 				canKnock = bestEval.DeadwoodPoints <= s.effectiveKnockLimit()
 			}
 			knockDiscards = KnockDiscards(s, viewerSeat)
+			ginDiscards = GinDiscards(s, viewerSeat)
 		}
 	}
 	if knockDiscards == nil {
 		knockDiscards = []cards.Card{}
+	}
+	if ginDiscards == nil {
+		ginDiscards = []cards.Card{}
 	}
 
 	var topDiscard *cards.Card
@@ -673,6 +725,7 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 		CanGin:           canGin,
 		CanBigGin:        canBigGin,
 		KnockDiscards:    knockDiscards,
+		GinDiscards:      ginDiscards,
 		DiscardTop:       topDiscard,
 		DiscardCount:     len(s.Discard),
 		StockCount:       len(s.Stock),
@@ -692,9 +745,16 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 // Summary returns the final public match summary.
 func Summary(s *GameState) RoundSummary {
 	snap := SnapshotForSeat(s, -1)
+	var gins, undercuts [2]int
+	if s != nil {
+		gins = s.Gins
+		undercuts = s.Undercuts
+	}
 	return RoundSummary{
 		WinnerSeat:  snap.WinnerSeat,
 		Scores:      snap.Scores,
+		Gins:        gins,
+		Undercuts:   undercuts,
 		HandNumber:  snap.HandNumber,
 		TargetScore: snap.TargetScore,
 		Seats:       snap.Seats,
@@ -746,6 +806,8 @@ func (s *GameState) Clone() *GameState {
 		OppDiscards:      discards,
 		ActiveSeatIndex:  s.ActiveSeatIndex,
 		Scores:           s.Scores,
+		Gins:             s.Gins,
+		Undercuts:        s.Undercuts,
 		TargetScore:      s.TargetScore,
 		Variant:          s.Variant,
 		MaxKnockDeadwood: s.MaxKnockDeadwood,

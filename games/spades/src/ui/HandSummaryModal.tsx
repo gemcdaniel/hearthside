@@ -39,6 +39,8 @@ function formatBreakdownRow(
   }
   if (b.nilBonus !== 0) {
     parts.push(b.nilBonus > 0 ? `Nil Made (+${b.nilBonus})` : `Nil Failed (${b.nilBonus})`);
+  } else if (b.contractBid === 0) {
+    parts.push('Double Nil (Split)');
   }
   if (b.bagsGained > 0) {
     parts.push(`+${b.bagsGained} bag${b.bagsGained === 1 ? '' : 's'}`);
@@ -47,7 +49,7 @@ function formatBreakdownRow(
     parts.push(`Sandbag Penalty (${b.bagPenalty})`);
   }
   return (
-    <li className={`hs-sp-score-row hs-sp-score-col ${b.set ? '' : 'hs-sp-score-winner'}`}>
+    <li className={`hs-sp-score-row hs-sp-score-col ${b.totalDelta > 0 ? 'hs-sp-score-winner' : ''}`}>
       <div className="hs-sp-score-header">
         <span className="hs-sp-score-pts">{label}</span>
         <span className="hs-sp-score-pts">

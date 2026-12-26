@@ -115,4 +115,80 @@ describe('CrazyEightsGame UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play Again' }));
     expect(onPlayAgain).toHaveBeenCalledTimes(1);
   });
+
+  it('renders stalemate tie badges and actual scores in RoundEndModal', () => {
+    render(
+      <RoundEndModal
+        open
+        winnerSeat={-1}
+        winnerSeats={[0, 1]}
+        finishReason="blocked_tie"
+        viewerSeat={0}
+        seats={[
+          {
+            index: 0,
+            kind: 'human',
+            displayName: 'Alice',
+            connected: true,
+            expression: 'celebrating',
+            handCount: 1,
+            score: 12,
+          },
+          {
+            index: 1,
+            kind: 'cpu',
+            characterId: 'zorp',
+            displayName: 'Zorp',
+            difficulty: 'medium',
+            connected: true,
+            expression: 'celebrating',
+            handCount: 1,
+            score: 12,
+          },
+        ]}
+        onPlayAgain={vi.fn()}
+        onBackToPlay={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Tie Game: You & Zorp!' })).toBeInTheDocument();
+    expect(screen.getAllByText('Tied for 1st · 12 pts')).toHaveLength(2);
+    expect(screen.queryByText(/Winner · 0 pts/)).not.toBeInTheDocument();
+  });
+
+  it('renders actual score for single stalemate winner in RoundEndModal', () => {
+    render(
+      <RoundEndModal
+        open
+        winnerSeat={0}
+        winnerSeats={[0]}
+        finishReason="blocked_lowest_points"
+        viewerSeat={0}
+        seats={[
+          {
+            index: 0,
+            kind: 'human',
+            displayName: 'Alice',
+            connected: true,
+            expression: 'celebrating',
+            handCount: 1,
+            score: 5,
+          },
+          {
+            index: 1,
+            kind: 'cpu',
+            characterId: 'zorp',
+            displayName: 'Zorp',
+            difficulty: 'medium',
+            connected: true,
+            expression: 'shocked',
+            handCount: 2,
+            score: 15,
+          },
+        ]}
+        onPlayAgain={vi.fn()}
+        onBackToPlay={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Winner · 5 pts')).toBeInTheDocument();
+  });
 });

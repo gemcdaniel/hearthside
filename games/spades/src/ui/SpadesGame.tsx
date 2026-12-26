@@ -1,4 +1,5 @@
 import {
+  CardBack,
   CardTableLobby,
   CardTableShell,
   CPU_CHARACTERS,
@@ -114,6 +115,9 @@ function buildSnapshotFromSoloState(
     tricksWon: state.tricksWon,
     teamScores: state.teamScores,
     teamBags: state.teamBags,
+    bagPenaltyEnabled: state.bagPenaltyEnabled ?? true,
+    blindNilEnabled: state.blindNilEnabled ?? false,
+    blindNilSeats: state.blindNilSeats,
     lastHandBreakdown: state.lastHandBreakdown,
     targetScore: state.targetScore,
     seats: state.seats.map((s, idx) => ({
@@ -186,6 +190,7 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         : 'setup',
   );
   const [pendingBid, setPendingBid] = useState(3);
+  const [blindNilRevealedHand, setBlindNilRevealedHand] = useState<number | null>(null);
   const [soloState, setSoloState] = useState<SpadesGameState | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -217,6 +222,9 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
 
   // Load any in-progress Solo save from IndexedDB on mount.
   useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -247,12 +255,13 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
       if (next.phase === 'finished') {
         if (recordedMatchRef.current !== next.seed) {
           recordedMatchRef.current = next.seed;
-          const madeNil = next.bids[0] === 0 && next.tricksWon[0] === 0;
+          const nilsMade =
+            next.nilsMade?.[0] ?? (next.bids[0] === 0 && next.tricksWon[0] === 0 ? 1 : 0);
           recordSoloCardMatch(services, {
             matchId: `solo:spades:${next.seed}`,
             gameId: 'spades',
             won: next.winnerTeam === 0,
-            highlights: madeNil ? { nilsMade: 1 } : undefined,
+            highlights: nilsMade > 0 ? { nilsMade } : undefined,
           });
         }
         await services.storage.deleteSave('solo').catch(() => {});
@@ -536,7 +545,10 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
           true,
         );
       }
-    } else if (next.lastTrick && next.trickNumber > prev.trickNumber) {
+    } else if (
+      next.lastTrick &&
+      (next.trickNumber > prev.trickNumber || (prev.phase === 'playing' && next.phase !== 'playing'))
+    ) {
       void choreography.animateTrickSweep(
         anchorFor(next.lastTrick.winnerSeat),
         next.lastTrick.cards.map((tp) => codeToCard(tp.card)),
@@ -656,6 +668,24 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
 
         <div className="hs-sp-online-card">
           <h2 className="hs-sp-title">Host a 2v2 Table (Seats 0&amp;2 vs 1&amp;3)</h2>
+          <div className="hs-sp-join-row">
+            <label className="hs-ct-rule-toggle">
+              <input
+                type="checkbox"
+                checked={bagPenaltyEnabled}
+                onChange={(e) => updateRules({ bagPenaltyEnabled: e.target.checked })}
+              />
+              <span>Sandbag Penalty (-100 at 10 Bags)</span>
+            </label>
+            <label className="hs-ct-rule-toggle">
+              <input
+                type="checkbox"
+                checked={blindNilEnabled}
+                onChange={(e) => updateRules({ blindNilEnabled: e.target.checked })}
+              />
+              <span>Blind Nil (±200 when trailing by 100+)</span>
+            </label>
+          </div>
           <div className="hs-sp-join-row" role="group" aria-label="Target score">
             {[250, 500].map((pts) => (
               <button
@@ -759,13 +789,18 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
   const northIdx = (viewerSeat + 2) % seatCount;
   const eastIdx = (viewerSeat + 3) % seatCount;
 
+  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const opponentSeats: SeatDisplayInfo[] = [westIdx, northIdx, eastIdx]
     .map((idx) => activeSnapshot.seats[idx])
     .filter((s): s is NonNullable<typeof s> => Boolean(s))
     .map((s) => {
       const teamLabel = s.team === viewerTeam ? 'Us' : 'Them';
       const dealerTag = s.index === activeSnapshot.dealerSeat ? ' · D' : '';
-      const bidTag = s.bid >= 0 ? ` · ${s.bid === 0 ? 'Nil' : `${s.tricksWon}/${s.bid}`}` : '';
+      const bidTag =
+        s.bid >= 0
+          ? ` · ${s.bid === 0 ? `${s.tricksWon}/${activeSnapshot.blindNilSeats?.[s.index] ? 'Blind Nil' : 'Nil'}` : `${s.tricksWon}/${s.bid}`}`
+          : '';
+      const roomSeat = isOnline ? cardRoom.room?.seats[s.index] : undefined;
       return {
         seatIndex: s.index,
         kind: s.kind,
@@ -773,6 +808,16 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
         characterId: s.characterId,
         difficulty: s.difficulty,
         cardCount: s.handCount,
+        connected: roomSeat ? roomSeat.connected : s.connected,
+        disconnectedAt: roomSeat?.disconnectedAt,
+        canHostTakeover: Boolean(
+          isOnline &&
+          viewerIsHost &&
+          activeSnapshot.phase !== 'finished' &&
+          s.kind === 'human' &&
+          roomSeat &&
+          !roomSeat.connected,
+        ),
         statusLabel: `${teamLabel}${dealerTag}${bidTag}`,
         isActiveTurn: activeSnapshot.activeSeat === s.index,
         expression:
@@ -787,8 +832,6 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
                 : 'idle',
       };
     });
-
-  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const activeSeatMeta = activeSnapshot.seats[activeSnapshot.activeSeat];
   const displayTrick =
     activeSnapshot.currentTrick.cards.length > 0
@@ -799,6 +842,13 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
     const found = displayTrick?.cards.find((tp) => tp.seat === seatIdx);
     return found ? found.card : null;
   }
+
+  const isBlindNilDecision =
+    isBidding &&
+    Boolean(activeSnapshot.canBidBlindNil) &&
+    blindNilRevealedHand !== activeSnapshot.handNumber;
+  const effectiveBagPenalty = activeSnapshot.bagPenaltyEnabled ?? bagPenaltyEnabled;
+  const effectiveBlindNil = activeSnapshot.blindNilEnabled ?? blindNilEnabled;
 
   const ourScore = activeSnapshot.teamScores[viewerTeam] ?? 0;
   const theirScore = activeSnapshot.teamScores[1 - viewerTeam] ?? 0;
@@ -858,8 +908,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
             summary: 'Bid your team’s tricks with Spades always trump.',
             activeHouseRules: [
               `Target: ${activeSnapshot.targetScore} pts`,
-              bagPenaltyEnabled ? 'Sandbag Penalty: -100 at 10 bags' : 'Sandbag Penalty: Off',
-              ...(blindNilEnabled ? ['Blind Nil: ±200'] : []),
+              effectiveBagPenalty ? 'Sandbag Penalty: -100 at 10 bags' : 'Sandbag Penalty: Off',
+              ...(effectiveBlindNil ? ['Blind Nil: ±200'] : []),
             ],
             sections: [
               {
@@ -932,57 +982,72 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
 
             {isBidding ? (
               activeSnapshot.canBid ? (
-                <div className="hs-sp-bid-panel" role="region" aria-label="Choose your bid">
-                  <div className="hs-sp-bid-stepper">
-                    <button
-                      type="button"
-                      className="hs-sp-btn-secondary"
-                      aria-label="Decrease bid"
-                      disabled={pendingBid <= 0}
-                      onClick={() => setPendingBid((b) => Math.max(0, b - 1))}
-                    >
-                      −
-                    </button>
-                    <span className="hs-sp-bid-value" aria-live="polite">
-                      {pendingBid === 0 ? 'Nil' : `Bid ${pendingBid}`}
+                isBlindNilDecision ? (
+                  <div className="hs-sp-bid-panel" role="region" aria-label="Blind Nil decision">
+                    <span className="hs-sp-status-pill">
+                      Trailing by 100+ pts — cards hidden for Blind Nil!
                     </span>
-                    <button
-                      type="button"
-                      className="hs-sp-btn-secondary"
-                      aria-label="Increase bid"
-                      disabled={pendingBid >= 13}
-                      onClick={() => setPendingBid((b) => Math.min(13, b + 1))}
-                    >
-                      +
-                    </button>
-                  </div>
-                  <div className="hs-sp-bid-stepper">
-                    <button
-                      type="button"
-                      className={pendingBid === 0 ? 'hs-sp-btn-primary' : 'hs-sp-btn-secondary'}
-                      aria-pressed={pendingBid === 0}
-                      onClick={() => setPendingBid(0)}
-                    >
-                      Nil
-                    </button>
-                    {activeSnapshot.canBidBlindNil ? (
+                    <div className="hs-sp-bid-stepper">
                       <button
                         type="button"
-                        className="hs-sp-btn-secondary"
+                        className="hs-sp-btn-primary"
                         onClick={() => void dispatchAction({ kind: 'bid_blind_nil' })}
                       >
                         Bid Blind Nil (±200)
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="hs-sp-btn-primary"
-                      onClick={() => void dispatchAction({ kind: 'bid', bid: pendingBid })}
-                    >
-                      Place Bid ({formatBidLabel(pendingBid)})
-                    </button>
+                      <button
+                        type="button"
+                        className="hs-sp-btn-secondary"
+                        onClick={() => setBlindNilRevealedHand(activeSnapshot.handNumber)}
+                      >
+                        Look at Cards (Regular Bid)
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="hs-sp-bid-panel" role="region" aria-label="Choose your bid">
+                    <div className="hs-sp-bid-stepper">
+                      <button
+                        type="button"
+                        className="hs-sp-btn-secondary"
+                        aria-label="Decrease bid"
+                        disabled={pendingBid <= 0}
+                        onClick={() => setPendingBid((b) => Math.max(0, b - 1))}
+                      >
+                        −
+                      </button>
+                      <span className="hs-sp-bid-value" aria-live="polite">
+                        {pendingBid === 0 ? 'Nil' : `Bid ${pendingBid}`}
+                      </span>
+                      <button
+                        type="button"
+                        className="hs-sp-btn-secondary"
+                        aria-label="Increase bid"
+                        disabled={pendingBid >= 13}
+                        onClick={() => setPendingBid((b) => Math.min(13, b + 1))}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <div className="hs-sp-bid-stepper">
+                      <button
+                        type="button"
+                        className={pendingBid === 0 ? 'hs-sp-btn-primary' : 'hs-sp-btn-secondary'}
+                        aria-pressed={pendingBid === 0}
+                        onClick={() => setPendingBid(0)}
+                      >
+                        Nil
+                      </button>
+                      <button
+                        type="button"
+                        className="hs-sp-btn-primary"
+                        onClick={() => void dispatchAction({ kind: 'bid', bid: pendingBid })}
+                      >
+                        Place Bid ({formatBidLabel(pendingBid)})
+                      </button>
+                    </div>
+                  </div>
+                )
               ) : (
                 <span className="hs-sp-status-pill" role="status">
                   Waiting for {activeSeatMeta?.displayName ?? 'player'} to bid...
@@ -1025,19 +1090,27 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
           </div>
         }
         hand={
-          <PlayerHand
-            cards={myHandCards}
-            faceStyle={cardSettings.cardFaceStyle}
-            tapToConfirmMode={isBidding ? 'off' : cardSettings.tapToConfirm}
-            playableIndices={isBidding ? undefined : playableIndices}
-            disabled={!isPlay && !isBidding}
-            onCardActivate={(_card, index) => {
-              const code = sortedHandCodes[index];
-              if (code && isPlay && legalSet.has(code)) {
-                void dispatchAction({ kind: 'play_card', card: code });
-              }
-            }}
-          />
+          isBlindNilDecision ? (
+            <div className="hs-sp-bid-stepper" aria-label="Hidden hand for Blind Nil">
+              {sortedHandCodes.map((code) => (
+                <CardBack key={code} size="sm" pattern={cardSettings.cardBack} />
+              ))}
+            </div>
+          ) : (
+            <PlayerHand
+              cards={myHandCards}
+              faceStyle={cardSettings.cardFaceStyle}
+              tapToConfirmMode={isBidding ? 'off' : cardSettings.tapToConfirm}
+              playableIndices={isBidding ? undefined : playableIndices}
+              disabled={!isPlay && !isBidding}
+              onCardActivate={(_card, index) => {
+                const code = sortedHandCodes[index];
+                if (code && isPlay && legalSet.has(code)) {
+                  void dispatchAction({ kind: 'play_card', card: code });
+                }
+              }}
+            />
+          )
         }
       />
 

@@ -6,6 +6,14 @@ package cards
 // EngineVersion identifies the shared card engine schema and RNG contract.
 const EngineVersion = "1.0.0"
 
+// MaxSafeJSRNGState is 2^53 - 1 so uint64 RNGState values survive JS JSON round-trips losslessly.
+const MaxSafeJSRNGState uint64 = (1 << 53) - 1
+
+// MaskSafeRNGState truncates v to 53 bits for lossless Go WASM <-> JS JSON serialization.
+func MaskSafeRNGState(v uint64) uint64 {
+	return v & MaxSafeJSRNGState
+}
+
 // Version returns the shared card engine version string.
 func Version() string {
 	return EngineVersion

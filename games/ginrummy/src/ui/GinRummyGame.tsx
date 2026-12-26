@@ -144,6 +144,9 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
 
   // Load any in-progress Solo save from IndexedDB on mount.
   useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -198,18 +201,25 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         if (recordedMatchRef.current !== next.seed) {
           recordedMatchRef.current = next.seed;
           const res = next.lastHandResult;
+          const gins =
+            next.gins?.[0] ??
+            (res && (res.outcome === 'gin' || res.outcome === 'big_gin') && res.scoringSeat === 0
+              ? 1
+              : 0);
+          const undercuts =
+            next.undercuts?.[0] ?? (res && res.outcome === 'undercut' && res.scoringSeat === 0 ? 1 : 0);
+          const highlights: Record<string, number> = {};
+          if (gins > 0) {
+            highlights['gins'] = gins;
+          }
+          if (undercuts > 0) {
+            highlights['undercuts'] = undercuts;
+          }
           recordSoloCardMatch(services, {
             matchId: `solo:ginrummy:${next.seed}`,
             gameId: 'ginrummy',
             won: next.winnerSeat === 0,
-            highlights: res
-              ? {
-                  ...((res.outcome === 'gin' || res.outcome === 'big_gin') && res.scoringSeat === 0
-                    ? { gins: 1 }
-                    : {}),
-                  ...(res.outcome === 'undercut' && res.scoringSeat === 0 ? { undercuts: 1 } : {}),
-                }
-              : undefined,
+            highlights: Object.keys(highlights).length > 0 ? highlights : undefined,
           });
         }
         await services.storage.deleteSave('solo').catch(() => {});
@@ -617,6 +627,25 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
 
         <div className="hs-gr-online-card">
           <h2 className="hs-gr-title">Host a 1v1 Table</h2>
+          <div className="hs-ct-setup-pills" role="group" aria-label="Gin Rummy variant">
+            {(
+              [
+                { id: 'standard', label: 'Standard' },
+                { id: 'straight_gin', label: 'Straight Gin' },
+                { id: 'oklahoma', label: 'Oklahoma Gin' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={variant === opt.id}
+                onClick={() => setVariant(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <div className="hs-gr-join-row" role="group" aria-label="Target score">
             {[50, 100].map((pts) => (
               <button
@@ -711,6 +740,7 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
   const myHandCards = orderedCodes.map(codeToCard);
   const legalDiscardSet = new Set(activeSnapshot.legalDiscards);
   const knockDiscardSet = new Set(activeSnapshot.knockDiscards);
+  const ginDiscardSet = new Set(activeSnapshot.ginDiscards ?? []);
 
   const validSelected = selectedCard && orderedCodes.includes(selectedCard) ? selectedCard : null;
   const selectedIndices = new Set<number>();
@@ -730,7 +760,9 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
     });
   }
 
+  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const oppMeta = activeSnapshot.seats[oppSeatIdx];
+  const oppRoomSeat = isOnline && oppMeta ? cardRoom.room?.seats[oppMeta.index] : undefined;
   const opponentSeats: SeatDisplayInfo[] = oppMeta
     ? [
         {
@@ -740,6 +772,16 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
           characterId: oppMeta.characterId,
           difficulty: oppMeta.difficulty,
           cardCount: oppMeta.handCount,
+          connected: oppRoomSeat ? oppRoomSeat.connected : oppMeta.connected,
+          disconnectedAt: oppRoomSeat?.disconnectedAt,
+          canHostTakeover: Boolean(
+            isOnline &&
+            viewerIsHost &&
+            activeSnapshot.phase !== 'finished' &&
+            oppMeta.kind === 'human' &&
+            oppRoomSeat &&
+            !oppRoomSeat.connected,
+          ),
           statusLabel: `${oppMeta.score} pts${oppMeta.index === activeSnapshot.dealerSeat ? ' · D' : ''}`,
           isActiveTurn: activeSnapshot.activeSeat === oppMeta.index,
           expression:
@@ -755,8 +797,6 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         },
       ]
     : [];
-
-  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const myScore = activeSnapshot.scores[viewerSeat] ?? 0;
   const oppScore = activeSnapshot.scores[oppSeatIdx] ?? 0;
   const activeSeatMeta = activeSnapshot.seats[activeSnapshot.activeSeat];
@@ -982,7 +1022,7 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                       Big Gin!
                     </button>
                   ) : null}
-                  {activeSnapshot.canGin && canKnockSelected && validSelected ? (
+                  {canKnockSelected && validSelected && ginDiscardSet.has(validSelected) ? (
                     <button
                       type="button"
                       className="hs-gr-btn-primary"
@@ -1083,7 +1123,7 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
         isOnline={isOnline}
         onPlayAgain={() => {
           if (isOnline) {
-            cardRoom.startGame();
+            cardRoom.rematch();
           } else {
             void services.storage.deleteSave('solo').catch(() => {});
             setSoloState(null);

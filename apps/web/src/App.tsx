@@ -487,6 +487,7 @@ export function App() {
       setBackendOnline(true);
       if (authGate === 'approved' && remoteUser) {
         void syncManager.syncNow(remoteUser.id);
+        void flushPendingCardStats(remoteUser.id);
       }
     };
     const handleOffline = () => {

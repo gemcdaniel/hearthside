@@ -185,4 +185,53 @@ describe('GinRummyGame & modals', () => {
     );
     expect(screen.getByRole('heading', { name: 'You Won!' })).toBeInTheDocument();
   });
+
+  it('renders wall_draw HandSummaryModal without throwing', () => {
+    render(
+      <HandSummaryModal
+        open={true}
+        handNumber={3}
+        targetScore={100}
+        viewerSeat={0}
+        scores={[25, 40]}
+        seats={[
+          {
+            index: 0,
+            kind: 'human',
+            displayName: 'Alex',
+            connected: true,
+            expression: 'idle',
+            handCount: 10,
+            score: 25,
+          },
+          {
+            index: 1,
+            kind: 'cpu',
+            characterId: 'zorp',
+            displayName: 'Zorp',
+            difficulty: 'medium',
+            connected: true,
+            expression: 'idle',
+            handCount: 10,
+            score: 40,
+          },
+        ]}
+        result={{
+          outcome: 'wall_draw',
+          knockerSeat: -1,
+          scoringSeat: -1,
+          pointsAwarded: 0,
+          knockerMelds: [],
+          knockerDeadwood: [],
+          knockerDWPoints: 0,
+          defenderMelds: [],
+          defenderDeadwood: [],
+          defenderDWPoints: 0,
+        }}
+        onNextHand={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Hand 3: Wall Draw/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\(Knocker\)/)).not.toBeInTheDocument();
+  });
 });

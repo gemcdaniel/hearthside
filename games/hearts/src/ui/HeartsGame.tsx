@@ -265,6 +265,9 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
 
   // Load any in-progress Solo save from IndexedDB on mount.
   useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -295,11 +298,15 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
       if (next.phase === 'finished') {
         if (recordedMatchRef.current !== next.seed) {
           recordedMatchRef.current = next.seed;
+          const isTie = next.winnerSeats.length > 1;
+          const inTop = next.winnerSeats.includes(0);
+          const moonShots = next.moonShots?.[0] ?? (next.moonShooterSeat === 0 ? 1 : 0);
           recordSoloCardMatch(services, {
             matchId: `solo:hearts:${next.seed}`,
             gameId: 'hearts',
-            won: next.winnerSeats.includes(0),
-            highlights: next.moonShooterSeat === 0 ? { moonShots: 1 } : undefined,
+            won: !isTie && inTop,
+            tied: isTie && inTop,
+            highlights: moonShots > 0 ? { moonShots } : undefined,
           });
         }
         await services.storage.deleteSave('solo').catch(() => {});
@@ -593,7 +600,10 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
           true,
         );
       }
-    } else if (next.lastTrick && next.trickNumber > prev.trickNumber) {
+    } else if (
+      next.lastTrick &&
+      (next.trickNumber > prev.trickNumber || (prev.phase === 'playing' && next.phase !== 'playing'))
+    ) {
       void choreography.animateTrickSweep(
         anchorFor(next.lastTrick.winnerSeat),
         next.lastTrick.cards.map((tp) => codeToCard(tp.card)),
@@ -726,6 +736,34 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
 
         <div className="hs-ht-online-card">
           <h2 className="hs-ht-title">Host a 4-Player Table</h2>
+          <div className="hs-ht-join-row">
+            <label className="hs-ct-rule-toggle">
+              <input
+                type="checkbox"
+                checked={jackOfDiamonds}
+                onChange={(e) => updateRules({ jackOfDiamonds: e.target.checked })}
+              />
+              <span>Jack of Diamonds (-10)</span>
+            </label>
+            <div className="hs-ct-setup-pills" role="group" aria-label="Shoot the Moon mode">
+              <button
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={moonMode === 'add_others'}
+                onClick={() => updateRules({ moonMode: 'add_others' })}
+              >
+                +26 Others
+              </button>
+              <button
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={moonMode === 'subtract_self'}
+                onClick={() => updateRules({ moonMode: 'subtract_self' })}
+              >
+                -26 Self
+              </button>
+            </div>
+          </div>
           <div className="hs-ht-join-row" role="group" aria-label="Target score">
             {[50, 100].map((pts) => (
               <button
@@ -848,36 +886,48 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
   const northIdx = (viewerSeat + 2) % seatCount;
   const eastIdx = (viewerSeat + 3) % seatCount;
 
+  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const winnerSet = new Set(activeSnapshot.winnerSeats);
   const opponentSeats: SeatDisplayInfo[] = [westIdx, northIdx, eastIdx]
     .map((idx) => activeSnapshot.seats[idx])
     .filter((s): s is NonNullable<typeof s> => Boolean(s))
-    .map((s) => ({
-      seatIndex: s.index,
-      kind: s.kind,
-      displayName: s.displayName,
-      characterId: s.characterId,
-      difficulty: s.difficulty,
-      cardCount: s.handCount,
-      statusLabel: isPassing
-        ? s.hasSubmittedPass
-          ? 'Ready'
-          : 'Picking...'
-        : `${s.handPoints} / ${s.totalScore} pts`,
-      isActiveTurn: activeSnapshot.phase === 'playing' && activeSnapshot.activeSeat === s.index,
-      expression:
-        activeBanter && activeBanter.seatIndex === s.index
-          ? activeBanter.expression
-          : activeSnapshot.phase === 'finished'
-            ? winnerSet.has(s.index)
-              ? 'celebrating'
-              : 'shocked'
-            : activeSnapshot.activeSeat === s.index
-              ? 'thinking'
-              : 'idle',
-    }));
-
-  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
+    .map((s) => {
+      const roomSeat = isOnline ? cardRoom.room?.seats[s.index] : undefined;
+      return {
+        seatIndex: s.index,
+        kind: s.kind,
+        displayName: s.displayName,
+        characterId: s.characterId,
+        difficulty: s.difficulty,
+        cardCount: s.handCount,
+        connected: roomSeat ? roomSeat.connected : s.connected,
+        disconnectedAt: roomSeat?.disconnectedAt,
+        canHostTakeover: Boolean(
+          isOnline &&
+          viewerIsHost &&
+          activeSnapshot.phase !== 'finished' &&
+          s.kind === 'human' &&
+          roomSeat &&
+          !roomSeat.connected,
+        ),
+        statusLabel: isPassing
+          ? s.hasSubmittedPass
+            ? 'Ready'
+            : 'Picking...'
+          : `${s.handPoints} / ${s.totalScore} pts`,
+        isActiveTurn: activeSnapshot.phase === 'playing' && activeSnapshot.activeSeat === s.index,
+        expression:
+          activeBanter && activeBanter.seatIndex === s.index
+            ? activeBanter.expression
+            : activeSnapshot.phase === 'finished'
+              ? winnerSet.has(s.index)
+                ? 'celebrating'
+                : 'shocked'
+              : activeSnapshot.activeSeat === s.index
+                ? 'thinking'
+                : 'idle',
+      };
+    });
   const activeSeatMeta = activeSnapshot.seats[activeSnapshot.activeSeat];
   const displayTrick =
     activeSnapshot.currentTrick.cards.length > 0
@@ -1113,7 +1163,7 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
             faceStyle={cardSettings.cardFaceStyle}
             tapToConfirmMode={isPassing ? 'off' : cardSettings.tapToConfirm}
             playableIndices={playableIndices}
-            selectedIndices={isPassing ? selectedIndices : undefined}
+            selectedIndices={selectedIndices.size > 0 ? selectedIndices : undefined}
             disabled={!isMyPlayTurn && !(isPassing && !activeSnapshot.hasSubmittedPass)}
             onCardActivate={(_card, index) => handleHandCardActivate(index)}
           />

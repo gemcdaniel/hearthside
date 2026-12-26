@@ -82,7 +82,7 @@ export function RoundEndModal({
                     }}
                   />
                   <span className="hs-gf-score-pts">
-                    {isWinner ? 'Winner · ' : ''}
+                    {isWinner ? (isTie ? 'Tied for 1st · ' : 'Winner · ') : ''}
                     {bookCount === 1 ? '1 book' : `${bookCount} books`}
                   </span>
                 </li>

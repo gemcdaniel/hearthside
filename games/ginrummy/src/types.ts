@@ -77,6 +77,8 @@ export interface GinRummyGameState {
   readonly oppDiscards: readonly (readonly string[])[];
   readonly activeSeat: number;
   readonly scores: readonly [number, number];
+  readonly gins?: readonly [number, number];
+  readonly undercuts?: readonly [number, number];
   readonly targetScore: number;
   readonly variant?: GinRummyVariant;
   readonly maxKnockDeadwood?: number;
@@ -116,10 +118,13 @@ export interface GinRummySeatSnapshot {
   readonly canGin: boolean;
   readonly canBigGin: boolean;
   readonly knockDiscards: readonly string[];
+  readonly ginDiscards?: readonly string[];
   readonly discardTop?: string;
   readonly discardCount: number;
   readonly stockCount: number;
   readonly scores: readonly [number, number];
+  readonly gins?: readonly [number, number];
+  readonly undercuts?: readonly [number, number];
   readonly targetScore: number;
   readonly variant?: GinRummyVariant;
   readonly maxKnockDeadwood?: number;
@@ -134,6 +139,8 @@ export interface GinRummySeatSnapshot {
 export interface GinRummyRoundSummary {
   readonly winnerSeat: number;
   readonly scores: readonly [number, number];
+  readonly gins?: readonly [number, number];
+  readonly undercuts?: readonly [number, number];
   readonly handNumber: number;
   readonly targetScore: number;
   readonly seats: readonly GinRummyPublicSeat[];

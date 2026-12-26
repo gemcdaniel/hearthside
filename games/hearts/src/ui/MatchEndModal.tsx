@@ -81,7 +81,7 @@ export function MatchEndModal({
                     }}
                   />
                   <span className="hs-ht-score-pts">
-                    {isWinner ? 'Winner · ' : ''}
+                    {isWinner ? (isTie ? 'Tied for 1st · ' : 'Winner · ') : ''}
                     {seat.totalScore} pts
                   </span>
                 </li>

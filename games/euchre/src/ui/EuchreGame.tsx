@@ -245,6 +245,9 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
 
   // Load any in-progress Solo save from IndexedDB on mount.
   useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -276,22 +279,28 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
       if (next.phase === 'finished') {
         if (recordedMatchRef.current !== next.seed) {
           recordedMatchRef.current = next.seed;
+          const euchres =
+            next.euchres?.[0] ??
+            (next.lastHandResult?.euchred && next.lastHandResult.scoringTeam === 0 ? 1 : 0);
+          const loneMarches =
+            next.loneMarches?.[0] ??
+            (next.lastHandResult?.march &&
+            next.lastHandResult.goingAlone &&
+            next.lastHandResult.scoringTeam === 0
+              ? 1
+              : 0);
+          const highlights: Record<string, number> = {};
+          if (euchres > 0) {
+            highlights['euchres'] = euchres;
+          }
+          if (loneMarches > 0) {
+            highlights['loneMarches'] = loneMarches;
+          }
           recordSoloCardMatch(services, {
             matchId: `solo:euchre:${next.seed}`,
             gameId: 'euchre',
             won: next.winnerTeam === 0,
-            highlights: next.lastHandResult
-              ? {
-                  ...(next.lastHandResult.euchred && next.lastHandResult.scoringTeam === 0
-                    ? { euchres: 1 }
-                    : {}),
-                  ...(next.lastHandResult.march &&
-                  next.lastHandResult.goingAlone &&
-                  next.lastHandResult.scoringTeam === 0
-                    ? { loneMarches: 1 }
-                    : {}),
-                }
-              : undefined,
+            highlights: Object.keys(highlights).length > 0 ? highlights : undefined,
           });
         }
         await services.storage.deleteSave('solo').catch(() => {});
@@ -498,7 +507,13 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
 
   async function dispatchAction(action: EuchreAction) {
     setErrorMsg(null);
-    if (action.kind === 'order_up' || action.kind === 'call_trump' || action.kind === 'next_hand') {
+    if (
+      action.kind === 'order_up' ||
+      action.kind === 'call_trump' ||
+      action.kind === 'pass' ||
+      action.kind === 'call_farmers_hand' ||
+      action.kind === 'next_hand'
+    ) {
       setGoAloneChecked(false);
     }
     if (viewMode === 'online_room') {
@@ -721,6 +736,34 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
 
         <div className="hs-eu-online-card">
           <h2 className="hs-eu-title">Host a 2v2 Table (Seats 0&amp;2 vs 1&amp;3)</h2>
+          <div className="hs-eu-join-row">
+            <div className="hs-ct-setup-pills" role="group" aria-label="Stick the Dealer">
+              <button
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={stickTheDealer}
+                onClick={() => setStickTheDealer(true)}
+              >
+                Stick Dealer: On
+              </button>
+              <button
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={!stickTheDealer}
+                onClick={() => setStickTheDealer(false)}
+              >
+                Stick Dealer: Off
+              </button>
+            </div>
+            <label className="hs-ct-rule-toggle">
+              <input
+                type="checkbox"
+                checked={farmersHand}
+                onChange={(e) => updateRules({ farmersHand: e.target.checked })}
+              />
+              <span>Farmer&apos;s Hand Redeal</span>
+            </label>
+          </div>
           <div className="hs-eu-join-row" role="group" aria-label="Target score">
             {[5, 10].map((pts) => (
               <button
@@ -828,6 +871,7 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
   const northIdx = (viewerSeat + 2) % seatCount;
   const eastIdx = (viewerSeat + 3) % seatCount;
 
+  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const opponentSeats: SeatDisplayInfo[] = [westIdx, northIdx, eastIdx]
     .map((idx) => activeSnapshot.seats[idx])
     .filter((s): s is NonNullable<typeof s> => Boolean(s))
@@ -835,6 +879,7 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
       const teamLabel = s.team === viewerTeam ? 'Us' : 'Them';
       const dealerTag = s.index === activeSnapshot.dealerSeat ? ' · D' : '';
       const statusLabel = s.sittingOut ? 'Sitting Out' : `${teamLabel}${dealerTag}`;
+      const roomSeat = isOnline ? cardRoom.room?.seats[s.index] : undefined;
       return {
         seatIndex: s.index,
         kind: s.kind,
@@ -842,6 +887,16 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
         characterId: s.characterId,
         difficulty: s.difficulty,
         cardCount: s.handCount,
+        connected: roomSeat ? roomSeat.connected : s.connected,
+        disconnectedAt: roomSeat?.disconnectedAt,
+        canHostTakeover: Boolean(
+          isOnline &&
+          viewerIsHost &&
+          activeSnapshot.phase !== 'finished' &&
+          s.kind === 'human' &&
+          roomSeat &&
+          !roomSeat.connected,
+        ),
         statusLabel,
         isActiveTurn: activeSnapshot.activeSeat === s.index,
         expression:
@@ -856,8 +911,6 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
                 : 'idle',
       };
     });
-
-  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const activeSeatMeta = activeSnapshot.seats[activeSnapshot.activeSeat];
   const displayTrick =
     activeSnapshot.currentTrick.cards.length > 0

@@ -51,6 +51,7 @@ export interface CrazyEightsGameState {
   readonly consecutivePasses: number;
   readonly voidSuits?: Readonly<Record<string, readonly Suit[]>>;
   readonly winnerSeat: number;
+  readonly winnerSeats?: readonly number[];
   readonly scores: readonly number[];
   readonly totalScores?: readonly number[];
   readonly targetScore?: number;
@@ -93,6 +94,8 @@ export interface CrazyEightsSeatSnapshot {
   readonly legalMoves: CrazyEightsLegalMoves;
   readonly seats: readonly CrazyEightsPublicSeat[];
   readonly winnerSeat: number;
+  readonly winnerSeats?: readonly number[];
+  readonly isTie?: boolean;
   readonly targetScore?: number;
   readonly handNumber?: number;
   readonly handPointsAwarded?: number;
@@ -105,6 +108,8 @@ export interface CrazyEightsSeatSnapshot {
 
 export interface CrazyEightsRoundSummary {
   readonly winnerSeat: number;
+  readonly winnerSeats?: readonly number[];
+  readonly isTie?: boolean;
   readonly finishReason: string;
   readonly turnCount: number;
   readonly scores: readonly number[];

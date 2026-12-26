@@ -161,5 +161,37 @@ describe('HeartsGame & modals', () => {
       />,
     );
     expect(screen.getByRole('heading', { name: 'Tie Game: You & Pip!' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Tied for 1st · 24 pts/)).toHaveLength(2);
+    expect(screen.queryByText(/Winner ·/)).not.toBeInTheDocument();
+  });
+
+  it('does not double-subtract J♦ on non-moon HandSummaryModal', () => {
+    render(
+      <HandSummaryModal
+        open={true}
+        handNumber={1}
+        targetScore={100}
+        moonShooterSeat={-1}
+        jackOfDiamonds={true}
+        jackWinnerSeat={0}
+        viewerSeat={0}
+        seats={[
+          {
+            index: 0,
+            kind: 'human',
+            displayName: 'Alex',
+            connected: true,
+            expression: 'idle',
+            handCount: 0,
+            handPoints: -7,
+            totalScore: -7,
+            hasSubmittedPass: false,
+          },
+        ]}
+        onNextHand={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('-7 · -7 pts')).toBeInTheDocument();
+    expect(screen.getByText(/J♦ \(-10 pts\): You/)).toBeInTheDocument();
   });
 });

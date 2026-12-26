@@ -79,9 +79,9 @@ export function HandSummaryModal({
                 } else {
                   delta = seat.index === moonShooterSeat ? 0 : 26;
                 }
-              }
-              if (jackOfDiamonds && seat.index === jackWinnerSeat) {
-                delta -= 10;
+                if (jackOfDiamonds && seat.index === jackWinnerSeat) {
+                  delta -= 10;
+                }
               }
               const deltaLabel = delta >= 0 ? `+${delta}` : `${delta}`;
               return (

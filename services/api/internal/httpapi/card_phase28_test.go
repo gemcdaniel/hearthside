@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,9 +13,14 @@ import (
 
 	"github.com/gemcdaniel/hearthside/services/api/internal/auth"
 	"github.com/gemcdaniel/hearthside/services/api/internal/cardrooms"
+	"github.com/gemcdaniel/hearthside/services/api/internal/cardstats"
 	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 	"github.com/gemcdaniel/hearthside/services/api/internal/db"
 )
+
+func cardStatsStoreForTest(_ *testing.T, database *sql.DB, nowFn func() time.Time) *cardstats.Store {
+	return cardstats.NewStore(database, nowFn)
+}
 
 func TestPhase28OpenRoomsCardStatsAndTakeoverHTTP(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -242,5 +248,46 @@ func TestPhase28OpenRoomsCardStatsAndTakeoverHTTP(t *testing.T) {
 	_ = takeoverResp.Body.Close()
 	if takeoverResp.StatusCode != http.StatusForbidden {
 		t.Fatalf("non-host takeover status = %d, want 403", takeoverResp.StatusCode)
+	}
+
+	// Pre-created CardRooms manager wired via SetOnMatchFinishedIfUnset records tied online Go Fish stats + highlights.
+	tiedSummary := `{"winnerSeats":[0,1],"isTie":true,"seats":[{"index":0,"books":[2,3,4,5,6,7]},{"index":1,"books":[8,9,10,11,12,13]}]}`
+	recordOnlineCardMatch(
+		cardStatsStoreForTest(t, database, nowFn),
+		nil,
+		cardrooms.MatchFinishedEvent{
+			MatchID: "room:TEST99:1",
+			GameID:  "gofish",
+			Seats: []cardrooms.SeatSlot{
+				{Index: 0, Kind: "human", UserID: hostRes.User.ID},
+				{Index: 1, Kind: "human", UserID: bobRes.User.ID},
+			},
+			Summary: json.RawMessage(tiedSummary),
+		},
+	)
+	gfLBReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/leaderboards/cards?gameId=gofish", nil)
+	gfLBReq.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: hostRes.Token})
+	gfLBResp, err := http.DefaultClient.Do(gfLBReq)
+	if err != nil {
+		t.Fatalf("get gofish lb: %v", err)
+	}
+	var gfLB struct {
+		Entries []struct {
+			UserID      string         `json:"userId"`
+			GamesPlayed int            `json:"gamesPlayed"`
+			GamesWon    int            `json:"gamesWon"`
+			GamesTied   int            `json:"gamesTied"`
+			Highlights  map[string]int `json:"highlights"`
+		} `json:"entries"`
+	}
+	_ = json.NewDecoder(gfLBResp.Body).Decode(&gfLB)
+	_ = gfLBResp.Body.Close()
+	if gfLBResp.StatusCode != http.StatusOK || len(gfLB.Entries) != 2 {
+		t.Fatalf("unexpected gofish leaderboard: status=%d data=%+v", gfLBResp.StatusCode, gfLB)
+	}
+	for _, entry := range gfLB.Entries {
+		if entry.GamesPlayed != 1 || entry.GamesWon != 0 || entry.GamesTied != 1 || entry.Highlights["booksCompleted"] != 6 {
+			t.Fatalf("expected tied gofish entry (1P/0W/1T/6 books), got %+v", entry)
+		}
 	}
 }

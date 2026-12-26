@@ -85,6 +85,19 @@ func (s *GameState) ActiveSeat() int {
 	return s.ActiveSeatIndex
 }
 
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	seat.Index = seatIndex
+	seat.Hand = nil
+	if seat.Expression == "" {
+		seat.Expression = cards.ExprIdle
+	}
+	s.Seats[seatIndex] = seat
+}
+
 // PublicSeatSummary exposes non-secret player metadata, hand count, and completed books.
 type PublicSeatSummary struct {
 	Index       int               `json:"index"`
@@ -110,6 +123,7 @@ type SeatSnapshot struct {
 	LegalMoves         LegalMoves          `json:"legalMoves"`
 	Seats              []PublicSeatSummary `json:"seats"`
 	WinnerSeats        []int               `json:"winnerSeats"`
+	IsTie              bool                `json:"isTie,omitempty"`
 	TurnCount          int                 `json:"turnCount"`
 	GoAgainOnWish      bool                `json:"goAgainOnWish"`
 	EmptyHandDrawCount int                 `json:"emptyHandDrawCount"`
@@ -119,6 +133,7 @@ type SeatSnapshot struct {
 // RoundSummary holds final Go Fish results once Status == StatusFinished.
 type RoundSummary struct {
 	WinnerSeats []int               `json:"winnerSeats"`
+	IsTie       bool                `json:"isTie,omitempty"`
 	TurnCount   int                 `json:"turnCount"`
 	Seats       []PublicSeatSummary `json:"seats"`
 }
@@ -180,7 +195,7 @@ func NewGameWithOptions(seed uint64, seats []cards.Seat, opts Options) (*GameSta
 		GoAgainOnWish:      goAgain,
 		EmptyHandDrawCount: drawCount,
 		AskHistory:         []AskRecord{},
-		RNGState:           cards.NewRNG(seed ^ 0x9e3779b97f4a7c15).Uint64(),
+		RNGState:           cards.MaskSafeRNGState(cards.NewRNG(seed ^ 0x9e3779b97f4a7c15).Uint64()),
 	}
 
 	// Score any initially dealt 4-of-a-kind books and refill empty hands.
@@ -354,9 +369,14 @@ func (s *GameState) hasAnyOpponentWithCards(seatIndex int) bool {
 }
 
 func (s *GameState) checkFinishedOrAdvance(keepTurn bool) {
-	// Refill any empty hand that can still draw from the pond.
-	for i := range s.Hands {
-		s.refillIfEmpty(i)
+	// Refill any empty hand that can still draw from the pond, prioritizing the active seat.
+	nHands := len(s.Hands)
+	start := s.ActiveSeatIndex
+	if start < 0 || start >= nHands {
+		start = 0
+	}
+	for offset := 0; offset < nHands; offset++ {
+		s.refillIfEmpty((start + offset) % nHands)
 	}
 	if s.totalCompletedBooks() >= totalBooks {
 		s.computeWinners()
@@ -442,8 +462,8 @@ func ApplyAction(state *GameState, seatIndex int, action AskAction) (*GameState,
 			banter = append(banter, cards.EventBigPlay)
 		}
 	} else {
-		ev.WentFishing = true
 		if len(next.Pond) > 0 {
+			ev.WentFishing = true
 			drawn := next.Pond[0]
 			next.Pond = next.Pond[1:]
 			next.Hands[seatIndex] = append(next.Hands[seatIndex], drawn)
@@ -551,6 +571,7 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 		LegalMoves:         LegalActions(state, viewerSeat),
 		Seats:              publicSeats,
 		WinnerSeats:        winnersCopy,
+		IsTie:              len(winnersCopy) > 1,
 		TurnCount:          state.TurnCount,
 		GoAgainOnWish:      state.GoAgainOnWish,
 		EmptyHandDrawCount: state.EmptyHandDrawCount,
@@ -563,6 +584,7 @@ func Summary(state *GameState) RoundSummary {
 	snap := SnapshotForSeat(state, -1)
 	return RoundSummary{
 		WinnerSeats: snap.WinnerSeats,
+		IsTie:       len(snap.WinnerSeats) > 1,
 		TurnCount:   snap.TurnCount,
 		Seats:       snap.Seats,
 	}

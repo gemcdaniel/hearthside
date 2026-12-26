@@ -101,9 +101,11 @@ func NewHandler(deps Dependencies) http.Handler {
 			TakeoverGrace: takeoverGrace,
 			Logger:        logger,
 			Now:           deps.Now,
-			OnMatchFinished: func(ev cardrooms.MatchFinishedEvent) {
-				recordOnlineCardMatch(cardStatsStore, logger, ev)
-			},
+		})
+	}
+	if cardStatsStore != nil {
+		cardRoomMgr.SetOnMatchFinishedIfUnset(func(ev cardrooms.MatchFinishedEvent) {
+			recordOnlineCardMatch(cardStatsStore, logger, ev)
 		})
 	}
 	oidcClient := auth.NewOIDCClient(cfg.OIDC, cfg.PublicBaseURL, deps.OIDCHTTPClient)

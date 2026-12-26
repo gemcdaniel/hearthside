@@ -19,6 +19,9 @@ func ComputeBotAction(s *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 
 	switch s.Phase {
 	case PhaseBidding:
+		if seatIndex != s.ActiveSeatIndex {
+			return Action{}, errors.New("not bot's turn")
+		}
 		bid := chooseBid(s, seatIndex, cfg, rng)
 		return Action{Kind: ActionBid, Bid: &bid}, nil
 	case PhasePlaying:
@@ -277,7 +280,7 @@ func highestCardUnder(list []cards.Card, leadSuit cards.Suit, bestStr int) cards
 	duckStr := -1
 	for i, c := range list {
 		str := CardStrength(c, leadSuit)
-		if str < bestStr && str > duckStr {
+		if str < bestStr && (str > duckStr || (str == duckStr && c.Rank > list[duckIdx].Rank)) {
 			duckStr = str
 			duckIdx = i
 		}

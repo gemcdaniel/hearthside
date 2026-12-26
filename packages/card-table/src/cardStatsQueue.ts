@@ -7,6 +7,7 @@ export interface PendingCardStatRecord {
   readonly matchId: string;
   readonly gameId: CardGameStatsId;
   readonly won: boolean;
+  readonly tied?: boolean;
   readonly highlights?: Readonly<Record<string, number>>;
 }
 
@@ -77,19 +78,37 @@ export function clearPendingCardStats(profileId: string): void {
   }
 }
 
+const inFlightFlushes = new Map<string, Promise<void>>();
+
 export async function flushPendingCardStats(profileId: string): Promise<void> {
-  const queue = readQueue(profileId);
-  if (queue.length === 0) {
-    return;
+  const existing = inFlightFlushes.get(profileId);
+  if (existing) {
+    return existing;
   }
-  const remaining: PendingCardStatRecord[] = [];
-  for (const item of queue) {
-    const done = await postStatRecord(item);
-    if (!done) {
-      remaining.push(item);
+  const run = (async () => {
+    const queue = readQueue(profileId);
+    if (queue.length === 0) {
+      return;
     }
-  }
-  writeQueue(profileId, remaining);
+    const doneIds = new Set<string>();
+    for (const item of queue) {
+      const done = await postStatRecord(item);
+      if (done) {
+        doneIds.add(item.matchId);
+      }
+    }
+    if (doneIds.size > 0) {
+      const liveQueue = readQueue(profileId);
+      writeQueue(
+        profileId,
+        liveQueue.filter((item) => !doneIds.has(item.matchId)),
+      );
+    }
+  })().finally(() => {
+    inFlightFlushes.delete(profileId);
+  });
+  inFlightFlushes.set(profileId, run);
+  return run;
 }
 
 export function recordSoloCardMatch(services: ShellServices, record: PendingCardStatRecord): void {

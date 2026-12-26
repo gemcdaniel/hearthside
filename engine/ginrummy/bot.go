@@ -19,16 +19,28 @@ func ComputeBotAction(s *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 
 	switch s.Phase {
 	case PhaseFirstDraw:
+		if seatIndex != s.ActiveSeatIndex {
+			return Action{}, errors.New("not bot's turn")
+		}
 		if shouldTakeDiscard(s, seatIndex, cfg) {
 			return Action{Kind: ActionDrawDiscard}, nil
 		}
 		return Action{Kind: ActionPassUpcard}, nil
 	case PhaseDraw:
+		if seatIndex != s.ActiveSeatIndex {
+			return Action{}, errors.New("not bot's turn")
+		}
 		if !s.MustDrawStock && len(s.Discard) > 0 && shouldTakeDiscard(s, seatIndex, cfg) {
 			return Action{Kind: ActionDrawDiscard}, nil
 		}
 		return Action{Kind: ActionDrawStock}, nil
 	case PhaseDiscard:
+		if seatIndex != s.ActiveSeatIndex {
+			return Action{}, errors.New("not bot's turn")
+		}
+		if len(s.Hands[seatIndex]) == 0 {
+			return Action{}, errors.New("no cards in hand")
+		}
 		return chooseDiscardOrKnock(s, seatIndex, cfg, rng), nil
 	case PhaseHandSummary:
 		return Action{Kind: ActionNextHand}, nil

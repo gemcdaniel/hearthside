@@ -79,6 +79,7 @@ export interface SpadesGameState {
   readonly tricksWon: readonly [number, number, number, number];
   readonly teamScores: readonly [number, number];
   readonly teamBags: readonly [number, number];
+  readonly nilsMade?: readonly [number, number, number, number];
   readonly bagPenaltyEnabled?: boolean;
   readonly blindNilEnabled?: boolean;
   readonly blindNilSeats?: readonly [boolean, boolean, boolean, boolean];
@@ -124,6 +125,7 @@ export interface SpadesSeatSnapshot {
   readonly tricksWon: readonly [number, number, number, number];
   readonly teamScores: readonly [number, number];
   readonly teamBags: readonly [number, number];
+  readonly nilsMade?: readonly [number, number, number, number];
   readonly bagPenaltyEnabled?: boolean;
   readonly blindNilEnabled?: boolean;
   readonly blindNilSeats?: readonly [boolean, boolean, boolean, boolean];
@@ -138,6 +140,7 @@ export interface SpadesRoundSummary {
   readonly winnerTeam: number;
   readonly teamScores: readonly [number, number];
   readonly teamBags: readonly [number, number];
+  readonly nilsMade?: readonly [number, number, number, number];
   readonly handNumber: number;
   readonly targetScore: number;
   readonly seats: readonly SpadesPublicSeat[];

@@ -18,6 +18,7 @@ type recordCardStatsRequest struct {
 	MatchID    string         `json:"matchId"`
 	GameID     string         `json:"gameId"`
 	Won        bool           `json:"won"`
+	Tied       bool           `json:"tied,omitempty"`
 	Highlights map[string]int `json:"highlights,omitempty"`
 }
 
@@ -45,6 +46,7 @@ func recordCardStatsHandler(store *cardstats.Store, logger *slog.Logger) http.Ha
 			UserID:     sc.User.ID,
 			GameID:     req.GameID,
 			Won:        req.Won,
+			Tied:       req.Tied,
 			Highlights: req.Highlights,
 		})
 		if err != nil {
@@ -95,7 +97,18 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		WinnerSeat  int   `json:"winnerSeat"`
 		WinnerSeats []int `json:"winnerSeats"`
 		WinnerTeam  int   `json:"winnerTeam"`
+		IsTie       bool  `json:"isTie"`
 		TargetScore int   `json:"targetScore"`
+		MoonShots   []int `json:"moonShots"`
+		Euchres     []int `json:"euchres"`
+		LoneMarches []int `json:"loneMarches"`
+		NilsMade    []int `json:"nilsMade"`
+		Gins        []int `json:"gins"`
+		Undercuts   []int `json:"undercuts"`
+		Seats       []struct {
+			Index int   `json:"index"`
+			Books []int `json:"books"`
+		} `json:"seats"`
 	}
 	sum.WinnerSeat = -1
 	sum.WinnerTeam = -1
@@ -103,20 +116,21 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		return
 	}
 
-	winnerSet := make(map[int]bool)
-	if sum.WinnerSeat >= 0 {
-		winnerSet[sum.WinnerSeat] = true
-	}
-	for _, ws := range sum.WinnerSeats {
-		winnerSet[ws] = true
-	}
-	if sum.WinnerTeam == 0 || sum.WinnerTeam == 1 {
+	topSet := make(map[int]bool)
+	if len(sum.WinnerSeats) > 0 {
+		for _, ws := range sum.WinnerSeats {
+			topSet[ws] = true
+		}
+	} else if sum.WinnerSeat >= 0 {
+		topSet[sum.WinnerSeat] = true
+	} else if sum.WinnerTeam == 0 || sum.WinnerTeam == 1 {
 		for _, s := range ev.Seats {
 			if s.Index%2 == sum.WinnerTeam {
-				winnerSet[s.Index] = true
+				topSet[s.Index] = true
 			}
 		}
 	}
+	isTie := sum.IsTie || len(sum.WinnerSeats) > 1
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -125,10 +139,45 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		if s.Kind != cards.SeatHuman || s.UserID == "" {
 			continue
 		}
-		won := winnerSet[s.Index]
+		inTop := topSet[s.Index]
+		won := !isTie && inTop
+		tied := isTie && inTop
 		highlights := make(map[string]int)
-		if ev.GameID == "crazyeights" && won && sum.TargetScore > 0 {
-			highlights["multiRoundWins"] = 1
+		switch ev.GameID {
+		case "crazyeights":
+			if won && sum.TargetScore > 0 {
+				highlights["multiRoundWins"] = 1
+			}
+		case "gofish":
+			for _, seat := range sum.Seats {
+				if seat.Index == s.Index && len(seat.Books) > 0 {
+					highlights["booksCompleted"] = len(seat.Books)
+					break
+				}
+			}
+		case "hearts":
+			if s.Index >= 0 && s.Index < len(sum.MoonShots) && sum.MoonShots[s.Index] > 0 {
+				highlights["moonShots"] = sum.MoonShots[s.Index]
+			}
+		case "euchre":
+			team := s.Index % 2
+			if team >= 0 && team < len(sum.Euchres) && sum.Euchres[team] > 0 {
+				highlights["euchres"] = sum.Euchres[team]
+			}
+			if team >= 0 && team < len(sum.LoneMarches) && sum.LoneMarches[team] > 0 {
+				highlights["loneMarches"] = sum.LoneMarches[team]
+			}
+		case "spades":
+			if s.Index >= 0 && s.Index < len(sum.NilsMade) && sum.NilsMade[s.Index] > 0 {
+				highlights["nilsMade"] = sum.NilsMade[s.Index]
+			}
+		case "ginrummy":
+			if s.Index >= 0 && s.Index < len(sum.Gins) && sum.Gins[s.Index] > 0 {
+				highlights["gins"] = sum.Gins[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.Undercuts) && sum.Undercuts[s.Index] > 0 {
+				highlights["undercuts"] = sum.Undercuts[s.Index]
+			}
 		}
 		matchID := ev.MatchID + ":" + s.UserID
 		if _, err := store.RecordMatch(ctx, cardstats.RecordInput{
@@ -136,6 +185,7 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 			UserID:     s.UserID,
 			GameID:     ev.GameID,
 			Won:        won,
+			Tied:       tied,
 			Highlights: highlights,
 		}); err != nil {
 			logger.Warn("auto-record online card match failed", slog.String("match_id", matchID), slog.String("error", err.Error()))

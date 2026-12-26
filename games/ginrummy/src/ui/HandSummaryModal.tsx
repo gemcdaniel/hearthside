@@ -58,7 +58,7 @@ export function HandSummaryModal({
             : `No points awarded · First to ${targetScore}`}
         </p>
 
-        {result ? (
+        {result && result.outcome !== 'wall_draw' ? (
           <div className="hs-gr-summary-hands">
             <div className="hs-gr-summary-section">
               <div className="hs-gr-score-header">
@@ -67,9 +67,9 @@ export function HandSummaryModal({
                 </span>
                 <span className="hs-gr-score-pts">{result.knockerDWPoints} deadwood</span>
               </div>
-              {result.knockerMelds.length > 0 ? (
+              {(result.knockerMelds ?? []).length > 0 ? (
                 <div className="hs-gr-mini-row" aria-label="Knocker melds">
-                  {result.knockerMelds.map((meld, mi) => (
+                  {(result.knockerMelds ?? []).map((meld, mi) => (
                     <span key={mi} className="hs-gr-meld-group">
                       {meld.map((code) => (
                         <PlayingCard key={code} card={codeToCard(code)} size="sm" />
@@ -78,9 +78,9 @@ export function HandSummaryModal({
                   ))}
                 </div>
               ) : null}
-              {result.knockerDeadwood.length > 0 ? (
+              {(result.knockerDeadwood ?? []).length > 0 ? (
                 <div className="hs-gr-mini-row" aria-label="Knocker deadwood">
-                  {result.knockerDeadwood.map((code) => (
+                  {(result.knockerDeadwood ?? []).map((code) => (
                     <PlayingCard key={code} card={codeToCard(code)} size="sm" />
                   ))}
                 </div>
@@ -94,9 +94,9 @@ export function HandSummaryModal({
                 </span>
                 <span className="hs-gr-score-pts">{result.defenderDWPoints} deadwood</span>
               </div>
-              {result.defenderMelds.length > 0 ? (
+              {(result.defenderMelds ?? []).length > 0 ? (
                 <div className="hs-gr-mini-row" aria-label="Defender melds">
-                  {result.defenderMelds.map((meld, mi) => (
+                  {(result.defenderMelds ?? []).map((meld, mi) => (
                     <span key={mi} className="hs-gr-meld-group">
                       {meld.map((code) => (
                         <PlayingCard key={code} card={codeToCard(code)} size="sm" />
@@ -108,9 +108,9 @@ export function HandSummaryModal({
               {result.laidOff && result.laidOff.length > 0 ? (
                 <p className="hs-gr-modal-subtitle">Laid off: {result.laidOff.join(', ')}</p>
               ) : null}
-              {result.defenderDeadwood.length > 0 ? (
+              {(result.defenderDeadwood ?? []).length > 0 ? (
                 <div className="hs-gr-mini-row" aria-label="Defender deadwood">
-                  {result.defenderDeadwood.map((code) => (
+                  {(result.defenderDeadwood ?? []).map((code) => (
                     <PlayingCard key={code} card={codeToCard(code)} size="sm" />
                   ))}
                 </div>

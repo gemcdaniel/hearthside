@@ -50,6 +50,12 @@ type MultiSeatGameState interface {
 	CanSeatAct(seatIndex int) bool
 }
 
+// SeatSyncGameState is an optional extension allowing Manager to sync seat
+// metadata (such as CPU takeover or human leave) into authoritative engine state.
+type SeatSyncGameState interface {
+	SyncSeat(seatIndex int, seat cards.Seat)
+}
+
 // CardGameDriver defines the game-agnostic plugin contract implemented by each
 // Hearthside card game (Crazy Eights, Go Fish, Hearts, Euchre, Spades, Gin Rummy).
 type CardGameDriver interface {

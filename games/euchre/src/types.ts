@@ -85,6 +85,8 @@ export interface EuchreGameState {
   readonly playedCards: readonly string[];
   readonly tricksWon: readonly [number, number];
   readonly teamScores: readonly [number, number];
+  readonly euchres?: readonly [number, number];
+  readonly loneMarches?: readonly [number, number];
   readonly lastHandResult?: EuchreHandResult;
   readonly targetScore: number;
   readonly stickTheDealer: boolean;
@@ -136,6 +138,8 @@ export interface EuchreSeatSnapshot {
   readonly trickNumber: number;
   readonly tricksWon: readonly [number, number];
   readonly teamScores: readonly [number, number];
+  readonly euchres?: readonly [number, number];
+  readonly loneMarches?: readonly [number, number];
   readonly lastHandResult?: EuchreHandResult;
   readonly targetScore: number;
   readonly stickTheDealer: boolean;
@@ -147,6 +151,8 @@ export interface EuchreSeatSnapshot {
 export interface EuchreRoundSummary {
   readonly winnerTeam: number;
   readonly teamScores: readonly [number, number];
+  readonly euchres?: readonly [number, number];
+  readonly loneMarches?: readonly [number, number];
   readonly handNumber: number;
   readonly targetScore: number;
   readonly seats: readonly EuchrePublicSeat[];

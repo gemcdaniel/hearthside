@@ -102,6 +102,7 @@ type GameState struct {
 	TricksWon         [4]int              `json:"tricksWon"`
 	TeamScores        [2]int              `json:"teamScores"`
 	TeamBags          [2]int              `json:"teamBags"`
+	NilsMade          [4]int              `json:"nilsMade,omitempty"`
 	BagPenaltyEnabled bool                `json:"bagPenaltyEnabled"`
 	BlindNilEnabled   bool                `json:"blindNilEnabled,omitempty"`
 	BlindNilSeats     [4]bool             `json:"blindNilSeats,omitempty"`
@@ -160,6 +161,19 @@ func (s *GameState) CanSeatAct(seatIndex int) bool {
 	}
 }
 
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	seat.Index = seatIndex
+	seat.Hand = nil
+	if seat.Expression == "" {
+		seat.Expression = cards.ExprIdle
+	}
+	s.Seats[seatIndex] = seat
+}
+
 // PublicSeatSummary exposes non-secret player metadata, team, bid, and tricks won.
 type PublicSeatSummary struct {
 	Index       int               `json:"index"`
@@ -211,6 +225,7 @@ type RoundSummary struct {
 	WinnerTeam  int                 `json:"winnerTeam"`
 	TeamScores  [2]int              `json:"teamScores"`
 	TeamBags    [2]int              `json:"teamBags"`
+	NilsMade    [4]int              `json:"nilsMade,omitempty"`
 	HandNumber  int                 `json:"handNumber"`
 	TargetScore int                 `json:"targetScore"`
 	Seats       []PublicSeatSummary `json:"seats"`
@@ -255,7 +270,7 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		BlindNilEnabled:   opts.BlindNilEnabled,
 		ActiveSeatIndex:   -1,
 		WinnerTeam:        -1,
-		RNGState:          seed ^ 0x6a09e667f3bcc909,
+		RNGState:          cards.MaskSafeRNGState(seed ^ 0x6a09e667f3bcc909),
 	}
 	st.dealHand()
 	return st, nil
@@ -264,7 +279,7 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 func (s *GameState) dealHand() {
 	rng := cards.NewRNG(s.RNGState)
 	dealSeed := rng.Uint64()
-	s.RNGState = rng.Uint64()
+	s.RNGState = cards.MaskSafeRNGState(rng.Uint64())
 
 	deck := cards.Shuffle(cards.StandardDeck(), dealSeed)
 	hands, _, _ := cards.Deal(deck, numSeats, handSize)
@@ -504,6 +519,7 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 				}
 				if next.TricksWon[seat] == 0 {
 					b.NilBonus += bonus
+					next.NilsMade[seat]++
 					events = append(events, cards.EventBigPlay)
 				} else {
 					b.NilBonus -= bonus
@@ -529,10 +545,9 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 				events = append(events, cards.EventGotBlocked)
 			}
 		}
-		// Failed Nil tricks count as bags (and +1 pt each as bags).
+		// Failed Nil tricks count only as bags (not toward partner's bid or contract points).
 		if failedNilTricks > 0 {
 			b.BagsGained += failedNilTricks
-			b.ContractPoints += failedNilTricks
 		}
 
 		next.TeamBags[team] += b.BagsGained
@@ -651,10 +666,15 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 // Summary returns the final public match summary.
 func Summary(s *GameState) RoundSummary {
 	snap := SnapshotForSeat(s, -1)
+	var nilsMade [4]int
+	if s != nil {
+		nilsMade = s.NilsMade
+	}
 	return RoundSummary{
 		WinnerTeam:  snap.WinnerTeam,
 		TeamScores:  snap.TeamScores,
 		TeamBags:    snap.TeamBags,
+		NilsMade:    nilsMade,
 		HandNumber:  snap.HandNumber,
 		TargetScore: snap.TargetScore,
 		Seats:       snap.Seats,
@@ -710,6 +730,7 @@ func (s *GameState) Clone() *GameState {
 		TricksWon:         s.TricksWon,
 		TeamScores:        s.TeamScores,
 		TeamBags:          s.TeamBags,
+		NilsMade:          s.NilsMade,
 		BagPenaltyEnabled: s.BagPenaltyEnabled,
 		BlindNilEnabled:   s.BlindNilEnabled,
 		BlindNilSeats:     s.BlindNilSeats,

@@ -71,6 +71,7 @@ export interface HeartsGameState {
   readonly handPoints: readonly number[];
   readonly totalScores: readonly number[];
   readonly moonShooterSeat: number;
+  readonly moonShots?: readonly number[];
   readonly jackWinnerSeat?: number;
   readonly jackOfDiamonds?: boolean;
   readonly moonMode?: HeartsMoonMode;
@@ -114,21 +115,25 @@ export interface HeartsSeatSnapshot {
   readonly handPoints: readonly number[];
   readonly totalScores: readonly number[];
   readonly moonShooterSeat: number;
+  readonly moonShots?: readonly number[];
   readonly jackWinnerSeat?: number;
   readonly jackOfDiamonds?: boolean;
   readonly moonMode?: HeartsMoonMode;
   readonly targetScore: number;
   readonly seats: readonly HeartsPublicSeat[];
   readonly winnerSeats: readonly number[];
+  readonly isTie?: boolean;
   readonly turnCount: number;
 }
 
 export interface HeartsRoundSummary {
   readonly winnerSeats: readonly number[];
+  readonly isTie?: boolean;
   readonly totalScores: readonly number[];
   readonly handNumber: number;
   readonly targetScore: number;
   readonly moonShooterSeat: number;
+  readonly moonShots?: readonly number[];
   readonly seats: readonly HeartsPublicSeat[];
 }
 

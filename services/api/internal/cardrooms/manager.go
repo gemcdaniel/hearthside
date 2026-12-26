@@ -20,6 +20,8 @@ const (
 	DefaultMaxRooms = 256
 	// DefaultReconnectGrace preserves a dropped human seat for 60 seconds (D52).
 	DefaultReconnectGrace = 60 * time.Second
+	// DefaultTakeoverGrace allows host manual CPU takeover after 15 seconds disconnected.
+	DefaultTakeoverGrace = 15 * time.Second
 	// DefaultBotTurnDelay gives CPU turns a natural, readable cadence.
 	DefaultBotTurnDelay = 750 * time.Millisecond
 	// DefaultEmptyRoomTTL evicts card rooms with zero connected sockets.
@@ -155,7 +157,11 @@ func NewManager(opts ManagerOptions) *Manager {
 	}
 	takeoverGrace := opts.TakeoverGrace
 	if takeoverGrace == 0 {
-		takeoverGrace = grace
+		if DefaultTakeoverGrace < grace {
+			takeoverGrace = DefaultTakeoverGrace
+		} else {
+			takeoverGrace = grace
+		}
 	} else if takeoverGrace < 0 {
 		takeoverGrace = 0
 	}
@@ -204,6 +210,15 @@ func NewManager(opts ManagerOptions) *Manager {
 	return m
 }
 
+// SetOnMatchFinishedIfUnset registers a match-finished callback if none was configured at construction.
+func (m *Manager) SetOnMatchFinishedIfUnset(fn func(MatchFinishedEvent)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.onMatchFinished == nil {
+		m.onMatchFinished = fn
+	}
+}
+
 // RegisterDriver registers a CardGameDriver for gameID (normalized to lowercase).
 func (m *Manager) RegisterDriver(gameID string, driver CardGameDriver) {
 	m.mu.Lock()
@@ -239,6 +254,16 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 	seatCount := opts.SeatCount
 	if seatCount < 2 || seatCount > 4 {
 		return RoomSnapshot{}, fmt.Errorf("%w: seatCount must be between 2 and 4", ErrInvalidInput)
+	}
+	switch gameID {
+	case "hearts", "euchre", "spades":
+		if seatCount != 4 {
+			return RoomSnapshot{}, fmt.Errorf("%w: %s requires exactly 4 seats", ErrInvalidInput, gameID)
+		}
+	case "ginrummy":
+		if seatCount != 2 {
+			return RoomSnapshot{}, fmt.Errorf("%w: ginrummy requires exactly 2 seats", ErrInvalidInput)
+		}
 	}
 	if len(opts.Options) > maxRoomOptionsBytes {
 		return RoomSnapshot{}, fmt.Errorf("%w: options payload too large", ErrInvalidInput)
@@ -907,8 +932,10 @@ func (m *Manager) maybeScheduleBotTurnLocked(r *room) {
 	if m.nextBotSeatLocked(r) < 0 {
 		return
 	}
+	if r.botTimer != nil {
+		return
+	}
 	r.stopBotTimerLocked()
-	r.botGen++
 	gen := r.botGen
 	code := r.code
 	delay := m.computeBotTurnDelayLocked(r)
@@ -932,11 +959,21 @@ func (m *Manager) runBotTurn(code string, gen uint64) {
 	if !ok || r.botGen != gen || r.status != StatusPlaying || r.gameState == nil {
 		return
 	}
+	r.botTimer = nil
 	botSeat := m.nextBotSeatLocked(r)
 	if botSeat < 0 {
 		return
 	}
 	sr := r.seats[botSeat]
+	if sr.slot.CharacterID == "" {
+		chosen := pickUnusedCPUCharacterLocked(r)
+		sr.slot.CharacterID = string(chosen.ID)
+		if sr.slot.DisplayName == "" || sr.slot.DisplayName == "Random CPU" {
+			sr.slot.DisplayName = chosen.Name
+		}
+		sr.slot.RandomCharacter = false
+		r.syncSeatToEngineLocked(botSeat)
+	}
 	cfg, err := cards.NewBotConfig(cards.CharacterID(sr.slot.CharacterID), sr.slot.Difficulty)
 	if err != nil {
 		m.logger.Warn("cardroom bot config failed", slog.String("error", err.Error()))
@@ -963,7 +1000,26 @@ func (m *Manager) handleLeaveLocked(r *room, seatIdx int) error {
 		sr.sub = nil
 	}
 	wasHost := sr.slot.UserID == r.hostUserID
-	r.seats[seatIdx] = newDefaultCPUSeat(seatIdx)
+	prevName := sr.slot.DisplayName
+	var takeoverNotice string
+	if r.status == StatusPlaying {
+		chosen := pickUnusedCPUCharacterLocked(r)
+		r.seats[seatIdx] = &seatRecord{
+			slot: SeatSlot{
+				Index:       seatIdx,
+				Kind:        cards.SeatCPU,
+				CharacterID: string(chosen.ID),
+				DisplayName: chosen.Name,
+				Difficulty:  cards.DifficultyMedium,
+				Connected:   true,
+				Expression:  cards.ExprIdle,
+			},
+		}
+		r.syncSeatToEngineLocked(seatIdx)
+		takeoverNotice = fmt.Sprintf("%s took over for %s.", chosen.Name, prevName)
+	} else {
+		r.seats[seatIdx] = newDefaultCPUSeat(seatIdx)
+	}
 
 	anyHuman := false
 	for _, s := range r.seats {
@@ -982,6 +1038,9 @@ func (m *Manager) handleLeaveLocked(r *room, seatIdx int) error {
 		return nil
 	}
 	r.lastUpdated = m.now().UTC()
+	if takeoverNotice != "" {
+		r.broadcastNoticeLocked(takeoverNotice)
+	}
 	r.broadcastSnapshotsLocked()
 	if r.status == StatusPlaying {
 		m.maybeScheduleBotTurnLocked(r)
@@ -1083,20 +1142,7 @@ func (m *Manager) takeoverSeatWithCPULocked(r *room, requesterUserID string, sea
 		sr.graceTimer = nil
 	}
 
-	used := make(map[cards.CharacterID]bool)
-	for _, other := range r.seats {
-		if other.slot.Kind == cards.SeatCPU && other.slot.CharacterID != "" {
-			used[cards.CharacterID(other.slot.CharacterID)] = true
-		}
-	}
-	roster := cards.Characters()
-	chosen := roster[0]
-	for _, ch := range roster {
-		if !used[ch.ID] {
-			chosen = ch
-			break
-		}
-	}
+	chosen := pickUnusedCPUCharacterLocked(r)
 	prevName := sr.slot.DisplayName
 	sr.slot = SeatSlot{
 		Index:       seatIndex,
@@ -1109,6 +1155,7 @@ func (m *Manager) takeoverSeatWithCPULocked(r *room, requesterUserID string, sea
 	}
 	sr.disconnectedAt = nil
 	sr.left = false
+	r.syncSeatToEngineLocked(seatIndex)
 	r.lastUpdated = m.now().UTC()
 	r.broadcastNoticeLocked(fmt.Sprintf("%s took over for %s.", chosen.Name, prevName))
 	r.broadcastSnapshotsLocked()
@@ -1346,6 +1393,15 @@ func (r *room) broadcastSnapshotsLocked() {
 		select {
 		case sr.sub.SendCh <- payload:
 		default:
+			// Drop the oldest buffered message so clients always receive the latest snapshot.
+			select {
+			case <-sr.sub.SendCh:
+			default:
+			}
+			select {
+			case sr.sub.SendCh <- payload:
+			default:
+			}
 		}
 	}
 }
@@ -1365,6 +1421,15 @@ func (r *room) broadcastNoticeLocked(notice string) {
 		select {
 		case sr.sub.SendCh <- payload:
 		default:
+			// Drop the oldest buffered message so clients always receive the latest snapshot.
+			select {
+			case <-sr.sub.SendCh:
+			default:
+			}
+			select {
+			case sr.sub.SendCh <- payload:
+			default:
+			}
 		}
 	}
 }
@@ -1384,6 +1449,15 @@ func (r *room) broadcastBanterLocked(b *BanterPayload) {
 		select {
 		case sr.sub.SendCh <- payload:
 		default:
+			// Drop the oldest buffered message so clients always receive the latest snapshot.
+			select {
+			case <-sr.sub.SendCh:
+			default:
+			}
+			select {
+			case sr.sub.SendCh <- payload:
+			default:
+			}
 		}
 	}
 }
@@ -1401,6 +1475,43 @@ func (m *Manager) generateUniqueCodeLocked() string {
 			return code
 		}
 	}
+}
+
+func pickUnusedCPUCharacterLocked(r *room) cards.Character {
+	used := make(map[cards.CharacterID]bool)
+	for _, other := range r.seats {
+		if other.slot.Kind == cards.SeatCPU && other.slot.CharacterID != "" {
+			used[cards.CharacterID(other.slot.CharacterID)] = true
+		}
+	}
+	roster := cards.Characters()
+	for _, ch := range roster {
+		if !used[ch.ID] {
+			return ch
+		}
+	}
+	return roster[0]
+}
+
+func (r *room) syncSeatToEngineLocked(seatIdx int) {
+	if r.gameState == nil || seatIdx < 0 || seatIdx >= len(r.seats) {
+		return
+	}
+	syncable, ok := r.gameState.(SeatSyncGameState)
+	if !ok {
+		return
+	}
+	slot := r.seats[seatIdx].slot
+	syncable.SyncSeat(seatIdx, cards.Seat{
+		Index:       seatIdx,
+		Kind:        slot.Kind,
+		UserID:      slot.UserID,
+		CharacterID: cards.CharacterID(slot.CharacterID),
+		DisplayName: slot.DisplayName,
+		Difficulty:  slot.Difficulty,
+		Connected:   slot.Kind == cards.SeatCPU || slot.Connected,
+		Expression:  slot.Expression,
+	})
 }
 
 func newDefaultCPUSeat(index int) *seatRecord {

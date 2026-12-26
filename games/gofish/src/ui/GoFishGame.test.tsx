@@ -159,5 +159,7 @@ describe('GoFishGame', () => {
       />,
     );
     expect(screen.getByRole('heading', { name: 'Tie Game: You & Pip!' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Tied for 1st · 6 books/)).toHaveLength(2);
+    expect(screen.queryByText(/Winner ·/)).not.toBeInTheDocument();
   });
 });

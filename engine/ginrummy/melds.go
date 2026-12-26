@@ -130,7 +130,8 @@ func buildMeldCandidates(sorted []cards.Card) []meldCandidate {
 		r := AceLowRank(c)
 		byRank[r] = append(byRank[r], i)
 	}
-	for _, idxs := range byRank {
+	for r := 1; r <= 13; r++ {
+		idxs := byRank[r]
 		if len(idxs) >= 3 {
 			if len(idxs) == 3 {
 				cands = append(cands, makeCandidate(idxs))
@@ -155,7 +156,8 @@ func buildMeldCandidates(sorted []cards.Card) []meldCandidate {
 	for i, c := range sorted {
 		bySuit[c.Suit] = append(bySuit[c.Suit], i)
 	}
-	for _, idxs := range bySuit {
+	for _, suit := range []cards.Suit{cards.Clubs, cards.Diamonds, cards.Hearts, cards.Spades} {
+		idxs := bySuit[suit]
 		if len(idxs) < 3 {
 			continue
 		}
@@ -226,37 +228,109 @@ func BestKnockDiscard(hand []cards.Card, forbidden *cards.Card) (bestDiscard *ca
 	return bestDiscard, bestEval, canKnock, isGin, false
 }
 
-// ApplyLayoffs iteratively lays off eligible defender deadwood cards onto knockerMelds,
-// cleanly handling chained run extensions (e.g., 6♥ then 7♥ onto 3♥-4♥-5♥).
+// ApplyLayoffs finds the exact subset of defender deadwood cards that can be laid off
+// onto knockerMelds (including chained run extensions) to maximize laid-off deadwood points.
 func ApplyLayoffs(knockerMelds [][]cards.Card, defenderDeadwood []cards.Card) (updatedMelds [][]cards.Card, remainingDeadwood []cards.Card, laidOff []cards.Card) {
-	updatedMelds = make([][]cards.Card, len(knockerMelds))
+	bestMelds := make([][]cards.Card, len(knockerMelds))
 	for i, m := range knockerMelds {
-		updatedMelds[i] = cloneCards(m)
+		bestMelds[i] = cloneCards(m)
 	}
-	remainingDeadwood = cloneCards(defenderDeadwood)
-	laidOff = []cards.Card{}
+	bestRemaining := cloneCards(defenderDeadwood)
+	bestLaidOff := []cards.Card{}
+	bestPts := 0
 
-	changed := true
-	for changed {
-		changed = false
-		for di := 0; di < len(remainingDeadwood); di++ {
-			c := remainingDeadwood[di]
-			for mi := range updatedMelds {
-				if canExtendMeld(updatedMelds[mi], c) {
-					updatedMelds[mi] = append(updatedMelds[mi], c)
-					sortHandAceLow(updatedMelds[mi])
-					laidOff = append(laidOff, c)
-					remainingDeadwood = append(remainingDeadwood[:di], remainingDeadwood[di+1:]...)
-					changed = true
-					break
+	if len(knockerMelds) == 0 || len(defenderDeadwood) == 0 {
+		return bestMelds, bestRemaining, bestLaidOff
+	}
+
+	workMelds := make([][]cards.Card, len(knockerMelds))
+	for i, m := range knockerMelds {
+		workMelds[i] = cloneCards(m)
+	}
+	used := make([]bool, len(defenderDeadwood))
+	curLaid := make([]cards.Card, 0, len(defenderDeadwood))
+	visited := make(map[string]bool)
+
+	var stateKey = func() string {
+		// Key uniquely identifies which deadwood cards are used and each meld's sorted length/bounds.
+		buf := make([]byte, 0, len(defenderDeadwood)+len(workMelds)*4)
+		for _, u := range used {
+			if u {
+				buf = append(buf, '1')
+			} else {
+				buf = append(buf, '0')
+			}
+		}
+		for _, m := range workMelds {
+			buf = append(buf, '|')
+			if isSetMeld(m) {
+				buf = append(buf, byte('S'), byte(len(m)), byte(AceLowRank(m[0])))
+			} else {
+				minR, maxR := AceLowRank(m[0]), AceLowRank(m[0])
+				for _, mc := range m[1:] {
+					r := AceLowRank(mc)
+					if r < minR {
+						minR = r
+					}
+					if r > maxR {
+						maxR = r
+					}
+				}
+				buf = append(buf, byte('R'), byte(m[0].Suit[0]), byte(minR), byte(maxR))
+			}
+		}
+		return string(buf)
+	}
+
+	var dfs func(curPts int)
+	dfs = func(curPts int) {
+		key := stateKey()
+		if visited[key] {
+			return
+		}
+		visited[key] = true
+
+		if curPts > bestPts || (curPts == bestPts && len(curLaid) > len(bestLaidOff)) {
+			bestPts = curPts
+			bestMelds = make([][]cards.Card, len(workMelds))
+			for i, m := range workMelds {
+				cp := cloneCards(m)
+				sortHandAceLow(cp)
+				bestMelds[i] = cp
+			}
+			bestLaidOff = cloneCards(curLaid)
+			bestRemaining = make([]cards.Card, 0, len(defenderDeadwood)-len(curLaid))
+			for i, c := range defenderDeadwood {
+				if !used[i] {
+					bestRemaining = append(bestRemaining, c)
 				}
 			}
-			if changed {
-				break
+		}
+
+		for di, c := range defenderDeadwood {
+			if used[di] {
+				continue
+			}
+			for mi := range workMelds {
+				if !canExtendMeld(workMelds[mi], c) {
+					continue
+				}
+				orig := workMelds[mi]
+				workMelds[mi] = append(workMelds[mi], c)
+				used[di] = true
+				curLaid = append(curLaid, c)
+
+				dfs(curPts + DeadwoodValue(c))
+
+				curLaid = curLaid[:len(curLaid)-1]
+				used[di] = false
+				workMelds[mi] = orig
 			}
 		}
 	}
-	return updatedMelds, remainingDeadwood, laidOff
+
+	dfs(0)
+	return bestMelds, bestRemaining, bestLaidOff
 }
 
 func isSetMeld(meld []cards.Card) bool {

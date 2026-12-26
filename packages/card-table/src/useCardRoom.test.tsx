@@ -30,9 +30,9 @@ class MockSocket implements CardRoomSocketLike {
     this.onmessage?.({ data: JSON.stringify(payload) } as MessageEvent<unknown>);
   }
 
-  emitUnexpectedClose() {
+  emitUnexpectedClose(code = 1006, reason = '') {
     this.readyState = 3;
-    this.onclose?.({} as CloseEvent);
+    this.onclose?.({ code, reason } as CloseEvent);
   }
 }
 
@@ -145,5 +145,98 @@ describe('useCardRoom', () => {
     });
     expect(result.current.connectionStatus).toBe('connected');
     expect(result.current.reconnectAttempt).toBe(0);
+  });
+
+  it('does not retry on permanent policy-violation close code 1008', () => {
+    vi.useFakeTimers();
+    const sockets: MockSocket[] = [];
+    const createSocket = (url: string) => {
+      const sock = new MockSocket(url);
+      sockets.push(sock);
+      return sock;
+    };
+
+    const { result } = renderHook(() =>
+      useCardRoom({
+        roomCode: 'DENY99',
+        baseBackoffMs: 500,
+        createSocket,
+        location: { protocol: 'http:', host: 'localhost:5173' },
+      }),
+    );
+
+    act(() => {
+      sockets[0]?.emitOpen();
+      sockets[0]?.emitUnexpectedClose(1008, 'room_full');
+    });
+
+    expect(result.current.connectionStatus).toBe('disconnected');
+    expect(result.current.lastError?.code).toBe('room_full');
+    expect(result.current.reconnectAttempt).toBe(0);
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(sockets).toHaveLength(1);
+  });
+
+  it('resets stale room, banter, and notice state when roomCode changes', () => {
+    const sockets: MockSocket[] = [];
+    const createSocket = (url: string) => {
+      const sock = new MockSocket(url);
+      sockets.push(sock);
+      return sock;
+    };
+
+    const { result, rerender } = renderHook(
+      ({ code }: { code: string | null }) =>
+        useCardRoom({
+          roomCode: code,
+          createSocket,
+          location: { protocol: 'http:', host: 'localhost:5173' },
+        }),
+      { initialProps: { code: 'ROOM11' } },
+    );
+
+    act(() => {
+      sockets[0]?.emitOpen();
+      sockets[0]?.emitMessage({
+        type: 'state_snapshot',
+        room: {
+          code: 'ROOM11',
+          gameId: 'gofish',
+          status: 'playing',
+          seatCount: 2,
+          hostUserId: 'u1',
+          viewerSeat: 0,
+          activeSeat: 0,
+          seats: [],
+        },
+      });
+      sockets[0]?.emitMessage({
+        type: 'banter',
+        banter: {
+          id: 'b-old',
+          seatIndex: 1,
+          characterId: 'pip',
+          expression: 'happy',
+          line: 'Old line',
+        },
+      });
+      sockets[0]?.emitMessage({
+        type: 'system_notice',
+        notice: 'Old notice',
+      });
+    });
+
+    expect(result.current.room?.code).toBe('ROOM11');
+    expect(result.current.activeBanter?.line).toBe('Old line');
+    expect(result.current.systemNotice).toBe('Old notice');
+
+    rerender({ code: 'ROOM22' });
+
+    expect(result.current.room).toBeNull();
+    expect(result.current.activeBanter).toBeNull();
+    expect(result.current.systemNotice).toBeNull();
   });
 });

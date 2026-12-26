@@ -696,6 +696,7 @@ export interface CardLeaderboardEntry {
   readonly gameId: string;
   readonly gamesPlayed: number;
   readonly gamesWon: number;
+  readonly gamesTied?: number;
   readonly winRate: number;
   readonly highlights: Readonly<Record<string, number>>;
   readonly updatedAt?: string;

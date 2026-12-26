@@ -14,6 +14,12 @@ func ComputeBotAction(state *GameState, seatIndex int, cfg cards.BotConfig) (Act
 	if state == nil || state.Status != StatusPlaying {
 		return Action{}, errors.New("game is not in playing state")
 	}
+	if state.Phase == PhaseHandSummary {
+		return Action{Kind: ActionNextHand}, nil
+	}
+	if state.Phase != "" && state.Phase != PhasePlaying {
+		return Action{}, errors.New("game is not in playing phase")
+	}
 	if seatIndex != state.ActiveSeatIndex {
 		return Action{}, errors.New("not bot's turn")
 	}

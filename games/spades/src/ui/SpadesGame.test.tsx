@@ -163,4 +163,44 @@ describe('SpadesGame & modals', () => {
     );
     expect(screen.getByRole('heading', { name: 'Your Team Won!' })).toBeInTheDocument();
   });
+
+  it('renders Double Nil (Split) and avoids winner styling on negative totalDelta', () => {
+    const { container } = render(
+      <HandSummaryModal
+        open={true}
+        handNumber={2}
+        targetScore={500}
+        viewerTeam={0}
+        teamScores={[0, -100]}
+        teamBags={[0, 1]}
+        breakdown={[
+          {
+            team: 0,
+            contractBid: 0,
+            contractTricks: 0,
+            contractPoints: 0,
+            nilBonus: 0,
+            bagsGained: 0,
+            bagPenalty: 0,
+            totalDelta: 0,
+            set: false,
+          },
+          {
+            team: 1,
+            contractBid: 0,
+            contractTricks: 0,
+            contractPoints: 0,
+            nilBonus: -100,
+            bagsGained: 1,
+            bagPenalty: 0,
+            totalDelta: -100,
+            set: false,
+          },
+        ]}
+        onNextHand={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Double Nil \(Split\)/i)).toBeInTheDocument();
+    expect(container.querySelectorAll('.hs-sp-score-winner')).toHaveLength(0);
+  });
 });

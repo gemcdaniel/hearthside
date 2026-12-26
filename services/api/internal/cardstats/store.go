@@ -52,6 +52,7 @@ type RecordInput struct {
 	UserID     string
 	GameID     string
 	Won        bool
+	Tied       bool
 	Highlights map[string]int
 }
 
@@ -65,6 +66,7 @@ type UserStats struct {
 	GameID      string         `json:"gameId"`
 	GamesPlayed int            `json:"gamesPlayed"`
 	GamesWon    int            `json:"gamesWon"`
+	GamesTied   int            `json:"gamesTied"`
 	WinRate     float64        `json:"winRate"`
 	Highlights  map[string]int `json:"highlights"`
 	UpdatedAt   string         `json:"updatedAt,omitempty"`
@@ -131,6 +133,9 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 			sanitized[k] = v
 		}
 	}
+	if in.Won && in.Tied {
+		return RecordResult{}, fmt.Errorf("%w: match cannot be both won and tied", ErrInvalidInput)
+	}
 	if gameID == "crazyeights" && sanitized["multiRoundWins"] > 0 && !in.Won {
 		return RecordResult{}, fmt.Errorf("%w: multiRoundWins requires won=true", ErrInvalidInput)
 	}
@@ -157,13 +162,13 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 		return RecordResult{}, fmt.Errorf("rows affected: %w", err)
 	}
 
-	var played, won int
+	var played, won, tied int
 	var hlRaw string
 	var updatedAt string
 	err = tx.QueryRowContext(ctx,
-		`SELECT games_played, games_won, highlights_json, updated_at FROM card_game_stats WHERE user_id = ? AND game_id = ?`,
+		`SELECT games_played, games_won, games_tied, highlights_json, updated_at FROM card_game_stats WHERE user_id = ? AND game_id = ?`,
 		userID, gameID,
-	).Scan(&played, &won, &hlRaw, &updatedAt)
+	).Scan(&played, &won, &tied, &hlRaw, &updatedAt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return RecordResult{}, fmt.Errorf("read existing stats: %w", err)
 	}
@@ -181,6 +186,7 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 				GameID:      gameID,
 				GamesPlayed: played,
 				GamesWon:    won,
+				GamesTied:   tied,
 				WinRate:     computeWinRate(won, played),
 				Highlights:  highlights,
 				UpdatedAt:   updatedAt,
@@ -192,6 +198,9 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 	if in.Won {
 		won++
 	}
+	if in.Tied {
+		tied++
+	}
 	for k, v := range sanitized {
 		highlights[k] += v
 	}
@@ -201,14 +210,15 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 	}
 
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO card_game_stats (user_id, game_id, games_played, games_won, highlights_json, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT INTO card_game_stats (user_id, game_id, games_played, games_won, games_tied, highlights_json, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, game_id) DO UPDATE SET
 			games_played = excluded.games_played,
 			games_won = excluded.games_won,
+			games_tied = excluded.games_tied,
 			highlights_json = excluded.highlights_json,
 			updated_at = excluded.updated_at
-	`, userID, gameID, played, won, string(hlBytes), nowStr)
+	`, userID, gameID, played, won, tied, string(hlBytes), nowStr)
 	if err != nil {
 		return RecordResult{}, fmt.Errorf("upsert stats: %w", err)
 	}
@@ -225,6 +235,7 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 			GameID:      gameID,
 			GamesPlayed: played,
 			GamesWon:    won,
+			GamesTied:   tied,
 			WinRate:     computeWinRate(won, played),
 			Highlights:  highlights,
 			UpdatedAt:   nowStr,
@@ -250,7 +261,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 	if normalized == "all" {
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
-			       s.games_played, s.games_won, s.highlights_json, s.updated_at
+			       s.games_played, s.games_won, s.games_tied, s.highlights_json, s.updated_at
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
@@ -258,7 +269,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 	} else {
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
-			       s.games_played, s.games_won, s.highlights_json, s.updated_at
+			       s.games_played, s.games_won, s.games_tied, s.highlights_json, s.updated_at
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved' AND s.game_id = ?
@@ -272,8 +283,8 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 	byUser := make(map[string]*UserStats)
 	for rows.Next() {
 		var uid, nickname, presetAvatar, googleAvatar, avatarSource, accent, hlRaw, updatedAt string
-		var played, won int
-		if err := rows.Scan(&uid, &nickname, &presetAvatar, &googleAvatar, &avatarSource, &accent, &played, &won, &hlRaw, &updatedAt); err != nil {
+		var played, won, tied int
+		if err := rows.Scan(&uid, &nickname, &presetAvatar, &googleAvatar, &avatarSource, &accent, &played, &won, &tied, &hlRaw, &updatedAt); err != nil {
 			return nil, fmt.Errorf("scan leaderboard row: %w", err)
 		}
 		avatarURL := ""
@@ -296,6 +307,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 		}
 		entry.GamesPlayed += played
 		entry.GamesWon += won
+		entry.GamesTied += tied
 		if updatedAt > entry.UpdatedAt {
 			entry.UpdatedAt = updatedAt
 		}
@@ -318,6 +330,9 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 		}
 		if out[i].WinRate != out[j].WinRate {
 			return out[i].WinRate > out[j].WinRate
+		}
+		if out[i].GamesTied != out[j].GamesTied {
+			return out[i].GamesTied > out[j].GamesTied
 		}
 		if out[i].GamesPlayed != out[j].GamesPlayed {
 			return out[i].GamesPlayed > out[j].GamesPlayed

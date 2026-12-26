@@ -198,6 +198,9 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
 
   // Load any in-progress Solo save from IndexedDB on mount.
   useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -227,10 +230,13 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
       if (next.status === 'finished') {
         if (recordedMatchRef.current !== next.seed) {
           recordedMatchRef.current = next.seed;
+          const isTie = next.winnerSeats.length > 1;
+          const inTop = next.winnerSeats.includes(0);
           recordSoloCardMatch(services, {
             matchId: `solo:gofish:${next.seed}`,
             gameId: 'gofish',
-            won: next.winnerSeats.includes(0),
+            won: !isTie && inTop,
+            tied: isTie && inTop,
             highlights: { booksCompleted: next.books[0]?.length ?? 0 },
           });
         }
@@ -448,9 +454,10 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
       const ev = res.events[res.events.length - 1];
       const targetCpu = res.state.seats[action.targetSeat];
       if (ev && targetCpu?.kind === 'cpu' && targetCpu.characterId) {
+        const cpuEv = ev === 'win_round' ? 'lose_round' : ev;
         banterSeqRef.current += 1;
         setSoloBanter(
-          createOfflineBanter(targetCpu.index, targetCpu.characterId, ev, banterSeqRef.current),
+          createOfflineBanter(targetCpu.index, targetCpu.characterId, cpuEv, banterSeqRef.current),
         );
       }
     } catch (err) {
@@ -493,7 +500,7 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
       void choreography.animateShuffle().then(() =>
         choreography.animateDeal(
           next.seats.map((s) => anchorFor(s.index)),
-          5,
+          seatCount === 2 ? 7 : 5,
         ),
       );
       return;
@@ -647,6 +654,29 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
 
         <div className="hs-gf-online-card">
           <h2 className="hs-gf-title">Host a Table</h2>
+          <div className="hs-gf-join-row">
+            <label className="hs-ct-rule-toggle">
+              <input
+                type="checkbox"
+                checked={goAgainOnWish}
+                onChange={(e) => updateRules({ goAgainOnWish: e.target.checked })}
+              />
+              <span>Go Again on Wish</span>
+            </label>
+            <div className="hs-ct-setup-pills" role="group" aria-label="Empty-hand refill">
+              {([1, 3] as const).map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={emptyHandDrawCount === cnt}
+                  onClick={() => updateRules({ emptyHandDrawCount: cnt })}
+                >
+                  Refill: {cnt} {cnt === 1 ? 'card' : 'cards'}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="hs-gf-join-row" role="group" aria-label="Seat count">
             {[2, 3, 4].map((count) => (
               <button
@@ -742,11 +772,15 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
     });
   }
 
+  const viewerIsHost = isOnline
+    ? Boolean(cardRoom.room?.seats[activeSnapshot.viewerSeat]?.isHost)
+    : true;
   const winnerSet = new Set(activeSnapshot.winnerSeats);
   const opponentSeats: SeatDisplayInfo[] = activeSnapshot.seats
     .filter((s) => s.index !== activeSnapshot.viewerSeat)
     .map((s) => {
       const bookCount = s.books.length;
+      const roomSeat = isOnline ? cardRoom.room?.seats[s.index] : undefined;
       return {
         seatIndex: s.index,
         kind: s.kind,
@@ -754,6 +788,16 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         characterId: s.characterId,
         difficulty: s.difficulty,
         cardCount: s.handCount,
+        connected: roomSeat ? roomSeat.connected : s.connected,
+        disconnectedAt: roomSeat?.disconnectedAt,
+        canHostTakeover: Boolean(
+          isOnline &&
+          viewerIsHost &&
+          activeSnapshot.status === 'playing' &&
+          s.kind === 'human' &&
+          roomSeat &&
+          !roomSeat.connected,
+        ),
         statusLabel: bookCount === 1 ? '1 book' : `${bookCount} books`,
         isActiveTurn: activeSnapshot.activeSeat === s.index && activeSnapshot.status === 'playing',
         expression:
@@ -768,10 +812,6 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
                 : 'idle',
       };
     });
-
-  const viewerIsHost = isOnline
-    ? Boolean(cardRoom.room?.seats[activeSnapshot.viewerSeat]?.isHost)
-    : true;
   const activeSeatMeta = activeSnapshot.seats[activeSnapshot.activeSeat];
   const targetSeatMeta =
     effectiveTargetSeat !== null ? activeSnapshot.seats[effectiveTargetSeat] : undefined;

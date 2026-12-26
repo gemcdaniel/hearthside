@@ -6,6 +6,8 @@ import type { CrazyEightsPublicSeat } from '../types';
 export interface RoundEndModalProps {
   readonly open: boolean;
   readonly winnerSeat: number;
+  readonly winnerSeats?: readonly number[];
+  readonly totalScores?: readonly number[];
   readonly finishReason?: string;
   readonly seats: readonly CrazyEightsPublicSeat[];
   readonly viewerSeat: number;
@@ -23,6 +25,8 @@ export interface RoundEndModalProps {
 export function RoundEndModal({
   open,
   winnerSeat,
+  winnerSeats,
+  totalScores,
   finishReason,
   seats,
   viewerSeat,
@@ -43,16 +47,39 @@ export function RoundEndModal({
     return null;
   }
 
-  const winner = seats[winnerSeat];
-  const viewerWon = winnerSeat === viewerSeat;
+  const effectiveWinners =
+    winnerSeats && winnerSeats.length > 0 ? winnerSeats : winnerSeat >= 0 ? [winnerSeat] : [];
+  const winnerSet = new Set(effectiveWinners);
+  const isTie = effectiveWinners.length > 1;
+  const winner = winnerSeat >= 0 ? seats[winnerSeat] : undefined;
+  const viewerWon = winnerSet.has(viewerSeat);
+  const winnerNames = effectiveWinners
+    .map((idx) => (idx === viewerSeat ? 'You' : (seats[idx]?.displayName ?? 'Player')))
+    .join(' & ');
   const isMultiRound = targetScore > 0;
   const reasonLabel = isHandSummary
-    ? `Hand ${handNumber} complete · +${handPointsAwarded} pts to ${winner?.displayName ?? 'winner'} (first to ${targetScore})`
-    : finishReason === 'blocked_lowest_points'
-      ? 'Lowest remaining points (deck blocked)'
-      : isMultiRound
-        ? `Reached ${targetScore} points across ${handNumber} hand${handNumber === 1 ? '' : 's'}`
-        : 'First to empty their hand';
+    ? isTie
+      ? `Hand ${handNumber} tied · 0 pts awarded (first to ${targetScore})`
+      : `Hand ${handNumber} complete · +${handPointsAwarded} pts to ${winner?.displayName ?? 'winner'} (first to ${targetScore})`
+    : finishReason === 'blocked_tie'
+      ? 'Tied for lowest remaining points (deck blocked)'
+      : finishReason === 'blocked_lowest_points'
+        ? 'Lowest remaining points (deck blocked)'
+        : isMultiRound
+          ? `Reached ${targetScore} points across ${handNumber} hand${handNumber === 1 ? '' : 's'}`
+          : 'First to empty their hand';
+
+  const title = isTie
+    ? isHandSummary
+      ? `Hand ${handNumber}: Tie!`
+      : `Tie Game: ${winnerNames}!`
+    : isHandSummary
+      ? viewerWon
+        ? `Hand ${handNumber}: You Won!`
+        : `Hand ${handNumber}: ${winner?.displayName ?? 'Player'} Won!`
+      : viewerWon
+        ? 'You Won!'
+        : `${winner?.displayName ?? 'Player'} Won!`;
 
   return (
     <div className="hs-ce-modal-backdrop">
@@ -63,47 +90,43 @@ export function RoundEndModal({
         aria-modal="true"
         aria-label={isHandSummary ? 'Hand summary' : 'Round complete'}
       >
-        <h2 className="hs-ce-modal-title">
-          {isHandSummary
-            ? viewerWon
-              ? `Hand ${handNumber}: You Won!`
-              : `Hand ${handNumber}: ${winner?.displayName ?? 'Player'} Won!`
-            : viewerWon
-              ? 'You Won!'
-              : `${winner?.displayName ?? 'Player'} Won!`}
-        </h2>
+        <h2 className="hs-ce-modal-title">{title}</h2>
         <p className="hs-ce-modal-subtitle">{reasonLabel}</p>
 
         <ul
           className="hs-ce-score-list"
           aria-label={isMultiRound ? 'Match scores' : 'Round scores'}
         >
-          {seats.map((seat) => (
-            <li
-              key={seat.index}
-              className={`hs-ce-score-row ${seat.index === winnerSeat ? 'hs-ce-score-winner' : ''}`}
-            >
-              <CharacterPortrait
-                size="sm"
-                seat={{
-                  seatIndex: seat.index,
-                  kind: seat.kind,
-                  displayName: seat.displayName,
-                  characterId: seat.characterId,
-                  difficulty: seat.difficulty,
-                  cardCount: seat.handCount,
-                  expression: seat.index === winnerSeat ? 'celebrating' : 'shocked',
-                }}
-              />
-              <span className="hs-ce-score-pts">
-                {isMultiRound
-                  ? `${seat.totalScore ?? 0} total pts`
-                  : seat.index === winnerSeat
-                    ? 'Winner · 0 pts'
-                    : `${seat.score} pts`}
-              </span>
-            </li>
-          ))}
+          {seats.map((seat) => {
+            const isSeatWinner = winnerSet.has(seat.index);
+            const total = seat.totalScore ?? totalScores?.[seat.index] ?? 0;
+            return (
+              <li
+                key={seat.index}
+                className={`hs-ce-score-row ${isSeatWinner ? 'hs-ce-score-winner' : ''}`}
+              >
+                <CharacterPortrait
+                  size="sm"
+                  seat={{
+                    seatIndex: seat.index,
+                    kind: seat.kind,
+                    displayName: seat.displayName,
+                    characterId: seat.characterId,
+                    difficulty: seat.difficulty,
+                    cardCount: seat.handCount,
+                    expression: isSeatWinner ? 'celebrating' : 'shocked',
+                  }}
+                />
+                <span className="hs-ce-score-pts">
+                  {isMultiRound
+                    ? `${!isHandSummary && isSeatWinner ? `${isTie ? 'Tied for 1st' : 'Winner'} · ` : ''}${total} total pts`
+                    : isSeatWinner
+                      ? `${isTie ? 'Tied for 1st' : 'Winner'} · ${seat.score} pts`
+                      : `${seat.score} pts`}
+                </span>
+              </li>
+            );
+          })}
         </ul>
 
         <div className="hs-ce-modal-actions">

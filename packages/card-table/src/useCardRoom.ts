@@ -144,6 +144,23 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
     }
   }, []);
 
+  const clearNoticeTimer = useCallback(() => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+  }, []);
+
+  const resetRoomState = useCallback(() => {
+    clearNoticeTimer();
+    banterQueueRef.current = [];
+    activeBanterRef.current = null;
+    setRoom(null);
+    setActiveBanter(null);
+    setSystemNotice(null);
+    setLastError(null);
+  }, [clearNoticeTimer]);
+
   const showNextBanter = useCallback(() => {
     const next = banterQueueRef.current.shift() ?? null;
     activeBanterRef.current = next;
@@ -182,6 +199,7 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
       clearReconnectTimer();
       socketRef.current?.close();
       socketRef.current = null;
+      resetRoomState();
       setConnectionStatus('idle');
       return;
     }
@@ -190,7 +208,7 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
     disconnectStartedAtRef.current = null;
     attemptRef.current = 0;
     setReconnectAttempt(0);
-    setLastError(null);
+    resetRoomState();
 
     const openSocket = (isReconnect: boolean) => {
       clearReconnectTimer();
@@ -245,12 +263,22 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
         }
       };
 
-      sock.onclose = () => {
+      sock.onclose = (event) => {
         if (socketRef.current !== sock) {
           return;
         }
         socketRef.current = null;
         if (intentionalCloseRef.current) {
+          setConnectionStatus('disconnected');
+          return;
+        }
+
+        const code = event?.code ?? 0;
+        if (code === 1008 || (code >= 4000 && code <= 4999)) {
+          setLastError({
+            code: event.reason || 'connection_closed',
+            message: 'Disconnected from table.',
+          });
           setConnectionStatus('disconnected');
           return;
         }
@@ -284,11 +312,21 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
     return () => {
       intentionalCloseRef.current = true;
       clearReconnectTimer();
+      clearNoticeTimer();
       const sock = socketRef.current;
       socketRef.current = null;
       sock?.close();
     };
-  }, [roomCode, enabled, baseBackoffMs, maxBackoffMs, reconnectGraceMs, clearReconnectTimer]);
+  }, [
+    roomCode,
+    enabled,
+    baseBackoffMs,
+    maxBackoffMs,
+    reconnectGraceMs,
+    clearReconnectTimer,
+    clearNoticeTimer,
+    resetRoomState,
+  ]);
 
   const sendAction = useCallback(
     (action: unknown) => {

@@ -19,11 +19,23 @@ func ComputeBotAction(s *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 
 	switch s.Phase {
 	case PhaseBidRound1:
+		if seatIndex != s.ActiveSeatIndex {
+			return Action{}, errors.New("not bot's turn")
+		}
 		return chooseBidRound1(s, seatIndex, cfg, rng), nil
 	case PhaseDealerDiscard:
+		if seatIndex != s.ActiveSeatIndex {
+			return Action{}, errors.New("not bot's turn")
+		}
+		if len(s.Hands[seatIndex]) == 0 {
+			return Action{}, errors.New("no cards to discard")
+		}
 		c := chooseDiscard(s.Hands[seatIndex], s.TrumpSuit)
 		return Action{Kind: ActionDiscard, Card: &c}, nil
 	case PhaseBidRound2:
+		if seatIndex != s.ActiveSeatIndex {
+			return Action{}, errors.New("not bot's turn")
+		}
 		return chooseBidRound2(s, seatIndex, cfg, rng), nil
 	case PhasePlaying:
 		legal := LegalCards(s, seatIndex)

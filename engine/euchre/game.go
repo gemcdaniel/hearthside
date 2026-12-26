@@ -59,7 +59,7 @@ type Options struct {
 }
 
 // IsFarmersHand reports whether hand qualifies for a Farmer's Hand redeal
-// (>= 3 cards of rank 9 or 10, and zero Aces or face cards).
+// (No Face, No Ace: all 5 cards are 9 or 10, i.e., >= 3 cards of 9/10 and zero Jacks/Queens/Kings/Aces).
 func IsFarmersHand(hand []cards.Card) bool {
 	if len(hand) == 0 {
 		return false
@@ -121,6 +121,8 @@ type GameState struct {
 	PlayedCards     []cards.Card   `json:"playedCards"`
 	TricksWon       [2]int         `json:"tricksWon"`
 	TeamScores      [2]int         `json:"teamScores"`
+	Euchres         [2]int         `json:"euchres,omitempty"`
+	LoneMarches     [2]int         `json:"loneMarches,omitempty"`
 	LastHandResult  *HandResult    `json:"lastHandResult,omitempty"`
 	TargetScore     int            `json:"targetScore"`
 	StickTheDealer  bool           `json:"stickTheDealer"`
@@ -224,6 +226,19 @@ func (s *GameState) CanSeatAct(seatIndex int) bool {
 	}
 }
 
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	seat.Index = seatIndex
+	seat.Hand = nil
+	if seat.Expression == "" {
+		seat.Expression = cards.ExprIdle
+	}
+	s.Seats[seatIndex] = seat
+}
+
 // PublicSeatSummary exposes non-secret seat metadata, team, and hand count.
 type PublicSeatSummary struct {
 	Index       int               `json:"index"`
@@ -278,6 +293,8 @@ type SeatSnapshot struct {
 type RoundSummary struct {
 	WinnerTeam  int                 `json:"winnerTeam"`
 	TeamScores  [2]int              `json:"teamScores"`
+	Euchres     [2]int              `json:"euchres,omitempty"`
+	LoneMarches [2]int              `json:"loneMarches,omitempty"`
 	HandNumber  int                 `json:"handNumber"`
 	TargetScore int                 `json:"targetScore"`
 	Seats       []PublicSeatSummary `json:"seats"`
@@ -323,7 +340,7 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		FarmersHand:     opts.FarmersHand,
 		ActiveSeatIndex: -1,
 		WinnerTeam:      -1,
-		RNGState:        seed ^ 0xa0761d6478bd642f,
+		RNGState:        cards.MaskSafeRNGState(seed ^ 0xa0761d6478bd642f),
 	}
 	st.dealHand()
 	return st, nil
@@ -332,7 +349,7 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 func (s *GameState) dealHand() {
 	rng := cards.NewRNG(s.RNGState)
 	dealSeed := rng.Uint64()
-	s.RNGState = rng.Uint64()
+	s.RNGState = cards.MaskSafeRNGState(rng.Uint64())
 
 	deck := cards.Shuffle(cards.EuchreDeck(), dealSeed)
 	hands, rem, _ := cards.Deal(deck, numSeats, handSize)
@@ -711,6 +728,7 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 		res.March = true
 		if next.GoingAlone {
 			res.PointsAwarded = 4
+			next.LoneMarches[res.ScoringTeam]++
 		} else {
 			res.PointsAwarded = 2
 		}
@@ -722,6 +740,7 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 		res.ScoringTeam = 1 - next.MakerTeam
 		res.PointsAwarded = 2
 		res.Euchred = true
+		next.Euchres[res.ScoringTeam]++
 		events = append(events, cards.EventGotBlocked)
 	}
 	next.TeamScores[res.ScoringTeam] += res.PointsAwarded
@@ -830,9 +849,16 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 // Summary returns the final public match summary.
 func Summary(s *GameState) RoundSummary {
 	snap := SnapshotForSeat(s, -1)
+	var euchres, loneMarches [2]int
+	if s != nil {
+		euchres = s.Euchres
+		loneMarches = s.LoneMarches
+	}
 	return RoundSummary{
 		WinnerTeam:  snap.WinnerTeam,
 		TeamScores:  snap.TeamScores,
+		Euchres:     euchres,
+		LoneMarches: loneMarches,
 		HandNumber:  snap.HandNumber,
 		TargetScore: snap.TargetScore,
 		Seats:       snap.Seats,
@@ -892,6 +918,8 @@ func (s *GameState) Clone() *GameState {
 		PlayedCards:     cloneCards(s.PlayedCards),
 		TricksWon:       s.TricksWon,
 		TeamScores:      s.TeamScores,
+		Euchres:         s.Euchres,
+		LoneMarches:     s.LoneMarches,
 		LastHandResult:  lastRes,
 		TargetScore:     s.TargetScore,
 		StickTheDealer:  s.StickTheDealer,

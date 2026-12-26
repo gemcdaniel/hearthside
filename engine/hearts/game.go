@@ -113,7 +113,8 @@ type GameState struct {
 	TargetScore     int            `json:"targetScore"`
 	JackOfDiamonds  bool           `json:"jackOfDiamonds,omitempty"`
 	MoonMode        MoonMode       `json:"moonMode,omitempty"`
-	JackWinnerSeat  int            `json:"jackWinnerSeat,omitempty"`
+	MoonShots       []int          `json:"moonShots,omitempty"`
+	JackWinnerSeat  int            `json:"jackWinnerSeat"`
 	ActiveSeatIndex int            `json:"activeSeat"`
 	WinnerSeats     []int          `json:"winnerSeats"`
 	TurnCount       int            `json:"turnCount"`
@@ -145,6 +146,19 @@ func (s *GameState) CanSeatAct(seatIndex int) bool {
 	default:
 		return false
 	}
+}
+
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	seat.Index = seatIndex
+	seat.Hand = nil
+	if seat.Expression == "" {
+		seat.Expression = cards.ExprIdle
+	}
+	s.Seats[seatIndex] = seat
 }
 
 // PublicSeatSummary exposes non-secret player metadata, hand count, and scores.
@@ -183,21 +197,25 @@ type SeatSnapshot struct {
 	HandPoints       []int               `json:"handPoints"`
 	TotalScores      []int               `json:"totalScores"`
 	MoonShooterSeat  int                 `json:"moonShooterSeat"`
+	JackWinnerSeat   int                 `json:"jackWinnerSeat"`
 	TargetScore      int                 `json:"targetScore"`
 	JackOfDiamonds   bool                `json:"jackOfDiamonds,omitempty"`
 	MoonMode         MoonMode            `json:"moonMode,omitempty"`
 	Seats            []PublicSeatSummary `json:"seats"`
 	WinnerSeats      []int               `json:"winnerSeats"`
+	IsTie            bool                `json:"isTie,omitempty"`
 	TurnCount        int                 `json:"turnCount"`
 }
 
 // RoundSummary holds final Hearts match results once Phase == PhaseFinished.
 type RoundSummary struct {
 	WinnerSeats     []int               `json:"winnerSeats"`
+	IsTie           bool                `json:"isTie,omitempty"`
 	TotalScores     []int               `json:"totalScores"`
 	HandNumber      int                 `json:"handNumber"`
 	TargetScore     int                 `json:"targetScore"`
 	MoonShooterSeat int                 `json:"moonShooterSeat"`
+	MoonShots       []int               `json:"moonShots,omitempty"`
 	Seats           []PublicSeatSummary `json:"seats"`
 }
 
@@ -292,10 +310,11 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		TargetScore:     target,
 		JackOfDiamonds:  opts.JackOfDiamonds,
 		MoonMode:        moonMode,
+		MoonShots:       make([]int, numSeats),
 		JackWinnerSeat:  -1,
 		ActiveSeatIndex: -1,
 		WinnerSeats:     []int{},
-		RNGState:        seed ^ 0x517cc1b727220a95,
+		RNGState:        cards.MaskSafeRNGState(seed ^ 0x517cc1b727220a95),
 	}
 	st.dealHand()
 	return st, nil
@@ -304,7 +323,7 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 func (s *GameState) dealHand() {
 	rng := cards.NewRNG(s.RNGState)
 	dealSeed := rng.Uint64()
-	s.RNGState = rng.Uint64()
+	s.RNGState = cards.MaskSafeRNGState(rng.Uint64())
 
 	deck := cards.Shuffle(cards.StandardDeck(), dealSeed)
 	hands, _, _ := cards.Deal(deck, numSeats, handSize)
@@ -611,6 +630,10 @@ func applyPlayCard(next *GameState, seatIndex int, card cards.Card) (*GameState,
 	}
 	if moonShooter >= 0 {
 		next.MoonShooterSeat = moonShooter
+		if len(next.MoonShots) != numSeats {
+			next.MoonShots = make([]int, numSeats)
+		}
+		next.MoonShots[moonShooter]++
 		if next.MoonMode == MoonSubtractSelf {
 			next.TotalScores[moonShooter] -= maxHandPoints
 		} else {
@@ -675,7 +698,7 @@ func applyNextHand(next *GameState) (*GameState, []cards.BanterEvent, error) {
 // SnapshotForSeat returns the hidden-hand-safe view strictly for viewerSeat.
 func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 	if s == nil {
-		return SeatSnapshot{MoonShooterSeat: -1}
+		return SeatSnapshot{MoonShooterSeat: -1, JackWinnerSeat: -1}
 	}
 	seats := make([]PublicSeatSummary, len(s.Seats))
 	for i, seat := range s.Seats {
@@ -738,11 +761,13 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 		HandPoints:       cloneInts(s.HandPoints),
 		TotalScores:      cloneInts(s.TotalScores),
 		MoonShooterSeat:  s.MoonShooterSeat,
+		JackWinnerSeat:   s.JackWinnerSeat,
 		TargetScore:      s.TargetScore,
 		JackOfDiamonds:   s.JackOfDiamonds,
 		MoonMode:         s.MoonMode,
 		Seats:            seats,
 		WinnerSeats:      cloneInts(s.WinnerSeats),
+		IsTie:            len(s.WinnerSeats) > 1,
 		TurnCount:        s.TurnCount,
 	}
 }
@@ -750,12 +775,18 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 // Summary returns the final public match summary.
 func Summary(s *GameState) RoundSummary {
 	snap := SnapshotForSeat(s, -1)
+	var moonShots []int
+	if s != nil && len(s.MoonShots) > 0 {
+		moonShots = cloneInts(s.MoonShots)
+	}
 	return RoundSummary{
 		WinnerSeats:     snap.WinnerSeats,
+		IsTie:           len(snap.WinnerSeats) > 1,
 		TotalScores:     snap.TotalScores,
 		HandNumber:      snap.HandNumber,
 		TargetScore:     snap.TargetScore,
 		MoonShooterSeat: snap.MoonShooterSeat,
+		MoonShots:       moonShots,
 		Seats:           snap.Seats,
 	}
 }
@@ -820,6 +851,7 @@ func (s *GameState) Clone() *GameState {
 		HandPoints:      cloneInts(s.HandPoints),
 		TotalScores:     cloneInts(s.TotalScores),
 		MoonShooterSeat: s.MoonShooterSeat,
+		MoonShots:       cloneInts(s.MoonShots),
 		JackWinnerSeat:  s.JackWinnerSeat,
 		JackOfDiamonds:  s.JackOfDiamonds,
 		MoonMode:        s.MoonMode,

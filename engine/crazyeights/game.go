@@ -94,12 +94,13 @@ type GameState struct {
 	Phase              Phase                `json:"phase,omitempty"`
 	StarterSeat        int                  `json:"starterSeat,omitempty"`
 	HandPointsAwarded  int                  `json:"handPointsAwarded,omitempty"`
-	LastHandWinnerSeat int                  `json:"lastHandWinnerSeat,omitempty"`
+	LastHandWinnerSeat int                  `json:"lastHandWinnerSeat"`
 	TotalScores        []int                `json:"totalScores,omitempty"`
 	DrawnThisTurn      bool                 `json:"drawnThisTurn"`
 	ConsecutivePasses  int                  `json:"consecutivePasses"`
 	VoidSuits          map[int][]cards.Suit `json:"voidSuits,omitempty"`
 	WinnerSeat         int                  `json:"winnerSeat"`
+	WinnerSeats        []int                `json:"winnerSeats,omitempty"`
 	Scores             []int                `json:"scores"`
 	TurnCount          int                  `json:"turnCount"`
 	Status             Status               `json:"status"`
@@ -129,6 +130,19 @@ func (s *GameState) CanSeatAct(seatIndex int) bool {
 	return s.ActiveSeatIndex == seatIndex
 }
 
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	seat.Index = seatIndex
+	seat.Hand = nil
+	if seat.Expression == "" {
+		seat.Expression = cards.ExprIdle
+	}
+	s.Seats[seatIndex] = seat
+}
+
 // PublicSeatSummary exposes non-secret player metadata and card count only.
 type PublicSeatSummary struct {
 	Index       int               `json:"index"`
@@ -141,6 +155,7 @@ type PublicSeatSummary struct {
 	Expression  cards.Expression  `json:"expression"`
 	HandCount   int               `json:"handCount"`
 	Score       int               `json:"score"`
+	TotalScore  int               `json:"totalScore,omitempty"`
 }
 
 // SeatSnapshot is the hidden-hand-safe view delivered to a single seat.
@@ -151,7 +166,7 @@ type SeatSnapshot struct {
 	TargetScore        int                 `json:"targetScore,omitempty"`
 	HandNumber         int                 `json:"handNumber,omitempty"`
 	HandPointsAwarded  int                 `json:"handPointsAwarded,omitempty"`
-	LastHandWinnerSeat int                 `json:"lastHandWinnerSeat,omitempty"`
+	LastHandWinnerSeat int                 `json:"lastHandWinnerSeat"`
 	TotalScores        []int               `json:"totalScores,omitempty"`
 	CanNextHand        bool                `json:"canNextHand,omitempty"`
 	ViewerSeat         int                 `json:"viewerSeat"`
@@ -166,6 +181,8 @@ type SeatSnapshot struct {
 	LegalMoves         LegalMoves          `json:"legalMoves"`
 	Seats              []PublicSeatSummary `json:"seats"`
 	WinnerSeat         int                 `json:"winnerSeat"`
+	WinnerSeats        []int               `json:"winnerSeats,omitempty"`
+	IsTie              bool                `json:"isTie,omitempty"`
 	TurnCount          int                 `json:"turnCount"`
 	FinishReason       string              `json:"finishReason,omitempty"`
 }
@@ -173,6 +190,8 @@ type SeatSnapshot struct {
 // RoundSummary holds final round results once Status == StatusFinished.
 type RoundSummary struct {
 	WinnerSeat   int                 `json:"winnerSeat"`
+	WinnerSeats  []int               `json:"winnerSeats,omitempty"`
+	IsTie        bool                `json:"isTie,omitempty"`
 	FinishReason string              `json:"finishReason"`
 	TurnCount    int                 `json:"turnCount"`
 	Scores       []int               `json:"scores"`
@@ -274,9 +293,10 @@ func NewGame(seed uint64, seats []cards.Seat, opts GameOptions) (*GameState, err
 		LastHandWinnerSeat: -1,
 		TotalScores:        make([]int, len(seats)),
 		WinnerSeat:         -1,
+		WinnerSeats:        []int{},
 		Scores:             make([]int, len(seats)),
 		Status:             StatusPlaying,
-		RNGState:           rng.Uint64(),
+		RNGState:           cards.MaskSafeRNGState(rng.Uint64()),
 		VoidSuits:          make(map[int][]cards.Suit),
 	}, nil
 }
@@ -291,7 +311,7 @@ func IsCardPlayable(c cards.Card, topDiscard cards.Card, activeSuit cards.Suit) 
 
 // LegalActions computes all valid moves available to seatIndex.
 func LegalActions(state *GameState, seatIndex int) LegalMoves {
-	if state == nil || state.Status != StatusPlaying || seatIndex != state.ActiveSeatIndex {
+	if state == nil || state.Status != StatusPlaying || state.Phase == PhaseHandSummary || seatIndex != state.ActiveSeatIndex {
 		return LegalMoves{PlayableCards: []cards.Card{}}
 	}
 	if seatIndex < 0 || seatIndex >= len(state.Hands) || len(state.Discard) == 0 {
@@ -341,6 +361,8 @@ func (s *GameState) clone() *GameState {
 	copy(scoresCopy, s.Scores)
 	totalCopy := make([]int, len(s.TotalScores))
 	copy(totalCopy, s.TotalScores)
+	winnersCopy := make([]int, len(s.WinnerSeats))
+	copy(winnersCopy, s.WinnerSeats)
 	voidCopy := make(map[int][]cards.Suit, len(s.VoidSuits))
 	for k, v := range s.VoidSuits {
 		vc := make([]cards.Suit, len(v))
@@ -367,6 +389,7 @@ func (s *GameState) clone() *GameState {
 		ConsecutivePasses:  s.ConsecutivePasses,
 		VoidSuits:          voidCopy,
 		WinnerSeat:         s.WinnerSeat,
+		WinnerSeats:        winnersCopy,
 		Scores:             scoresCopy,
 		TurnCount:          s.TurnCount,
 		Status:             s.Status,
@@ -417,7 +440,7 @@ func (s *GameState) reshuffleStockIfEmpty() bool {
 	}
 	top := s.Discard[len(s.Discard)-1]
 	toShuffle := s.Discard[:len(s.Discard)-1]
-	s.RNGState = cards.NewRNG(s.RNGState ^ uint64(s.TurnCount+1)).Uint64()
+	s.RNGState = cards.MaskSafeRNGState(cards.NewRNG(s.RNGState ^ uint64(s.TurnCount+1)).Uint64())
 	s.Stock = cards.Shuffle(toShuffle, s.RNGState)
 	s.Discard = []cards.Card{top}
 	return len(s.Stock) > 0
@@ -436,6 +459,8 @@ func (s *GameState) completeHand(winnerSeat int, reason string) {
 	s.Scores = scores
 	s.LastHandWinnerSeat = winnerSeat
 	s.HandPointsAwarded = awarded
+	s.WinnerSeats = []int{winnerSeat}
+	s.ActiveSeatIndex = -1
 	s.FinishReason = reason
 
 	if s.TargetScore <= 0 {
@@ -495,25 +520,51 @@ func (s *GameState) dealNextHand() error {
 	s.ConsecutivePasses = 0
 	s.VoidSuits = make(map[int][]cards.Suit)
 	s.HandPointsAwarded = 0
+	s.LastHandWinnerSeat = -1
+	s.WinnerSeats = []int{}
 	s.Scores = make([]int, len(s.Seats))
 	s.Phase = PhasePlaying
 	s.Status = StatusPlaying
 	s.FinishReason = ""
-	s.RNGState = rng.Uint64()
+	s.RNGState = cards.MaskSafeRNGState(rng.Uint64())
 	return nil
 }
 
 func (s *GameState) finishByLowestPoints() {
-	bestSeat := 0
 	bestPts := HandPoints(s.Hands[0])
-	for i, h := range s.Hands {
-		pts := HandPoints(h)
+	scores := make([]int, len(s.Hands))
+	scores[0] = bestPts
+	for i := 1; i < len(s.Hands); i++ {
+		pts := HandPoints(s.Hands[i])
+		scores[i] = pts
 		if pts < bestPts {
 			bestPts = pts
-			bestSeat = i
 		}
 	}
-	s.completeHand(bestSeat, "blocked_lowest_points")
+	var winners []int
+	for i, pts := range scores {
+		if pts == bestPts {
+			winners = append(winners, i)
+		}
+	}
+	if len(winners) == 1 {
+		s.completeHand(winners[0], "blocked_lowest_points")
+		return
+	}
+	s.Scores = scores
+	s.LastHandWinnerSeat = -1
+	s.HandPointsAwarded = 0
+	s.WinnerSeats = winners
+	s.ActiveSeatIndex = -1
+	s.FinishReason = "blocked_tie"
+	if s.TargetScore <= 0 {
+		s.WinnerSeat = -1
+		s.Phase = PhaseFinished
+		s.Status = StatusFinished
+	} else {
+		s.Phase = PhaseHandSummary
+		s.Status = StatusPlaying
+	}
 }
 
 func (s *GameState) advanceTurn() {
@@ -526,6 +577,9 @@ func (s *GameState) advanceTurn() {
 func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []cards.BanterEvent, error) {
 	if state == nil || state.Status != StatusPlaying {
 		return nil, nil, errors.New("game is not in playing state")
+	}
+	if seatIndex < 0 || seatIndex >= len(state.Seats) {
+		return nil, nil, fmt.Errorf("invalid seat index %d", seatIndex)
 	}
 	if action.Kind == ActionNextHand {
 		if state.Phase != PhaseHandSummary {
@@ -549,6 +603,9 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 
 	switch action.Kind {
 	case ActionPlayCard:
+		if len(next.Discard) == 0 {
+			return nil, nil, errors.New("discard pile is empty")
+		}
 		top := next.Discard[len(next.Discard)-1]
 		if !IsCardPlayable(action.Card, top, next.ActiveSuit) {
 			return nil, nil, fmt.Errorf("card %s is not playable on %s (active suit %s)", action.Card, top, next.ActiveSuit)
@@ -608,8 +665,12 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 		next.recordVoidSuit(seatIndex, state.ActiveSuit)
 		next.ConsecutivePasses++
 		next.TurnCount++
-		if !next.reshuffleStockIfEmpty() && next.ConsecutivePasses >= len(next.Seats) {
+		hasDrawSource := len(next.Stock) > 0 || len(next.Discard) > 1
+		if !hasDrawSource && next.ConsecutivePasses >= len(next.Seats) {
 			next.finishByLowestPoints()
+			if next.LastHandWinnerSeat == seatIndex && len(next.WinnerSeats) == 1 {
+				return next, []cards.BanterEvent{cards.EventWinRound}, nil
+			}
 			return next, []cards.BanterEvent{cards.EventLoseRound}, nil
 		}
 		next.advanceTurn()
@@ -636,6 +697,10 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 		if i < len(state.Scores) {
 			score = state.Scores[i]
 		}
+		totalScore := 0
+		if i < len(state.TotalScores) {
+			totalScore = state.TotalScores[i]
+		}
 		publicSeats[i] = PublicSeatSummary{
 			Index:       s.Index,
 			Kind:        s.Kind,
@@ -647,6 +712,7 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 			Expression:  expr,
 			HandCount:   handCount,
 			Score:       score,
+			TotalScore:  totalScore,
 		}
 	}
 
@@ -673,6 +739,7 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 	if len(state.TotalScores) > 0 {
 		totalScoresCopy = append([]int(nil), state.TotalScores...)
 	}
+	winnerSeatsCopy := effectiveWinnerSeats(state)
 
 	return SeatSnapshot{
 		Status:             state.Status,
@@ -695,9 +762,21 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 		LegalMoves:         LegalActions(state, viewerSeat),
 		Seats:              publicSeats,
 		WinnerSeat:         state.WinnerSeat,
+		WinnerSeats:        winnerSeatsCopy,
+		IsTie:              len(winnerSeatsCopy) > 1,
 		TurnCount:          state.TurnCount,
 		FinishReason:       state.FinishReason,
 	}
+}
+
+func effectiveWinnerSeats(state *GameState) []int {
+	if len(state.WinnerSeats) > 0 {
+		return append([]int(nil), state.WinnerSeats...)
+	}
+	if state.WinnerSeat >= 0 {
+		return []int{state.WinnerSeat}
+	}
+	return []int{}
 }
 
 // Summary builds the public RoundSummary for a finished (or in-progress) game.
@@ -709,8 +788,11 @@ func Summary(state *GameState) RoundSummary {
 	if len(state.TotalScores) > 0 {
 		totalScores = append([]int(nil), state.TotalScores...)
 	}
+	winnerSeats := effectiveWinnerSeats(state)
 	return RoundSummary{
 		WinnerSeat:   state.WinnerSeat,
+		WinnerSeats:  winnerSeats,
+		IsTie:        len(winnerSeats) > 1,
 		FinishReason: state.FinishReason,
 		TurnCount:    state.TurnCount,
 		Scores:       scores,

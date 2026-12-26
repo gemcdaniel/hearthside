@@ -104,12 +104,14 @@ export interface GoFishSeatSnapshot {
   readonly legalMoves: GoFishLegalMoves;
   readonly seats: readonly GoFishPublicSeat[];
   readonly winnerSeats: readonly number[];
+  readonly isTie?: boolean;
   readonly turnCount: number;
   readonly lastEvent?: GoFishTurnEvent;
 }
 
 export interface GoFishRoundSummary {
   readonly winnerSeats: readonly number[];
+  readonly isTie?: boolean;
   readonly turnCount: number;
   readonly seats: readonly GoFishPublicSeat[];
 }

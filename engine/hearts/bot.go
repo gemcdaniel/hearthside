@@ -235,7 +235,7 @@ func choosePlayCard(s *GameState, seatIndex int, legal []cards.Card, cfg cards.B
 	// Must win trick or play over highLead: if last seat and no points, play highest to dump it cleanly;
 	// otherwise avoid Q♠ if another card exists.
 	lastSeat := len(s.CurrentTrick.Cards) == numSeats-1
-	if lastSeat && trickPts == 0 && !hasCardPlayed(s.PlayedCards, queenOfSpades) {
+	if lastSeat && trickPts == 0 {
 		safe := make([]cards.Card, 0, len(legal))
 		for _, c := range legal {
 			if c != queenOfSpades {
