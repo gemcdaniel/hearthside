@@ -207,7 +207,8 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
               ? 1
               : 0);
           const undercuts =
-            next.undercuts?.[0] ?? (res && res.outcome === 'undercut' && res.scoringSeat === 0 ? 1 : 0);
+            next.undercuts?.[0] ??
+            (res && res.outcome === 'undercut' && res.scoringSeat === 0 ? 1 : 0);
           const highlights: Record<string, number> = {};
           if (gins > 0) {
             highlights['gins'] = gins;

@@ -547,7 +547,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
       }
     } else if (
       next.lastTrick &&
-      (next.trickNumber > prev.trickNumber || (prev.phase === 'playing' && next.phase !== 'playing'))
+      (next.trickNumber > prev.trickNumber ||
+        (prev.phase === 'playing' && next.phase !== 'playing'))
     ) {
       void choreography.animateTrickSweep(
         anchorFor(next.lastTrick.winnerSeat),

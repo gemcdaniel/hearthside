@@ -49,7 +49,9 @@ function formatBreakdownRow(
     parts.push(`Sandbag Penalty (${b.bagPenalty})`);
   }
   return (
-    <li className={`hs-sp-score-row hs-sp-score-col ${b.totalDelta > 0 ? 'hs-sp-score-winner' : ''}`}>
+    <li
+      className={`hs-sp-score-row hs-sp-score-col ${b.totalDelta > 0 ? 'hs-sp-score-winner' : ''}`}
+    >
       <div className="hs-sp-score-header">
         <span className="hs-sp-score-pts">{label}</span>
         <span className="hs-sp-score-pts">
