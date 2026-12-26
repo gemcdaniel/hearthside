@@ -11,6 +11,7 @@ export {
   getThemeMetaColor,
   isThemeMode,
   isThemeName,
+  normalizeThemeName,
   type ModeOption,
   type ThemeMode,
   type ThemeName,

@@ -315,8 +315,9 @@ function isProfileSettings(value: unknown): value is ProfileSettings {
     return false;
   }
   return (
-    isThemeId(value.theme) &&
+    (isThemeId(value.theme) || value.theme === 'clean-minimal') &&
     isColorMode(value.mode) &&
+    (value.reducedMotion === undefined || typeof value.reducedMotion === 'boolean') &&
     typeof value.sfxEnabled === 'boolean' &&
     isUnitVolume(value.sfxVolume) &&
     typeof value.musicEnabled === 'boolean' &&
@@ -332,6 +333,8 @@ function isProfileSettings(value: unknown): value is ProfileSettings {
 function normalizeProfileSettings(settings: ProfileSettings): ProfileSettings {
   return {
     ...settings,
+    theme: 'warm-hearthside',
+    reducedMotion: settings.reducedMotion ?? false,
     sudoku: {
       flagDuplicateConflicts: settings.sudoku.flagDuplicateConflicts,
       flagWrongValues: settings.sudoku.flagWrongValues,

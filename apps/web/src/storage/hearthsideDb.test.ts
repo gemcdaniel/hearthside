@@ -482,10 +482,10 @@ describe('hearthsideDb storage layer', () => {
     });
     expect((await getProfileSyncState('p-v3'))?.preferencesDirty).toBe(false);
 
-    // Changing theme or gameplay rule marks preferencesDirty = true
+    // Changing mode or gameplay rule marks preferencesDirty = true
     await saveProfileSettings('p-v3', {
       ...currentSettings,
-      theme: 'warm-hearthside',
+      mode: currentSettings.mode === 'dark' ? 'light' : 'dark',
     });
     expect((await getProfileSyncState('p-v3'))?.preferencesDirty).toBe(true);
 

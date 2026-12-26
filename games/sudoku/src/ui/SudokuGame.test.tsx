@@ -815,7 +815,7 @@ describe('SudokuGame UI', () => {
     expect(submitSolution).toHaveBeenCalledWith(basePuzzle.solution);
 
     // Leave button exits H2H cleanly.
-    fireEvent.click(screen.getByRole('button', { name: 'Leave Room' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave Race' }));
     expect(leaveMatch).toHaveBeenCalledTimes(1);
   });
 });

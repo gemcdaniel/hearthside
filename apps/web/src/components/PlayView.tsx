@@ -1,7 +1,6 @@
 import {
   isAvatarId,
   isProfileAccentId,
-  normalizeRoomCode,
   type GameDailyTierStatus,
   type GameMetadata,
   type GamePlayerSummary,
@@ -13,7 +12,7 @@ import {
   type SaveSlotSummary,
 } from '@hearthside/game-core';
 import { WORDSEARCH_THEMES } from '@hearthside/game-wordsearch';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getOpenCardRooms, listRooms, type OpenCardRoomSummary } from '../api/client';
 import { DAILY_BANNER_URL, GAME_COVER_ART_URLS } from '../assets/art';
 import { shellGameRegistry } from '../games/shellRegistry';
@@ -133,6 +132,30 @@ interface DailyGameGroup {
   readonly currentStreak: number;
 }
 
+type LibraryCategoryId = 'cards' | 'words' | 'logic' | 'all';
+
+const LIBRARY_CATEGORIES: readonly { readonly id: LibraryCategoryId; readonly label: string }[] = [
+  { id: 'cards', label: 'Card Games' },
+  { id: 'words', label: 'Word & Letter' },
+  { id: 'logic', label: 'Logic & Grid' },
+  { id: 'all', label: 'All Games' },
+];
+
+const FEATURED_GAME_META: readonly {
+  readonly id: string;
+  readonly badge: string;
+  readonly ctaLabel: string;
+}[] = [
+  { id: 'hearts', badge: 'Trick-Taking Classic', ctaLabel: 'Play Hearts' },
+  { id: 'euchre', badge: '2v2 Partnership', ctaLabel: 'Play Euchre' },
+  { id: 'crazyeights', badge: 'Quick Family Fun', ctaLabel: 'Play Crazy Eights' },
+  { id: 'sudoku', badge: 'Daily Logic Favorite', ctaLabel: 'Play Sudoku' },
+  { id: 'crowns', badge: 'No-Guess Regions', ctaLabel: 'Play Crowns' },
+];
+
+const WORD_GAME_IDS = new Set(['wordtiles', 'wordsearch', 'lettergrid']);
+const LOGIC_GAME_IDS = new Set(['sudoku', 'nonograms', 'clearings', 'crowns']);
+
 export function PlayView({
   games,
   activeProfile,
@@ -188,11 +211,36 @@ export function PlayView({
   const [hostWordtilesMode, setHostWordtilesMode] = useState<RoomWordtilesMode>('5-letter');
   const [hostHardMode, setHostHardMode] = useState(false);
   const [hostWordsearchTheme, setHostWordsearchTheme] = useState('');
-  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [libraryCategory, setLibraryCategory] = useState<LibraryCategoryId>('cards');
   const [h2hBusy, setH2hBusy] = useState(false);
   const [h2hError, setH2hError] = useState<string | null>(null);
-  const joinCodeInputId = useId();
+  const featuredTrackRef = useRef<HTMLDivElement | null>(null);
   const [openTables, setOpenTables] = useState<readonly OpenCardRoomSummary[]>([]);
+
+  const featuredGames = FEATURED_GAME_META.map((meta) => {
+    const game = games.find((g) => g.id === meta.id);
+    return game ? { game, ...meta } : null;
+  }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const visiblePuzzleGames =
+    libraryCategory === 'words'
+      ? puzzleGames.filter((g) => WORD_GAME_IDS.has(g.id))
+      : libraryCategory === 'logic'
+        ? puzzleGames.filter((g) => LOGIC_GAME_IDS.has(g.id))
+        : libraryCategory === 'all'
+          ? puzzleGames
+          : [];
+
+  const showCardGames = libraryCategory === 'cards' || libraryCategory === 'all';
+
+  function scrollFeatured(direction: -1 | 1) {
+    const el = featuredTrackRef.current;
+    if (!el) {
+      return;
+    }
+    const distance = Math.max(260, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({ left: direction * distance, behavior: 'smooth' });
+  }
 
   useEffect(() => {
     if (activeProfile.isGuest || !headToHead?.signedIn || !headToHead.online) {
@@ -238,25 +286,6 @@ export function PlayView({
       hardMode: hostHardMode,
       ...(hostGameId === 'wordsearch' ? { wordsearchTheme: hostWordsearchTheme } : {}),
     });
-    setH2hBusy(false);
-    if (errMsg) {
-      setH2hError(errMsg);
-    }
-  }
-
-  async function handleJoinSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!headToHead || h2hBusy) {
-      return;
-    }
-    const normalized = normalizeRoomCode(joinCodeInput);
-    if (!normalized) {
-      setH2hError('Enter a valid 6-character room code (for example K7M-4P2).');
-      return;
-    }
-    setH2hBusy(true);
-    setH2hError(null);
-    const errMsg = await headToHead.onJoinRoom(normalized);
     setH2hBusy(false);
     if (errMsg) {
       setH2hError(errMsg);
@@ -586,20 +615,39 @@ export function PlayView({
         </section>
       ) : null}
 
-      <section className="hs-games-section" aria-label="Games">
-        <div className="hs-games-grid">
-          {puzzleGames.map((game) => {
-            const gameSaves = savedSlotsByGame[game.id] ?? {};
-            const coverArtUrl = GAME_COVER_ART_URLS[game.id];
-            const CardExtras = shellGameRegistry.get(game.id)?.CardExtras;
-            return (
-              <div key={game.id} className="hs-game-card-slot">
-                <article className="hs-boutique-game-card">
-                  <div
-                    className="hs-art-slot hs-art-slot-cover"
-                    data-art-slot={`${game.id}-cover`}
-                    aria-hidden="true"
-                  >
+      {featuredGames.length > 0 ? (
+        <section className="hs-featured-section" aria-label="Featured Games">
+          <div className="hs-featured-header">
+            <div>
+              <p className="hs-eyebrow">Hearthside Highlights</p>
+              <h2 className="hs-section-title">Featured Games</h2>
+            </div>
+            <div className="hs-featured-arrows">
+              <button
+                type="button"
+                className="hs-btn hs-btn-secondary hs-carousel-arrow"
+                aria-label="Scroll featured games left"
+                onClick={() => scrollFeatured(-1)}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="hs-btn hs-btn-secondary hs-carousel-arrow"
+                aria-label="Scroll featured games right"
+                onClick={() => scrollFeatured(1)}
+              >
+                ›
+              </button>
+            </div>
+          </div>
+          <div ref={featuredTrackRef} className="hs-featured-track">
+            {featuredGames.map(({ game, badge, ctaLabel }) => {
+              const coverArtUrl = GAME_COVER_ART_URLS[game.id];
+              const primaryMode = game.supportedModes[0]?.id;
+              return (
+                <article key={game.id} className="hs-featured-card">
+                  <div className="hs-featured-art" aria-hidden="true">
                     {coverArtUrl ? (
                       <img
                         src={coverArtUrl}
@@ -610,59 +658,25 @@ export function PlayView({
                     ) : (
                       renderFallbackCoverMotif()
                     )}
+                    <span className="hs-featured-badge">{badge}</span>
                   </div>
-
-                  <div className="hs-boutique-game-body">
-                    <div className="hs-game-card-badges">
-                      <h3 className="hs-game-card-title">{game.name}</h3>
-                      {game.supportsOffline ? (
-                        <span className="hs-badge" data-tone="success">
-                          Offline Ready
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="hs-game-card-desc">{game.description}</p>
-
-                    <div className="hs-btn-group">
-                      {game.supportedModes.map((mode, index) => {
-                        const saveSummary = gameSaves[mode.id];
-                        const isInProgress = Boolean(saveSummary && !saveSummary.completed);
-                        const isCompleted = Boolean(saveSummary && saveSummary.completed);
-                        const savedTime = saveSummary ? formatMMSS(saveSummary.elapsedMs) : '';
-                        const completedLabel = saveSummary?.progressLabel?.includes('(Finished)')
-                          ? `Done · ${savedTime}`
-                          : `Solved · ${savedTime}`;
-                        return (
-                          <button
-                            key={mode.id}
-                            type="button"
-                            className={
-                              index === 0 || isInProgress
-                                ? 'hs-btn hs-btn-primary hs-mode-btn'
-                                : 'hs-btn hs-btn-secondary hs-mode-btn'
-                            }
-                            onClick={() => onLaunchGame(game.id, mode.id)}
-                          >
-                            <span>{mode.label}</span>
-                            {isInProgress ? (
-                              <span className="hs-mode-resume">Resume · {savedTime}</span>
-                            ) : isCompleted ? (
-                              <span className="hs-mode-done">{completedLabel}</span>
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {CardExtras ? (
-                      <CardExtras onLaunchMode={(modeId) => onLaunchGame(game.id, modeId)} />
-                    ) : null}
+                  <div className="hs-featured-body">
+                    <h3 className="hs-featured-title">{game.name}</h3>
+                    <p className="hs-featured-desc">{game.description}</p>
+                    <button
+                      type="button"
+                      className="hs-btn hs-btn-primary hs-featured-cta"
+                      onClick={() => onLaunchGame(game.id, primaryMode)}
+                    >
+                      {ctaLabel}
+                    </button>
                   </div>
                 </article>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {!activeProfile.isGuest &&
       headToHead?.signedIn &&
@@ -702,7 +716,27 @@ export function PlayView({
         </section>
       ) : null}
 
-      {cardGames.length > 0 ? (
+      <div className="hs-library-tabs-bar">
+        <div className="hs-scroll-tablist hs-category-tablist" role="tablist" aria-label="Game categories">
+          {LIBRARY_CATEGORIES.map((cat) => {
+            const selected = libraryCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className={`hs-btn hs-scroll-tab ${selected ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+                onClick={() => setLibraryCategory(cat.id)}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {showCardGames && cardGames.length > 0 ? (
         <section className="hs-games-section hs-card-games-section" aria-label="Card Games">
           <div className="hs-screen-header">
             <h2 className="hs-section-title">Card Games</h2>
@@ -766,6 +800,91 @@ export function PlayView({
                           );
                         })}
                       </div>
+                    </div>
+                  </article>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {visiblePuzzleGames.length > 0 ? (
+        <section className="hs-games-section" aria-label="Games">
+          {libraryCategory === 'all' ? (
+            <div className="hs-screen-header">
+              <h2 className="hs-section-title">Puzzle Games</h2>
+            </div>
+          ) : null}
+          <div className="hs-games-grid">
+            {visiblePuzzleGames.map((game) => {
+              const gameSaves = savedSlotsByGame[game.id] ?? {};
+              const coverArtUrl = GAME_COVER_ART_URLS[game.id];
+              const CardExtras = shellGameRegistry.get(game.id)?.CardExtras;
+              return (
+                <div key={game.id} className="hs-game-card-slot">
+                  <article className="hs-boutique-game-card">
+                    <div
+                      className="hs-art-slot hs-art-slot-cover"
+                      data-art-slot={`${game.id}-cover`}
+                      aria-hidden="true"
+                    >
+                      {coverArtUrl ? (
+                        <img
+                          src={coverArtUrl}
+                          alt=""
+                          className="hs-art-img hs-art-img-cover"
+                          decoding="async"
+                        />
+                      ) : (
+                        renderFallbackCoverMotif()
+                      )}
+                    </div>
+
+                    <div className="hs-boutique-game-body">
+                      <div className="hs-game-card-badges">
+                        <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.supportsOffline ? (
+                          <span className="hs-badge" data-tone="success">
+                            Offline Ready
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="hs-game-card-desc">{game.description}</p>
+
+                      <div className="hs-btn-group">
+                        {game.supportedModes.map((mode, index) => {
+                          const saveSummary = gameSaves[mode.id];
+                          const isInProgress = Boolean(saveSummary && !saveSummary.completed);
+                          const isCompleted = Boolean(saveSummary && saveSummary.completed);
+                          const savedTime = saveSummary ? formatMMSS(saveSummary.elapsedMs) : '';
+                          const completedLabel = saveSummary?.progressLabel?.includes('(Finished)')
+                            ? `Done · ${savedTime}`
+                            : `Solved · ${savedTime}`;
+                          return (
+                            <button
+                              key={mode.id}
+                              type="button"
+                              className={
+                                index === 0 || isInProgress
+                                  ? 'hs-btn hs-btn-primary hs-mode-btn'
+                                  : 'hs-btn hs-btn-secondary hs-mode-btn'
+                              }
+                              onClick={() => onLaunchGame(game.id, mode.id)}
+                            >
+                              <span>{mode.label}</span>
+                              {isInProgress ? (
+                                <span className="hs-mode-resume">Resume · {savedTime}</span>
+                              ) : isCompleted ? (
+                                <span className="hs-mode-done">{completedLabel}</span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {CardExtras ? (
+                        <CardExtras onLaunchMode={(modeId) => onLaunchGame(game.id, modeId)} />
+                      ) : null}
                     </div>
                   </article>
                 </div>
@@ -1191,39 +1310,10 @@ export function PlayView({
                   </ul>
                 ) : (
                   <p className="hs-account-meta">
-                    No open family races right now. Host one above or join a friend with a code.
+                    No open family races right now. Host one above to invite family members.
                   </p>
                 )}
               </div>
-
-              <form className="hs-h2h-join-form" onSubmit={(e) => void handleJoinSubmit(e)}>
-                <label htmlFor={joinCodeInputId} className="hs-field-label">
-                  Join with Code (friends or quick-join)
-                </label>
-                <div className="hs-h2h-join-row">
-                  <input
-                    id={joinCodeInputId}
-                    type="text"
-                    className="hs-text-input hs-h2h-code-input hs-tabular"
-                    value={joinCodeInput}
-                    onChange={(e) => {
-                      setJoinCodeInput(e.target.value.toUpperCase());
-                      if (h2hError) {
-                        setH2hError(null);
-                      }
-                    }}
-                    placeholder="K7M-4P2"
-                    maxLength={9}
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    disabled={h2hBusy}
-                  />
-                  <button type="submit" className="hs-btn hs-btn-secondary" disabled={h2hBusy}>
-                    Join
-                  </button>
-                </div>
-              </form>
 
               {h2hError ? (
                 <p className="hs-auth-error" role="alert">

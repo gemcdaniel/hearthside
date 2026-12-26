@@ -8,7 +8,7 @@ describe('web shell appInfo', () => {
     expect(getAppInfo()).toEqual({
       title: 'Hearthside',
       version: '2.2.0',
-      themeName: 'clean-minimal',
+      themeName: 'warm-hearthside',
       themeMode: 'light',
     });
   });

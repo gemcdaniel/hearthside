@@ -146,6 +146,7 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     ).not.toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Profile & Account' }));
     const signInCard = await screen.findByRole('region', { name: 'Sign in with Google' });
     expect(within(signInCard).getByText('Playing as Guest (Offline)')).toBeInTheDocument();
     expect(within(signInCard).getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
@@ -195,6 +196,7 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     const memberRender = render(<App />);
     await screen.findByText('Welcome, Sam');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Profile & Account' }));
     expect(await screen.findByRole('region', { name: 'Profile Settings' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Admin Access Control' })).not.toBeInTheDocument();
     memberRender.unmount();
@@ -203,6 +205,7 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     render(<App />);
     await screen.findByText('Welcome, Jordan');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Profile & Account' }));
     expect(await screen.findByRole('region', { name: 'Profile Settings' })).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Admin Access Control' })).toBeInTheDocument();
   });
@@ -212,13 +215,19 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Just Play (Offline)' }));
     expect(await screen.findByText('Welcome, Guest')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Wordtiles' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Word Search' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Lettergrid' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Nonograms' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Clearings' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Crowns' })).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByRole('tablist', { name: 'Game categories' })).getByRole('tab', {
+        name: 'All Games',
+      }),
+    );
+    const gamesRegion = screen.getByRole('region', { name: 'Games' });
+    expect(within(gamesRegion).getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Wordtiles' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Word Search' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Lettergrid' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Nonograms' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Clearings' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Crowns' })).toBeInTheDocument();
 
     expect(
       container.querySelector('[data-art-slot="daily-banner"] img.hs-art-img-daily'),
@@ -241,13 +250,13 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     expect(within(dailyRegion).getByRole('button', { name: /^Easy/ })).toBeInTheDocument();
 
     // Launch Sudoku -> primary nav disappears cleanly for 100dvh board
-    fireEvent.click(screen.getByRole('button', { name: /^Easy$/ }));
-    expect(await screen.findByRole('button', { name: 'Back to Library' })).toBeInTheDocument();
+    fireEvent.click(within(gamesRegion).getByRole('button', { name: /^Easy$/ }));
+    expect(await screen.findByRole('button', { name: 'Back to Play' })).toBeInTheDocument();
     expect(screen.getByRole('grid', { name: '9 by 9 Sudoku board' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
 
     // Return to shell -> primary nav returns and Continue Playing card reflects the saved game
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Library' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Play' }));
     expect(await screen.findByText('Welcome, Guest')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
     const continueSection = await screen.findByRole('region', { name: 'Continue Playing' });
@@ -258,24 +267,14 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     setGuestModeEnabled(true);
     const firstRender = render(<App />);
     await screen.findByText('Welcome, Guest');
-    expect(document.documentElement.dataset.theme).toBe('clean-minimal');
+    expect(document.documentElement.dataset.theme).toBe('warm-hearthside');
     expect(document.documentElement.dataset.mode).toBe('light');
 
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     fireEvent.click(within(nav).getByRole('button', { name: 'Settings' }));
 
-    const lookAndSound = await screen.findByRole('region', { name: 'Look and Sound' });
-    const dataAccordion = screen.getByRole('region', { name: 'Data and Diagnostics' });
-    expect(dataAccordion.querySelector('details.hs-settings-accordion')).not.toHaveAttribute(
-      'open',
-    );
-
-    const warmBtn = within(lookAndSound).getByRole('button', { name: 'Warm Hearthside' });
-    const darkBtn = within(lookAndSound).getByRole('button', { name: 'Dark' });
-    fireEvent.click(warmBtn);
-    await waitFor(() => {
-      expect(warmBtn).toHaveAttribute('aria-pressed', 'true');
-    });
+    const appearance = await screen.findByRole('region', { name: 'Appearance' });
+    const darkBtn = within(appearance).getByRole('button', { name: 'Dark' });
     fireEvent.click(darkBtn);
     await waitFor(() => {
       expect(darkBtn).toHaveAttribute('aria-pressed', 'true');
@@ -283,7 +282,8 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
       expect(document.documentElement.dataset.mode).toBe('dark');
     });
 
-    const gameplay = screen.getByRole('region', { name: 'Gameplay' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Gameplay & Pacing' }));
+    const gameplay = await screen.findByRole('region', { name: 'Gameplay' });
     const wrongToggle = within(gameplay).getByLabelText('Flag wrong values live (kid-friendly)');
     expect(wrongToggle).not.toBeChecked();
     fireEvent.click(wrongToggle);
@@ -301,8 +301,10 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     fireEvent.click(autoCross);
     expect(autoCross).toBeChecked();
 
-    const musicToggle = within(lookAndSound).getByLabelText('Background music');
-    const musicSlider = within(lookAndSound).getByLabelText(/Music volume/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Sound, Music & Voices' }));
+    const soundPanel = await screen.findByRole('region', { name: 'Sound, Music and Voices' });
+    const musicToggle = within(soundPanel).getByLabelText('Background music');
+    const musicSlider = within(soundPanel).getByLabelText(/Music volume/);
     fireEvent.click(musicToggle);
     fireEvent.change(musicSlider, { target: { value: '65' } });
     await waitFor(() => {
@@ -321,7 +323,9 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
 
     const remountNav = await screen.findByRole('navigation', { name: 'Primary' });
     fireEvent.click(within(remountNav).getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Profile & Account' }));
     const dataCard = await screen.findByRole('region', { name: 'Data and Diagnostics' });
+    expect(dataCard.querySelector('details.hs-settings-accordion')).not.toHaveAttribute('open');
     fireEvent.click(within(dataCard).getByText('Data & Diagnostics'));
     expect(within(dataCard).getByText('Hearthside v2.2.0')).toBeInTheDocument();
   });
@@ -363,6 +367,11 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
 
     render(<App />);
     await screen.findByText('Welcome, Guest');
+    fireEvent.click(
+      within(screen.getByRole('tablist', { name: 'Game categories' })).getByRole('tab', {
+        name: 'Word & Letter',
+      }),
+    );
 
     const gamesRegion = screen.getByRole('region', { name: 'Games' });
     const fiveLetterBtn = within(gamesRegion).getByRole('button', { name: /^5-Letter/ });

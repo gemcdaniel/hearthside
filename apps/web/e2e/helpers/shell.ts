@@ -5,20 +5,6 @@ export type ShellTab = 'Play' | 'Leaderboards' | 'Settings';
 
 export const THEME_MODES = [
   {
-    themeLabel: 'Clean Minimal',
-    modeLabel: 'Light',
-    themeId: 'clean-minimal',
-    modeId: 'light',
-    bodyBgRgb: 'rgb(248, 250, 252)',
-  },
-  {
-    themeLabel: 'Clean Minimal',
-    modeLabel: 'Dark',
-    themeId: 'clean-minimal',
-    modeId: 'dark',
-    bodyBgRgb: 'rgb(11, 17, 32)',
-  },
-  {
     themeLabel: 'Warm Hearthside',
     modeLabel: 'Light',
     themeId: 'warm-hearthside',
@@ -33,6 +19,32 @@ export const THEME_MODES = [
     bodyBgRgb: 'rgb(28, 25, 23)',
   },
 ] as const;
+
+export async function openSettingsTab(
+  page: Page,
+  tabName:
+    | 'General & Appearance'
+    | 'Card Decks & Tabletop'
+    | 'Sound, Music & Voices'
+    | 'Gameplay & Pacing'
+    | 'Profile & Account',
+): Promise<void> {
+  const tab = page.getByRole('tab', { name: tabName });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+export async function selectGameCategory(
+  page: Page,
+  category: 'Card Games' | 'Word & Letter' | 'Logic & Grid' | 'All Games',
+): Promise<void> {
+  const tab = page.getByRole('tablist', { name: 'Game categories' }).getByRole('tab', {
+    name: category,
+    exact: true,
+  });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
 
 export async function completeOfflineOnboarding(page: Page, expectedName = 'Guest'): Promise<void> {
   const justPlay = page.getByRole('button', { name: 'Just Play (Offline)' });
@@ -84,7 +96,7 @@ export async function expectNoSevereAxeViolations(page: Page, label: string): Pr
 
 export async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
   const original = await page.evaluate(() => ({
-    theme: document.documentElement.getAttribute('data-theme') ?? 'clean-minimal',
+    theme: document.documentElement.getAttribute('data-theme') ?? 'warm-hearthside',
     mode: document.documentElement.getAttribute('data-mode') ?? 'light',
   }));
   try {
@@ -153,6 +165,7 @@ export async function launchStandardSudoku(
   page: Page,
   difficulty: 'Easy' | 'Medium' | 'Hard',
 ): Promise<void> {
+  await selectGameCategory(page, 'Logic & Grid');
   const gamesRegion = page.getByRole('region', { name: 'Games' });
   const sudokuCard = gamesRegion
     .locator('article')

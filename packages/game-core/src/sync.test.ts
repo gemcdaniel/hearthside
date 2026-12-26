@@ -138,7 +138,7 @@ describe('packages/game-core pure sync merge helpers', () => {
   it('applies synced theme and gameplay rules via LWW while keeping audio settings device-local', () => {
     const localSettings = {
       ...createDefaultProfileSettings('light'),
-      theme: 'clean-minimal' as const,
+      theme: 'warm-hearthside' as const,
       sfxEnabled: false,
       sfxVolume: 0.25,
       musicEnabled: true,
@@ -187,6 +187,7 @@ describe('packages/game-core pure sync merge helpers', () => {
     expect(newerResult.settings).toEqual({
       theme: 'warm-hearthside',
       mode: 'dark',
+      reducedMotion: false,
       sfxEnabled: false,
       sfxVolume: 0.25,
       musicEnabled: true,
@@ -221,7 +222,7 @@ describe('packages/game-core pure sync merge helpers', () => {
     expect(payload.gameplay.wordtiles).toEqual({ hardMode: true });
 
     const merged = mergePreferencesLWW(base, '2026-12-13T11:00:00.000Z', {
-      theme: 'clean-minimal',
+      theme: 'warm-hearthside',
       mode: 'light',
       gameplay: {
         sudoku: base.sudoku,

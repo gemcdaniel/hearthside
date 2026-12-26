@@ -107,7 +107,7 @@
   border-radius: var(--hs-radius-md);
   background-color: var(--hs-surface);
   border: 1px solid var(--hs-border);
-  box-shadow: var(--hs-shadow-banner);
+  box-shadow: var(--hs-shadow-popover);
 }
 
 .hs-ct-audio-item {
@@ -989,7 +989,7 @@ button.hs-ct-card:focus-visible {
   border-radius: var(--hs-radius-lg);
   background-color: var(--hs-surface);
   border: 1px solid var(--hs-border);
-  box-shadow: var(--hs-shadow-banner);
+  box-shadow: var(--hs-shadow-modal);
 }
 
 .hs-ct-setup-backdrop .hs-ct-setup-card {
@@ -1546,7 +1546,7 @@ button.hs-ct-card:focus-visible {
   border-radius: var(--hs-radius-md);
   background-color: var(--hs-surface);
   border: 1px solid var(--hs-border);
-  box-shadow: var(--hs-shadow-banner);
+  box-shadow: var(--hs-shadow-popover);
   display: flex;
   flex-direction: column;
   gap: var(--hs-space-2);

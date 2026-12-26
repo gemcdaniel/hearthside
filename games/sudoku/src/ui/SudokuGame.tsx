@@ -1660,11 +1660,11 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
           <button
             type="button"
             className="hs-sudoku-hud-btn"
-            aria-label={isH2H ? 'Leave Room' : 'Back to Library'}
+            aria-label={isH2H ? 'Leave Race' : 'Back to Play'}
             onClick={handleExit}
           >
             <BackIcon />
-            <span className="hs-sudoku-hud-label">{isH2H ? 'Leave' : 'Library'}</span>
+            <span className="hs-sudoku-hud-label">{isH2H ? 'Leave' : 'Play'}</span>
           </button>
           <span className="hs-sudoku-diff-pill">
             {isH2H

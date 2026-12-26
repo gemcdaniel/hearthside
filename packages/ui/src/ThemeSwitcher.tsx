@@ -1,35 +1,35 @@
-import { MODE_OPTIONS, THEME_OPTIONS, type ThemeMode, type ThemeName } from './theme';
+import { MODE_OPTIONS, type ThemeMode, type ThemeName } from './theme';
 
 export interface ThemeSwitcherProps {
-  readonly theme: ThemeName;
+  readonly theme?: ThemeName;
   readonly mode: ThemeMode;
-  readonly onThemeChange: (theme: ThemeName) => void;
+  readonly onThemeChange?: (theme: ThemeName) => void;
   readonly onModeChange: (mode: ThemeMode) => void;
 }
 
-const THEME_SUBTITLES: Readonly<Record<ThemeName, string>> = {
-  'clean-minimal': 'Crisp Swiss studio',
-  'warm-hearthside': 'Warm paper & terracotta',
+const MODE_SUBTITLES: Readonly<Record<ThemeMode, string>> = {
+  light: 'Warm paper & terracotta',
+  dark: 'Deep stone & warm amber',
 };
 
-export function ThemeSwitcher({ theme, mode, onThemeChange, onModeChange }: ThemeSwitcherProps) {
+export function ThemeSwitcher({ mode, onModeChange }: ThemeSwitcherProps) {
   return (
-    <div className="hs-theme-switcher" aria-label="Theme and color mode controls">
-      <div className="hs-theme-preview-grid" role="group" aria-label="Theme">
-        {THEME_OPTIONS.map((option) => {
-          const isSelected = theme === option.id;
+    <div className="hs-theme-switcher" aria-label="Color mode controls">
+      <div className="hs-theme-preview-grid" role="group" aria-label="Color mode">
+        {MODE_OPTIONS.map((option) => {
+          const isSelected = mode === option.id;
           return (
             <button
               key={option.id}
               type="button"
               className="hs-theme-preview-card"
               aria-pressed={isSelected}
-              onClick={() => onThemeChange(option.id)}
+              onClick={() => onModeChange(option.id)}
             >
               <span
                 className="hs-theme-preview-canvas"
-                data-preview-theme={option.id}
-                data-preview-mode={mode}
+                data-preview-theme="warm-hearthside"
+                data-preview-mode={option.id}
                 aria-hidden="true"
               >
                 <span className="hs-theme-preview-swatches">
@@ -52,26 +52,12 @@ export function ThemeSwitcher({ theme, mode, onThemeChange, onModeChange }: Them
               <span className="hs-theme-preview-meta">
                 <span className="hs-theme-preview-title">{option.label}</span>
                 <span className="hs-theme-preview-subtitle" aria-hidden="true">
-                  {THEME_SUBTITLES[option.id]}
+                  {MODE_SUBTITLES[option.id]}
                 </span>
               </span>
             </button>
           );
         })}
-      </div>
-
-      <div className="hs-switcher-group" role="group" aria-label="Color mode">
-        {MODE_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            className="hs-switcher-btn"
-            aria-pressed={mode === option.id}
-            onClick={() => onModeChange(option.id)}
-          >
-            {option.label}
-          </button>
-        ))}
       </div>
     </div>
   );

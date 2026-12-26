@@ -27,54 +27,61 @@ const TEST_PROFILE: Profile = {
   isGuest: true,
 };
 
+function renderSettings(overrides?: {
+  isGuest?: boolean;
+  remoteUser?: Parameters<typeof SettingsView>[0]['remoteUser'];
+  onUpdateSettings?: ReturnType<
+    typeof vi.fn<(next: Parameters<typeof SettingsView>[0]['settings']) => void>
+  >;
+}) {
+  const onUpdateSettings =
+    overrides?.onUpdateSettings ??
+    vi.fn<(next: Parameters<typeof SettingsView>[0]['settings']) => void>();
+  const utils = render(
+    <SettingsView
+      activeProfile={TEST_PROFILE}
+      isGuest={overrides?.isGuest ?? true}
+      remoteUser={overrides?.remoteUser ?? null}
+      providers={null}
+      backendOnline={false}
+      settings={createDefaultProfileSettings('light')}
+      audio={NOOP_AUDIO}
+      onUpdateSettings={onUpdateSettings}
+      onDataImported={async () => {}}
+      onUserUpdated={async () => {}}
+      onSyncNow={async () => {}}
+      onSignOut={async () => {}}
+    />,
+  );
+  return { onUpdateSettings, ...utils };
+}
+
 describe('SettingsView', () => {
-  it('renders Card Games CPU Banter toggle defaulting ON and updates settings', () => {
-    const onUpdateSettings = vi.fn();
-    render(
-      <SettingsView
-        activeProfile={TEST_PROFILE}
-        isGuest
-        remoteUser={null}
-        providers={null}
-        backendOnline={false}
-        settings={createDefaultProfileSettings('light')}
-        audio={NOOP_AUDIO}
-        onUpdateSettings={onUpdateSettings}
-        onDataImported={async () => {}}
-        onUserUpdated={async () => {}}
-        onSyncNow={async () => {}}
-        onSignOut={async () => {}}
-      />,
+  it('renders General & Appearance by default without Clean Minimal and supports Reduce Motion', () => {
+    const { onUpdateSettings } = renderSettings();
+
+    expect(screen.queryByRole('button', { name: 'Clean Minimal' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(onUpdateSettings.mock.calls[0]?.[0]?.mode).toBe('dark');
+
+    fireEvent.change(screen.getByLabelText(/Holiday Themes/), {
+      target: { value: 'halloween' },
+    });
+    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.holidayThemeMode).toBe(
+      'halloween',
     );
 
-    expect(screen.getByRole('heading', { name: 'Card Games' })).toBeInTheDocument();
-    const toggle = screen.getByRole('checkbox', { name: 'CPU Banter' });
-    expect(toggle).toBeChecked();
-
-    fireEvent.click(toggle);
-    expect(onUpdateSettings).toHaveBeenCalledTimes(1);
-    const updated = onUpdateSettings.mock.calls[0]?.[0];
-    expect(updated?.gameSettings?.cards?.cpuBanterEnabled).toBe(false);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Reduce Motion/i }));
+    expect(onUpdateSettings.mock.calls[2]?.[0]?.reducedMotion).toBe(true);
   });
 
-  it('renders Tabletop & Themes pickers and updates table, card back, face style, and holiday mode', () => {
-    const onUpdateSettings = vi.fn();
-    render(
-      <SettingsView
-        activeProfile={TEST_PROFILE}
-        isGuest
-        remoteUser={null}
-        providers={null}
-        backendOnline={false}
-        settings={createDefaultProfileSettings('light')}
-        audio={NOOP_AUDIO}
-        onUpdateSettings={onUpdateSettings}
-        onDataImported={async () => {}}
-        onUserUpdated={async () => {}}
-        onSyncNow={async () => {}}
-        onSignOut={async () => {}}
-      />,
-    );
+  it('renders Card Decks & Tabletop previews and updates table surface, card face, and card back', () => {
+    const { onUpdateSettings } = renderSettings();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Card Decks & Tabletop' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Navy Linen' }));
     expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.tableTheme).toBe('navy_linen');
@@ -86,33 +93,12 @@ describe('SettingsView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Crisp High-Contrast' }));
     expect(onUpdateSettings.mock.calls[2]?.[0]?.gameSettings?.cards?.cardFaceStyle).toBe('crisp');
-
-    fireEvent.change(screen.getByLabelText(/Holiday Themes/), {
-      target: { value: 'halloween' },
-    });
-    expect(onUpdateSettings.mock.calls[3]?.[0]?.gameSettings?.cards?.holidayThemeMode).toBe(
-      'halloween',
-    );
   });
 
-  it('updates Ambient Track and Holiday Music preferences', () => {
-    const onUpdateSettings = vi.fn();
-    render(
-      <SettingsView
-        activeProfile={TEST_PROFILE}
-        isGuest
-        remoteUser={null}
-        providers={null}
-        backendOnline={false}
-        settings={createDefaultProfileSettings('light')}
-        audio={NOOP_AUDIO}
-        onUpdateSettings={onUpdateSettings}
-        onDataImported={async () => {}}
-        onUserUpdated={async () => {}}
-        onSyncNow={async () => {}}
-        onSignOut={async () => {}}
-      />,
-    );
+  it('renders Sound, Music & Voices tab and updates Ambient Track and Holiday Music', () => {
+    const { onUpdateSettings } = renderSettings();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Sound, Music & Voices' }));
 
     fireEvent.change(screen.getByLabelText('Ambient Track'), {
       target: { value: 'evening_lounge' },
@@ -127,7 +113,7 @@ describe('SettingsView', () => {
     expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.holidayMusicMode).toBe('off');
   });
 
-  it('hides Adult Banter for guest and child accounts and shows/persists it for adult accounts', () => {
+  it('renders Gameplay & Pacing CPU Banter toggle defaulting ON and gates Adult Banter', () => {
     const onUpdateSettings = vi.fn();
     const { rerender } = render(
       <SettingsView
@@ -145,6 +131,14 @@ describe('SettingsView', () => {
         onSignOut={async () => {}}
       />,
     );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Gameplay & Pacing' }));
+    expect(screen.getByRole('heading', { name: 'Card Games' })).toBeInTheDocument();
+    const toggle = screen.getByRole('checkbox', { name: 'CPU Banter' });
+    expect(toggle).toBeChecked();
+
+    fireEvent.click(toggle);
+    expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.cpuBanterEnabled).toBe(false);
     expect(
       screen.queryByRole('checkbox', { name: 'Adult Banter (PG-13)' }),
     ).not.toBeInTheDocument();
@@ -198,16 +192,17 @@ describe('SettingsView', () => {
         onSignOut={async () => {}}
       />,
     );
-
     const adultToggle = screen.getByRole('checkbox', { name: 'Adult Banter (PG-13)' });
     expect(adultToggle).not.toBeChecked();
     fireEvent.click(adultToggle);
-    expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.adultBanter).toBe(true);
+    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.adultBanter).toBe(true);
+  });
 
-    fireEvent.change(screen.getByLabelText('CPU Speed'), { target: { value: 'fast' } });
-    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.cpuSpeed).toBe('fast');
+  it('renders Profile & Account tab with guest sign-in card and diagnostics', () => {
+    renderSettings({ isGuest: true });
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Wait for banter before next CPU turn' }));
-    expect(onUpdateSettings.mock.calls[2]?.[0]?.gameSettings?.cards?.tieSpeedToBanter).toBe(false);
+    fireEvent.click(screen.getByRole('tab', { name: 'Profile & Account' }));
+    expect(screen.getByText('Playing as Guest (Offline)')).toBeInTheDocument();
+    expect(screen.getByText('Data & Diagnostics')).toBeInTheDocument();
   });
 });

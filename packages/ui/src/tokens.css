@@ -1,606 +1,7 @@
 :root,
-:root[data-theme='clean-minimal'][data-mode='light'],
-[data-preview-theme='clean-minimal'][data-preview-mode='light'] {
-  color-scheme: light;
-
-  /* Surfaces & text (Clean Minimal Light) */
-  --hs-bg: #f8fafc;
-  --hs-surface: #ffffff;
-  --hs-surface-elevated: #f1f5f9;
-  --hs-surface-tile: #f1f5f9;
-  --hs-surface-tile-hover: #e2e8f0;
-  --hs-text: #0f172a;
-  --hs-text-muted: #475569;
-  --hs-border: #cbd5e1;
-  --hs-control-border: #64748b;
-  --hs-shadow-board: 0 2px 10px rgba(15, 23, 42, 0.06);
-  --hs-shadow-banner: 0 8px 24px rgba(15, 23, 42, 0.14);
-  --hs-shadow-card: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --hs-shadow-card-hover: 0 8px 20px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.05);
-  --hs-shadow-avatar: 0 2px 6px rgba(15, 23, 42, 0.12);
-  --hs-art-filter: none;
-  --hs-backdrop: rgba(15, 23, 42, 0.55);
-
-  /* Profile avatar accents */
-  --hs-avatar-cobalt-bg: #dbeafe;
-  --hs-avatar-cobalt-fg: #1e3a8a;
-  --hs-avatar-terracotta-bg: #ffedd5;
-  --hs-avatar-terracotta-fg: #7c2d12;
-  --hs-avatar-forest-bg: #dcfce7;
-  --hs-avatar-forest-fg: #14532d;
-  --hs-avatar-plum-bg: #f3e8ff;
-  --hs-avatar-plum-fg: #581c87;
-  --hs-avatar-amber-bg: #fef3c7;
-  --hs-avatar-amber-fg: #78350f;
-  --hs-avatar-teal-bg: #ccfbf1;
-  --hs-avatar-teal-fg: #134e4a;
-
-  /* Sudoku grid & cell states */
-  --hs-grid-line: #cbd5e1;
-  --hs-grid-box-line: #1e293b;
-  --hs-cell-bg: #ffffff;
-  --hs-cell-peer-bg: #eff6ff;
-  --hs-cell-peer-border: #2563eb;
-  --hs-cell-selected-bg: #dbeafe;
-  --hs-cell-selected-border: #1d4ed8;
-  --hs-cell-same-digit-bg: #e2e8f0;
-  --hs-cell-same-digit-border: #475569;
-  --hs-cell-conflict-bg: #fee2e2;
-  --hs-cell-conflict-text: #991b1b;
-  --hs-cell-conflict-border: #b91c1c;
-  --hs-cell-wrong-bg: #f3e8ff;
-  --hs-cell-wrong-text: #6b21a8;
-  --hs-cell-wrong-border: #9333ea;
-  --hs-cell-complete-bg: #dcfce7;
-  --hs-cell-complete-border: #16a34a;
-  --hs-cell-given-text: #0f172a;
-  --hs-cell-entry-text: #0369a1;
-  --hs-cell-notes-text: #475569;
-  --hs-cell-autoshow-notes-text: #0369a1;
-  --hs-cell-note-match-bg: #eef2f7;
-  --hs-cell-note-match-text: #1e3a5f;
-  --hs-autoshow-bg: #0369a1;
-  --hs-autoshow-text: #ffffff;
-  --hs-autoshow-border: #075985;
-  --hs-autoshow-dot: #ffffff;
-  --hs-notes-active-bg: #1d4ed8;
-  --hs-notes-active-text: #ffffff;
-  --hs-notes-active-border: #1e40af;
-  --hs-notes-pad-bg: #eff6ff;
-  --hs-notes-pad-border: #2563eb;
-  --hs-notes-pad-text: #1e3a8a;
-  --hs-toggle-off-bg: #e2e8f0;
-  --hs-toggle-off-text: #334155;
-  --hs-toggle-on-bg: #ffffff;
-  --hs-toggle-on-text: #0f172a;
-  --hs-hint-region-bg: #eef2ff;
-  --hs-hint-region-border: #6366f1;
-  --hs-hint-driver-bg: #e0f2fe;
-  --hs-hint-driver-border: #0284c7;
-  --hs-hint-target-bg: #dcfce7;
-  --hs-hint-target-border: #15803d;
-  --hs-hint-target-text: #14532d;
-  --hs-hint-elim-bg: #fee2e2;
-  --hs-hint-elim-text: #991b1b;
-  --hs-hint-surface: #ffffff;
-  --hs-hint-border: #94a3b8;
-  --hs-curtain-bg: #f1f5f9;
-  --hs-status-rail-bg: #f1f5f9;
-  --hs-status-rail-text: #334155;
-  --hs-kbd-bg: #e2e8f0;
-  --hs-kbd-text: #334155;
-  --hs-kbd-border: #cbd5e1;
-
-  /* Wordtiles Matte Ceramic & Painted Wood tokens (Clean Minimal Light) */
-  --hs-wt-tile-empty-bg: #ffffff;
-  --hs-wt-tile-empty-border: #cbd5e1;
-  --hs-wt-tile-filled-bg: #f8fafc;
-  --hs-wt-tile-filled-border: #64748b;
-  --hs-wt-tile-filled-text: #0f172a;
-  --hs-wt-tile-correct-bg: #166534;
-  --hs-wt-tile-correct-border: #14532d;
-  --hs-wt-tile-correct-text: #ffffff;
-  --hs-wt-tile-present-bg: #b45309;
-  --hs-wt-tile-present-border: #92400e;
-  --hs-wt-tile-present-text: #ffffff;
-  --hs-wt-tile-absent-bg: #475569;
-  --hs-wt-tile-absent-border: #334155;
-  --hs-wt-tile-absent-text: #ffffff;
-  --hs-wt-tile-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 0 rgba(15, 23, 42, 0.14);
-  --hs-wt-key-bg: #e2e8f0;
-  --hs-wt-key-hover: #cbd5e1;
-  --hs-wt-key-border: #94a3b8;
-  --hs-wt-key-text: #0f172a;
-  --hs-wt-key-absent-bg: #475569;
-  --hs-wt-key-absent-border: #334155;
-  --hs-wt-key-absent-text: #e2e8f0;
-
-  /* Word Search Matte Ceramic & Highlight Capsule tokens (Clean Minimal Light) */
-  --hs-ws-board-bg: #f1f5f9;
-  --hs-ws-board-border: #cbd5e1;
-  --hs-ws-tile-bg: #ffffff;
-  --hs-ws-tile-text: #0f172a;
-  --hs-ws-tile-anchor-bg: #dbeafe;
-  --hs-ws-tile-anchor-border: #1d4ed8;
-  --hs-ws-select-fill: rgba(29, 78, 216, 0.22);
-  --hs-ws-select-stroke: #1d4ed8;
-  --hs-ws-hl-0-fill: rgba(22, 163, 74, 0.22);
-  --hs-ws-hl-0-stroke: #15803d;
-  --hs-ws-hl-1-fill: rgba(234, 88, 12, 0.22);
-  --hs-ws-hl-1-stroke: #c2410c;
-  --hs-ws-hl-2-fill: rgba(37, 99, 235, 0.22);
-  --hs-ws-hl-2-stroke: #1d4ed8;
-  --hs-ws-hl-3-fill: rgba(202, 138, 4, 0.24);
-  --hs-ws-hl-3-stroke: #a16207;
-  --hs-ws-hl-4-fill: rgba(147, 51, 234, 0.2);
-  --hs-ws-hl-4-stroke: #7e22ce;
-  --hs-ws-hl-5-fill: rgba(13, 148, 136, 0.22);
-  --hs-ws-hl-5-stroke: #0f766e;
-  --hs-ws-word-found-bg: #dcfce7;
-  --hs-ws-word-found-border: #16a34a;
-  --hs-ws-word-found-text: #14532d;
-
-  /* Lettergrid ceramic cube board tokens (Clean Minimal — Light) */
-  --hs-lg-board-bg: #eef2f6;
-  --hs-lg-board-border: #cbd5e1;
-  --hs-lg-tile-bg: #ffffff;
-  --hs-lg-tile-border: #cbd5e1;
-  --hs-lg-tile-text: #0f172a;
-  --hs-lg-tile-shadow: 0 3px 0 #cbd5e1;
-  --hs-lg-tile-selected-bg: #dbeafe;
-  --hs-lg-tile-selected-border: #1d4ed8;
-  --hs-lg-tile-selected-text: #0f172a;
-  --hs-lg-tile-head-bg: #1d4ed8;
-  --hs-lg-tile-head-border: #1e40af;
-  --hs-lg-tile-head-text: #ffffff;
-  --hs-lg-path-stroke: rgba(29, 78, 216, 0.55);
-  --hs-lg-timer-warn-bg: #fef2f2;
-  --hs-lg-timer-warn-border: #b91c1c;
-  --hs-lg-timer-warn-text: #7f1d1d;
-  --hs-lg-word-pill-bg: #dcfce7;
-  --hs-lg-word-pill-border: #16a34a;
-  --hs-lg-word-pill-text: #14532d;
-
-  /* Nonograms ceramic pixel-grid tokens (Clean Minimal — Light) */
-  --hs-ng-board-bg: #e2e8f0;
-  --hs-ng-board-border: #94a3b8;
-  --hs-ng-major-border: #334155;
-  --hs-ng-cell-bg: #ffffff;
-  --hs-ng-cell-border: #cbd5e1;
-  --hs-ng-cell-hover: #f1f5f9;
-  --hs-ng-cell-filled-bg: #1e293b;
-  --hs-ng-cell-filled-border: #0f172a;
-  --hs-ng-cell-crossed-bg: #f8fafc;
-  --hs-ng-cell-crossed-ink: #64748b;
-  --hs-ng-cell-wrong-bg: #fef2f2;
-  --hs-ng-cell-wrong-border: #b91c1c;
-  --hs-ng-cell-wrong-ink: #991b1b;
-  --hs-ng-crosshair-bg: #eff6ff;
-  --hs-ng-clue-bg: #f1f5f9;
-  --hs-ng-clue-text: #0f172a;
-  --hs-ng-clue-done-text: #64748b;
-  --hs-ng-clue-active-bg: #dbeafe;
-  --hs-ng-reveal-bg: #f8fafc;
-  --hs-ng-reveal-pixel: #1e293b;
-
-  /* Clearings (No-Guess Minesweeper) ceramic tokens (Clean Minimal — Light) */
-  --hs-cl-board-bg: #cbd5e1;
-  --hs-cl-board-border: #94a3b8;
-  --hs-cl-tile-bg: #e2e8f0;
-  --hs-cl-tile-hover: #f1f5f9;
-  --hs-cl-tile-border: #94a3b8;
-  --hs-cl-tile-bevel: inset 0 2px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(15, 23, 42, 0.14);
-  --hs-cl-revealed-bg: #ffffff;
-  --hs-cl-revealed-border: #cbd5e1;
-  --hs-cl-start-bg: #dcfce7;
-  --hs-cl-start-border: #15803d;
-  --hs-cl-start-ink: #14532d;
-  --hs-cl-flag-bg: #fef3c7;
-  --hs-cl-flag-border: #b45309;
-  --hs-cl-flag-ink: #92400e;
-  --hs-cl-mine-bg: #fee2e2;
-  --hs-cl-mine-border: #b91c1c;
-  --hs-cl-mine-ink: #7f1d1d;
-  --hs-cl-misflag-bg: #fce7f3;
-  --hs-cl-misflag-border: #be185d;
-  --hs-cl-misflag-ink: #831843;
-  --hs-cl-num-1: #1d4ed8;
-  --hs-cl-num-2: #15803d;
-  --hs-cl-num-3: #b91c1c;
-  --hs-cl-num-4: #4338ca;
-  --hs-cl-num-5: #9a3412;
-  --hs-cl-num-6: #0f766e;
-  --hs-cl-num-7: #334155;
-  --hs-cl-num-8: #0f172a;
-
-  /* Crowns colored ceramic region tokens (Clean Minimal — Light) */
-  --hs-cr-board-bg: #cbd5e1;
-  --hs-cr-board-border: #1e293b;
-  --hs-cr-region-border: #1e293b;
-  --hs-cr-cell-hairline: rgba(15, 23, 42, 0.16);
-  --hs-cr-crown-ink: #0f172a;
-  --hs-cr-cross-ink: #334155;
-  --hs-cr-conflict-bg: #fee2e2;
-  --hs-cr-conflict-border: #b91c1c;
-  --hs-cr-conflict-ink: #7f1d1d;
-  --hs-cr-reg-0: #dbeafe;
-  --hs-cr-reg-1: #dcfce7;
-  --hs-cr-reg-2: #fef3c7;
-  --hs-cr-reg-3: #fce7f3;
-  --hs-cr-reg-4: #ede9fe;
-  --hs-cr-reg-5: #ccfbf1;
-  --hs-cr-reg-6: #ffedd5;
-  --hs-cr-reg-7: #e0f2fe;
-  --hs-cr-reg-8: #ecfccb;
-  --hs-cr-reg-9: #f1f5f9;
-
-  /* Card Table felt, ceramic cards, suits, seats & banter (Clean Minimal — Light) */
-  --hs-ct-felt-bg: #dbe6e0;
-  --hs-ct-felt-surface: #e7f0eb;
-  --hs-ct-felt-border: #8fa99b;
-  --hs-ct-felt-rail: #c9d8d0;
-  --hs-ct-card-bg: #ffffff;
-  --hs-ct-card-border: #94a3b8;
-  --hs-ct-card-shadow: 0 2px 6px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.08);
-  --hs-ct-card-disabled-bg: #f1f5f9;
-  --hs-ct-suit-red: #b91c1c;
-  --hs-ct-suit-black: #0f172a;
-  --hs-ct-court-gold: #c9972b;
-  --hs-ct-court-gold-soft: rgba(201, 151, 43, 0.22);
-  --hs-ct-court-frame: rgba(15, 23, 42, 0.24);
-  --hs-ct-playable-border: #1d4ed8;
-  --hs-ct-playable-glow: rgba(29, 78, 216, 0.24);
-  --hs-ct-selected-border: #1e40af;
-  --hs-ct-selected-glow: rgba(29, 78, 216, 0.38);
-  --hs-ct-back-bg: #1e3a5f;
-  --hs-ct-back-pattern: #2c5282;
-  --hs-ct-back-border: #e2e8f0;
-  --hs-ct-back-accent: #cbd5e1;
-  --hs-ct-turn-ring: #1d4ed8;
-  --hs-ct-seat-bg: #ffffff;
-  --hs-ct-seat-border: #cbd5e1;
-  --hs-ct-badge-bg: #0f172a;
-  --hs-ct-badge-text: #f8fafc;
-  --hs-ct-banter-bg: #ffffff;
-  --hs-ct-banter-border: #94a3b8;
-  --hs-ct-banter-text: #0f172a;
-  --hs-ct-banter-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
-
-  /* Interactive & status tokens */
-  --hs-accent: #1d4ed8;
-  --hs-accent-hover: #1e40af;
-  --hs-accent-contrast: #ffffff;
-  --hs-control-bg: #ffffff;
-  --hs-control-hover: #f1f5f9;
-  --hs-focus-ring: #0284c7;
-  --hs-success-bg: #dcfce7;
-  --hs-success-text: #166534;
-  --hs-warning-bg: #fef3c7;
-  --hs-warning-text: #92400e;
-  --hs-error-bg: #fee2e2;
-  --hs-error-text: #991b1b;
-
-  /* Typography */
-  --hs-font-sans:
-    'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell,
-    sans-serif;
-  --hs-font-heading: var(--hs-font-sans);
-  --hs-font-digits: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --hs-font-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace;
-
-  --hs-text-xs: 0.75rem;
-  --hs-text-sm: 0.875rem;
-  --hs-text-base: 1rem;
-  --hs-text-lg: 1.125rem;
-  --hs-text-xl: 1.5rem;
-  --hs-text-2xl: 2rem;
-
-  /* Spacing (4px base grid) */
-  --hs-space-1: 0.25rem;
-  --hs-space-2: 0.5rem;
-  --hs-space-3: 0.75rem;
-  --hs-space-4: 1rem;
-  --hs-space-5: 1.5rem;
-  --hs-space-6: 2rem;
-
-  /* Radii */
-  --hs-radius-sm: 0.25rem;
-  --hs-radius-md: 0.5rem;
-  --hs-radius-lg: 0.75rem;
-  --hs-radius-board: 0.375rem;
-  --hs-radius-pill: 9999px;
-
-  /* Motion */
-  --hs-motion-fast: 100ms;
-  --hs-motion-normal: 200ms;
-  --hs-motion-pop: 120ms;
-  --hs-motion-nudge: 200ms;
-  --hs-motion-sweep: 450ms;
-  --hs-motion-celebrate: 600ms;
-  --hs-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --hs-ease-pop: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-:root[data-theme='clean-minimal'][data-mode='dark'],
-[data-preview-theme='clean-minimal'][data-preview-mode='dark'] {
-  color-scheme: dark;
-
-  --hs-bg: #0b1120;
-  --hs-surface: #111827;
-  --hs-surface-elevated: #1e293b;
-  --hs-surface-tile: #1e293b;
-  --hs-surface-tile-hover: #293548;
-  --hs-text: #f8fafc;
-  --hs-text-muted: #cbd5e1;
-  --hs-border: #334155;
-  --hs-control-border: #64748b;
-  --hs-shadow-board: 0 2px 14px rgba(0, 0, 0, 0.42);
-  --hs-shadow-banner: 0 8px 28px rgba(0, 0, 0, 0.55);
-  --hs-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.22);
-  --hs-shadow-card-hover: 0 10px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.28);
-  --hs-shadow-avatar: 0 2px 8px rgba(0, 0, 0, 0.38);
-  --hs-art-filter: brightness(0.92) contrast(1.03);
-  --hs-backdrop: rgba(2, 6, 23, 0.72);
-
-  --hs-avatar-cobalt-bg: #1e3a8a;
-  --hs-avatar-cobalt-fg: #dbeafe;
-  --hs-avatar-terracotta-bg: #7c2d12;
-  --hs-avatar-terracotta-fg: #ffedd5;
-  --hs-avatar-forest-bg: #14532d;
-  --hs-avatar-forest-fg: #dcfce7;
-  --hs-avatar-plum-bg: #581c87;
-  --hs-avatar-plum-fg: #f3e8ff;
-  --hs-avatar-amber-bg: #78350f;
-  --hs-avatar-amber-fg: #fef3c7;
-  --hs-avatar-teal-bg: #134e4a;
-  --hs-avatar-teal-fg: #ccfbf1;
-
-  --hs-grid-line: #334155;
-  --hs-grid-box-line: #e2e8f0;
-  --hs-cell-bg: #111827;
-  --hs-cell-peer-bg: #172554;
-  --hs-cell-peer-border: #38bdf8;
-  --hs-cell-selected-bg: #1e3a8a;
-  --hs-cell-selected-border: #7dd3fc;
-  --hs-cell-same-digit-bg: #1e293b;
-  --hs-cell-same-digit-border: #94a3b8;
-  --hs-cell-conflict-bg: #450a0a;
-  --hs-cell-conflict-text: #fecaca;
-  --hs-cell-conflict-border: #f87171;
-  --hs-cell-wrong-bg: #3b0764;
-  --hs-cell-wrong-text: #f3e8ff;
-  --hs-cell-wrong-border: #c084fc;
-  --hs-cell-complete-bg: #14532d;
-  --hs-cell-complete-border: #4ade80;
-  --hs-cell-given-text: #f8fafc;
-  --hs-cell-entry-text: #7dd3fc;
-  --hs-cell-notes-text: #cbd5e1;
-  --hs-cell-autoshow-notes-text: #7dd3fc;
-  --hs-cell-note-match-bg: #1e293b;
-  --hs-cell-note-match-text: #bae6fd;
-  --hs-autoshow-bg: #38bdf8;
-  --hs-autoshow-text: #082f49;
-  --hs-autoshow-border: #7dd3fc;
-  --hs-autoshow-dot: #082f49;
-  --hs-notes-active-bg: #60a5fa;
-  --hs-notes-active-text: #0f172a;
-  --hs-notes-active-border: #93c5fd;
-  --hs-notes-pad-bg: #172554;
-  --hs-notes-pad-border: #60a5fa;
-  --hs-notes-pad-text: #dbeafe;
-  --hs-toggle-off-bg: #0f172a;
-  --hs-toggle-off-text: #cbd5e1;
-  --hs-toggle-on-bg: #0f172a;
-  --hs-toggle-on-text: #f8fafc;
-  --hs-hint-region-bg: #1e1b4b;
-  --hs-hint-region-border: #818cf8;
-  --hs-hint-driver-bg: #0c4a6e;
-  --hs-hint-driver-border: #38bdf8;
-  --hs-hint-target-bg: #14532d;
-  --hs-hint-target-border: #4ade80;
-  --hs-hint-target-text: #dcfce7;
-  --hs-hint-elim-bg: #7f1d1d;
-  --hs-hint-elim-text: #fecaca;
-  --hs-hint-surface: #1e293b;
-  --hs-hint-border: #64748b;
-  --hs-curtain-bg: #1e293b;
-  --hs-status-rail-bg: #1e293b;
-  --hs-status-rail-text: #cbd5e1;
-  --hs-kbd-bg: #0f172a;
-  --hs-kbd-text: #cbd5e1;
-  --hs-kbd-border: #475569;
-
-  /* Wordtiles Matte Ceramic & Painted Wood tokens (Clean Minimal Dark) */
-  --hs-wt-tile-empty-bg: #111827;
-  --hs-wt-tile-empty-border: #334155;
-  --hs-wt-tile-filled-bg: #1e293b;
-  --hs-wt-tile-filled-border: #94a3b8;
-  --hs-wt-tile-filled-text: #f8fafc;
-  --hs-wt-tile-correct-bg: #15803d;
-  --hs-wt-tile-correct-border: #22c55e;
-  --hs-wt-tile-correct-text: #ffffff;
-  --hs-wt-tile-present-bg: #b45309;
-  --hs-wt-tile-present-border: #f59e0b;
-  --hs-wt-tile-present-text: #ffffff;
-  --hs-wt-tile-absent-bg: #1e293b;
-  --hs-wt-tile-absent-border: #334155;
-  --hs-wt-tile-absent-text: #cbd5e1;
-  --hs-wt-tile-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 0 rgba(2, 6, 23, 0.55);
-  --hs-wt-key-bg: #475569;
-  --hs-wt-key-hover: #5b6b82;
-  --hs-wt-key-border: #64748b;
-  --hs-wt-key-text: #ffffff;
-  --hs-wt-key-absent-bg: #0f172a;
-  --hs-wt-key-absent-border: #1e293b;
-  --hs-wt-key-absent-text: #94a3b8;
-
-  /* Word Search Matte Ceramic & Highlight Capsule tokens (Clean Minimal Dark) */
-  --hs-ws-board-bg: #0f172a;
-  --hs-ws-board-border: #334155;
-  --hs-ws-tile-bg: #111827;
-  --hs-ws-tile-text: #f8fafc;
-  --hs-ws-tile-anchor-bg: #1e3a8a;
-  --hs-ws-tile-anchor-border: #60a5fa;
-  --hs-ws-select-fill: rgba(96, 165, 250, 0.3);
-  --hs-ws-select-stroke: #93c5fd;
-  --hs-ws-hl-0-fill: rgba(34, 197, 94, 0.28);
-  --hs-ws-hl-0-stroke: #4ade80;
-  --hs-ws-hl-1-fill: rgba(251, 146, 60, 0.28);
-  --hs-ws-hl-1-stroke: #fdba74;
-  --hs-ws-hl-2-fill: rgba(96, 165, 250, 0.28);
-  --hs-ws-hl-2-stroke: #93c5fd;
-  --hs-ws-hl-3-fill: rgba(250, 204, 21, 0.26);
-  --hs-ws-hl-3-stroke: #fde047;
-  --hs-ws-hl-4-fill: rgba(192, 132, 252, 0.28);
-  --hs-ws-hl-4-stroke: #d8b4fe;
-  --hs-ws-hl-5-fill: rgba(45, 212, 191, 0.26);
-  --hs-ws-hl-5-stroke: #5eead4;
-  --hs-ws-word-found-bg: #14532d;
-  --hs-ws-word-found-border: #4ade80;
-  --hs-ws-word-found-text: #dcfce7;
-
-  /* Lettergrid ceramic cube board tokens (Clean Minimal — Dark) */
-  --hs-lg-board-bg: #0f172a;
-  --hs-lg-board-border: #334155;
-  --hs-lg-tile-bg: #1e293b;
-  --hs-lg-tile-border: #475569;
-  --hs-lg-tile-text: #f8fafc;
-  --hs-lg-tile-shadow: 0 3px 0 #0b1220;
-  --hs-lg-tile-selected-bg: #1e3a8a;
-  --hs-lg-tile-selected-border: #60a5fa;
-  --hs-lg-tile-selected-text: #f8fafc;
-  --hs-lg-tile-head-bg: #60a5fa;
-  --hs-lg-tile-head-border: #93c5fd;
-  --hs-lg-tile-head-text: #0f172a;
-  --hs-lg-path-stroke: rgba(147, 197, 253, 0.65);
-  --hs-lg-timer-warn-bg: #450a0a;
-  --hs-lg-timer-warn-border: #f87171;
-  --hs-lg-timer-warn-text: #fecaca;
-  --hs-lg-word-pill-bg: #14532d;
-  --hs-lg-word-pill-border: #4ade80;
-  --hs-lg-word-pill-text: #dcfce7;
-
-  /* Nonograms ceramic pixel-grid tokens (Clean Minimal — Dark) */
-  --hs-ng-board-bg: #0f172a;
-  --hs-ng-board-border: #475569;
-  --hs-ng-major-border: #94a3b8;
-  --hs-ng-cell-bg: #1e293b;
-  --hs-ng-cell-border: #334155;
-  --hs-ng-cell-hover: #273449;
-  --hs-ng-cell-filled-bg: #e2e8f0;
-  --hs-ng-cell-filled-border: #f8fafc;
-  --hs-ng-cell-crossed-bg: #172033;
-  --hs-ng-cell-crossed-ink: #94a3b8;
-  --hs-ng-cell-wrong-bg: #450a0a;
-  --hs-ng-cell-wrong-border: #f87171;
-  --hs-ng-cell-wrong-ink: #fecaca;
-  --hs-ng-crosshair-bg: #1e3a5f;
-  --hs-ng-clue-bg: #0f172a;
-  --hs-ng-clue-text: #f1f5f9;
-  --hs-ng-clue-done-text: #94a3b8;
-  --hs-ng-clue-active-bg: #1e3a5f;
-  --hs-ng-reveal-bg: #0f172a;
-  --hs-ng-reveal-pixel: #e2e8f0;
-
-  /* Clearings (No-Guess Minesweeper) ceramic tokens (Clean Minimal — Dark) */
-  --hs-cl-board-bg: #0f172a;
-  --hs-cl-board-border: #475569;
-  --hs-cl-tile-bg: #334155;
-  --hs-cl-tile-hover: #475569;
-  --hs-cl-tile-border: #64748b;
-  --hs-cl-tile-bevel: inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(2, 6, 23, 0.45);
-  --hs-cl-revealed-bg: #111827;
-  --hs-cl-revealed-border: #1e293b;
-  --hs-cl-start-bg: #14532d;
-  --hs-cl-start-border: #4ade80;
-  --hs-cl-start-ink: #dcfce7;
-  --hs-cl-flag-bg: #451a03;
-  --hs-cl-flag-border: #f59e0b;
-  --hs-cl-flag-ink: #fde68a;
-  --hs-cl-mine-bg: #450a0a;
-  --hs-cl-mine-border: #f87171;
-  --hs-cl-mine-ink: #fecaca;
-  --hs-cl-misflag-bg: #500724;
-  --hs-cl-misflag-border: #f472b6;
-  --hs-cl-misflag-ink: #fbcfe8;
-  --hs-cl-num-1: #93c5fd;
-  --hs-cl-num-2: #86efac;
-  --hs-cl-num-3: #fca5a5;
-  --hs-cl-num-4: #a5b4fc;
-  --hs-cl-num-5: #fdba74;
-  --hs-cl-num-6: #5eead4;
-  --hs-cl-num-7: #cbd5e1;
-  --hs-cl-num-8: #f8fafc;
-
-  /* Crowns colored ceramic region tokens (Clean Minimal — Dark) */
-  --hs-cr-board-bg: #0f172a;
-  --hs-cr-board-border: #e2e8f0;
-  --hs-cr-region-border: #f1f5f9;
-  --hs-cr-cell-hairline: rgba(248, 250, 252, 0.16);
-  --hs-cr-crown-ink: #f8fafc;
-  --hs-cr-cross-ink: #cbd5e1;
-  --hs-cr-conflict-bg: #7f1d1d;
-  --hs-cr-conflict-border: #fca5a5;
-  --hs-cr-conflict-ink: #fee2e2;
-  --hs-cr-reg-0: #1e3a5f;
-  --hs-cr-reg-1: #164e34;
-  --hs-cr-reg-2: #523b12;
-  --hs-cr-reg-3: #5c1f40;
-  --hs-cr-reg-4: #362760;
-  --hs-cr-reg-5: #134e4a;
-  --hs-cr-reg-6: #5c2a12;
-  --hs-cr-reg-7: #13415e;
-  --hs-cr-reg-8: #2c4a14;
-  --hs-cr-reg-9: #2b3648;
-
-  /* Card Table felt, ceramic cards, suits, seats & banter (Clean Minimal — Dark) */
-  --hs-ct-felt-bg: #10211b;
-  --hs-ct-felt-surface: #173028;
-  --hs-ct-felt-border: #2e594a;
-  --hs-ct-felt-rail: #0c1914;
-  --hs-ct-card-bg: #f8fafc;
-  --hs-ct-card-border: #64748b;
-  --hs-ct-card-shadow: 0 4px 10px rgba(0, 0, 0, 0.44), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --hs-ct-card-disabled-bg: #cbd5e1;
-  --hs-ct-suit-red: #b91c1c;
-  --hs-ct-suit-black: #0f172a;
-  --hs-ct-court-gold: #b5841d;
-  --hs-ct-court-gold-soft: rgba(181, 132, 29, 0.22);
-  --hs-ct-court-frame: rgba(15, 23, 42, 0.28);
-  --hs-ct-playable-border: #60a5fa;
-  --hs-ct-playable-glow: rgba(96, 165, 250, 0.36);
-  --hs-ct-selected-border: #93c5fd;
-  --hs-ct-selected-glow: rgba(147, 197, 253, 0.5);
-  --hs-ct-back-bg: #1e3a5f;
-  --hs-ct-back-pattern: #335c8f;
-  --hs-ct-back-border: #cbd5e1;
-  --hs-ct-back-accent: #93c5fd;
-  --hs-ct-turn-ring: #60a5fa;
-  --hs-ct-seat-bg: #1e293b;
-  --hs-ct-seat-border: #475569;
-  --hs-ct-badge-bg: #f1f5f9;
-  --hs-ct-badge-text: #0f172a;
-  --hs-ct-banter-bg: #1e293b;
-  --hs-ct-banter-border: #64748b;
-  --hs-ct-banter-text: #f8fafc;
-  --hs-ct-banter-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
-
-  --hs-accent: #60a5fa;
-  --hs-accent-hover: #93c5fd;
-  --hs-accent-contrast: #0f172a;
-  --hs-control-bg: #111827;
-  --hs-control-hover: #1e293b;
-  --hs-focus-ring: #7dd3fc;
-  --hs-success-bg: #14532d;
-  --hs-success-text: #bbf7d0;
-  --hs-warning-bg: #78350f;
-  --hs-warning-text: #fde68a;
-  --hs-error-bg: #7f1d1d;
-  --hs-error-text: #fecaca;
-}
-
 :root[data-theme='warm-hearthside'][data-mode='light'],
-[data-preview-theme='warm-hearthside'][data-preview-mode='light'] {
+[data-preview-theme='warm-hearthside'][data-preview-mode='light'],
+[data-preview-mode='light'] {
   color-scheme: light;
 
   /* Surfaces & text (Warm Hearthside Light: Paper & Terracotta) */
@@ -613,10 +14,16 @@
   --hs-text-muted: #5c554e;
   --hs-border: #ddd4c6;
   --hs-control-border: #8c8379;
-  --hs-shadow-board: 0 2px 12px rgba(36, 33, 30, 0.06);
-  --hs-shadow-banner: 0 8px 24px rgba(36, 33, 30, 0.16);
-  --hs-shadow-card: 0 2px 10px rgba(36, 33, 30, 0.06), 0 1px 3px rgba(36, 33, 30, 0.04);
-  --hs-shadow-card-hover: 0 10px 24px rgba(36, 33, 30, 0.1), 0 2px 6px rgba(36, 33, 30, 0.06);
+  --hs-shadow-board: 0 4px 18px rgba(36, 33, 30, 0.1), 0 1px 3px rgba(36, 33, 30, 0.06);
+  --hs-shadow-banner: 0 12px 32px rgba(36, 33, 30, 0.16), 0 3px 8px rgba(36, 33, 30, 0.08);
+  --hs-shadow-card: 0 4px 14px rgba(36, 33, 30, 0.07), 0 1px 3px rgba(36, 33, 30, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --hs-shadow-card-hover: 0 12px 28px rgba(36, 33, 30, 0.12), 0 4px 10px rgba(36, 33, 30, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --hs-shadow-modal: 0 20px 48px rgba(36, 33, 30, 0.22), 0 6px 16px rgba(36, 33, 30, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --hs-shadow-popover: 0 10px 26px rgba(36, 33, 30, 0.16), 0 3px 8px rgba(36, 33, 30, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --hs-shadow-btn: 0 2px 5px rgba(36, 33, 30, 0.08), 0 1px 1px rgba(36, 33, 30, 0.05);
+  --hs-shadow-btn-hover: 0 6px 14px rgba(36, 33, 30, 0.12), 0 2px 4px rgba(36, 33, 30, 0.06);
+  --hs-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --hs-inner-highlight-accent: inset 0 1px 0 rgba(255, 255, 255, 0.28);
   --hs-shadow-avatar: 0 2px 6px rgba(36, 33, 30, 0.14);
   --hs-art-filter: none;
   --hs-backdrop: rgba(36, 33, 30, 0.52);
@@ -880,6 +287,46 @@
   --hs-error-bg: #ffdad6;
   --hs-error-text: #7a0006;
 
+  /* Typography */
+  --hs-font-sans:
+    'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell,
+    sans-serif;
+  --hs-font-heading: var(--hs-font-sans);
+  --hs-font-digits: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hs-font-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace;
+
+  --hs-text-xs: 0.75rem;
+  --hs-text-sm: 0.875rem;
+  --hs-text-base: 1rem;
+  --hs-text-lg: 1.125rem;
+  --hs-text-xl: 1.5rem;
+  --hs-text-2xl: 2rem;
+
+  /* Spacing (4px base grid) */
+  --hs-space-1: 0.25rem;
+  --hs-space-2: 0.5rem;
+  --hs-space-3: 0.75rem;
+  --hs-space-4: 1rem;
+  --hs-space-5: 1.5rem;
+  --hs-space-6: 2rem;
+
+  /* Radii */
+  --hs-radius-sm: 0.25rem;
+  --hs-radius-md: 0.5rem;
+  --hs-radius-lg: 0.75rem;
+  --hs-radius-board: 0.375rem;
+  --hs-radius-pill: 9999px;
+
+  /* Motion */
+  --hs-motion-fast: 100ms;
+  --hs-motion-normal: 200ms;
+  --hs-motion-pop: 120ms;
+  --hs-motion-nudge: 200ms;
+  --hs-motion-sweep: 450ms;
+  --hs-motion-celebrate: 600ms;
+  --hs-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --hs-ease-pop: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* Friendly serif heading accent + tactile corners */
   --hs-font-heading: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --hs-radius-sm: 0.5rem;
@@ -888,8 +335,11 @@
   --hs-radius-board: 0.625rem;
 }
 
+
+:root[data-mode='dark'],
 :root[data-theme='warm-hearthside'][data-mode='dark'],
-[data-preview-theme='warm-hearthside'][data-preview-mode='dark'] {
+[data-preview-theme='warm-hearthside'][data-preview-mode='dark'],
+[data-preview-mode='dark'] {
   color-scheme: dark;
 
   /* Surfaces & text (Warm Hearthside Dark: Deep Stone Paper & Terracotta) */
@@ -902,10 +352,16 @@
   --hs-text-muted: #c9bfb4;
   --hs-border: #4a423b;
   --hs-control-border: #786e64;
-  --hs-shadow-board: 0 4px 16px rgba(0, 0, 0, 0.45);
-  --hs-shadow-banner: 0 8px 28px rgba(0, 0, 0, 0.6);
-  --hs-shadow-card: 0 3px 12px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.24);
-  --hs-shadow-card-hover: 0 12px 26px rgba(0, 0, 0, 0.46), 0 3px 8px rgba(0, 0, 0, 0.32);
+  --hs-shadow-board: 0 6px 22px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.34);
+  --hs-shadow-banner: 0 14px 36px rgba(0, 0, 0, 0.64), 0 4px 12px rgba(0, 0, 0, 0.4);
+  --hs-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.4), 0 1px 4px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --hs-shadow-card-hover: 0 14px 30px rgba(0, 0, 0, 0.52), 0 4px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --hs-shadow-modal: 0 22px 52px rgba(0, 0, 0, 0.68), 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --hs-shadow-popover: 0 12px 30px rgba(0, 0, 0, 0.58), 0 4px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --hs-shadow-btn: 0 2px 6px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --hs-shadow-btn-hover: 0 7px 18px rgba(0, 0, 0, 0.46), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --hs-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --hs-inner-highlight-accent: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --hs-shadow-avatar: 0 2px 8px rgba(0, 0, 0, 0.42);
   --hs-art-filter: brightness(0.92) contrast(1.03);
   --hs-backdrop: rgba(18, 16, 14, 0.74);
@@ -1173,6 +629,7 @@
   --hs-radius-board: 0.625rem;
 }
 
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --hs-motion-fast: 0ms;
@@ -1182,6 +639,15 @@
     --hs-motion-sweep: 0ms;
     --hs-motion-celebrate: 0ms;
   }
+}
+
+:root[data-reduced-motion='true'] {
+  --hs-motion-fast: 0ms;
+  --hs-motion-normal: 0ms;
+  --hs-motion-pop: 0ms;
+  --hs-motion-nudge: 0ms;
+  --hs-motion-sweep: 0ms;
+  --hs-motion-celebrate: 0ms;
 }
 
 /* Shared ThemeSwitcher styles */
@@ -1514,3 +980,4 @@
   --hs-ct-holiday-border: #d97706;
   --hs-ct-holiday-glow: rgba(252, 211, 77, 0.26);
 }
+

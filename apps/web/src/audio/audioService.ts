@@ -245,7 +245,7 @@ export class WebAudioService implements AudioService {
       void ctx.resume().catch(() => {});
     }
     if (this.musicChannel.getTrackId() === null) {
-      this.musicChannel.setTrack('clean-minimal');
+      this.musicChannel.setTrack('warm-hearthside');
     }
     this.musicChannel.setVolume(this.musicVolume);
     this.musicChannel.start(ctx);

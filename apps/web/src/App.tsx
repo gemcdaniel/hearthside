@@ -127,6 +127,9 @@ function createInitialFallbackSettings(): ProfileSettings {
 }
 
 function syncAudioFromSettings(settings: ProfileSettings) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.reducedMotion = settings.reducedMotion ? 'true' : 'false';
+  }
   audioService.setSfxEnabled(settings.sfxEnabled);
   audioService.setSfxVolume(settings.sfxVolume);
   audioService.playMusicTrack(settings.theme);

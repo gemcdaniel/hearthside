@@ -517,9 +517,9 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
             type="button"
             className="hs-cr-icon-btn"
             onClick={() => services.onExitToLibrary()}
-            aria-label="Back to library"
+            aria-label="Back to Play"
           >
-            ← Back
+            ← Play
           </button>
           <div className="hs-cr-title-group">
             <h1 className="hs-cr-title">Crowns</h1>

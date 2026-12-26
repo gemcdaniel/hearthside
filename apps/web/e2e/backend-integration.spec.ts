@@ -12,6 +12,7 @@ import {
   goToTab,
   launchDailyEasy,
   launchStandardSudoku,
+  openSettingsTab,
 } from './helpers/shell';
 
 test.describe('Phase 4/16 Full-Stack Go Server + Single-Container PWA E2E', () => {
@@ -44,7 +45,7 @@ test.describe('Phase 4/16 Full-Stack Go Server + Single-Container PWA E2E', () =
       .first()
       .click();
     await guestPage.getByRole('button', { name: /Enter 5,/ }).click();
-    await guestPage.getByRole('button', { name: 'Back to Library' }).click();
+    await guestPage.getByRole('button', { name: 'Back to Play' }).click();
     await expect(guestPage.getByRole('region', { name: 'Continue Playing' })).toBeVisible();
     await guestContext.close();
 
@@ -78,6 +79,7 @@ test.describe('Phase 4/16 Full-Stack Go Server + Single-Container PWA E2E', () =
 
     // 3. Play Daily Easy online, verify Settings 4-theme Axe audit, and reload offline.
     await goToTab(adminPage, 'Settings');
+    await openSettingsTab(adminPage, 'Profile & Account');
     await expect(adminPage.getByRole('region', { name: 'Profile Settings' })).toBeVisible();
     await expect(adminPage.getByRole('region', { name: 'Admin Access Control' })).toBeVisible();
     await auditAllFourThemeModes(adminPage, 'Signed-in Settings');

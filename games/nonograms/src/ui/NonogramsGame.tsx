@@ -679,9 +679,10 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
           <button
             type="button"
             className="hs-btn hs-btn-secondary hs-ng-hud-btn"
+            aria-label={isH2H ? 'Leave Race' : 'Back to Play'}
             onClick={handleExit}
           >
-            {isH2H ? 'Leave Race' : 'Back to Play'}
+            {isH2H ? 'Leave Race' : '← Play'}
           </button>
           <span className="hs-ng-pill">{modeLabel}</span>
           <span

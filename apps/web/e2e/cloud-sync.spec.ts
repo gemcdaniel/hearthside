@@ -33,8 +33,7 @@ test.describe('Phase 5/16 Cloud Sync E2E (v3.0.0 1-Account-1-Player)', () => {
 
     // Customize theme & mode on Device A -> pushes preferences to /api/v1/sync/me/preferences.
     await goToTab(pageA, 'Settings');
-    const lookA = pageA.getByRole('region', { name: 'Look and Sound' });
-    await lookA.getByRole('button', { name: 'Warm Hearthside' }).click();
+    const lookA = pageA.getByRole('region', { name: 'Appearance' });
     await lookA.getByRole('button', { name: 'Dark' }).click();
     await expect(pageA.locator('html')).toHaveAttribute('data-theme', 'warm-hearthside');
     await expect(pageA.locator('html')).toHaveAttribute('data-mode', 'dark');
@@ -50,7 +49,7 @@ test.describe('Phase 5/16 Cloud Sync E2E (v3.0.0 1-Account-1-Player)', () => {
     await firstEmpty.click();
     await pageA.getByRole('button', { name: /Enter 5,/ }).click();
     await expect(gridA.getByRole('gridcell', { name: new RegExp(coordMatch) })).toContainText('5');
-    await pageA.getByRole('button', { name: 'Back to Library' }).click();
+    await pageA.getByRole('button', { name: 'Back to Play' }).click();
 
     // Trigger explicit sync on Device A so save + prefs are pushed before Device B opens.
     await goToTab(pageA, 'Settings');
@@ -100,12 +99,12 @@ test.describe('Phase 5/16 Cloud Sync E2E (v3.0.0 1-Account-1-Player)', () => {
     });
 
     // Quick Daily launch + 4-theme Axe check on Play.
-    await pageB.getByRole('button', { name: 'Back to Library' }).click();
+    await pageB.getByRole('button', { name: 'Back to Play' }).click();
     await launchDailyEasy(pageB);
     await expect(pageB.getByRole('grid', { name: '9 by 9 Sudoku board' })).toBeVisible({
       timeout: 20_000,
     });
-    await pageB.getByRole('button', { name: 'Back to Library' }).click();
+    await pageB.getByRole('button', { name: 'Back to Play' }).click();
     await auditAllFourThemeModes(pageB, 'Cloud-Synced Play');
 
     await deviceA.close();

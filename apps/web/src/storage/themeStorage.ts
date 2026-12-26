@@ -2,7 +2,7 @@ import {
   DEFAULT_THEME_NAME,
   getSystemThemeMode,
   isThemeMode,
-  isThemeName,
+  normalizeThemeName,
   type ThemePreference,
 } from '@hearthside/ui';
 
@@ -18,11 +18,14 @@ function parseThemePreference(raw: unknown): ThemePreference | null {
     return null;
   }
   const record = raw as Record<string, unknown>;
-  if (!isThemeName(record.theme) || !isThemeMode(record.mode)) {
+  if (!isThemeMode(record.mode)) {
+    return null;
+  }
+  if (record.theme !== 'clean-minimal' && record.theme !== 'warm-hearthside') {
     return null;
   }
   return {
-    theme: record.theme,
+    theme: normalizeThemeName(record.theme),
     mode: record.mode,
   };
 }

@@ -33,10 +33,21 @@ describe('themeStorage', () => {
     });
   });
 
+  it('migrates legacy clean-minimal preference to warm-hearthside', () => {
+    window.localStorage.setItem(
+      THEME_STORAGE_KEY,
+      JSON.stringify({ theme: 'clean-minimal', mode: 'dark' }),
+    );
+    expect(loadInitialThemePreference()).toEqual({
+      theme: 'warm-hearthside',
+      mode: 'dark',
+    });
+  });
+
   it('falls back safely when localStorage contains malformed JSON', () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, '{bad-json');
     expect(loadInitialThemePreference()).toEqual({
-      theme: 'clean-minimal',
+      theme: 'warm-hearthside',
       mode: 'light',
     });
   });

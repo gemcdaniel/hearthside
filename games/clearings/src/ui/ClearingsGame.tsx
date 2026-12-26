@@ -666,9 +666,9 @@ export function ClearingsGame({ services, initialMode, wasmClient }: ClearingsGa
             type="button"
             className="hs-cl-icon-btn"
             onClick={() => services.onExitToLibrary()}
-            aria-label="Back to library"
+            aria-label="Back to Play"
           >
-            ← Back
+            ← Play
           </button>
           <div className="hs-cl-title-group">
             <h1 className="hs-cl-title">Clearings</h1>

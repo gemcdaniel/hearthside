@@ -10,12 +10,13 @@ import {
   expectAllVisibleImagesLoaded,
   expectNoSevereAxeViolations,
   goToTab,
+  selectGameCategory,
   THEME_MODES,
 } from './helpers/shell';
 
 async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
   const original = await page.evaluate(() => ({
-    theme: document.documentElement.getAttribute('data-theme') ?? 'clean-minimal',
+    theme: document.documentElement.getAttribute('data-theme') ?? 'warm-hearthside',
     mode: document.documentElement.getAttribute('data-mode') ?? 'light',
   }));
   try {
@@ -117,6 +118,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await completeOfflineOnboarding(page);
       await expectAllVisibleImagesLoaded(page, 'Play screen with Wordtiles cover');
 
+      await selectGameCategory(page, 'Word & Letter');
       const wordtilesCard = page.locator('.hs-boutique-game-card', { hasText: 'Wordtiles' });
       await expect(wordtilesCard).toBeVisible();
 
@@ -128,7 +130,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
         await wordtilesCard.getByRole('button', { name: label, exact: true }).click();
         await expect(page.getByRole('grid', { name: gridName })).toBeVisible({ timeout: 20_000 });
         await expectZeroOverflowAndHiddenNav(page, `Wordtiles ${label} Desktop`);
-        await page.getByRole('button', { name: 'Back to Library' }).click();
+        await page.getByRole('button', { name: 'Back to Play' }).click();
         await expect(wordtilesCard).toBeVisible();
       }
 
@@ -164,7 +166,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await expectZeroOverflowAndHiddenNav(page, 'Wordtiles 5-Letter Mobile 390x844');
 
       // Ensure async IndexedDB save is committed before offline cold-reload
-      await page.getByRole('button', { name: 'Back to Library' }).click();
+      await page.getByRole('button', { name: 'Back to Play' }).click();
       await expect(page.getByRole('region', { name: 'Continue Playing' })).toBeVisible({
         timeout: 10_000,
       });
@@ -174,6 +176,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await context.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await completeOfflineOnboarding(page);
+      await selectGameCategory(page, 'Word & Letter');
       await expect(wordtilesCard).toBeVisible({ timeout: 15_000 });
       await wordtilesCard.getByRole('button', { name: /^5-Letter/ }).click();
       await expect(page.getByRole('grid', { name: '6 by 5 Wordtiles board' })).toBeVisible({
@@ -199,6 +202,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await page.goto(serverOrigin);
       await completeOfflineOnboarding(page);
 
+      await selectGameCategory(page, 'Word & Letter');
       const wordtilesCard = page.locator('.hs-boutique-game-card', { hasText: 'Wordtiles' });
       await wordtilesCard.getByRole('button', { name: 'Quordle', exact: true }).click();
 

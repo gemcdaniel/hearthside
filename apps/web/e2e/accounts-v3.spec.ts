@@ -12,6 +12,7 @@ import {
   ensureServiceWorkerReady,
   goToTab,
   launchStandardSudoku,
+  openSettingsTab,
 } from './helpers/shell';
 
 test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E', () => {
@@ -68,7 +69,7 @@ test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E'
       await firstEmpty.click();
       await page.getByRole('button', { name: /Enter 5,/ }).click();
       await expect(grid.getByRole('gridcell', { name: new RegExp(coordMatch) })).toContainText('5');
-      await page.getByRole('button', { name: 'Back to Library' }).click();
+      await page.getByRole('button', { name: 'Back to Play' }).click();
 
       await page.reload();
       await expect(page.getByText('Welcome, Guest')).toBeVisible({ timeout: 15_000 });
@@ -81,7 +82,7 @@ test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E'
       ).toContainText('5');
 
       // Settings exposes Sign in with Google upgrade card
-      await page.getByRole('button', { name: 'Back to Library' }).click();
+      await page.getByRole('button', { name: 'Back to Play' }).click();
       await goToTab(page, 'Settings');
       const signInCard = page.getByRole('region', { name: 'Sign in with Google' });
       await expect(signInCard).toBeVisible();
@@ -126,6 +127,7 @@ test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E'
         name: 'Jordan',
       });
       await goToTab(adminPage, 'Settings');
+      await openSettingsTab(adminPage, 'Profile & Account');
       const adminSection = adminPage.getByRole('region', { name: 'Admin Access Control' });
       await expect(adminSection).toBeVisible();
       const pendingList = adminSection.getByRole('list', { name: 'Pending approvals' });
@@ -167,6 +169,7 @@ test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E'
         name: 'Jordan',
       });
       await goToTab(adminPage, 'Settings');
+      await openSettingsTab(adminPage, 'Profile & Account');
       const adminSection = adminPage.getByRole('region', { name: 'Admin Access Control' });
       const preapproveForm = adminSection.locator('form');
       await preapproveForm.getByLabel('Family email address').fill('allowlisted@hearthside.test');
@@ -218,6 +221,7 @@ test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E'
       await ensureServiceWorkerReady(page);
 
       await goToTab(page, 'Settings');
+      await openSettingsTab(page, 'Profile & Account');
       const profileSection = page.getByRole('region', { name: 'Profile Settings' });
       await expect(profileSection).toBeVisible();
       await expect(profileSection.getByRole('button', { name: 'Google Photo' })).toHaveAttribute(
@@ -234,6 +238,7 @@ test.describe('Phase 16 v3.0.0 Accounts, Just Play, Admin & Avatar Switcher E2E'
       await page.reload();
       await expect(page.getByText('Welcome, Avery')).toBeVisible({ timeout: 15_000 });
       await goToTab(page, 'Settings');
+      await openSettingsTab(page, 'Profile & Account');
       await expect(
         page.getByRole('region', { name: 'Profile Settings' }).getByRole('button', {
           name: 'Preset Avatar',

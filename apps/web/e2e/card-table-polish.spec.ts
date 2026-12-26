@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startE2EServer, type E2EServerHandle } from './helpers/server';
-import { auditAllFourThemeModes, completeOfflineOnboarding, goToTab } from './helpers/shell';
+import {
+  auditAllFourThemeModes,
+  completeOfflineOnboarding,
+  goToTab,
+  openSettingsTab,
+} from './helpers/shell';
 
 const VIEWPORTS = [
   { name: 'mobile 390x844', width: 390, height: 844 },
@@ -60,11 +65,11 @@ test.describe('Phase 24 Card Table Polish, Compass Seating & Themes E2E', () => 
     await page.goto('/');
     await completeOfflineOnboarding(page);
     await goToTab(page, 'Settings');
-
+    await page.getByLabel(/Holiday Themes/).selectOption('halloween');
+    await openSettingsTab(page, 'Card Decks & Tabletop');
     await page.getByRole('button', { name: 'Navy Linen' }).click();
     await page.getByRole('button', { name: 'Midnight Star' }).click();
     await page.getByRole('button', { name: 'Crisp High-Contrast' }).click();
-    await page.getByLabel(/Holiday Themes/).selectOption('halloween');
 
     const applied = await page.evaluate(() => ({
       tableTheme: document.documentElement.dataset.tableTheme,

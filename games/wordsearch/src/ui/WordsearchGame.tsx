@@ -687,9 +687,10 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
           <button
             type="button"
             className="hs-btn hs-btn-secondary hs-ws-back-btn"
+            aria-label={isH2H ? 'Leave Race' : 'Back to Play'}
             onClick={handleExit}
           >
-            {isH2H ? 'Leave Race' : 'Back to Play'}
+            {isH2H ? 'Leave Race' : '← Play'}
           </button>
           <span className="hs-ws-mode-pill">
             {isH2H || state.isDaily ? `${modeLabel} · ${state.themeName}` : modeLabel}

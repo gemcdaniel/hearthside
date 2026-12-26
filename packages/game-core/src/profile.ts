@@ -1,4 +1,4 @@
-export type ThemeId = 'clean-minimal' | 'warm-hearthside';
+export type ThemeId = 'warm-hearthside';
 export type ColorMode = 'light' | 'dark';
 
 export const CHARACTER_AVATAR_IDS = [
@@ -93,6 +93,7 @@ export interface SudokuProfileSettings {
 export interface ProfileSettings {
   readonly theme: ThemeId;
   readonly mode: ColorMode;
+  readonly reducedMotion?: boolean;
   readonly sfxEnabled: boolean;
   readonly sfxVolume: number;
   readonly musicEnabled: boolean;
@@ -134,8 +135,9 @@ export const DEFAULT_SUDOKU_SETTINGS: SudokuProfileSettings = {
 
 export function createDefaultProfileSettings(mode: ColorMode = 'light'): ProfileSettings {
   return {
-    theme: 'clean-minimal',
+    theme: 'warm-hearthside',
     mode,
+    reducedMotion: false,
     sfxEnabled: true,
     sfxVolume: 0.7,
     musicEnabled: false,
@@ -144,8 +146,13 @@ export function createDefaultProfileSettings(mode: ColorMode = 'light'): Profile
   };
 }
 
+export function normalizeThemeId(value: unknown): ThemeId {
+  void value;
+  return 'warm-hearthside';
+}
+
 export function isThemeId(value: unknown): value is ThemeId {
-  return value === 'clean-minimal' || value === 'warm-hearthside';
+  return value === 'warm-hearthside';
 }
 
 export function isColorMode(value: unknown): value is ColorMode {

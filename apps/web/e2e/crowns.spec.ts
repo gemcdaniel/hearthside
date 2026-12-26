@@ -5,7 +5,12 @@ import {
   startE2EServer,
   type E2EServerHandle,
 } from './helpers/server';
-import { auditAllFourThemeModes, completeOfflineOnboarding, goToTab } from './helpers/shell';
+import {
+  auditAllFourThemeModes,
+  completeOfflineOnboarding,
+  goToTab,
+  selectGameCategory,
+} from './helpers/shell';
 
 async function expectZeroOverflowAndHiddenNav(
   page: import('@playwright/test').Page,
@@ -56,6 +61,7 @@ test.describe('Phase 15 Crowns E2E & WCAG 2.1 AA Suite', () => {
     await page.goto('/');
     await completeOfflineOnboarding(page);
 
+    await selectGameCategory(page, 'Logic & Grid');
     const gamesRegion = page.getByRole('region', { name: 'Games' });
     const crownsCard = gamesRegion
       .getByRole('article')
@@ -156,10 +162,14 @@ test.describe('Phase 15 Crowns E2E & WCAG 2.1 AA Suite', () => {
     // Audit H2H Lobby across all 4 theme x mode variants.
     await auditAllFourThemeModes(hostPage, 'Crowns H2H Lobby');
 
-    // Guest joins using room code.
+    // Guest joins via Open Family Races.
     await goToTab(guestPage, 'Play');
-    await guestPage.getByLabel(/Join with Code/i).fill(roomCode);
-    await guestPage.getByRole('button', { name: 'Join', exact: true }).click();
+    await guestPage.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await guestPage
+      .getByRole('list', { name: 'Open family races' })
+      .getByRole('button', { name: 'Join', exact: true })
+      .first()
+      .click();
     await expect(guestPage.getByRole('heading', { name: 'Crowns Race Room' })).toBeVisible({
       timeout: 10_000,
     });

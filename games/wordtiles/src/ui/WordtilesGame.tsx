@@ -996,7 +996,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
           <button
             type="button"
             className="hs-wt-hud-btn"
-            aria-label={isH2H ? 'Leave Race' : 'Back to Library'}
+            aria-label={isH2H ? 'Leave Race' : 'Back to Play'}
             onClick={isH2H ? () => h2h?.leaveMatch() : handleBackToLibrary}
           >
             <svg
@@ -1014,7 +1014,7 @@ export function WordtilesGame({ services, initialMode, wasmClient }: WordtilesGa
                 strokeLinejoin="round"
               />
             </svg>
-            <span className="hs-wt-hud-label">{isH2H ? 'Leave' : 'Library'}</span>
+            <span className="hs-wt-hud-label">{isH2H ? 'Leave' : 'Play'}</span>
           </button>
 
           <span className="hs-wt-mode-pill">{modeTitle}</span>

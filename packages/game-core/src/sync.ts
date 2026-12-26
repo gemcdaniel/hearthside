@@ -343,7 +343,7 @@ export function mergePreferencesLWW(
     };
   }
 
-  const nextTheme = isThemeId(remotePrefs.theme) ? remotePrefs.theme : localSettings.theme;
+  const nextTheme = isThemeId(remotePrefs.theme) ? remotePrefs.theme : 'warm-hearthside';
   const nextMode = isColorMode(remotePrefs.mode) ? remotePrefs.mode : localSettings.mode;
 
   let nextSudoku = localSettings.sudoku;
@@ -390,6 +390,9 @@ export function mergePreferencesLWW(
     settings: {
       theme: nextTheme,
       mode: nextMode,
+      ...(localSettings.reducedMotion !== undefined
+        ? { reducedMotion: localSettings.reducedMotion }
+        : {}),
       sfxEnabled: localSettings.sfxEnabled,
       sfxVolume: localSettings.sfxVolume,
       musicEnabled: localSettings.musicEnabled,

@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startE2EServer, type E2EServerHandle } from './helpers/server';
-import { auditAllFourThemeModes, completeOfflineOnboarding, goToTab } from './helpers/shell';
+import {
+  auditAllFourThemeModes,
+  completeOfflineOnboarding,
+  goToTab,
+  openSettingsTab,
+} from './helpers/shell';
 
 async function expectZeroOverflow(page: Page, label: string): Promise<void> {
   const layout = await page.evaluate(() => ({
@@ -51,6 +56,7 @@ test.describe('Phase 25 Card Choreography, Foley Audio & Reduced Motion E2E', ()
     await page.goto('/');
     await completeOfflineOnboarding(page);
     await goToTab(page, 'Settings');
+    await openSettingsTab(page, 'Sound, Music & Voices');
 
     await page.getByLabel('Ambient Track').selectOption('evening_lounge');
     await page.getByLabel('Holiday Music').selectOption('off');
@@ -60,6 +66,7 @@ test.describe('Phase 25 Card Choreography, Foley Audio & Reduced Motion E2E', ()
     await page.reload();
     await completeOfflineOnboarding(page);
     await goToTab(page, 'Settings');
+    await openSettingsTab(page, 'Sound, Music & Voices');
     await expect(page.getByLabel('Ambient Track')).toHaveValue('evening_lounge');
     await expect(page.getByLabel('Holiday Music')).toHaveValue('off');
     await expect(page.getByRole('checkbox', { name: 'Background music' })).toBeChecked();

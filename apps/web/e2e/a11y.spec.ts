@@ -4,6 +4,8 @@ import {
   expectNoSevereAxeViolations,
   goToTab,
   launchStandardSudoku,
+  openSettingsTab,
+  selectGameCategory,
   THEME_MODES,
   type ShellTab,
 } from './helpers/shell';
@@ -14,21 +16,27 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
       page,
     }) => {
       await page.goto('/');
-      if (variant.themeId === 'clean-minimal' && variant.modeId === 'light') {
+      if (variant.themeId === 'warm-hearthside' && variant.modeId === 'light') {
         await expect(page.getByRole('heading', { name: 'Welcome to Hearthside' })).toBeVisible();
         await expectNoSevereAxeViolations(page, 'Welcome Sign-In Gate (Light)');
       }
       await completeOfflineOnboarding(page);
 
-      // 1. Switch to target theme & mode on Settings, expand Data & Diagnostics, and audit Settings
+      // 1. Switch to target mode on Settings, expand Data & Diagnostics on Profile & Account, and audit Settings
       await goToTab(page, 'Settings');
-      const lookAndSound = page.getByRole('region', { name: 'Look and Sound' });
-      await lookAndSound.getByRole('button', { name: variant.themeLabel }).click();
-      await lookAndSound.getByRole('button', { name: variant.modeLabel }).click();
+      const appearance = page.getByRole('region', { name: 'Appearance' });
+      await appearance.getByRole('button', { name: variant.modeLabel }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', variant.themeId);
       await expect(page.locator('html')).toHaveAttribute('data-mode', variant.modeId);
       await expect(page.locator('body')).toHaveCSS('background-color', variant.bodyBgRgb);
 
+      await openSettingsTab(page, 'Card Decks & Tabletop');
+      await expectNoSevereAxeViolations(
+        page,
+        `Settings Card Decks (${variant.themeId}/${variant.modeId})`,
+      );
+
+      await openSettingsTab(page, 'Profile & Account');
       const dataCard = page.getByRole('region', { name: 'Data and Diagnostics' });
       await dataCard.getByText('Data & Diagnostics').click();
       await expect(dataCard.getByRole('button', { name: 'Export Save Data (JSON)' })).toBeVisible();
@@ -46,7 +54,7 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
       const emptyCells = grid.getByRole('gridcell', { name: /, empty/ });
       await emptyCells.first().click();
       await page.getByRole('button', { name: /Enter 5,/ }).click();
-      await page.getByRole('button', { name: 'Back to Library' }).click();
+      await page.getByRole('button', { name: 'Back to Play' }).click();
 
       await expect(page.getByRole('region', { name: 'Continue Playing' })).toBeVisible();
       await expectNoSevereAxeViolations(page, `Play tab (${variant.themeId}/${variant.modeId})`);
@@ -161,6 +169,7 @@ test.describe('WCAG 2.1 AA Accessibility Audit & Keyboard/Focus Management', () 
     }
 
     // Launch Easy Sudoku via keyboard Enter
+    await selectGameCategory(page, 'Logic & Grid');
     const gamesRegion = page.getByRole('region', { name: 'Games' });
     const easyBtn = gamesRegion.getByRole('button', { name: 'Easy', exact: true });
     await easyBtn.focus();

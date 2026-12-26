@@ -1,5 +1,5 @@
 export type ThemeMode = 'light' | 'dark';
-export type ThemeName = 'clean-minimal' | 'warm-hearthside';
+export type ThemeName = 'warm-hearthside';
 
 export interface ThemePreference {
   readonly theme: ThemeName;
@@ -17,7 +17,6 @@ export interface ModeOption {
 }
 
 export const THEME_OPTIONS: readonly ThemeOption[] = [
-  { id: 'clean-minimal', label: 'Clean Minimal' },
   { id: 'warm-hearthside', label: 'Warm Hearthside' },
 ];
 
@@ -26,7 +25,7 @@ export const MODE_OPTIONS: readonly ModeOption[] = [
   { id: 'dark', label: 'Dark' },
 ];
 
-export const DEFAULT_THEME_NAME: ThemeName = 'clean-minimal';
+export const DEFAULT_THEME_NAME: ThemeName = 'warm-hearthside';
 export const DEFAULT_THEME_MODE: ThemeMode = 'light';
 export const DEFAULT_THEME_PREFERENCE: ThemePreference = {
   theme: DEFAULT_THEME_NAME,
@@ -35,22 +34,23 @@ export const DEFAULT_THEME_PREFERENCE: ThemePreference = {
 
 /** Matching `--hs-bg` tokens for dynamic `<meta name="theme-color">` PWA title/status bar sync. */
 export const THEME_META_COLORS: Readonly<Record<ThemeName, Readonly<Record<ThemeMode, string>>>> = {
-  'clean-minimal': {
-    light: '#f8fafc',
-    dark: '#0b1120',
-  },
   'warm-hearthside': {
     light: '#faf7f2',
     dark: '#1c1917',
   },
 };
 
+export function normalizeThemeName(value: unknown): ThemeName {
+  void value;
+  return 'warm-hearthside';
+}
+
 export function getThemeMetaColor(preference: ThemePreference): string {
-  return THEME_META_COLORS[preference.theme][preference.mode];
+  return THEME_META_COLORS[normalizeThemeName(preference.theme)][preference.mode];
 }
 
 export function isThemeName(value: unknown): value is ThemeName {
-  return value === 'clean-minimal' || value === 'warm-hearthside';
+  return value === 'warm-hearthside';
 }
 
 export function isThemeMode(value: unknown): value is ThemeMode {
@@ -73,7 +73,7 @@ export function applyThemeToDocument(
   if (!root) {
     return;
   }
-  root.dataset.theme = preference.theme;
+  root.dataset.theme = normalizeThemeName(preference.theme);
   root.dataset.mode = preference.mode;
 
   const doc = root.ownerDocument;

@@ -10,6 +10,7 @@ import {
   expectAllVisibleImagesLoaded,
   expectNoSevereAxeViolations,
   goToTab,
+  selectGameCategory,
   THEME_MODES,
 } from './helpers/shell';
 
@@ -1095,7 +1096,7 @@ const DIRECTIONS: ReadonlyArray<readonly [number, number]> = [
 
 async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
   const original = await page.evaluate(() => ({
-    theme: document.documentElement.getAttribute('data-theme') ?? 'clean-minimal',
+    theme: document.documentElement.getAttribute('data-theme') ?? 'warm-hearthside',
     mode: document.documentElement.getAttribute('data-mode') ?? 'light',
   }));
   try {
@@ -1271,6 +1272,7 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       await completeOfflineOnboarding(page);
       await expectAllVisibleImagesLoaded(page, 'Play screen with Lettergrid cover');
 
+      await selectGameCategory(page, 'Word & Letter');
       const lgCard = page.locator('.hs-boutique-game-card', { hasText: 'Lettergrid' });
       await expect(lgCard).toBeVisible();
 

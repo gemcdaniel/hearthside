@@ -10,12 +10,13 @@ import {
   expectAllVisibleImagesLoaded,
   expectNoSevereAxeViolations,
   goToTab,
+  selectGameCategory,
   THEME_MODES,
 } from './helpers/shell';
 
 async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
   const original = await page.evaluate(() => ({
-    theme: document.documentElement.getAttribute('data-theme') ?? 'clean-minimal',
+    theme: document.documentElement.getAttribute('data-theme') ?? 'warm-hearthside',
     mode: document.documentElement.getAttribute('data-mode') ?? 'light',
   }));
   try {
@@ -184,6 +185,7 @@ test.describe('Phase 11 Word Search E2E & WCAG 2.1 AA Suite', () => {
       await completeOfflineOnboarding(page);
       await expectAllVisibleImagesLoaded(page, 'Play screen with Word Search cover');
 
+      await selectGameCategory(page, 'Word & Letter');
       const wsCard = page.locator('.hs-boutique-game-card', { hasText: 'Word Search' });
       await expect(wsCard).toBeVisible();
 

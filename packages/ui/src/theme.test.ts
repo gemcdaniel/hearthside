@@ -8,41 +8,44 @@ import {
   getThemeMetaColor,
   isThemeMode,
   isThemeName,
+  normalizeThemeName,
 } from './index';
 
 describe('ui theme helpers', () => {
-  it('defines starter theme and mode defaults', () => {
-    expect(DEFAULT_THEME_NAME).toBe('clean-minimal');
+  it('defines unified Warm Hearthside theme and mode defaults', () => {
+    expect(DEFAULT_THEME_NAME).toBe('warm-hearthside');
     expect(DEFAULT_THEME_MODE).toBe('light');
     expect(DEFAULT_THEME_PREFERENCE).toEqual({
-      theme: 'clean-minimal',
+      theme: 'warm-hearthside',
       mode: 'light',
     });
   });
 
-  it('validates theme names and modes', () => {
-    expect(isThemeName('clean-minimal')).toBe(true);
+  it('validates theme names and migrates clean-minimal to warm-hearthside', () => {
     expect(isThemeName('warm-hearthside')).toBe(true);
+    expect(isThemeName('clean-minimal')).toBe(false);
     expect(isThemeName('other')).toBe(false);
+    expect(normalizeThemeName('clean-minimal')).toBe('warm-hearthside');
+    expect(normalizeThemeName('warm-hearthside')).toBe('warm-hearthside');
 
     expect(isThemeMode('light')).toBe(true);
     expect(isThemeMode('dark')).toBe(true);
     expect(isThemeMode('auto')).toBe(false);
   });
 
-  it('applies data-theme, data-mode, and dynamic theme-color meta tags across all variants', () => {
+  it('applies data-theme, data-mode, and dynamic theme-color meta tags across Light and Dark', () => {
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
     document.head.append(meta);
 
-    for (const theme of ['clean-minimal', 'warm-hearthside'] as const) {
-      for (const mode of ['light', 'dark'] as const) {
-        applyThemeToDocument({ theme, mode }, document.documentElement);
-        expect(document.documentElement.dataset.theme).toBe(theme);
-        expect(document.documentElement.dataset.mode).toBe(mode);
-        expect(meta.getAttribute('content')).toBe(THEME_META_COLORS[theme][mode]);
-        expect(getThemeMetaColor({ theme, mode })).toBe(THEME_META_COLORS[theme][mode]);
-      }
+    for (const mode of ['light', 'dark'] as const) {
+      applyThemeToDocument({ theme: 'warm-hearthside', mode }, document.documentElement);
+      expect(document.documentElement.dataset.theme).toBe('warm-hearthside');
+      expect(document.documentElement.dataset.mode).toBe(mode);
+      expect(meta.getAttribute('content')).toBe(THEME_META_COLORS['warm-hearthside'][mode]);
+      expect(getThemeMetaColor({ theme: 'warm-hearthside', mode })).toBe(
+        THEME_META_COLORS['warm-hearthside'][mode],
+      );
     }
 
     meta.remove();

@@ -512,7 +512,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
 
     const audioCustomSettings: ProfileSettings = {
       ...createDefaultProfileSettings('light'),
-      theme: 'clean-minimal',
+      theme: 'warm-hearthside',
       sfxEnabled: false,
       sfxVolume: 0.15,
       musicEnabled: true,
@@ -589,6 +589,7 @@ describe('SyncManager background orchestration and conflict flows', () => {
     expect(updatedSettings).toEqual({
       theme: 'warm-hearthside',
       mode: 'dark',
+      reducedMotion: false,
       sfxEnabled: false,
       sfxVolume: 0.15,
       musicEnabled: true,

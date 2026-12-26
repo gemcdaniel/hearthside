@@ -85,8 +85,9 @@ describe('packages/game-core registry and profile defaults', () => {
 
     const defaults = createDefaultProfileSettings('dark');
     expect(defaults).toEqual({
-      theme: 'clean-minimal',
+      theme: 'warm-hearthside',
       mode: 'dark',
+      reducedMotion: false,
       sfxEnabled: true,
       sfxVolume: 0.7,
       musicEnabled: false,
@@ -98,7 +99,7 @@ describe('packages/game-core registry and profile defaults', () => {
       },
     });
 
-    expect(isThemeId('clean-minimal')).toBe(true);
+    expect(isThemeId('clean-minimal')).toBe(false);
     expect(isThemeId('warm-hearthside')).toBe(true);
     expect(isThemeId('other')).toBe(false);
 

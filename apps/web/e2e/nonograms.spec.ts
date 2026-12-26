@@ -9,12 +9,13 @@ import {
   completeOfflineOnboarding,
   expectNoSevereAxeViolations,
   goToTab,
+  selectGameCategory,
   THEME_MODES,
 } from './helpers/shell';
 
 async function auditAllFourThemeModes(page: Page, labelPrefix: string): Promise<void> {
   const original = await page.evaluate(() => ({
-    theme: document.documentElement.getAttribute('data-theme') ?? 'clean-minimal',
+    theme: document.documentElement.getAttribute('data-theme') ?? 'warm-hearthside',
     mode: document.documentElement.getAttribute('data-mode') ?? 'light',
   }));
   try {
@@ -252,6 +253,7 @@ test.describe('Phase 13 Nonograms E2E & WCAG 2.1 AA Suite', () => {
       await page.goto('/');
       await completeOfflineOnboarding(page);
 
+      await selectGameCategory(page, 'Logic & Grid');
       const nonogramsCard = page
         .getByRole('article')
         .filter({ has: page.getByRole('heading', { name: 'Nonograms', exact: true }) });

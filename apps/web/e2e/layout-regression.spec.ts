@@ -4,6 +4,7 @@ import {
   expectAllVisibleImagesLoaded,
   goToTab,
   launchStandardSudoku,
+  selectGameCategory,
   type ShellTab,
 } from './helpers/shell';
 
@@ -109,6 +110,7 @@ test.describe('Responsive 4-Tab Shell, Artwork Integrity & Zero-Scroll Gameplay'
 
     // Artwork integrity on Play: Daily banner, Sudoku cover, Hearthside emblem, and header avatar
     await expect(page.locator('[data-art-slot="daily-banner"] img.hs-art-img-daily')).toBeVisible();
+    await selectGameCategory(page, 'Logic & Grid');
     await expect(page.locator('[data-art-slot="sudoku-cover"] img.hs-art-img-cover')).toBeVisible();
     await expect(page.locator('header .hs-emblem-img')).toBeVisible();
     await expectAllVisibleImagesLoaded(page, 'Mobile Play');
@@ -137,7 +139,7 @@ test.describe('Responsive 4-Tab Shell, Artwork Integrity & Zero-Scroll Gameplay'
     expect(gameOverflow.scrollHeight).toBeLessThanOrEqual(gameOverflow.innerHeight);
     expect(gameOverflow.scrollWidth).toBeLessThanOrEqual(gameOverflow.innerWidth);
 
-    await page.getByRole('button', { name: 'Back to Library' }).click();
+    await page.getByRole('button', { name: 'Back to Play' }).click();
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute(
       'aria-current',
@@ -192,7 +194,7 @@ test.describe('Responsive 4-Tab Shell, Artwork Integrity & Zero-Scroll Gameplay'
     }));
     expect(gameOverflow.scrollHeight).toBeLessThanOrEqual(gameOverflow.innerHeight);
 
-    await page.getByRole('button', { name: 'Back to Library' }).click();
+    await page.getByRole('button', { name: 'Back to Play' }).click();
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute(
       'aria-current',

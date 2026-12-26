@@ -5,7 +5,12 @@ import {
   startE2EServer,
   type E2EServerHandle,
 } from './helpers/server';
-import { auditAllFourThemeModes, completeOfflineOnboarding, goToTab } from './helpers/shell';
+import {
+  auditAllFourThemeModes,
+  completeOfflineOnboarding,
+  goToTab,
+  openSettingsTab,
+} from './helpers/shell';
 
 test.describe('Phase 26 Character Voices, Talking Animations, Adult Banter & Pacing E2E', () => {
   test.describe.configure({ mode: 'serial' });
@@ -39,12 +44,14 @@ test.describe('Phase 26 Character Voices, Talking Animations, Adult Banter & Pac
     await page.goto('/');
     await completeOfflineOnboarding(page);
     await goToTab(page, 'Settings');
+    await openSettingsTab(page, 'Gameplay & Pacing');
 
     // Guest mode must never display Adult Banter (PG-13).
     await expect(page.getByRole('checkbox', { name: 'Adult Banter (PG-13)' })).toHaveCount(0);
 
     await page.getByLabel('CPU Speed').selectOption('fast');
     await page.getByRole('checkbox', { name: 'Wait for banter before next CPU turn' }).uncheck();
+    await openSettingsTab(page, 'Sound, Music & Voices');
     await page.getByRole('checkbox', { name: 'Character Voices' }).uncheck();
     await page.getByRole('checkbox', { name: 'Banter Captions' }).check();
     await auditAllFourThemeModes(page, 'Settings Voices & Pacing');
@@ -52,10 +59,12 @@ test.describe('Phase 26 Character Voices, Talking Animations, Adult Banter & Pac
     await page.reload();
     await completeOfflineOnboarding(page);
     await goToTab(page, 'Settings');
+    await openSettingsTab(page, 'Gameplay & Pacing');
     await expect(page.getByLabel('CPU Speed')).toHaveValue('fast');
     await expect(
       page.getByRole('checkbox', { name: 'Wait for banter before next CPU turn' }),
     ).not.toBeChecked();
+    await openSettingsTab(page, 'Sound, Music & Voices');
     await expect(page.getByRole('checkbox', { name: 'Character Voices' })).not.toBeChecked();
 
     // Launch Crazy Eights and verify BanterBubble caption + speaking portrait + quick caption toggle.
@@ -133,6 +142,7 @@ test.describe('Phase 26 Character Voices, Talking Animations, Adult Banter & Pac
 
     // Adult sees and enables Adult Banter (PG-13) in Settings.
     await goToTab(adultPage, 'Settings');
+    await openSettingsTab(adultPage, 'Gameplay & Pacing');
     const adultToggle = adultPage.getByRole('checkbox', { name: 'Adult Banter (PG-13)' });
     await expect(adultToggle).toBeVisible();
     await adultToggle.check();
@@ -140,6 +150,7 @@ test.describe('Phase 26 Character Voices, Talking Animations, Adult Banter & Pac
 
     // Child MUST NEVER see Adult Banter (PG-13) in Settings.
     await goToTab(childPage, 'Settings');
+    await openSettingsTab(childPage, 'Gameplay & Pacing');
     await expect(childPage.getByRole('checkbox', { name: 'Adult Banter (PG-13)' })).toHaveCount(0);
 
     // Adult hosts an online Crazy Eights table; child joins; server MUST suppress adult-tier banter.

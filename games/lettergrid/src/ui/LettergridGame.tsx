@@ -851,9 +851,10 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
           <button
             type="button"
             className="hs-btn hs-btn-secondary hs-lg-hud-btn"
+            aria-label={isH2H ? 'Leave Race' : 'Back to Play'}
             onClick={handleExit}
           >
-            {isH2H ? 'Leave' : 'Back to Play'}
+            {isH2H ? 'Leave' : '← Play'}
           </button>
           <span className="hs-lg-mode-pill">{modeLabel}</span>
           <span
