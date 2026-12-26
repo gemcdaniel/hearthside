@@ -400,7 +400,11 @@ export function PlayView({
               </span>
             </div>
 
-            <div className="hs-scroll-tablist" role="tablist" aria-label="Daily puzzle game">
+            <div
+              className="hs-scroll-tablist hs-daily-tablist"
+              role="tablist"
+              aria-label="Daily puzzle game"
+            >
               {dailyGroups.map((group, idx) => {
                 const isActiveGroup = selectedGroup?.game.id === group.game.id;
                 const solvedCount = group.tiers.filter((t) => t.status === 'solved').length;
@@ -629,7 +633,16 @@ export function PlayView({
                 aria-label="Scroll featured games left"
                 onClick={() => scrollFeatured(-1)}
               >
-                ‹
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M15 6l-6 6 6 6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </button>
               <button
                 type="button"
@@ -637,7 +650,16 @@ export function PlayView({
                 aria-label="Scroll featured games right"
                 onClick={() => scrollFeatured(1)}
               >
-                ›
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M9 6l6 6-6 6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </button>
             </div>
           </div>

@@ -1878,9 +1878,18 @@ input[type='range'] {
   overflow-y: hidden;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
-  padding-bottom: 4px;
+  padding-block: 6px;
+  margin-block: -6px;
   padding-inline-end: var(--hs-space-4);
   -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 768px) {
+  .hs-daily-tablist {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding-inline-end: 0;
+  }
 }
 
 .hs-scroll-tablist::-webkit-scrollbar {
@@ -1937,7 +1946,8 @@ input[type='range'] {
   gap: var(--hs-space-2);
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 2px 2px var(--hs-space-1);
+  padding: 6px 2px;
+  margin-block: -6px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -1996,6 +2006,25 @@ input[type='range'] {
 .hs-settings-card {
   gap: var(--hs-space-5);
   padding: var(--hs-space-5);
+}
+
+.hs-settings-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--hs-space-4);
+}
+
+.hs-settings-card-header > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+}
+
+.hs-settings-card-header .hs-section-title,
+.hs-settings-card-header .hs-account-meta {
+  margin: 0;
 }
 
 .hs-settings-card-intro {
@@ -2183,12 +2212,20 @@ input[type='range'] {
 }
 
 .hs-carousel-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 44px;
   min-height: 44px;
   padding: 0;
   border-radius: var(--hs-radius-pill);
-  font-size: 1.4rem;
-  line-height: 1;
+  line-height: 0;
+}
+
+.hs-carousel-arrow svg {
+  width: 20px;
+  height: 20px;
+  display: block;
 }
 
 .hs-featured-track {

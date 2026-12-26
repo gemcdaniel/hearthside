@@ -1,5 +1,6 @@
 import {
   AMBIENT_TRACK_OPTIONS,
+  BANTER_FREQUENCY_OPTIONS,
   CARD_DECK_OPTIONS,
   CARD_GAMES_SETTINGS_KEY,
   CardBack,
@@ -8,6 +9,7 @@ import {
   getCardGamesSettings,
   normalizeCardDeckId,
   type AmbientTrackId,
+  type BanterFrequency,
   type CpuSpeed,
   type HolidayMusicMode,
   type TapToConfirmMode,
@@ -224,6 +226,8 @@ export function SettingsView({
       holidayThemeMode: HolidayThemeMode;
       holidayMusicMode: HolidayMusicMode;
       ambientTrack: AmbientTrackId;
+      banterFrequency: BanterFrequency;
+      cpuBanterEnabled: boolean;
       cpuSpeed: CpuSpeed;
       tieSpeedToBanter: boolean;
       voiceEnabled: boolean;
@@ -610,58 +614,51 @@ export function SettingsView({
                     </div>
                   ) : null}
 
-                  <div className="hs-settings-select-grid">
-                    <div className="hs-theme-group">
-                      <label className="hs-field-label" htmlFor="hs-ambient-track-select">
-                        Ambient Track
-                      </label>
-                      <div className="hs-track-preview-row">
-                        <select
-                          id="hs-ambient-track-select"
-                          className="hs-select-control"
-                          value={cardSettings.ambientTrack}
-                          onChange={(event) =>
-                            updateCardTheme({
-                              ambientTrack: event.target.value as AmbientTrackId,
-                            })
-                          }
-                        >
-                          {AMBIENT_TRACK_OPTIONS.map((track) => (
-                            <option key={track.id} value={track.id}>
-                              {track.label}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className={
-                            previewingMusic ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
-                          }
-                          aria-pressed={previewingMusic}
-                          onClick={handleToggleMusicPreview}
-                        >
-                          {previewingMusic ? 'Stop Preview' : 'Preview'}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="hs-theme-group">
-                      <label className="hs-field-label" htmlFor="hs-holiday-music-select">
-                        Holiday Music
-                      </label>
+                  <div className="hs-theme-group">
+                    <label className="hs-field-label" htmlFor="hs-music-track-select">
+                      Music Track
+                    </label>
+                    <div className="hs-track-preview-row">
                       <select
-                        id="hs-holiday-music-select"
+                        id="hs-music-track-select"
                         className="hs-select-control"
-                        value={cardSettings.holidayMusicMode}
-                        onChange={(event) =>
-                          updateCardTheme({
-                            holidayMusicMode: event.target.value as HolidayMusicMode,
-                          })
+                        value={
+                          cardSettings.holidayMusicMode === 'auto'
+                            ? 'auto'
+                            : cardSettings.ambientTrack
                         }
+                        onChange={(event) => {
+                          const val = event.target.value;
+                          if (val === 'auto') {
+                            updateCardTheme({
+                              holidayMusicMode: 'auto',
+                              ambientTrack: 'fireside_acoustic',
+                            });
+                          } else {
+                            updateCardTheme({
+                              holidayMusicMode: 'off',
+                              ambientTrack: val as AmbientTrackId,
+                            });
+                          }
+                        }}
                       >
                         <option value="auto">Auto (Seasonal)</option>
-                        <option value="off">Off</option>
+                        {AMBIENT_TRACK_OPTIONS.map((track) => (
+                          <option key={track.id} value={track.id}>
+                            {track.label}
+                          </option>
+                        ))}
                       </select>
+                      <button
+                        type="button"
+                        className={
+                          previewingMusic ? 'hs-btn hs-btn-primary' : 'hs-btn hs-btn-secondary'
+                        }
+                        aria-pressed={previewingMusic}
+                        onClick={handleToggleMusicPreview}
+                      >
+                        {previewingMusic ? 'Stop Preview' : 'Preview'}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -727,20 +724,29 @@ export function SettingsView({
                 <div className="hs-gameplay-groups">
                   <div className="hs-gameplay-section">
                     <h4 className="hs-settings-subheading">Card Games</h4>
-                    <label className="hs-checkbox-label">
-                      <input
-                        type="checkbox"
-                        checked={cardSettings.cpuBanterEnabled}
-                        onChange={(event) =>
-                          onUpdateSettings(
-                            updateGameSettings(settings, CARD_GAMES_SETTINGS_KEY, {
-                              cpuBanterEnabled: event.target.checked,
-                            }),
-                          )
-                        }
-                      />
-                      <span>CPU Banter</span>
-                    </label>
+                    <div className="hs-theme-group">
+                      <label className="hs-field-label" htmlFor="hs-banter-frequency-select">
+                        Banter Frequency
+                      </label>
+                      <select
+                        id="hs-banter-frequency-select"
+                        className="hs-select-control"
+                        value={cardSettings.banterFrequency}
+                        onChange={(event) => {
+                          const freq = event.target.value as BanterFrequency;
+                          updateCardTheme({
+                            banterFrequency: freq,
+                            cpuBanterEnabled: freq !== 'off',
+                          });
+                        }}
+                      >
+                        {BANTER_FREQUENCY_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
                     <div className="hs-settings-select-grid">
                       <div className="hs-theme-group">

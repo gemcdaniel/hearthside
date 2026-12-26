@@ -1505,6 +1505,10 @@ button.hs-ct-card:focus-visible {
 }
 
 .hs-ct-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--hs-space-3);
@@ -1513,6 +1517,7 @@ button.hs-ct-card:focus-visible {
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
 }
 

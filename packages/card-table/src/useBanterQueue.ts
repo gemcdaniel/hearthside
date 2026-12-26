@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CharacterVoicePlayer } from './audio/voicePlayer';
-import type { BanterMessage } from './types';
+import type { BanterFrequency, BanterMessage } from './types';
 
 export interface UseBanterQueueOptions {
   readonly enabled?: boolean;
+  readonly frequency?: BanterFrequency;
+  readonly random?: () => number;
   readonly voiceEnabled?: boolean;
   readonly voiceVolume?: number;
   readonly onFallbackBlip?: () => void;
@@ -19,13 +21,33 @@ export interface UseBanterQueueResult {
   readonly waitForBanterIdle: () => Promise<void>;
 }
 
+const FREQUENCY_POLICY: Readonly<
+  Record<
+    Exclude<BanterFrequency, 'off'>,
+    { readonly minGap: number; readonly maxGap: number; readonly probability: number }
+  >
+> = {
+  rare: { minGap: 7, maxGap: 10, probability: 0.35 },
+  normal: { minGap: 4, maxGap: 6, probability: 0.45 },
+  chatty: { minGap: 1, maxGap: 2, probability: 0.65 },
+};
+
 export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQueueResult {
-  const { enabled = true, voiceEnabled = true, voiceVolume = 0.85, onFallbackBlip } = options;
+  const {
+    enabled = true,
+    frequency = 'normal',
+    random = Math.random,
+    voiceEnabled = true,
+    voiceVolume = 0.85,
+    onFallbackBlip,
+  } = options;
   const [activeBanter, setActiveBanter] = useState<BanterMessage | null>(null);
   const [isVoicePlaying, setIsVoicePlaying] = useState(false);
 
   const queueRef = useRef<BanterMessage[]>([]);
   const playingRef = useRef(false);
+  const totalEnqueuesRef = useRef(0);
+  const eventsSinceLastSpokenRef = useRef(0);
   const idleResolversRef = useRef<(() => void)[]>([]);
   const playerRef = useRef<CharacterVoicePlayer | null>(null);
   const mountedRef = useRef(true);
@@ -91,13 +113,35 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
 
   const enqueue = useCallback(
     (message: BanterMessage) => {
-      if (!enabled) {
+      if (!enabled || frequency === 'off') {
         return;
       }
+      // Never stack multiple CPUs speaking back-to-back or overlap an active line.
+      if (playingRef.current || queueRef.current.length > 0) {
+        return;
+      }
+
+      const isFirstLine = totalEnqueuesRef.current === 0;
+      totalEnqueuesRef.current += 1;
+
+      if (!isFirstLine) {
+        const policy = FREQUENCY_POLICY[frequency];
+        const gap = eventsSinceLastSpokenRef.current + 1;
+        if (gap < policy.minGap) {
+          eventsSinceLastSpokenRef.current = gap;
+          return;
+        }
+        if (gap < policy.maxGap && random() > policy.probability) {
+          eventsSinceLastSpokenRef.current = gap;
+          return;
+        }
+      }
+
+      eventsSinceLastSpokenRef.current = 0;
       queueRef.current.push(message);
       drainNext();
     },
-    [drainNext, enabled],
+    [drainNext, enabled, frequency, random],
   );
 
   const dismiss = useCallback(
@@ -111,6 +155,8 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
 
   const clear = useCallback(() => {
     queueRef.current = [];
+    totalEnqueuesRef.current = 0;
+    eventsSinceLastSpokenRef.current = 0;
     playerRef.current?.stopAll();
     setActiveBanter(null);
     setIsVoicePlaying(false);

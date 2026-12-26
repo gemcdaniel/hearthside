@@ -58,14 +58,13 @@ test.describe('Phase 25 Card Choreography, Foley Audio & Reduced Motion E2E', ()
     await goToTab(page, 'Settings');
     await openSettingsTab(page, 'Sound, Music & Voices');
 
-    await expect(page.locator('#hs-ambient-track-select option')).toHaveCount(5);
+    await expect(page.locator('#hs-music-track-select option')).toHaveCount(6);
     await expect(page.getByText(/Holiday Override Active:/i)).toBeVisible();
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop Preview', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Stop Preview', exact: true }).click();
 
-    await page.getByLabel('Ambient Track').selectOption('parlor_ragtime');
-    await page.getByLabel('Holiday Music').selectOption('off');
+    await page.getByLabel('Music Track').selectOption('parlor_ragtime');
     await expect(page.getByText(/Holiday Override Active:/i)).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Background music' }).check();
     await auditAllFourThemeModes(page, 'Settings Sound & Music');
@@ -74,8 +73,7 @@ test.describe('Phase 25 Card Choreography, Foley Audio & Reduced Motion E2E', ()
     await completeOfflineOnboarding(page);
     await goToTab(page, 'Settings');
     await openSettingsTab(page, 'Sound, Music & Voices');
-    await expect(page.getByLabel('Ambient Track')).toHaveValue('parlor_ragtime');
-    await expect(page.getByLabel('Holiday Music')).toHaveValue('off');
+    await expect(page.getByLabel('Music Track')).toHaveValue('parlor_ragtime');
     await expect(page.getByRole('checkbox', { name: 'Background music' })).toBeChecked();
 
     // Launch Crazy Eights and test in-table quick audio popover.

@@ -105,7 +105,8 @@ export function useCardTableRuntime(
   });
 
   const banterQueue = useBanterQueue({
-    enabled: cardSettings.cpuBanterEnabled,
+    enabled: cardSettings.banterFrequency !== 'off',
+    frequency: cardSettings.banterFrequency,
     voiceEnabled,
     voiceVolume: cardSettings.voiceVolume,
     onFallbackBlip: () => audio.playTurnPing(),

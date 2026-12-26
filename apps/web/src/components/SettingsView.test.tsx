@@ -102,13 +102,13 @@ describe('SettingsView', () => {
     );
   });
 
-  it('renders Sound, Music & Voices tab with 5 ambient tracks, Holiday Override badge, and Preview button', () => {
+  it('renders Sound, Music & Voices tab with unified Music Track selector and Preview button', () => {
     const { onUpdateSettings } = renderSettings();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Sound, Music & Voices' }));
 
-    const trackSelect = screen.getByLabelText('Ambient Track');
-    expect(trackSelect.querySelectorAll('option')).toHaveLength(5);
+    const trackSelect = screen.getByLabelText('Music Track');
+    expect(trackSelect.querySelectorAll('option')).toHaveLength(6);
 
     fireEvent.change(trackSelect, {
       target: { value: 'parlor_ragtime' },
@@ -116,11 +116,12 @@ describe('SettingsView', () => {
     expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.ambientTrack).toBe(
       'parlor_ragtime',
     );
+    expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.holidayMusicMode).toBe('off');
 
-    fireEvent.change(screen.getByLabelText('Holiday Music'), {
-      target: { value: 'off' },
+    fireEvent.change(trackSelect, {
+      target: { value: 'auto' },
     });
-    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.holidayMusicMode).toBe('off');
+    expect(onUpdateSettings.mock.calls[1]?.[0]?.gameSettings?.cards?.holidayMusicMode).toBe('auto');
 
     const previewBtn = screen.getByRole('button', { name: 'Preview' });
     fireEvent.click(previewBtn);
@@ -129,7 +130,7 @@ describe('SettingsView', () => {
     expect(screen.getByRole('button', { name: 'Preview' })).toBeInTheDocument();
   });
 
-  it('renders Gameplay & Pacing CPU Banter toggle defaulting ON and gates Adult Banter', () => {
+  it('renders Gameplay & Pacing Banter Frequency selector defaulting to normal and gates Adult Banter', () => {
     const onUpdateSettings = vi.fn();
     const { rerender } = render(
       <SettingsView
@@ -150,10 +151,11 @@ describe('SettingsView', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Gameplay & Pacing' }));
     expect(screen.getByRole('heading', { name: 'Card Games' })).toBeInTheDocument();
-    const toggle = screen.getByRole('checkbox', { name: 'CPU Banter' });
-    expect(toggle).toBeChecked();
+    const freqSelect = screen.getByLabelText('Banter Frequency');
+    expect(freqSelect).toHaveValue('normal');
 
-    fireEvent.click(toggle);
+    fireEvent.change(freqSelect, { target: { value: 'off' } });
+    expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.banterFrequency).toBe('off');
     expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.cpuBanterEnabled).toBe(false);
     expect(
       screen.queryByRole('checkbox', { name: 'Adult Banter (PG-13)' }),

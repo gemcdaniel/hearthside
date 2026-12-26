@@ -134,8 +134,28 @@ export function isAmbientTrackId(value: unknown): value is AmbientTrackId {
   );
 }
 
+export type MusicTrackSelection = 'auto' | AmbientTrackId;
+export type BanterFrequency = 'off' | 'rare' | 'normal' | 'chatty';
+
+export interface BanterFrequencyOption {
+  readonly id: BanterFrequency;
+  readonly label: string;
+}
+
+export const BANTER_FREQUENCY_OPTIONS: readonly BanterFrequencyOption[] = [
+  { id: 'off', label: 'Off' },
+  { id: 'rare', label: 'Rare (every ~7–10 turns)' },
+  { id: 'normal', label: 'Normal (every ~4–6 turns)' },
+  { id: 'chatty', label: 'Chatty (every ~1–2 turns)' },
+];
+
+export function isBanterFrequency(value: unknown): value is BanterFrequency {
+  return value === 'off' || value === 'rare' || value === 'normal' || value === 'chatty';
+}
+
 export interface CardGamesSettings {
   readonly cpuBanterEnabled: boolean;
+  readonly banterFrequency: BanterFrequency;
   readonly tableTheme: TableThemeId;
   readonly cardBack: CardBackId;
   readonly cardFaceStyle: CardFaceStyleId;
@@ -153,6 +173,7 @@ export interface CardGamesSettings {
 
 export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
   cpuBanterEnabled: true,
+  banterFrequency: 'normal',
   tableTheme: DEFAULT_TABLETOP_THEME_PREFERENCE.tableTheme,
   cardBack: DEFAULT_TABLETOP_THEME_PREFERENCE.cardBack,
   cardFaceStyle: DEFAULT_TABLETOP_THEME_PREFERENCE.cardFaceStyle,
@@ -171,6 +192,7 @@ export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
 export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettings {
   const section = getGameSettingsSection(settings, CARD_GAMES_SETTINGS_KEY);
   const rawBanter = section['cpuBanterEnabled'];
+  const rawBanterFreq = section['banterFrequency'];
   const rawTable = section['tableTheme'];
   const rawBack = section['cardBack'];
   const rawFace = section['cardFaceStyle'];
@@ -184,9 +206,17 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
   const rawCaptions = section['captionsEnabled'];
   const rawAdult = section['adultBanter'];
   const rawTapToConfirm = section['tapToConfirm'];
+  const legacyBanterEnabled =
+    typeof rawBanter === 'boolean' ? rawBanter : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled;
+  const banterFrequency: BanterFrequency = isBanterFrequency(rawBanterFreq)
+    ? rawBanterFreq
+    : legacyBanterEnabled
+      ? DEFAULT_CARD_GAMES_SETTINGS.banterFrequency
+      : 'off';
+
   return {
-    cpuBanterEnabled:
-      typeof rawBanter === 'boolean' ? rawBanter : DEFAULT_CARD_GAMES_SETTINGS.cpuBanterEnabled,
+    cpuBanterEnabled: banterFrequency !== 'off',
+    banterFrequency,
     tableTheme: isTableThemeId(rawTable) ? rawTable : DEFAULT_CARD_GAMES_SETTINGS.tableTheme,
     cardBack: isCardBackId(rawBack) ? rawBack : DEFAULT_CARD_GAMES_SETTINGS.cardBack,
     cardFaceStyle: isCardFaceStyleId(rawFace) ? rawFace : DEFAULT_CARD_GAMES_SETTINGS.cardFaceStyle,
