@@ -57,6 +57,10 @@ COPY assets/games ./assets/games
 COPY --from=wasm-builder /app/apps/web/public/wasm ./apps/web/public/wasm
 
 RUN bun run build && \
+    mkdir -p /app/apps/web/dist/assets/audio/voices && \
+    cp -r /app/assets/audio/voices/. /app/apps/web/dist/assets/audio/voices/ && \
+    chmod -R a+rX /app/apps/web/dist/assets/audio && \
+    test -f /app/apps/web/dist/assets/audio/voices/pip/pip_bad_draw_03.ogg && \
     find /app/apps/web/dist -type f \
       \( -name '*.wasm' -o -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' -o -name '*.html' -o -name '*.webmanifest' \) \
       -exec sh -c 'for f do gzip -9 -c "$f" > "$f.gz"; done' _ {} +

@@ -5,11 +5,11 @@ import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { APP_DISPLAY_NAME } from '../../packages/game-core/src/config';
 
-const VOICE_ASSETS_SRC = resolve(__dirname, '../../assets/audio/voices');
+const VOICE_ASSETS_SRC = resolve(import.meta.dirname, '../../assets/audio/voices');
 const VOICE_URL_PREFIX = '/assets/audio/voices/';
 
 function serveAndCopyVoiceAssets(): Plugin {
-  let outDir = resolve(__dirname, 'dist');
+  let outDir = resolve(import.meta.dirname, 'dist');
   const attachMiddleware = (middlewares: {
     use: (
       handler: (
@@ -74,7 +74,7 @@ function serveAndCopyVoiceAssets(): Plugin {
     configurePreviewServer(server) {
       attachMiddleware(server.middlewares);
     },
-    writeBundle() {
+    closeBundle() {
       if (!existsSync(VOICE_ASSETS_SRC)) {
         return;
       }

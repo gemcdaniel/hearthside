@@ -186,7 +186,7 @@ export class CharacterVoicePlayer {
         });
       };
 
-      tryPlay(`${base}.ogg`, `${base}.mp3`);
+      tryPlay(`${base}.ogg`, null);
     });
   }
 }
