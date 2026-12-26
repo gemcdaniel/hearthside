@@ -24,7 +24,8 @@ export function createOfflineBanter(
   allowAdult = false,
 ): BanterMessage {
   const familyPool = OFFLINE_BANTER_LINES.filter(
-    (entry) => entry.characterId === characterId && entry.event === event && entry.tier === 'family',
+    (entry) =>
+      entry.characterId === characterId && entry.event === event && entry.tier === 'family',
   );
   const adultPool = allowAdult
     ? OFFLINE_BANTER_LINES.filter(

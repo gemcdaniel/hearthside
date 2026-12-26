@@ -1,10 +1,4 @@
-import type {
-  Card,
-  CharacterId,
-  CpuDifficulty,
-  Expression,
-  Suit,
-} from '@hearthside/card-table';
+import type { Card, CharacterId, CpuDifficulty, Expression, Suit } from '@hearthside/card-table';
 import { formatCardCode, parseCardCode } from '@hearthside/card-table';
 
 export type DrawRule = 'draw_one_then_pass' | 'draw_until_playable';

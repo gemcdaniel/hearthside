@@ -176,10 +176,7 @@ interface SynthAuth {
   readonly accessToken?: string;
 }
 
-async function synthesizeClip(
-  entry: VoiceManifestEntry,
-  auth: SynthAuth,
-): Promise<Buffer> {
+async function synthesizeClip(entry: VoiceManifestEntry, auth: SynthAuth): Promise<Buffer> {
   const params = resolveVoiceParams(entry);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
