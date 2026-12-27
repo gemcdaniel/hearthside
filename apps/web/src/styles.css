@@ -47,6 +47,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--hs-space-1);
+  min-width: 0;
 }
 
 .hs-title {
@@ -456,6 +457,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--hs-space-2);
+  flex-shrink: 0;
 }
 
 .hs-profile-switcher {
@@ -466,6 +468,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: var(--hs-space-2);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .hs-profile-trigger-name {
@@ -473,6 +477,51 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .hs-header {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--hs-space-2);
+    padding-bottom: var(--hs-space-2);
+  }
+
+  .hs-brand {
+    min-width: 0;
+  }
+
+  .hs-title {
+    font-size: var(--hs-text-lg);
+  }
+
+  .hs-subtitle {
+    display: none;
+  }
+
+  .hs-header-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: var(--hs-space-2);
+  }
+
+  .hs-profile-trigger {
+    flex-shrink: 0;
+    padding: 0 var(--hs-space-2);
+    gap: var(--hs-space-1);
+  }
+
+  .hs-profile-trigger-name {
+    max-width: 120px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hs-profile-pill-static {
+    flex-shrink: 0;
+  }
 }
 
 .hs-profile-menu {
