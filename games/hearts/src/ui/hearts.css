@@ -1,10 +1,17 @@
 /* Hearts tabletop styles — semantic tokens only, zero hardcoded hex colors. */
 
 .hs-ht-screen {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: var(--hs-space-3);
   padding: var(--hs-space-3);
+  padding-bottom: calc(var(--hs-space-6) + env(safe-area-inset-bottom, 0px));
   max-width: 720px;
   margin: 0 auto;
   width: 100%;

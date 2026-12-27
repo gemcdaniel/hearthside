@@ -1025,8 +1025,6 @@ button.hs-ct-card:focus-visible {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--hs-space-3);
@@ -1039,6 +1037,8 @@ button.hs-ct-card:focus-visible {
 
 .hs-ct-setup-backdrop .hs-ct-setup-card {
   max-width: 560px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
 }
 
 .hs-ct-setup-header {

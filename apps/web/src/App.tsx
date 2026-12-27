@@ -248,7 +248,7 @@ export function App() {
               listSavesForProfileGame(profileId, game.id),
               storage.loadStats(),
             ]);
-            rawStats = stats;
+            rawStats = stats?.stats ?? null;
 
             for (const save of saves) {
               if (isDeviceLocalSlot(save.slot) || save.deleted) {

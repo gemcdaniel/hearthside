@@ -903,4 +903,65 @@ describe('SyncManager background orchestration and conflict flows', () => {
     });
     expect(onRemoteSavesApplied).not.toHaveBeenCalled();
   });
+
+  it('queues leaderboard submission without rejecting when API throws and replays on syncNow', async () => {
+    const init = await ensureInitialized();
+    const localId = init.activeProfile.id;
+    await linkLocalProfileToHousehold(localId, {
+      id: 'remote-lb-1',
+      householdId: 'hh-lb-1',
+      isChild: false,
+    });
+
+    const submitMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({
+        ok: true,
+        result: {
+          created: true,
+          rank: 1,
+          totalEntries: 1,
+          entry: {
+            rank: 1,
+            profileId: 'remote-lb-1',
+            profileName: 'Guest',
+            avatarId: 'hearth',
+            accentColor: 'terracotta',
+            isChild: false,
+            householdName: 'Hearthside',
+            isOwnHousehold: true,
+            elapsedMs: 1200,
+            hintsUsed: 0,
+            completedAt: '2026-12-26T10:00:00.000Z',
+          },
+        },
+      });
+
+    const manager = new SyncManager({
+      api: createMockApi({ submitLeaderboardResult: submitMock }),
+      debounceMs: 60_000,
+    });
+    manager.setSessionActive(true);
+    manager.setActiveProfileId(localId);
+
+    const outcome = await manager.enqueueLeaderboardSubmission(localId, 'sudoku', {
+      puzzleId: 'daily-2026-12-26-easy',
+      mode: 'daily',
+      dailyDate: '2026-12-26',
+      difficulty: 'easy',
+      solutionGrid:
+        '723968154549371682186254379432716598615489237978532416257843961391627845864195723',
+      elapsedMs: 1200,
+      hintsUsed: 0,
+      completedAt: '2026-12-26T10:00:00.000Z',
+    });
+
+    expect(outcome).toEqual({ status: 'queued' });
+    expect(await listPendingLeaderboardSubmissions(localId)).toHaveLength(1);
+
+    await manager.syncNow(localId);
+    expect(submitMock).toHaveBeenCalledTimes(2);
+    expect(await listPendingLeaderboardSubmissions(localId)).toHaveLength(0);
+  });
 });

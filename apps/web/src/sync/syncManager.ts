@@ -889,7 +889,16 @@ export class SyncManager {
       return;
     }
 
-    await this.syncNow(profileId, { keepalive: reason === 'visibility' });
+    if (!isNavigatorOnline()) {
+      await this.refreshStateForProfile(profileId, 'offline');
+      return;
+    }
+
+    try {
+      await this.syncNow(profileId, { keepalive: reason === 'visibility' });
+    } catch {
+      await this.refreshStateForProfile(profileId, 'offline').catch(() => {});
+    }
   }
 
   private scheduleDebouncedSaveSync(profileId: string, gameId: string, slot: string): void {
@@ -1021,28 +1030,36 @@ export class SyncManager {
       return { status: 'queued' };
     }
 
-    const outcome = await this.api.submitLeaderboardResult(payload);
-    if (outcome.ok) {
-      await deletePendingLeaderboardSubmission(localProfileId, gameId, input.puzzleId);
-      this.onLeaderboardSubmitted?.(localProfileId);
-      await this.refreshStateForProfile(localProfileId);
-      return { status: 'submitted', result: outcome.result };
-    }
+    try {
+      const outcome = await this.api.submitLeaderboardResult(payload);
+      if (outcome.ok) {
+        await deletePendingLeaderboardSubmission(localProfileId, gameId, input.puzzleId);
+        this.onLeaderboardSubmitted?.(localProfileId);
+        await this.refreshStateForProfile(localProfileId);
+        return { status: 'submitted', result: outcome.result };
+      }
 
-    if (outcome.kind === 'rejected') {
-      await deletePendingLeaderboardSubmission(localProfileId, gameId, input.puzzleId);
-      await this.refreshStateForProfile(localProfileId);
-      return { status: 'skipped' };
-    }
+      if (outcome.kind === 'rejected') {
+        await deletePendingLeaderboardSubmission(localProfileId, gameId, input.puzzleId);
+        await this.refreshStateForProfile(localProfileId);
+        return { status: 'skipped' };
+      }
 
-    if (outcome.kind === 'unauthorized') {
-      this.setSessionActive(false);
-      this.onUnauthorized?.();
+      if (outcome.kind === 'unauthorized') {
+        this.setSessionActive(false);
+        this.onUnauthorized?.();
+        return { status: 'queued' };
+      }
+
+      await this.refreshStateForProfile(localProfileId);
+      return { status: 'queued' };
+    } catch {
+      await this.refreshStateForProfile(
+        localProfileId,
+        isNavigatorOnline() ? undefined : 'offline',
+      ).catch(() => {});
       return { status: 'queued' };
     }
-
-    await this.refreshStateForProfile(localProfileId);
-    return { status: 'queued' };
   }
 
   createGameCloudSyncService(profileId: string, gameId: string): CloudSyncService {

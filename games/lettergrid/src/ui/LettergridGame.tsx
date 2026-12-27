@@ -206,9 +206,10 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
       ) {
         lastSubmittedLeaderboardRef.current = finishedState.puzzleId;
         setLeaderboardStatus('submitting');
-        try {
-          const outcome = await services.leaderboards.submitResult({
-            puzzleId: finishedState.puzzleId,
+        const finishedPuzzleId = finishedState.puzzleId;
+        void services.leaderboards
+          .submitResult({
+            puzzleId: finishedPuzzleId,
             mode: 'daily',
             dailyDate: finishedState.dailyDate,
             difficulty: finishedState.difficulty,
@@ -219,19 +220,26 @@ export function LettergridGame({ services, initialMode, wasmClient }: Lettergrid
             elapsedMs: Math.max(1000, elapsedMs),
             hintsUsed: 0,
             completedAt: nowIso,
+          })
+          .then((outcome) => {
+            if (lastSubmittedLeaderboardRef.current !== finishedPuzzleId) {
+              return;
+            }
+            if (outcome.status === 'submitted') {
+              setLeaderboardStatus('submitted');
+              setHouseholdRank(outcome.result.rank);
+              setTotalHouseholdEntries(outcome.result.totalEntries);
+            } else if (outcome.status === 'queued') {
+              setLeaderboardStatus('queued');
+            } else {
+              setLeaderboardStatus('idle');
+            }
+          })
+          .catch(() => {
+            if (lastSubmittedLeaderboardRef.current === finishedPuzzleId) {
+              setLeaderboardStatus('queued');
+            }
           });
-          if (outcome.status === 'submitted') {
-            setLeaderboardStatus('submitted');
-            setHouseholdRank(outcome.result.rank);
-            setTotalHouseholdEntries(outcome.result.totalEntries);
-          } else if (outcome.status === 'queued') {
-            setLeaderboardStatus('queued');
-          } else {
-            setLeaderboardStatus('idle');
-          }
-        } catch {
-          setLeaderboardStatus('queued');
-        }
       }
 
       setLoadingSolvedWords(true);

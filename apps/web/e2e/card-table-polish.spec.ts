@@ -233,4 +233,54 @@ test.describe('Phase 24 Card Table Polish, Compass Seating & Themes E2E', () => 
 
     await context.close();
   });
+
+  test('mobile 390x844 card game setup screens scroll cleanly to Deal Cards and launch zero-overflow tabletop', async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const context = await browser.newContext({
+      baseURL: serverOrigin,
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      (window as unknown as { __HEARTHSIDE_FAST_BOTS__?: boolean }).__HEARTHSIDE_FAST_BOTS__ = true;
+    });
+
+    await page.goto('/');
+    await completeOfflineOnboarding(page);
+
+    for (const game of [
+      { title: 'Go Fish', tableName: 'Go Fish table', screenClass: '.hs-gf-screen' },
+      { title: 'Crazy Eights', tableName: 'Crazy Eights table', screenClass: '.hs-ce-screen' },
+    ] as const) {
+      await page
+        .getByRole('region', { name: 'Card Games' })
+        .getByRole('article')
+        .filter({ has: page.getByRole('heading', { name: game.title }) })
+        .getByRole('button', { name: /Solo vs\. CPU/i })
+        .click();
+
+      const setupScreen = page.locator(game.screenClass);
+      await expect(setupScreen).toBeVisible();
+
+      // Verify setup screen allows scrolling (never locked by overflow: hidden).
+      const overflowY = await setupScreen.evaluate((el) => getComputedStyle(el).overflowY);
+      expect(overflowY, `${game.title} setup must scroll vertically`).toBe('auto');
+
+      const dealBtn = page.getByRole('button', { name: 'Deal Cards' });
+      await dealBtn.scrollIntoViewIfNeeded();
+      await expect(dealBtn).toBeInViewport();
+      await dealBtn.click();
+
+      await expect(page.getByRole('region', { name: game.tableName })).toBeVisible({
+        timeout: 20_000,
+      });
+      await expectZeroOverflow(page, `${game.title} mobile 390x844`);
+
+      await page.getByRole('button', { name: 'Exit' }).click();
+    }
+
+    await context.close();
+  });
 });

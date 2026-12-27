@@ -1828,17 +1828,23 @@ function isPendingLeaderboardSubmission(value: unknown): value is PendingLeaderb
   if (!isRecord(value) || !isRecord(value.payload)) {
     return false;
   }
-  const hasSudokuSolution = isNonEmptyString(value.payload.solutionGrid);
-  const hasWordtilesGuesses =
-    Array.isArray(value.payload.guesses) && value.payload.guesses.length > 0;
+  const p = value.payload;
+  const hasPayloadData =
+    isNonEmptyString(p.solutionGrid) ||
+    (Array.isArray(p.guesses) && p.guesses.length > 0) ||
+    (Array.isArray(p.foundSelections) && p.foundSelections.length > 0) ||
+    (Array.isArray(p.submissions) && p.submissions.length > 0) ||
+    (Array.isArray(p.grid) && p.grid.length > 0) ||
+    (Array.isArray(p.revealed) && p.revealed.length > 0) ||
+    (Array.isArray(p.crowns) && p.crowns.length > 0);
   return (
     isNonEmptyString(value.localProfileId) &&
     isNonEmptyString(value.gameId) &&
     isNonEmptyString(value.puzzleId) &&
     isNonEmptyString(value.remoteProfileId) &&
     isNonEmptyString(value.queuedAt) &&
-    isNonEmptyString(value.payload.puzzleId) &&
-    (hasSudokuSolution || hasWordtilesGuesses)
+    isNonEmptyString(p.puzzleId) &&
+    hasPayloadData
   );
 }
 

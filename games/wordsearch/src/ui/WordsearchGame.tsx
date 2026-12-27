@@ -557,32 +557,44 @@ export function WordsearchGame({ services, initialMode, wasmClient }: Wordsearch
 
             if (nextState.isDaily && nextState.dailyDate && services.leaderboards) {
               setLeaderboardStatus({ kind: 'submitting' });
-              const outcome = await services.leaderboards.submitResult({
-                puzzleId: nextState.puzzleId,
-                mode: 'daily',
-                dailyDate: nextState.dailyDate,
-                difficulty: nextState.difficulty,
-                foundSelections: nextState.foundWords.map((f) => ({
-                  startRow: f.startRow,
-                  startCol: f.startCol,
-                  endRow: f.endRow,
-                  endCol: f.endCol,
-                })),
-                elapsedMs: Math.max(1, Math.round(nextState.elapsedMs)),
-                hintsUsed: 0,
-                completedAt: nowIso,
-              });
-              if (outcome.status === 'submitted') {
-                setLeaderboardStatus({
-                  kind: 'ranked',
-                  householdRank: outcome.result.rank,
-                  totalHouseholdEntries: outcome.result.totalEntries,
+              const wonPuzzleId = nextState.puzzleId;
+              void services.leaderboards
+                .submitResult({
+                  puzzleId: wonPuzzleId,
+                  mode: 'daily',
+                  dailyDate: nextState.dailyDate,
+                  difficulty: nextState.difficulty,
+                  foundSelections: nextState.foundWords.map((f) => ({
+                    startRow: f.startRow,
+                    startCol: f.startCol,
+                    endRow: f.endRow,
+                    endCol: f.endCol,
+                  })),
+                  elapsedMs: Math.max(1, Math.round(nextState.elapsedMs)),
+                  hintsUsed: 0,
+                  completedAt: nowIso,
+                })
+                .then((outcome) => {
+                  if (stateRef.current?.puzzleId !== wonPuzzleId) {
+                    return;
+                  }
+                  if (outcome.status === 'submitted') {
+                    setLeaderboardStatus({
+                      kind: 'ranked',
+                      householdRank: outcome.result.rank,
+                      totalHouseholdEntries: outcome.result.totalEntries,
+                    });
+                  } else if (outcome.status === 'queued') {
+                    setLeaderboardStatus({ kind: 'queued' });
+                  } else {
+                    setLeaderboardStatus(null);
+                  }
+                })
+                .catch(() => {
+                  if (stateRef.current?.puzzleId === wonPuzzleId) {
+                    setLeaderboardStatus({ kind: 'queued' });
+                  }
                 });
-              } else if (outcome.status === 'queued') {
-                setLeaderboardStatus({ kind: 'queued' });
-              } else {
-                setLeaderboardStatus(null);
-              }
             }
           } else {
             services.audio.playSfx('tap');

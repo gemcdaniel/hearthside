@@ -164,27 +164,38 @@ export function CrownsGame({ services, initialMode, wasmClient }: CrownsGameProp
 
       if (wonState.isDaily && wonState.dailyDate && services.leaderboards) {
         setLeaderboardStatus({ kind: 'submitting' });
-        const lbOutcome = await services.leaderboards.submitResult({
-          puzzleId: wonState.puzzleId,
-          mode: 'daily',
-          dailyDate: wonState.dailyDate,
-          difficulty: wonState.difficulty,
-          crowns: wonState.cells.map((c) => c === 'crown'),
-          elapsedMs: Math.max(1, Math.round(wonState.elapsedMs)),
-          hintsUsed: 0,
-          completedAt: nowIso,
-        });
-        if (lbOutcome.status === 'submitted') {
-          setLeaderboardStatus({
-            kind: 'ranked',
-            householdRank: lbOutcome.result.rank,
-            totalHouseholdEntries: lbOutcome.result.totalEntries,
+        void services.leaderboards
+          .submitResult({
+            puzzleId: wonState.puzzleId,
+            mode: 'daily',
+            dailyDate: wonState.dailyDate,
+            difficulty: wonState.difficulty,
+            crowns: wonState.cells.map((c) => c === 'crown'),
+            elapsedMs: Math.max(1, Math.round(wonState.elapsedMs)),
+            hintsUsed: 0,
+            completedAt: nowIso,
+          })
+          .then((lbOutcome) => {
+            if (recordedWinRef.current !== wonState.puzzleId) {
+              return;
+            }
+            if (lbOutcome.status === 'submitted') {
+              setLeaderboardStatus({
+                kind: 'ranked',
+                householdRank: lbOutcome.result.rank,
+                totalHouseholdEntries: lbOutcome.result.totalEntries,
+              });
+            } else if (lbOutcome.status === 'queued') {
+              setLeaderboardStatus({ kind: 'queued' });
+            } else {
+              setLeaderboardStatus(null);
+            }
+          })
+          .catch(() => {
+            if (recordedWinRef.current === wonState.puzzleId) {
+              setLeaderboardStatus({ kind: 'queued' });
+            }
           });
-        } else if (lbOutcome.status === 'queued') {
-          setLeaderboardStatus({ kind: 'queued' });
-        } else {
-          setLeaderboardStatus(null);
-        }
       }
     },
     [

@@ -809,7 +809,6 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
           completedAt,
         });
         await servicesRef.current.storage.deleteSave(slot);
-        await servicesRef.current.sync?.notifyGameSaved(slot, 'complete');
       } catch {
         // Ignore non-fatal storage cleanup errors.
       }
@@ -823,6 +822,11 @@ export function SudokuGame({ services, initialMode, wasmClient }: SudokuGameProp
         hintsUsed: snapshot.hintsUsed,
         isNewPersonalBest,
       });
+
+      const syncSvc = servicesRef.current.sync;
+      if (syncSvc) {
+        void Promise.resolve(syncSvc.notifyGameSaved(slot, 'complete')).catch(() => {});
+      }
 
       const leaderboardSvc = servicesRef.current.leaderboards;
       if (leaderboardSvc) {

@@ -298,24 +298,26 @@ export function SettingsView({
       </div>
 
       <div className="hs-settings-layout">
-        <div className="hs-settings-nav" role="tablist" aria-label="Settings sections">
-          {SETTINGS_TABS.map((tab) => {
-            const selected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`hs-settings-tab-${tab.id}`}
-                aria-selected={selected}
-                aria-controls={`hs-settings-panel-${tab.id}`}
-                className={`hs-settings-nav-btn ${selected ? 'is-active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        <div className="hs-settings-nav-wrap">
+          <div className="hs-settings-nav" role="tablist" aria-label="Settings sections">
+            {SETTINGS_TABS.map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`hs-settings-tab-${tab.id}`}
+                  aria-selected={selected}
+                  aria-controls={`hs-settings-panel-${tab.id}`}
+                  className={`hs-settings-nav-btn ${selected ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="hs-settings-content">

@@ -607,6 +607,53 @@ describe('SudokuGame UI', () => {
     expect(generateSpy).not.toHaveBeenCalled();
   });
 
+  it('shows Victory modal immediately even when notifyGameSaved and leaderboard submission hang or reject', async () => {
+    const nearlySolved: PuzzleRecord = {
+      id: 'daily-2026-12-26-easy',
+      seed: 12345,
+      engineVersion: '0.1.0-dev',
+      difficulty: 'easy',
+      techniquesRequired: ['naked_single'],
+      clues: '023968154549371682186254379432716598615489237978532416257843961391627845864195723',
+      solution: '723968154549371682186254379432716598615489237978532416257843961391627845864195723',
+    };
+    const wasmClient = createMockWasmClient({ generatePuzzle: vi.fn(async () => nearlySolved) });
+    const notifyGameSaved = vi.fn(() => new Promise<void>(() => {}));
+    const submitResult = vi.fn(async () => {
+      throw new Error('Network offline');
+    });
+    const services: ShellServices = {
+      ...createTestServices(),
+      sync: {
+        requestSync: vi.fn(async () => {}),
+        notifyGameSaved,
+        recordPuzzleAttempt: vi.fn(async () => {}),
+        getPendingConflicts: vi.fn(async () => []),
+        resolveConflict: vi.fn(async () => {}),
+      },
+      leaderboards: {
+        submitResult,
+        openLeaderboard: vi.fn(),
+      },
+    };
+
+    render(
+      <SudokuGame
+        services={services}
+        initialMode="daily:2026-12-26:easy"
+        wasmClient={wasmClient}
+      />,
+    );
+
+    const grid = await screen.findByRole('grid', { name: '9 by 9 Sudoku board' });
+    fireEvent.click(within(grid).getByRole('gridcell', { name: /Row 1, Column 1/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enter 7,/ }));
+
+    expect(await screen.findByRole('dialog', { name: /Puzzle Solved/i })).toBeInTheDocument();
+    expect(notifyGameSaved).toHaveBeenCalledWith('daily:2026-12-26:easy', 'complete');
+    expect(submitResult).toHaveBeenCalledTimes(1);
+  });
+
   it('shows household rank + View Leaderboard on Victory modal when online and queued note when offline', async () => {
     const nearlySolved: PuzzleRecord = {
       id: 'daily-2026-11-28-easy',

@@ -40,7 +40,8 @@ test.describe('Phase 6/16 Unified Family Leaderboards E2E (v3.0.0)', () => {
     });
 
     // Fetch today's canonical Daily Easy puzzle from the server so we submit genuine verified solutions.
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const dailyRes = await adminContext.request.get(
       `${server.serverOrigin}/api/v1/puzzles/daily?date=${today}&difficulty=easy`,
     );
