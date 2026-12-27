@@ -2,6 +2,34 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [3.0.0] - 2026-12-26
+
+Hearthside v3.0.0 — The Family Card Room brings a complete, offline-ready family card room alongside a tactile visual overhaul, voiced CPU characters, themeable SVG decks, and real-time multiplayer tables.
+
+### 6 Complete Card Games (Solo vs. CPU & Online Family Tables)
+
+- **Crazy Eights**, **Go Fish**, **Hearts**, **Euchre**, **Spades**, and **Gin Rummy** powered by the Go/WASM card engine (`engine/cards`).
+- **Multi-Round Scoring & Optional House Rules:** Configure target scores, draw rules, Shoot the Moon (`+26 Others` / `-26 Self`), Jack of Diamonds (`-10`), Stick the Dealer, Farmer's Hand, Blind Nil, Sandbag Penalties, Straight/Oklahoma Gin, and accurate tie handling across all games.
+- **In-Game `?` How to Play Drawer:** Quick reference for active house rules, turn flow, and scoring without leaving the table.
+
+### 8 Voiced CPU Characters & Tabletop Audio
+
+- **Meet the Cast:** Zorp, Pip, Aurelia, Barnaby, Nana Ruth, Leo, Captain Sal, and Maya — each with custom 2D portraits, distinct playstyles, and **Google Cloud Chirp 3: HD** voice lines (`.ogg` Opus) with `toSpokenText` natural speech processing.
+- **Banter & Pacing Controls:** Configurable banter frequency (`Off`, `Rare`, `Normal`, `Chatty`), captions, CPU speed, wait-for-banter pacing, and server-enforced family/adult banter tiers.
+- **Unified Music & Foley Engine:** 5 distinct ambient tabletop tracks (`Fireside Acoustic`, `Evening Lounge`, `Cabin Jazz`, `Rainy Parlor`, `Parlor Ragtime`) plus `Auto (Seasonal)` holiday music and procedural card foley.
+
+### Themeable SVG Decks & Warm Hearthside UI
+
+- **Staged SVG Deck Registry:** 4 built-in decks (**Classic Ivory**, **Crisp High-Contrast**, **Royal Hearth**, **Midnight Gilded**) featuring classic SVG Jack, Queen, King, and Joker court art, paired with 4 card backs and 4 table surfaces.
+- **Play Screen & Settings Overhaul:** Featured Games carousel, category filter tabs, unified Warm Hearthside tactile design system (Light & Dark modes), and focused Settings sub-pages with unclipped deck previews.
+- **Mobile & Offline Polish:** Single-row mobile header, scrollable mobile table setup, and local-first offline completion + background sync for all 7 daily puzzles.
+
+### Family Multiplayer, Leaderboards & Hardening
+
+- **Open Family Tables & CPU Takeover:** One-tap join for active family tables, real-time WebSocket sync, and host-controlled CPU takeover if a player disconnects.
+- **Card Game Leaderboards:** Dedicated `Family Card Room Standings` with per-game filter chips and match stats.
+- **Security & Game Logic Audits:** Full pre-release review covering private hand isolation, session/role enforcement, SQLite query safety, deck conservation, and scoring edge cases.
+
 ## [2.3.0] - 2026-12-19
 
 Seven-game family suite release (`v2.3.0`) adding five new pure-Go/WASM games (**Word Search**, **Lettergrid**, **Nonograms**, **Clearings**, **Crowns**) alongside **Sudoku** and **Wordtiles**, with horizontally scrollable **Play** and **Leaderboards** navigation, authoritative Daily leaderboards, and real-time spoiler-free Head-to-Head races across all seven games.

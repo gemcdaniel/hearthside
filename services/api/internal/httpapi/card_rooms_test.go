@@ -131,13 +131,7 @@ func TestCardRoomsHTTPAndWebSocketSecrecy(t *testing.T) {
 	}
 	defer func() { _ = guestWS.CloseNow() }()
 
-	// Start game as host.
-	startPayload, _ := json.Marshal(cardrooms.ClientMessage{Type: cardrooms.ClientMsgStartGame})
-	if err := hostWS.Write(ctx, websocket.MessageText, startPayload); err != nil {
-		t.Fatalf("host start_game write: %v", err)
-	}
-
-	readPlayingSnap := func(ws *websocket.Conn) (cardrooms.ServerMessage, []byte) {
+	readSnapByStatus := func(ws *websocket.Conn, wantStatus cardrooms.RoomStatus) (cardrooms.ServerMessage, []byte) {
 		for {
 			_, raw, readErr := ws.Read(ctx)
 			if readErr != nil {
@@ -147,14 +141,25 @@ func TestCardRoomsHTTPAndWebSocketSecrecy(t *testing.T) {
 			if err := json.Unmarshal(raw, &msg); err != nil {
 				t.Fatalf("unmarshal ws msg: %v", err)
 			}
-			if msg.Type == cardrooms.ServerMsgStateSnapshot && msg.Room != nil && msg.Room.Status == cardrooms.StatusPlaying {
+			if msg.Type == cardrooms.ServerMsgStateSnapshot && msg.Room != nil && msg.Room.Status == wantStatus {
 				return msg, raw
 			}
 		}
 	}
 
-	hostMsg, hostRaw := readPlayingSnap(hostWS)
-	guestMsg, _ := readPlayingSnap(guestWS)
+	// Wait until both host and guest subscriptions are registered in the lobby
+	// before starting the match (avoids racing guest JoinAndSubscribe against start_game).
+	readSnapByStatus(hostWS, cardrooms.StatusLobby)
+	readSnapByStatus(guestWS, cardrooms.StatusLobby)
+
+	// Start game as host.
+	startPayload, _ := json.Marshal(cardrooms.ClientMessage{Type: cardrooms.ClientMsgStartGame})
+	if err := hostWS.Write(ctx, websocket.MessageText, startPayload); err != nil {
+		t.Fatalf("host start_game write: %v", err)
+	}
+
+	hostMsg, hostRaw := readSnapByStatus(hostWS, cardrooms.StatusPlaying)
+	guestMsg, _ := readSnapByStatus(guestWS, cardrooms.StatusPlaying)
 
 	var hostDS, guestDS struct {
 		MyHand []string `json:"myHand"`
