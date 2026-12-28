@@ -1,0 +1,246 @@
+import {
+  BanterBubble,
+  CharacterPortrait,
+  HowToPlayDrawer,
+  type BanterMessage,
+  type CharacterId,
+  type CpuDifficulty,
+  type Expression,
+  type HowToPlayContent,
+  type SeatDisplayInfo,
+  type TableAudioQuickControls,
+} from '@hearthside/card-table';
+import { useState, type ReactNode } from 'react';
+import './board-table.css';
+
+export interface BoardOpponentInfo {
+  readonly seatIndex: number;
+  readonly kind: 'human' | 'cpu';
+  readonly displayName: string;
+  readonly characterId?: CharacterId;
+  readonly difficulty?: string;
+  readonly expression?: Expression;
+  readonly isActiveTurn?: boolean;
+  readonly statusLabel?: string;
+  readonly scoreLabel?: string;
+  readonly connected?: boolean;
+  readonly canHostTakeover?: boolean;
+}
+
+export interface BoardTableShellProps {
+  readonly ariaLabel: string;
+  readonly title: string;
+  readonly turnLabel: string;
+  readonly opponent: BoardOpponentInfo;
+  readonly playerStatus?: ReactNode;
+  readonly activeBanter?: BanterMessage | null;
+  readonly speakingSeatIndex?: number | null;
+  readonly isVoicePlaying?: boolean;
+  readonly captionsEnabled?: boolean;
+  readonly cpuBanterEnabled?: boolean;
+  readonly howToPlay?: HowToPlayContent;
+  readonly audioControls?: TableAudioQuickControls;
+  readonly systemNotice?: string | null;
+  readonly banner?: string | null;
+  readonly canUndo?: boolean;
+  readonly onUndo?: () => void;
+  readonly onNewGame?: () => void;
+  readonly newGameLabel?: string;
+  readonly onExit: () => void;
+  readonly onHostTakeoverSeat?: (seatIndex: number) => void;
+  readonly children: ReactNode;
+}
+
+export function BoardTableShell({
+  ariaLabel,
+  title,
+  turnLabel,
+  opponent,
+  playerStatus,
+  activeBanter,
+  speakingSeatIndex,
+  isVoicePlaying = false,
+  captionsEnabled = true,
+  cpuBanterEnabled = true,
+  howToPlay,
+  audioControls,
+  systemNotice,
+  banner,
+  canUndo = false,
+  onUndo,
+  onNewGame,
+  newGameLabel = 'New Game',
+  onExit,
+  onHostTakeoverSeat,
+  children,
+}: BoardTableShellProps) {
+  const [howToOpen, setHowToOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const showBanter =
+    Boolean(cpuBanterEnabled && captionsEnabled && activeBanter) &&
+    activeBanter?.seatIndex === opponent.seatIndex;
+  const isSpeaking =
+    speakingSeatIndex !== null &&
+    speakingSeatIndex !== undefined &&
+    speakingSeatIndex === opponent.seatIndex;
+
+  return (
+    <section className="hs-bt-shell" aria-label={ariaLabel}>
+      <header className="hs-bt-header">
+        <div className="hs-bt-header-left">
+          <button type="button" className="hs-bt-btn" onClick={onExit}>
+            Exit
+          </button>
+          <h1 className="hs-bt-title">{title}</h1>
+        </div>
+
+        <div className="hs-bt-header-right">
+          <span className="hs-bt-pill hs-bt-pill-accent">{turnLabel}</span>
+          {howToPlay ? (
+            <button
+              type="button"
+              className="hs-bt-btn"
+              aria-label="How to play"
+              onClick={() => setHowToOpen(true)}
+            >
+              ?
+            </button>
+          ) : null}
+          {audioControls ? (
+            <div className="hs-bt-audio-wrap">
+              <button
+                type="button"
+                className="hs-bt-btn"
+                aria-label="Audio settings"
+                aria-expanded={audioOpen}
+                onClick={() => setAudioOpen((v) => !v)}
+              >
+                Audio
+              </button>
+              {audioOpen ? (
+                <div className="hs-bt-audio-popover" role="dialog" aria-label="Table audio">
+                  <div className="hs-bt-audio-row">
+                    <span>Sound FX</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={audioControls.sfxEnabled}
+                      onClick={audioControls.onToggleSfx}
+                    >
+                      {audioControls.sfxEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                  <div className="hs-bt-audio-row">
+                    <span>Music</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={audioControls.musicEnabled}
+                      onClick={audioControls.onToggleMusic}
+                    >
+                      {audioControls.musicEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </header>
+
+      <div
+        className="hs-bt-opponent-bar"
+        role="group"
+        aria-label={`Opponent: ${opponent.displayName}`}
+        data-active={opponent.isActiveTurn ? 'true' : 'false'}
+      >
+        <div className="hs-bt-opponent-id">
+          {opponent.characterId ? (
+            <CharacterPortrait
+              seat={
+                {
+                  seatIndex: opponent.seatIndex,
+                  kind: opponent.kind,
+                  displayName: opponent.displayName,
+                  cardCount: 0,
+                  isActiveTurn: opponent.isActiveTurn,
+                  expression:
+                    showBanter && activeBanter
+                      ? activeBanter.expression
+                      : (opponent.expression ?? 'idle'),
+                  characterId: opponent.characterId,
+                  difficulty: opponent.difficulty as CpuDifficulty | undefined,
+                  connected: opponent.connected,
+                } satisfies SeatDisplayInfo
+              }
+              size="sm"
+              isSpeaking={isSpeaking}
+            />
+          ) : (
+            <div className="hs-bt-opponent-meta">
+              <span className="hs-bt-opponent-name">{opponent.displayName}</span>
+              <span className="hs-bt-opponent-sub">
+                {opponent.statusLabel ??
+                  (opponent.kind === 'cpu' ? (opponent.difficulty ?? 'CPU') : 'Family')}
+                {opponent.connected === false ? ' · Disconnected' : ''}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="hs-bt-header-right">
+          {opponent.scoreLabel ? <span className="hs-bt-pill">{opponent.scoreLabel}</span> : null}
+          {opponent.canHostTakeover && onHostTakeoverSeat ? (
+            <button
+              type="button"
+              className="hs-bt-btn"
+              onClick={() => onHostTakeoverSeat(opponent.seatIndex)}
+            >
+              Use CPU
+            </button>
+          ) : null}
+        </div>
+
+        {showBanter && activeBanter ? (
+          <div className="hs-bt-banter-wrap">
+            <BanterBubble message={activeBanter} isVoicePlaying={isVoicePlaying && isSpeaking} />
+          </div>
+        ) : null}
+      </div>
+
+      {systemNotice ? (
+        <p className="hs-bt-notice" role="status">
+          {systemNotice}
+        </p>
+      ) : null}
+
+      <div className="hs-bt-stage">{children}</div>
+
+      {banner ? (
+        <p className="hs-bt-notice" role="status">
+          {banner}
+        </p>
+      ) : null}
+
+      <footer className="hs-bt-footer">
+        <div className="hs-bt-footer-status">{playerStatus}</div>
+        <div className="hs-bt-footer-actions">
+          {onUndo ? (
+            <button type="button" className="hs-bt-btn" disabled={!canUndo} onClick={onUndo}>
+              Undo
+            </button>
+          ) : null}
+          {onNewGame ? (
+            <button type="button" className="hs-bt-btn hs-bt-btn-primary" onClick={onNewGame}>
+              {newGameLabel}
+            </button>
+          ) : null}
+        </div>
+      </footer>
+
+      {howToPlay ? (
+        <HowToPlayDrawer open={howToOpen} content={howToPlay} onClose={() => setHowToOpen(false)} />
+      ) : null}
+    </section>
+  );
+}

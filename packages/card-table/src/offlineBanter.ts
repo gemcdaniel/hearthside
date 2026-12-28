@@ -17,6 +17,13 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   big_meld: 'happy',
   rummy_out: 'celebrating',
   buried_pickup: 'happy',
+  four_in_a_row: 'celebrating',
+  near_win_block: 'shocked',
+  checkers_king: 'happy',
+  multi_jump: 'celebrating',
+  reversi_corner: 'happy',
+  reversi_big_flip: 'happy',
+  forced_pass: 'shocked',
 };
 
 const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
@@ -27,6 +34,13 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   big_meld: 'big_play',
   rummy_out: 'win_round',
   buried_pickup: 'big_play',
+  four_in_a_row: 'win_round',
+  near_win_block: 'got_blocked',
+  checkers_king: 'big_play',
+  multi_jump: 'big_play',
+  reversi_corner: 'big_play',
+  reversi_big_flip: 'big_play',
+  forced_pass: 'got_blocked',
 };
 
 /**

@@ -36,8 +36,11 @@
       "dependencies": {
         "@fontsource-variable/fraunces": "^5.3.0",
         "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+        "@hearthside/board-table": "workspace:*",
         "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-checkers": "workspace:*",
         "@hearthside/game-clearings": "workspace:*",
+        "@hearthside/game-connectfour": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/game-crazyeights": "workspace:*",
         "@hearthside/game-cribbage": "workspace:*",
@@ -48,6 +51,7 @@
         "@hearthside/game-hearts": "workspace:*",
         "@hearthside/game-lettergrid": "workspace:*",
         "@hearthside/game-nonograms": "workspace:*",
+        "@hearthside/game-reversi": "workspace:*",
         "@hearthside/game-rummy500": "workspace:*",
         "@hearthside/game-spades": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
@@ -59,10 +63,38 @@
         "workbox-window": "^7.4.1",
       },
     },
+    "games/checkers": {
+      "name": "@hearthside/game-checkers",
+      "version": "3.1.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
     "games/clearings": {
       "name": "@hearthside/game-clearings",
       "version": "3.0.0",
       "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/connectfour": {
+      "name": "@hearthside/game-connectfour",
+      "version": "3.1.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
       },
@@ -185,6 +217,20 @@
         "react-dom": "^19.3.1",
       },
     },
+    "games/reversi": {
+      "name": "@hearthside/game-reversi",
+      "version": "3.1.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
     "games/rummy500": {
       "name": "@hearthside/game-rummy500",
       "version": "3.0.0",
@@ -238,6 +284,18 @@
       "name": "@hearthside/game-wordtiles",
       "version": "3.0.0",
       "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+      },
+    },
+    "packages/board-table": {
+      "name": "@hearthside/board-table",
+      "version": "3.1.0",
+      "dependencies": {
+        "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
       },
@@ -479,9 +537,15 @@
 
     "@fontsource-variable/plus-jakarta-sans": ["@fontsource-variable/plus-jakarta-sans@5.3.0", "", {}, "sha512-/l/4r0yyWK9JzAlmA0LiYgGgmJe/Gswt4jTJEzr5QhJfwMbvJZDmYWyW0M4X7yCK69BajMVlV/Lx8g7WDc1+sw=="],
 
+    "@hearthside/board-table": ["@hearthside/board-table@workspace:packages/board-table"],
+
     "@hearthside/card-table": ["@hearthside/card-table@workspace:packages/card-table"],
 
+    "@hearthside/game-checkers": ["@hearthside/game-checkers@workspace:games/checkers"],
+
     "@hearthside/game-clearings": ["@hearthside/game-clearings@workspace:games/clearings"],
+
+    "@hearthside/game-connectfour": ["@hearthside/game-connectfour@workspace:games/connectfour"],
 
     "@hearthside/game-core": ["@hearthside/game-core@workspace:packages/game-core"],
 
@@ -502,6 +566,8 @@
     "@hearthside/game-lettergrid": ["@hearthside/game-lettergrid@workspace:games/lettergrid"],
 
     "@hearthside/game-nonograms": ["@hearthside/game-nonograms@workspace:games/nonograms"],
+
+    "@hearthside/game-reversi": ["@hearthside/game-reversi@workspace:games/reversi"],
 
     "@hearthside/game-rummy500": ["@hearthside/game-rummy500@workspace:games/rummy500"],
 

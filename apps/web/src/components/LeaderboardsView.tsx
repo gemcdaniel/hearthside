@@ -8,6 +8,7 @@ import {
 } from '@hearthside/game-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyLeaderboard, getPuzzleLeaderboard, isNavigatorOnline } from '../api/client';
+import { BoardLeaderboardSection } from './BoardLeaderboardSection';
 import { CardLeaderboardSection } from './CardLeaderboardSection';
 import { FamilyDailyCard } from './FamilyDailyCard';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -148,7 +149,7 @@ export function LeaderboardsView({
   refreshVersion = 0,
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
-  const [lbCategory, setLbCategory] = useState<'puzzles' | 'cards'>('puzzles');
+  const [lbCategory, setLbCategory] = useState<'puzzles' | 'cards' | 'board'>('puzzles');
   const [gameId, setGameId] = useState<
     'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns'
   >(normalizeLeaderboardGameId(initialTarget.gameId));
@@ -307,21 +308,23 @@ export function LeaderboardsView({
           <p className="hs-library-caption">
             {lbCategory === 'cards'
               ? 'Family Card Room Standings'
-              : gameId === 'wordtiles'
-                ? `Daily Wordtiles · ${dailyDate}`
-                : gameId === 'wordsearch'
-                  ? `Daily Word Search · ${dailyDate}`
-                  : gameId === 'lettergrid'
-                    ? `Daily Lettergrid · ${dailyDate}`
-                    : gameId === 'nonograms'
-                      ? `Daily Nonograms · ${dailyDate}`
-                      : gameId === 'clearings'
-                        ? `Daily Clearings · ${dailyDate}`
-                        : gameId === 'crowns'
-                          ? `Daily Crowns · ${dailyDate}`
-                          : modeKind === 'puzzle'
-                            ? puzzleLabel
-                            : `Daily Sudoku · ${dailyDate}`}
+              : lbCategory === 'board'
+                ? 'Family Board Game Standings'
+                : gameId === 'wordtiles'
+                  ? `Daily Wordtiles · ${dailyDate}`
+                  : gameId === 'wordsearch'
+                    ? `Daily Word Search · ${dailyDate}`
+                    : gameId === 'lettergrid'
+                      ? `Daily Lettergrid · ${dailyDate}`
+                      : gameId === 'nonograms'
+                        ? `Daily Nonograms · ${dailyDate}`
+                        : gameId === 'clearings'
+                          ? `Daily Clearings · ${dailyDate}`
+                          : gameId === 'crowns'
+                            ? `Daily Crowns · ${dailyDate}`
+                            : modeKind === 'puzzle'
+                              ? puzzleLabel
+                              : `Daily Sudoku · ${dailyDate}`}
           </p>
         </div>
 
@@ -343,6 +346,15 @@ export function LeaderboardsView({
             onClick={() => setLbCategory('cards')}
           >
             Card Games
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={lbCategory === 'board'}
+            className={`hs-btn hs-scroll-tab ${lbCategory === 'board' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+            onClick={() => setLbCategory('board')}
+          >
+            Board Games
           </button>
         </div>
 
@@ -427,6 +439,12 @@ export function LeaderboardsView({
 
       {lbCategory === 'cards' ? (
         <CardLeaderboardSection
+          signedIn={signedIn}
+          activeRemoteProfileId={activeRemoteProfileId}
+          refreshVersion={refreshVersion}
+        />
+      ) : lbCategory === 'board' ? (
+        <BoardLeaderboardSection
           signedIn={signedIn}
           activeRemoteProfileId={activeRemoteProfileId}
           refreshVersion={refreshVersion}

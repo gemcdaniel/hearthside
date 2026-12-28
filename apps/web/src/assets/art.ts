@@ -10,7 +10,9 @@ import pandaAvatarUrl from '../../../../assets/avatars/panda.webp';
 import pupAvatarUrl from '../../../../assets/avatars/pup.webp';
 import squirrelAvatarUrl from '../../../../assets/avatars/squirrel.webp';
 import hearthsideMarkUrl from '../../../../assets/branding/hearthside-mark.webp';
+import checkersCoverUrl from '../../../../assets/covers/checkers-cover.webp';
 import clearingsCoverUrl from '../../../../assets/games/clearings-cover.webp';
+import connectFourCoverUrl from '../../../../assets/covers/connect-four-cover.webp';
 import crazyEightsCoverUrl from '../../../../assets/covers/crazy-eights-cover.webp';
 import cribbageCoverUrl from '../../../../assets/covers/cribbage-cover.webp';
 import crownsCoverUrl from '../../../../assets/games/crowns-cover.webp';
@@ -21,6 +23,7 @@ import goFishCoverUrl from '../../../../assets/covers/go-fish-cover.webp';
 import heartsCoverUrl from '../../../../assets/covers/hearts-cover.webp';
 import lettergridCoverUrl from '../../../../assets/games/lettergrid-cover.webp';
 import nonogramsCoverUrl from '../../../../assets/games/nonograms-cover.webp';
+import reversiCoverUrl from '../../../../assets/covers/reversi-cover.webp';
 import rummy500CoverUrl from '../../../../assets/covers/rummy-500-cover.webp';
 import spadesCoverUrl from '../../../../assets/covers/spades-cover.webp';
 import sudokuCoverUrl from '../../../../assets/games/sudoku-cover.webp';
@@ -46,6 +49,9 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   ginrummy: ginRummyCoverUrl,
   cribbage: cribbageCoverUrl,
   rummy500: rummy500CoverUrl,
+  connectfour: connectFourCoverUrl,
+  checkers: checkersCoverUrl,
+  reversi: reversiCoverUrl,
 };
 
 export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {

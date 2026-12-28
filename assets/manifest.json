@@ -171,6 +171,30 @@
       "termsUrl": "https://policies.google.com/terms"
     },
     {
+      "path": "assets/covers/connect-four-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Connect Four board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/checkers-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Checkers board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/reversi-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Reversi board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
       "path": "assets/avatars/bear.webp",
       "source": "Matte Ceramic & Painted Wood character avatar portrait (Bear, 256x256 WebP)",
       "license": "Proprietary (internal household project)",

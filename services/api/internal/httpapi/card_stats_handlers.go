@@ -94,23 +94,27 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		return
 	}
 	var sum struct {
-		WinnerSeat  int   `json:"winnerSeat"`
-		WinnerSeats []int `json:"winnerSeats"`
-		WinnerTeam  int   `json:"winnerTeam"`
-		WinnerLane  *int  `json:"winnerLane"`
-		Skunks      []int `json:"skunks"`
-		DoubleSkunk []int `json:"doubleSkunks"`
-		RummyBonus  []int `json:"rummyBonuses"`
-		BigMelds    []int `json:"bigMelds"`
-		IsTie       bool  `json:"isTie"`
-		TargetScore int   `json:"targetScore"`
-		MoonShots   []int `json:"moonShots"`
-		Euchres     []int `json:"euchres"`
-		LoneMarches []int `json:"loneMarches"`
-		NilsMade    []int `json:"nilsMade"`
-		Gins        []int `json:"gins"`
-		Undercuts   []int `json:"undercuts"`
-		Seats       []struct {
+		WinnerSeat   int   `json:"winnerSeat"`
+		WinnerSeats  []int `json:"winnerSeats"`
+		WinnerTeam   int   `json:"winnerTeam"`
+		WinnerLane   *int  `json:"winnerLane"`
+		Skunks       []int `json:"skunks"`
+		DoubleSkunk  []int `json:"doubleSkunks"`
+		RummyBonus   []int `json:"rummyBonuses"`
+		BigMelds     []int `json:"bigMelds"`
+		IsTie        bool  `json:"isTie"`
+		TargetScore  int   `json:"targetScore"`
+		MoonShots    []int `json:"moonShots"`
+		Euchres      []int `json:"euchres"`
+		LoneMarches  []int `json:"loneMarches"`
+		NilsMade     []int `json:"nilsMade"`
+		Gins         []int `json:"gins"`
+		Undercuts    []int `json:"undercuts"`
+		KingsCrowned []int `json:"kingsCrowned"`
+		MultiJumps   []int `json:"multiJumps"`
+		CornersTaken []int `json:"cornersTaken"`
+		BigFlips     []int `json:"bigFlips"`
+		Seats        []struct {
 			Index int   `json:"index"`
 			Books []int `json:"books"`
 		} `json:"seats"`
@@ -200,6 +204,24 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 			}
 			if s.Index >= 0 && s.Index < len(sum.BigMelds) && sum.BigMelds[s.Index] > 0 {
 				highlights["bigMelds"] = sum.BigMelds[s.Index]
+			}
+		case "connectfour":
+			if won {
+				highlights["fourInARowWins"] = 1
+			}
+		case "checkers":
+			if s.Index >= 0 && s.Index < len(sum.KingsCrowned) && sum.KingsCrowned[s.Index] > 0 {
+				highlights["kingsCrowned"] = sum.KingsCrowned[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.MultiJumps) && sum.MultiJumps[s.Index] > 0 {
+				highlights["multiJumps"] = sum.MultiJumps[s.Index]
+			}
+		case "reversi":
+			if s.Index >= 0 && s.Index < len(sum.CornersTaken) && sum.CornersTaken[s.Index] > 0 {
+				highlights["cornersTaken"] = sum.CornersTaken[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.BigFlips) && sum.BigFlips[s.Index] > 0 {
+				highlights["bigFlips"] = sum.BigFlips[s.Index]
 			}
 		}
 		matchID := ev.MatchID + ":" + s.UserID

@@ -1,0 +1,175 @@
+/* Reversi styles — Warm Hearthside semantic tokens only. */
+
+.hs-rv-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.hs-rv-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(94vw, calc(100dvh - 250px), 510px);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--hs-text);
+}
+
+.hs-rv-bar {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-border);
+  overflow: hidden;
+  display: flex;
+}
+
+.hs-rv-bar-dark {
+  height: 100%;
+  background-color: var(--hs-text);
+  transition: width 0.25s ease;
+}
+
+.hs-rv-bar-light {
+  height: 100%;
+  background-color: var(--hs-surface);
+  transition: width 0.25s ease;
+}
+
+.hs-rv-frame {
+  padding: clamp(6px, 1.5vw, 12px);
+  border-radius: calc(var(--hs-radius-lg) + 4px);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--hs-accent) 22%, var(--hs-surface-elevated)),
+    color-mix(in srgb, var(--hs-accent) 36%, var(--hs-surface))
+  );
+  border: 2px solid color-mix(in srgb, var(--hs-accent) 52%, var(--hs-border));
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, #fff 20%, transparent),
+    var(--hs-shadow-card);
+  width: min(94vw, calc(100dvh - 245px), 510px);
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  display: flex;
+}
+
+.hs-rv-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  border-radius: var(--hs-radius-sm);
+  background-color: color-mix(in srgb, var(--hs-success, var(--hs-text)) 35%, #000);
+  box-sizing: border-box;
+}
+
+.hs-rv-sq {
+  position: relative;
+  border: 0;
+  padding: 0;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--hs-success, var(--hs-accent)) 68%, var(--hs-bg));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 420px;
+  cursor: pointer;
+}
+
+.hs-rv-sq:disabled {
+  cursor: default;
+}
+
+.hs-rv-sq:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: -3px;
+  z-index: 2;
+}
+
+.hs-rv-sq[data-last='true'] {
+  box-shadow: inset 0 0 0 2px var(--hs-warning, var(--hs-focus-ring));
+}
+
+.hs-rv-disc {
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 2px 5px color-mix(in srgb, #000 38%, transparent),
+    inset 0 2px 4px color-mix(in srgb, #fff 30%, transparent);
+}
+
+.hs-rv-disc-dark {
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in srgb, var(--hs-text) 78%, #fff),
+    color-mix(in srgb, var(--hs-text) 96%, #000)
+  );
+  border: 1px solid color-mix(in srgb, #fff 20%, transparent);
+}
+
+.hs-rv-disc-light {
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in srgb, var(--hs-surface-elevated) 98%, #fff),
+    color-mix(in srgb, var(--hs-border) 68%, var(--hs-surface))
+  );
+  border: 1px solid color-mix(in srgb, var(--hs-text) 25%, transparent);
+}
+
+.hs-rv-disc-flip {
+  animation: hs-rv-flip-y 0.38s ease both;
+  animation-delay: calc(var(--flip-delay, 0) * 55ms);
+}
+
+@keyframes hs-rv-flip-y {
+  0% {
+    transform: rotateY(90deg) scale(0.92);
+  }
+  65% {
+    transform: rotateY(-12deg) scale(1.04);
+  }
+  100% {
+    transform: rotateY(0deg) scale(1);
+  }
+}
+
+.hs-rv-hint-dot {
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--hs-surface-elevated) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hs-text) 30%, transparent);
+  pointer-events: none;
+}
+
+.hs-rv-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--hs-text) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-rv-disc-flip {
+    animation: none;
+  }
+  .hs-rv-bar-dark,
+  .hs-rv-bar-light {
+    transition: none;
+  }
+}

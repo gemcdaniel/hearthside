@@ -132,10 +132,11 @@ interface DailyGameGroup {
   readonly currentStreak: number;
 }
 
-type LibraryCategoryId = 'cards' | 'words' | 'logic' | 'all';
+type LibraryCategoryId = 'cards' | 'board' | 'words' | 'logic' | 'all';
 
 const LIBRARY_CATEGORIES: readonly { readonly id: LibraryCategoryId; readonly label: string }[] = [
   { id: 'cards', label: 'Card Games' },
+  { id: 'board', label: 'Board Games' },
   { id: 'words', label: 'Word & Letter' },
   { id: 'logic', label: 'Logic & Grid' },
   { id: 'all', label: 'All Games' },
@@ -146,8 +147,11 @@ const FEATURED_GAME_META: readonly {
   readonly badge: string;
   readonly ctaLabel: string;
 }[] = [
-  { id: 'cribbage', badge: 'New · Pegboard Classic', ctaLabel: 'Play Cribbage' },
-  { id: 'rummy500', badge: 'New · Meld & Lay Off', ctaLabel: 'Play Rummy 500' },
+  { id: 'connectfour', badge: 'New · Board Classic', ctaLabel: 'Play Connect Four' },
+  { id: 'checkers', badge: 'New · Multi-Jump', ctaLabel: 'Play Checkers' },
+  { id: 'reversi', badge: 'New · Flip Strategy', ctaLabel: 'Play Reversi' },
+  { id: 'cribbage', badge: 'Pegboard Classic', ctaLabel: 'Play Cribbage' },
+  { id: 'rummy500', badge: 'Meld & Lay Off', ctaLabel: 'Play Rummy 500' },
   { id: 'hearts', badge: 'Trick-Taking Classic', ctaLabel: 'Play Hearts' },
   { id: 'euchre', badge: '2v2 Partnership', ctaLabel: 'Play Euchre' },
   { id: 'crazyeights', badge: 'Quick Family Fun', ctaLabel: 'Play Crazy Eights' },
@@ -170,8 +174,9 @@ export function PlayView({
   onDiscardSave,
   onLaunchGame,
 }: PlayViewProps) {
-  const puzzleGames = games.filter((game) => game.category !== 'card');
+  const puzzleGames = games.filter((game) => game.category === 'puzzle');
   const cardGames = games.filter((game) => game.category === 'card');
+  const boardGames = games.filter((game) => game.category === 'board');
 
   const dailyGroups: DailyGameGroup[] = puzzleGames
     .map((game) => {
@@ -234,6 +239,7 @@ export function PlayView({
           : [];
 
   const showCardGames = libraryCategory === 'cards' || libraryCategory === 'all';
+  const showBoardGames = libraryCategory === 'board' || libraryCategory === 'all';
 
   function scrollFeatured(direction: -1 | 1) {
     const el = featuredTrackRef.current;
@@ -712,7 +718,7 @@ export function PlayView({
           </div>
           <div className="hs-open-tables-list">
             {openTables.map((table) => {
-              const gameName = cardGames.find((g) => g.id === table.gameId)?.name ?? table.gameId;
+              const gameName = games.find((g) => g.id === table.gameId)?.name ?? table.gameId;
               return (
                 <article key={table.roomCode} className="hs-open-table-card">
                   <div className="hs-continue-info">
@@ -771,6 +777,79 @@ export function PlayView({
           </div>
           <div className="hs-card-games-shelf">
             {cardGames.map((game) => {
+              const gameSaves = savedSlotsByGame[game.id] ?? {};
+              const coverArtUrl = GAME_COVER_ART_URLS[game.id];
+              const visibleModes = activeProfile.isGuest
+                ? game.supportedModes.filter((mode) => mode.id !== 'online')
+                : game.supportedModes;
+              return (
+                <div key={game.id} className="hs-game-card-slot hs-card-game-slot">
+                  <article className="hs-boutique-game-card">
+                    <div
+                      className="hs-art-slot hs-art-slot-cover"
+                      data-art-slot={`${game.id}-cover`}
+                      aria-hidden="true"
+                    >
+                      {coverArtUrl ? (
+                        <img
+                          src={coverArtUrl}
+                          alt=""
+                          className="hs-art-img hs-art-img-cover"
+                          decoding="async"
+                        />
+                      ) : (
+                        renderFallbackCoverMotif()
+                      )}
+                    </div>
+
+                    <div className="hs-boutique-game-body">
+                      <div className="hs-game-card-badges">
+                        <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.supportsOffline ? (
+                          <span className="hs-badge" data-tone="success">
+                            Offline Ready
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="hs-game-card-desc">{game.description}</p>
+
+                      <div className="hs-btn-group">
+                        {visibleModes.map((mode, index) => {
+                          const saveSummary = gameSaves[mode.id];
+                          const isInProgress = Boolean(saveSummary && !saveSummary.completed);
+                          return (
+                            <button
+                              key={mode.id}
+                              type="button"
+                              className={
+                                index === 0 || isInProgress
+                                  ? 'hs-btn hs-btn-primary hs-mode-btn'
+                                  : 'hs-btn hs-btn-secondary hs-mode-btn'
+                              }
+                              onClick={() => onLaunchGame(game.id, mode.id)}
+                            >
+                              <span>{mode.label}</span>
+                              {isInProgress ? <span className="hs-mode-resume">Resume</span> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {showBoardGames && boardGames.length > 0 ? (
+        <section className="hs-games-section hs-board-games-section" aria-label="Board Games">
+          <div className="hs-screen-header">
+            <h2 className="hs-section-title">Board Games</h2>
+          </div>
+          <div className="hs-card-games-shelf">
+            {boardGames.map((game) => {
               const gameSaves = savedSlotsByGame[game.id] ?? {};
               const coverArtUrl = GAME_COVER_ART_URLS[game.id];
               const visibleModes = activeProfile.isGuest

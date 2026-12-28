@@ -1,7 +1,17 @@
 import type { ShellServices } from '@hearthside/game-core';
 
 export type CardGameStatsId =
-  'crazyeights' | 'gofish' | 'hearts' | 'euchre' | 'spades' | 'ginrummy' | 'cribbage' | 'rummy500';
+  | 'crazyeights'
+  | 'gofish'
+  | 'hearts'
+  | 'euchre'
+  | 'spades'
+  | 'ginrummy'
+  | 'cribbage'
+  | 'rummy500'
+  | 'connectfour'
+  | 'checkers'
+  | 'reversi';
 
 export interface PendingCardStatRecord {
   readonly matchId: string;

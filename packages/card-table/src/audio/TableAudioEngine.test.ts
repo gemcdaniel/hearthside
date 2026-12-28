@@ -79,9 +79,13 @@ describe('TableAudioEngine', () => {
     engine.playTrickSweep();
     engine.playChime();
     engine.playTurnPing();
+    engine.playDiscDrop();
+    engine.playPieceSlide();
+    engine.playKingCrown();
+    engine.playTileFlip();
 
-    expect(fakeCtx.createOscillator.mock.calls.length).toBeGreaterThanOrEqual(7);
-    expect(fakeCtx.createBufferSource.mock.calls.length).toBeGreaterThanOrEqual(10);
+    expect(fakeCtx.createOscillator.mock.calls.length).toBeGreaterThanOrEqual(14);
+    expect(fakeCtx.createBufferSource.mock.calls.length).toBeGreaterThanOrEqual(14);
 
     const oscBefore = fakeCtx.createOscillator.mock.calls.length;
     engine.updateConfig({ sfxEnabled: false });

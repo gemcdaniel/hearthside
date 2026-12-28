@@ -158,6 +158,33 @@ import {
   recomputeSpadesStatsFromRecords,
   spadesPlugin,
 } from '@hearthside/game-spades';
+import {
+  CHECKERS_STATS_SCHEMA_VERSION,
+  CheckersGame,
+  checkersPlugin,
+  formatCheckersSlotLabel,
+  normalizeCheckersStats,
+  parseCheckersLaunchMode,
+  recomputeCheckersStatsFromRecords,
+} from '@hearthside/game-checkers';
+import {
+  CONNECTFOUR_STATS_SCHEMA_VERSION,
+  ConnectFourGame,
+  connectFourPlugin,
+  formatConnectFourSlotLabel,
+  normalizeConnectFourStats,
+  parseConnectFourLaunchMode,
+  recomputeConnectFourStatsFromRecords,
+} from '@hearthside/game-connectfour';
+import {
+  REVERSI_STATS_SCHEMA_VERSION,
+  ReversiGame,
+  formatReversiSlotLabel,
+  normalizeReversiStats,
+  parseReversiLaunchMode,
+  recomputeReversiStatsFromRecords,
+  reversiPlugin,
+} from '@hearthside/game-reversi';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -616,6 +643,90 @@ shellGameRegistry.register({
     stats: recomputeRummy500StatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeRummy500Stats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: connectFourPlugin.metadata,
+  schemaVersion: connectFourPlugin.schemaVersion,
+  Component: ConnectFourGame,
+  resolveSlot: (modeId) => parseConnectFourLaunchMode(modeId).slot,
+  formatSlotLabel: formatConnectFourSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Move ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = connectFourPlugin.deserializeState(payload);
+      return connectFourPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: CONNECTFOUR_STATS_SCHEMA_VERSION,
+    stats: recomputeConnectFourStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeConnectFourStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: checkersPlugin.metadata,
+  schemaVersion: checkersPlugin.schemaVersion,
+  Component: CheckersGame,
+  resolveSlot: (modeId) => parseCheckersLaunchMode(modeId).slot,
+  formatSlotLabel: formatCheckersSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Move ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = checkersPlugin.deserializeState(payload);
+      return checkersPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: CHECKERS_STATS_SCHEMA_VERSION,
+    stats: recomputeCheckersStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeCheckersStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: reversiPlugin.metadata,
+  schemaVersion: reversiPlugin.schemaVersion,
+  Component: ReversiGame,
+  resolveSlot: (modeId) => parseReversiLaunchMode(modeId).slot,
+  formatSlotLabel: formatReversiSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Move ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = reversiPlugin.deserializeState(payload);
+      return reversiPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: REVERSI_STATS_SCHEMA_VERSION,
+    stats: recomputeReversiStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeReversiStats(legacyBaseline) : undefined,
     ),
   }),
 });

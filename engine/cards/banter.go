@@ -21,17 +21,27 @@ const (
 	EventBigMeld      BanterEvent = "big_meld"
 	EventRummyOut     BanterEvent = "rummy_out"
 	EventBuriedPickup BanterEvent = "buried_pickup"
+	// Contextual Phase 30 board-game events mapped cleanly to voice-backed canonical events.
+	EventFourInARow     BanterEvent = "four_in_a_row"
+	EventNearWinBlock   BanterEvent = "near_win_block"
+	EventCheckersKing   BanterEvent = "checkers_king"
+	EventMultiJump      BanterEvent = "multi_jump"
+	EventReversiCorner  BanterEvent = "reversi_corner"
+	EventReversiBigFlip BanterEvent = "reversi_big_flip"
+	EventForcedPass     BanterEvent = "forced_pass"
 )
 
 // ResolveCanonicalEvent maps contextual game events to the canonical voice-backed event pool.
 func ResolveCanonicalEvent(event BanterEvent) BanterEvent {
 	switch event {
-	case EventCribSkunk, EventRummyOut:
+	case EventCribSkunk, EventRummyOut, EventFourInARow:
 		return EventWinRound
-	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup:
+	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip:
 		return EventBigPlay
 	case EventZeroHand:
 		return EventBadDraw
+	case EventNearWinBlock, EventForcedPass:
+		return EventGotBlocked
 	default:
 		return event
 	}

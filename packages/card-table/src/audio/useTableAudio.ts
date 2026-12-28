@@ -18,6 +18,10 @@ export interface UseTableAudioResult {
   readonly playChime: () => void;
   readonly playTurnPing: () => void;
   readonly playPegTap: () => void;
+  readonly playDiscDrop: () => void;
+  readonly playPieceSlide: () => void;
+  readonly playKingCrown: () => void;
+  readonly playTileFlip: () => void;
 }
 
 export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
@@ -68,6 +72,10 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playChime: () => engine.playChime(),
       playTurnPing: () => engine.playTurnPing(),
       playPegTap: () => engine.playPegTap(),
+      playDiscDrop: () => engine.playDiscDrop(),
+      playPieceSlide: () => engine.playPieceSlide(),
+      playKingCrown: () => engine.playKingCrown(),
+      playTileFlip: () => engine.playTileFlip(),
     }),
     [engine],
   );

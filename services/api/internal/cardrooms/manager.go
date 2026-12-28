@@ -209,6 +209,9 @@ func NewManager(opts ManagerOptions) *Manager {
 	m.drivers["ginrummy"] = NewGinRummyDriver()
 	m.drivers["cribbage"] = NewCribbageDriver()
 	m.drivers["rummy500"] = NewRummy500Driver()
+	m.drivers["connectfour"] = NewConnectFourDriver()
+	m.drivers["checkers"] = NewCheckersDriver()
+	m.drivers["reversi"] = NewReversiDriver()
 	return m
 }
 
@@ -262,9 +265,9 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 		if seatCount != 4 {
 			return RoomSnapshot{}, fmt.Errorf("%w: %s requires exactly 4 seats", ErrInvalidInput, gameID)
 		}
-	case "ginrummy":
+	case "ginrummy", "connectfour", "checkers", "reversi":
 		if seatCount != 2 {
-			return RoomSnapshot{}, fmt.Errorf("%w: ginrummy requires exactly 2 seats", ErrInvalidInput)
+			return RoomSnapshot{}, fmt.Errorf("%w: %s requires exactly 2 seats", ErrInvalidInput, gameID)
 		}
 	}
 	if len(opts.Options) > maxRoomOptionsBytes {

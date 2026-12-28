@@ -3,6 +3,7 @@
 FROM golang:1.27.4-alpine AS wasm-builder
 WORKDIR /app
 
+COPY engine/board ./engine/board
 COPY engine/cards ./engine/cards
 COPY engine/clearings ./engine/clearings
 COPY engine/crazyeights ./engine/crazyeights
@@ -26,10 +27,13 @@ WORKDIR /app
 
 COPY package.json bun.lock tsconfig.base.json ./
 COPY apps/web/package.json ./apps/web/
+COPY packages/board-table/package.json ./packages/board-table/
 COPY packages/card-table/package.json ./packages/card-table/
 COPY packages/game-core/package.json ./packages/game-core/
 COPY packages/ui/package.json ./packages/ui/
+COPY games/checkers/package.json ./games/checkers/
 COPY games/clearings/package.json ./games/clearings/
+COPY games/connectfour/package.json ./games/connectfour/
 COPY games/crazyeights/package.json ./games/crazyeights/
 COPY games/cribbage/package.json ./games/cribbage/
 COPY games/crowns/package.json ./games/crowns/
@@ -39,6 +43,7 @@ COPY games/gofish/package.json ./games/gofish/
 COPY games/hearts/package.json ./games/hearts/
 COPY games/lettergrid/package.json ./games/lettergrid/
 COPY games/nonograms/package.json ./games/nonograms/
+COPY games/reversi/package.json ./games/reversi/
 COPY games/rummy500/package.json ./games/rummy500/
 COPY games/spades/package.json ./games/spades/
 COPY games/sudoku/package.json ./games/sudoku/
@@ -71,6 +76,7 @@ FROM golang:1.27.4-alpine AS api-builder
 WORKDIR /src
 
 COPY go.work ./
+COPY engine/board/ ./engine/board/
 COPY engine/cards/ ./engine/cards/
 COPY engine/clearings/ ./engine/clearings/
 COPY engine/crazyeights/ ./engine/crazyeights/

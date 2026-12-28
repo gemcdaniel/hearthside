@@ -57,10 +57,10 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go vet ./engine/board/... ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go test -race ./engine/board/... ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
@@ -170,6 +170,12 @@ jobs:
           working-directory: engine/crowns
           args: --config ../../.golangci.yml
 
+      - name: Lint engine/board
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.14.0
+          working-directory: engine/board
+          args: --config ../../.golangci.yml
       - name: Lint engine/cards
         uses: golangci/golangci-lint-action@v9
         with:

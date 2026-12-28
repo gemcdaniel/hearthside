@@ -212,12 +212,13 @@ export function App() {
   const isApproved = authGate === 'approved' && remoteUser !== null;
 
   const games = shellGameRegistry.listMetadata();
-  const isCardGameActive =
+  const isTabletopGameActive =
     activeLaunch !== null &&
-    shellGameRegistry.get(activeLaunch.gameId)?.metadata.category === 'card';
+    (shellGameRegistry.get(activeLaunch.gameId)?.metadata.category === 'card' ||
+      shellGameRegistry.get(activeLaunch.gameId)?.metadata.category === 'board');
   useEffect(() => {
-    syncAudioFromSettings(settings, isCardGameActive);
-  }, [settings, isCardGameActive]);
+    syncAudioFromSettings(settings, isTabletopGameActive);
+  }, [settings, isTabletopGameActive]);
   const activeGameName =
     activeLaunch !== null
       ? (shellGameRegistry.get(activeLaunch.gameId)?.metadata.name ?? null)

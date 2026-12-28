@@ -10,6 +10,7 @@ NONOGRAMS_DIR="$REPO_ROOT/engine/nonograms"
 CLEARINGS_DIR="$REPO_ROOT/engine/clearings"
 CROWNS_DIR="$REPO_ROOT/engine/crowns"
 CARDS_DIR="$REPO_ROOT/engine/cards"
+BOARD_DIR="$REPO_ROOT/engine/board"
 CRAZYEIGHTS_DIR="$REPO_ROOT/engine/crazyeights"
 GOFISH_DIR="$REPO_ROOT/engine/gofish"
 HEARTS_DIR="$REPO_ROOT/engine/hearts"
@@ -18,6 +19,9 @@ SPADES_DIR="$REPO_ROOT/engine/spades"
 GINRUMMY_DIR="$REPO_ROOT/engine/ginrummy"
 CRIBBAGE_DIR="$REPO_ROOT/engine/cards/cribbage"
 RUMMY500_DIR="$REPO_ROOT/engine/cards/rummy500"
+CONNECTFOUR_DIR="$REPO_ROOT/engine/board/connectfour"
+CHECKERS_DIR="$REPO_ROOT/engine/board/checkers"
+REVERSI_DIR="$REPO_ROOT/engine/board/reversi"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -120,6 +124,21 @@ echo "Building Standard Go WASM (Rummy 500)..."
   cd "$CARDS_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/rummy500-go.wasm" ./rummy500/cmd/wasm
 )
+echo "Building Standard Go WASM (Connect Four)..."
+(
+  cd "$BOARD_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/connectfour-go.wasm" ./connectfour/cmd/wasm
+)
+echo "Building Standard Go WASM (Checkers)..."
+(
+  cd "$BOARD_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/checkers-go.wasm" ./checkers/cmd/wasm
+)
+echo "Building Standard Go WASM (Reversi)..."
+(
+  cd "$BOARD_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/reversi-go.wasm" ./reversi/cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -154,6 +173,12 @@ CRIBBAGE_WASM_BYTES=$(byte_size "$OUT_DIR/cribbage-go.wasm")
 CRIBBAGE_WASM_GZIP=$(gzip_size "$OUT_DIR/cribbage-go.wasm")
 RUMMY500_WASM_BYTES=$(byte_size "$OUT_DIR/rummy500-go.wasm")
 RUMMY500_WASM_GZIP=$(gzip_size "$OUT_DIR/rummy500-go.wasm")
+CONNECTFOUR_WASM_BYTES=$(byte_size "$OUT_DIR/connectfour-go.wasm")
+CONNECTFOUR_WASM_GZIP=$(gzip_size "$OUT_DIR/connectfour-go.wasm")
+CHECKERS_WASM_BYTES=$(byte_size "$OUT_DIR/checkers-go.wasm")
+CHECKERS_WASM_GZIP=$(gzip_size "$OUT_DIR/checkers-go.wasm")
+REVERSI_WASM_BYTES=$(byte_size "$OUT_DIR/reversi-go.wasm")
+REVERSI_WASM_GZIP=$(gzip_size "$OUT_DIR/reversi-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -220,6 +245,18 @@ fi
 RUMMY500_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$RUMMY500_DIR/engine.go" | head -n 1)
 if [ -z "$RUMMY500_VERSION" ]; then
   RUMMY500_VERSION="unknown"
+fi
+CONNECTFOUR_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CONNECTFOUR_DIR/engine.go" | head -n 1)
+if [ -z "$CONNECTFOUR_VERSION" ]; then
+  CONNECTFOUR_VERSION="unknown"
+fi
+CHECKERS_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CHECKERS_DIR/engine.go" | head -n 1)
+if [ -z "$CHECKERS_VERSION" ]; then
+  CHECKERS_VERSION="unknown"
+fi
+REVERSI_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$REVERSI_DIR/engine.go" | head -n 1)
+if [ -z "$REVERSI_VERSION" ]; then
+  REVERSI_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -389,6 +426,27 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$RUMMY500_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$RUMMY500_WASM_GZIP"
+  printf '  },\n'
+  printf '  "connectfour": {\n'
+  printf '    "engineVersion": "%s",\n' "$CONNECTFOUR_VERSION"
+  printf '    "wasmUrl": "/wasm/connectfour-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$CONNECTFOUR_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$CONNECTFOUR_WASM_GZIP"
+  printf '  },\n'
+  printf '  "checkers": {\n'
+  printf '    "engineVersion": "%s",\n' "$CHECKERS_VERSION"
+  printf '    "wasmUrl": "/wasm/checkers-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$CHECKERS_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$CHECKERS_WASM_GZIP"
+  printf '  },\n'
+  printf '  "reversi": {\n'
+  printf '    "engineVersion": "%s",\n' "$REVERSI_VERSION"
+  printf '    "wasmUrl": "/wasm/reversi-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$REVERSI_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$REVERSI_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -426,6 +484,12 @@ printf "  Cribbage Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$CRIBBAGE_WASM_BYTES" "$CRIBBAGE_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Rummy500 Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$RUMMY500_WASM_BYTES" "$RUMMY500_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  ConnectFour Go:wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$CONNECTFOUR_WASM_BYTES" "$CONNECTFOUR_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Checkers Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$CHECKERS_WASM_BYTES" "$CHECKERS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Reversi Go:    wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$REVERSI_WASM_BYTES" "$REVERSI_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"

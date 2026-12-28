@@ -32,6 +32,9 @@ var validGames = map[string]bool{
 	"ginrummy":    true,
 	"cribbage":    true,
 	"rummy500":    true,
+	"connectfour": true,
+	"checkers":    true,
+	"reversi":     true,
 }
 
 var gameHighlightLimits = map[string]map[string]int{
@@ -43,6 +46,9 @@ var gameHighlightLimits = map[string]map[string]int{
 	"ginrummy":    {"gins": 20, "undercuts": 20},
 	"cribbage":    {"skunks": 5, "doubleSkunks": 5},
 	"rummy500":    {"rummyBonuses": 20, "bigMelds": 50},
+	"connectfour": {"fourInARowWins": 1},
+	"checkers":    {"kingsCrowned": 12, "multiJumps": 12},
+	"reversi":     {"cornersTaken": 4, "bigFlips": 20},
 }
 
 // ValidGameID reports whether gameID is one of the 6 Hearthside card games.
@@ -256,21 +262,32 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 	if normalized == "" {
 		normalized = "all"
 	}
-	if normalized != "all" && !ValidGameID(normalized) {
+	if normalized != "all" && normalized != "board" && !ValidGameID(normalized) {
 		return nil, fmt.Errorf("%w: unknown gameId %q", ErrInvalidInput, gameID)
 	}
 
 	var rows *sql.Rows
 	var err error
-	if normalized == "all" {
+	switch normalized {
+	case "all":
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
 			       s.games_played, s.games_won, s.games_tied, s.highlights_json, s.updated_at
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
+			  AND s.game_id IN ('crazyeights', 'gofish', 'hearts', 'euchre', 'spades', 'ginrummy', 'cribbage', 'rummy500')
 		`)
-	} else {
+	case "board":
+		rows, err = s.db.QueryContext(ctx, `
+			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
+			       s.games_played, s.games_won, s.games_tied, s.highlights_json, s.updated_at
+			FROM card_game_stats s
+			JOIN users u ON u.id = s.user_id
+			WHERE u.status = 'approved'
+			  AND s.game_id IN ('connectfour', 'checkers', 'reversi')
+		`)
+	default:
 		rows, err = s.db.QueryContext(ctx, `
 			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
 			       s.games_played, s.games_won, s.games_tied, s.highlights_json, s.updated_at

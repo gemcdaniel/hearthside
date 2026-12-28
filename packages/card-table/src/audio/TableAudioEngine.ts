@@ -601,6 +601,36 @@ export class TableAudioEngine {
     this.playTone(280, 0.008, 0.028, 'sine', 0.14);
   }
 
+  public playDiscDrop(): void {
+    // Warm wooden clack + subtle bounce for Connect Four gravity drop.
+    this.playNoiseBurst(0, 0.03, 620, 0.36);
+    this.playTone(210, 0, 0.045, 'triangle', 0.28);
+    this.playNoiseBurst(0.085, 0.02, 740, 0.2);
+    this.playTone(260, 0.085, 0.032, 'sine', 0.16);
+  }
+
+  public playPieceSlide(): void {
+    // Soft brushed wood slide + crisp landing tap for Checkers moves.
+    this.playNoiseBurst(0, 0.075, 1100, 0.16);
+    this.playTone(320, 0.068, 0.036, 'triangle', 0.2);
+    this.playNoiseBurst(0.068, 0.022, 820, 0.26);
+  }
+
+  public playKingCrown(): void {
+    // Wooden tap + ascending regal chime triad for Checkers promotion.
+    this.playPieceSlide();
+    this.playTone(587.33, 0.09, 0.18, 'sine', 0.18);
+    this.playTone(783.99, 0.15, 0.22, 'sine', 0.16);
+    this.playTone(1046.5, 0.22, 0.28, 'sine', 0.14);
+  }
+
+  public playTileFlip(): void {
+    // Crisp ceramic/wood disc flip for Reversi captures.
+    this.playNoiseBurst(0, 0.02, 1650, 0.24);
+    this.playTone(690, 0, 0.028, 'triangle', 0.16);
+    this.playTone(920, 0.03, 0.032, 'sine', 0.12);
+  }
+
   public dispose(): void {
     if (this.disposed) {
       return;
