@@ -23,7 +23,7 @@ import (
 const healthCheckTimeout = 2 * time.Second
 
 // AppVersion reports the Hearthside API release version.
-var AppVersion = "3.0.0"
+var AppVersion = "3.1.0"
 
 // Dependencies holds shared runtime collaborators injected into HTTP handlers.
 type Dependencies struct {

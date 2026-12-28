@@ -2,6 +2,31 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [3.1.0] - 2026-12-28
+
+Hearthside v3.1.0 — Card Room Expansion & Board Games expands the family tabletop with **Cribbage**, **Rummy 500**, a new **Board Games** shelf (**Connect Four**, **Checkers**, **Reversi**), two hand-crafted SVG decks, offline banter audio caching, and comprehensive pre-release security & game-logic hardening.
+
+### Card Room Expansion
+
+- **Cribbage (`engine/cards/cribbage`):** 2–4 player (2v2 partnership) Cribbage with an heirloom SVG pegboard (121-pt & 61-pt tracks, Skunk & Double Skunk tracking), itemized hand/crib scoring breakdown, His Heels / His Nobs, pegging 15/31/Go/runs, and optional Muggins mode.
+- **Rummy 500 (`engine/cards/rummy500`):** 2–4 player Rummy 500 with a fanned discard pile and buried pickup enforcement, shared table melds & layoffs, optional Jokers & Rummy Bonus, stock exhaustion handling, deadwood subtraction, and exact tie detection.
+
+### Board Games Shelf (`packages/board-table`, `engine/board`)
+
+- **Connect Four**, **Checkers**, and **Reversi** compiled to pure-Go WebAssembly with Solo vs. CPU (Easy/Medium/Hard), Open Family Tables WebSocket multiplayer, family leaderboards (`board` & per-game standings), and procedural board foley.
+- Configurable house rules: Connect Four (`7×6` / `8×7`), Checkers (`Forced Jump`, `Flying Kings`), and Reversi (`Cross` / `Parallel` openings, legal-move hints).
+
+### New SVG Decks
+
+- **Woodland Cozy (`woodland_cozy`):** Cozy illustrated animal courts and Raccoon Jester paired with the `woodland_quilt` card back.
+- **Retro Arcade (`retro_arcade`):** Crisp pixel-art courts, Jester, and monospace corner indices paired with the `arcade_cabinet` card back.
+
+### Polish & Security
+
+- **Offline Banter Audio:** Runtime caching for character voice clips via Workbox `RangeRequestsPlugin` (`statuses: [200]`) with an isolated `manifest.json` cache, graceful offline fallback, and React `<StrictMode>` audio lifecycle resilience.
+- **UI & Gameplay Fixes:** Mobile viewport-clamped banter bubbles, Rummy 500 GPU-transform hover/layout stability, stacked mobile Reversi score labels, `CribbagePegboard` milestone de-overlap, and randomized default CPU opponent selection across all 11 table games.
+- **Pre-Release Audit Hardening:** Unvalidated WASM `GameState` guards with `recover()` across all 5 v3.1.0 engines, Cribbage explicit Go & Muggins leak/bypass fixes, Rummy 500 14-card Joker run & infinite reshuffle fixes, Checkers 40-move Man-advance reset & Flying Kings forced-continuation fixes, Connect Four bot data-race fix, 4p Cribbage partnership win stats fix, and win-only highlight validation.
+
 ## [3.0.0] - 2026-12-26
 
 Hearthside v3.0.0 — The Family Card Room brings a complete, offline-ready family card room alongside a tactile visual overhaul, voiced CPU characters, themeable SVG decks, and real-time multiplayer tables.
