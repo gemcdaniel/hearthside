@@ -10,6 +10,23 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   win_round: 'celebrating',
   lose_round: 'idle',
   human_hesitating: 'thinking',
+  crib_skunk: 'celebrating',
+  pegging_31: 'happy',
+  zero_hand: 'shocked',
+  his_heels: 'happy',
+  big_meld: 'happy',
+  rummy_out: 'celebrating',
+  buried_pickup: 'happy',
+};
+
+const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
+  crib_skunk: 'win_round',
+  pegging_31: 'big_play',
+  zero_hand: 'bad_draw',
+  his_heels: 'big_play',
+  big_meld: 'big_play',
+  rummy_out: 'win_round',
+  buried_pickup: 'big_play',
 };
 
 /**
@@ -23,14 +40,19 @@ export function createOfflineBanter(
   seq: number,
   allowAdult = false,
 ): BanterMessage {
+  const canonicalEvent = CANONICAL_EVENT_MAP[event] ?? event;
   const familyPool = OFFLINE_BANTER_LINES.filter(
     (entry) =>
-      entry.characterId === characterId && entry.event === event && entry.tier === 'family',
+      entry.characterId === characterId &&
+      entry.event === canonicalEvent &&
+      entry.tier === 'family',
   );
   const adultPool = allowAdult
     ? OFFLINE_BANTER_LINES.filter(
         (entry) =>
-          entry.characterId === characterId && entry.event === event && entry.tier === 'adult',
+          entry.characterId === characterId &&
+          entry.event === canonicalEvent &&
+          entry.tier === 'adult',
       )
     : [];
   const pool = adultPool.length > 0 && seq % 3 === 0 ? adultPool : familyPool;

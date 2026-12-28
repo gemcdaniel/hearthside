@@ -81,6 +81,13 @@ export {
   type LastTrickEntry,
   type LastTrickPopoverProps,
 } from './LastTrickPopover';
+export {
+  CribbagePegboard,
+  type CribbagePegboardProps,
+  type CribbagePegLane,
+} from './CribbagePegboard';
+export { FannedDiscardPile, type FannedDiscardPileProps } from './FannedDiscardPile';
+export { TableMeldsZone, type TableMeldDisplay, type TableMeldsZoneProps } from './TableMeldsZone';
 export { OpponentCardFan, type OpponentCardFanProps } from './OpponentCardFan';
 export { PlayerHand, type PlayerHandProps } from './PlayerHand';
 export {
@@ -113,6 +120,7 @@ export {
   getCardGamesSettings,
   isAmbientTrackId,
   isBanterFrequency,
+  isJokerCard,
   isRedSuit,
   parseCardCode,
   RANK_LABELS,

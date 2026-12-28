@@ -105,6 +105,15 @@ import {
   recomputeEuchreStatsFromRecords,
 } from '@hearthside/game-euchre';
 import {
+  CRIBBAGE_STATS_SCHEMA_VERSION,
+  CribbageGame,
+  cribbagePlugin,
+  formatCribbageSlotLabel,
+  normalizeCribbageStats,
+  parseCribbageLaunchMode,
+  recomputeCribbageStatsFromRecords,
+} from '@hearthside/game-cribbage';
+import {
   GINRUMMY_STATS_SCHEMA_VERSION,
   GinRummyGame,
   formatGinRummySlotLabel,
@@ -113,6 +122,15 @@ import {
   parseGinRummyLaunchMode,
   recomputeGinRummyStatsFromRecords,
 } from '@hearthside/game-ginrummy';
+import {
+  RUMMY500_STATS_SCHEMA_VERSION,
+  Rummy500Game,
+  formatRummy500SlotLabel,
+  normalizeRummy500Stats,
+  parseRummy500LaunchMode,
+  recomputeRummy500StatsFromRecords,
+  rummy500Plugin,
+} from '@hearthside/game-rummy500';
 import {
   GOFISH_STATS_SCHEMA_VERSION,
   GoFishGame,
@@ -542,6 +560,62 @@ shellGameRegistry.register({
     stats: recomputeGinRummyStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeGinRummyStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: cribbagePlugin.metadata,
+  schemaVersion: cribbagePlugin.schemaVersion,
+  Component: CribbageGame,
+  resolveSlot: (modeId) => parseCribbageLaunchMode(modeId).slot,
+  formatSlotLabel: formatCribbageSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Hand ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = cribbagePlugin.deserializeState(payload);
+      return cribbagePlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: CRIBBAGE_STATS_SCHEMA_VERSION,
+    stats: recomputeCribbageStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeCribbageStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: rummy500Plugin.metadata,
+  schemaVersion: rummy500Plugin.schemaVersion,
+  Component: Rummy500Game,
+  resolveSlot: (modeId) => parseRummy500LaunchMode(modeId).slot,
+  formatSlotLabel: formatRummy500SlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Hand ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = rummy500Plugin.deserializeState(payload);
+      return rummy500Plugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: RUMMY500_STATS_SCHEMA_VERSION,
+    stats: recomputeRummy500StatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeRummy500Stats(legacyBaseline) : undefined,
     ),
   }),
 });

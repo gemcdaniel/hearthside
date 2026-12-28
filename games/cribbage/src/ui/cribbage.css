@@ -1,0 +1,209 @@
+/* Cribbage tabletop styles — semantic tokens only, zero hardcoded hex colors. */
+
+.hs-cr-screen {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-3);
+  padding-bottom: calc(var(--hs-space-6) + env(safe-area-inset-bottom, 0px));
+  max-width: 720px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.hs-cr-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-2);
+  width: 100%;
+}
+
+.hs-cr-title {
+  margin: 0;
+  font-family: var(--hs-font-heading);
+  font-size: var(--hs-text-base);
+  font-weight: 700;
+  color: var(--hs-text);
+}
+
+.hs-cr-option-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-2) var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+}
+
+.hs-cr-label {
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  color: var(--hs-text);
+}
+
+.hs-cr-felt-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 480px;
+}
+
+.hs-cr-center-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.hs-cr-pill {
+  padding: 2px 10px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-border);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  color: var(--hs-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hs-cr-pill-accent {
+  background-color: var(--hs-accent);
+  border-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+}
+
+.hs-cr-starter-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.hs-cr-starter-lbl {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--hs-text-muted);
+}
+
+.hs-cr-peg-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+}
+
+.hs-cr-peg-card {
+  margin-left: -20px;
+}
+
+.hs-cr-peg-card:first-child {
+  margin-left: 0;
+}
+
+.hs-cr-banner {
+  margin: 0;
+  font-size: var(--hs-text-xs);
+  font-weight: 600;
+  color: var(--hs-text);
+  text-align: center;
+}
+
+.hs-cr-show-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-card);
+  width: 100%;
+  max-width: 390px;
+  box-sizing: border-box;
+}
+
+.hs-cr-show-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.hs-cr-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-height: 52px;
+  overflow-y: auto;
+}
+
+.hs-cr-breakdown-chip {
+  padding: 2px 7px;
+  border-radius: var(--hs-radius-pill);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--hs-text);
+  cursor: pointer;
+}
+
+.hs-cr-breakdown-chip[aria-pressed='true'] {
+  background-color: var(--hs-accent);
+  border-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+}
+
+.hs-cr-hand-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hs-space-2);
+  flex-wrap: wrap;
+}
+
+.hs-cr-btn {
+  min-height: 44px;
+  padding: 0 var(--hs-space-3);
+  border-radius: var(--hs-radius-md);
+  border: 1px solid var(--hs-control-border);
+  background-color: var(--hs-control-bg);
+  color: var(--hs-text);
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hs-cr-btn-primary {
+  background-color: var(--hs-accent);
+  border-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+}
+
+.hs-cr-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hs-cr-btn:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}

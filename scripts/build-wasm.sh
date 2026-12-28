@@ -16,6 +16,8 @@ HEARTS_DIR="$REPO_ROOT/engine/hearts"
 EUCHRE_DIR="$REPO_ROOT/engine/euchre"
 SPADES_DIR="$REPO_ROOT/engine/spades"
 GINRUMMY_DIR="$REPO_ROOT/engine/ginrummy"
+CRIBBAGE_DIR="$REPO_ROOT/engine/cards/cribbage"
+RUMMY500_DIR="$REPO_ROOT/engine/cards/rummy500"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -108,6 +110,16 @@ echo "Building Standard Go WASM (Gin Rummy)..."
   cd "$GINRUMMY_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/ginrummy-go.wasm" ./cmd/wasm
 )
+echo "Building Standard Go WASM (Cribbage)..."
+(
+  cd "$CARDS_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/cribbage-go.wasm" ./cribbage/cmd/wasm
+)
+echo "Building Standard Go WASM (Rummy 500)..."
+(
+  cd "$CARDS_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/rummy500-go.wasm" ./rummy500/cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -138,6 +150,10 @@ SPADES_WASM_BYTES=$(byte_size "$OUT_DIR/spades-go.wasm")
 SPADES_WASM_GZIP=$(gzip_size "$OUT_DIR/spades-go.wasm")
 GINRUMMY_WASM_BYTES=$(byte_size "$OUT_DIR/ginrummy-go.wasm")
 GINRUMMY_WASM_GZIP=$(gzip_size "$OUT_DIR/ginrummy-go.wasm")
+CRIBBAGE_WASM_BYTES=$(byte_size "$OUT_DIR/cribbage-go.wasm")
+CRIBBAGE_WASM_GZIP=$(gzip_size "$OUT_DIR/cribbage-go.wasm")
+RUMMY500_WASM_BYTES=$(byte_size "$OUT_DIR/rummy500-go.wasm")
+RUMMY500_WASM_GZIP=$(gzip_size "$OUT_DIR/rummy500-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -196,6 +212,14 @@ fi
 GINRUMMY_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$GINRUMMY_DIR/engine.go" | head -n 1)
 if [ -z "$GINRUMMY_VERSION" ]; then
   GINRUMMY_VERSION="unknown"
+fi
+CRIBBAGE_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CRIBBAGE_DIR/engine.go" | head -n 1)
+if [ -z "$CRIBBAGE_VERSION" ]; then
+  CRIBBAGE_VERSION="unknown"
+fi
+RUMMY500_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$RUMMY500_DIR/engine.go" | head -n 1)
+if [ -z "$RUMMY500_VERSION" ]; then
+  RUMMY500_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -351,6 +375,20 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$GINRUMMY_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$GINRUMMY_WASM_GZIP"
+  printf '  },\n'
+  printf '  "cribbage": {\n'
+  printf '    "engineVersion": "%s",\n' "$CRIBBAGE_VERSION"
+  printf '    "wasmUrl": "/wasm/cribbage-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$CRIBBAGE_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$CRIBBAGE_WASM_GZIP"
+  printf '  },\n'
+  printf '  "rummy500": {\n'
+  printf '    "engineVersion": "%s",\n' "$RUMMY500_VERSION"
+  printf '    "wasmUrl": "/wasm/rummy500-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$RUMMY500_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$RUMMY500_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -384,6 +422,10 @@ printf "  Spades Go:     wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$SPADES_WASM_BYTES" "$SPADES_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  GinRummy Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$GINRUMMY_WASM_BYTES" "$GINRUMMY_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Cribbage Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$CRIBBAGE_WASM_BYTES" "$CRIBBAGE_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Rummy500 Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$RUMMY500_WASM_BYTES" "$RUMMY500_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"

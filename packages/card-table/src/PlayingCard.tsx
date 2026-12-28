@@ -132,13 +132,13 @@ export function JokerCard({
   const content = (
     <>
       <span className="hs-ct-card-corner hs-ct-card-corner-top" aria-hidden="true">
-        <span className="hs-ct-joker-index">J</span>
+        <span className="hs-ct-card-rank" data-rank="JK" />
       </span>
       <span className="hs-ct-card-center" aria-hidden="true">
         {deck.renderJokerArt()}
       </span>
       <span className="hs-ct-card-corner hs-ct-card-corner-bottom" aria-hidden="true">
-        <span className="hs-ct-joker-index">J</span>
+        <span className="hs-ct-card-rank" data-rank="JK" />
       </span>
     </>
   );
@@ -208,6 +208,21 @@ export function PlayingCard({
   buttonRef,
   ariaLabel,
 }: PlayingCardProps) {
+  if (!faceDown && card.joker) {
+    return (
+      <JokerCard
+        color={card.joker}
+        faceStyle={faceStyle}
+        playable={playable}
+        selected={selected}
+        disabled={disabled}
+        size={size}
+        className={className}
+        onClick={onClick}
+        ariaLabel={ariaLabel}
+      />
+    );
+  }
   const isInteractive = Boolean(onClick);
   const red = isRedSuit(card.suit);
   const rankLabel = RANK_LABELS[card.rank];

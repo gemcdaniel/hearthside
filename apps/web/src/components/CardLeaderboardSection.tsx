@@ -17,6 +17,8 @@ const CARD_FILTERS = [
   { id: 'euchre', label: 'Euchre' },
   { id: 'spades', label: 'Spades' },
   { id: 'ginrummy', label: 'Gin Rummy' },
+  { id: 'cribbage', label: 'Cribbage' },
+  { id: 'rummy500', label: 'Rummy 500' },
 ] as const;
 
 const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
@@ -28,6 +30,10 @@ const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
   gins: 'Gins',
   undercuts: 'Undercuts',
   multiRoundWins: 'Multi-Round Wins',
+  skunks: 'Skunks',
+  doubleSkunks: 'Double Skunks',
+  rummyBonuses: 'Rummy Bonuses',
+  bigMelds: 'Big Melds',
 };
 
 export function CardLeaderboardSection({

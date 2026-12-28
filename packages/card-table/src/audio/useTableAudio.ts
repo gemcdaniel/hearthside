@@ -17,6 +17,7 @@ export interface UseTableAudioResult {
   readonly playTrickSweep: () => void;
   readonly playChime: () => void;
   readonly playTurnPing: () => void;
+  readonly playPegTap: () => void;
 }
 
 export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
@@ -66,6 +67,7 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playTrickSweep: () => engine.playTrickSweep(),
       playChime: () => engine.playChime(),
       playTurnPing: () => engine.playTurnPing(),
+      playPegTap: () => engine.playPegTap(),
     }),
     [engine],
   );

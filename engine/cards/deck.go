@@ -17,6 +17,9 @@ const (
 	Diamonds Suit = "D"
 	Hearts   Suit = "H"
 	Spades   Suit = "S"
+	// Joker color markers used exclusively when IsJoker() is true.
+	SuitRedJoker   Suit = "R"
+	SuitBlackJoker Suit = "B"
 )
 
 var suitOrder = []Suit{Clubs, Diamonds, Hearts, Spades}
@@ -79,6 +82,14 @@ const (
 	Queen Rank = 12
 	King  Rank = 13
 	Ace   Rank = 14
+	// RankJoker represents a wild Joker card (serialized as "JKR" or "JKB").
+	RankJoker Rank = 15
+)
+
+// Canonical Joker cards for decks with jokers (e.g. Rummy 500 optional rule).
+var (
+	RedJoker   = Card{Rank: RankJoker, Suit: SuitRedJoker}
+	BlackJoker = Card{Rank: RankJoker, Suit: SuitBlackJoker}
 )
 
 // Valid reports whether r is in [Two, Ace].
@@ -148,19 +159,39 @@ type Card struct {
 	Suit Suit
 }
 
-// Valid reports whether c has a valid Rank and Suit.
+// Valid reports whether c is a valid standard card or a valid Joker card.
 func (c Card) Valid() bool {
+	if c.IsJoker() {
+		return true
+	}
 	return c.Rank.Valid() && c.Suit.Valid()
 }
 
-// String returns the compact representation (e.g., "AS", "10H").
+// IsJoker reports whether c is a Red or Black Joker.
+func (c Card) IsJoker() bool {
+	return c.Rank == RankJoker && (c.Suit == SuitRedJoker || c.Suit == SuitBlackJoker)
+}
+
+// String returns the compact representation (e.g., "AS", "10H", "JKR", "JKB").
 func (c Card) String() string {
+	if c.IsJoker() {
+		if c.Suit == SuitRedJoker {
+			return "JKR"
+		}
+		return "JKB"
+	}
 	return c.Rank.String() + c.Suit.String()
 }
 
-// ParseCard parses a compact card code such as "AS", "10H", "kd", or "9C".
+// ParseCard parses a compact card code such as "AS", "10H", "kd", "9C", "JKR", or "JKB".
 func ParseCard(raw string) (Card, error) {
 	trimmed := strings.ToUpper(strings.TrimSpace(raw))
+	if trimmed == "JKR" {
+		return RedJoker, nil
+	}
+	if trimmed == "JKB" {
+		return BlackJoker, nil
+	}
 	if len(trimmed) < 2 || len(trimmed) > 3 {
 		return Card{}, fmt.Errorf("invalid card code %q", raw)
 	}
@@ -205,6 +236,14 @@ func StandardDeck() []Card {
 			deck = append(deck, Card{Rank: r, Suit: s})
 		}
 	}
+	return deck
+}
+
+// StandardDeckWithJokers returns a fresh 54-card deck (52 standard + Red & Black Jokers).
+func StandardDeckWithJokers() []Card {
+	deck := make([]Card, 0, 54)
+	deck = append(deck, StandardDeck()...)
+	deck = append(deck, RedJoker, BlackJoker)
 	return deck
 }
 

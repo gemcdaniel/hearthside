@@ -146,6 +146,8 @@ const FEATURED_GAME_META: readonly {
   readonly badge: string;
   readonly ctaLabel: string;
 }[] = [
+  { id: 'cribbage', badge: 'New · Pegboard Classic', ctaLabel: 'Play Cribbage' },
+  { id: 'rummy500', badge: 'New · Meld & Lay Off', ctaLabel: 'Play Rummy 500' },
   { id: 'hearts', badge: 'Trick-Taking Classic', ctaLabel: 'Play Hearts' },
   { id: 'euchre', badge: '2v2 Partnership', ctaLabel: 'Play Euchre' },
   { id: 'crazyeights', badge: 'Quick Family Fun', ctaLabel: 'Play Crazy Eights' },

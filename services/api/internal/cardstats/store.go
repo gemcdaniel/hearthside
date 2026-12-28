@@ -30,6 +30,8 @@ var validGames = map[string]bool{
 	"euchre":      true,
 	"spades":      true,
 	"ginrummy":    true,
+	"cribbage":    true,
+	"rummy500":    true,
 }
 
 var gameHighlightLimits = map[string]map[string]int{
@@ -39,6 +41,8 @@ var gameHighlightLimits = map[string]map[string]int{
 	"euchre":      {"euchres": 20, "loneMarches": 20},
 	"spades":      {"nilsMade": 20},
 	"ginrummy":    {"gins": 20, "undercuts": 20},
+	"cribbage":    {"skunks": 5, "doubleSkunks": 5},
+	"rummy500":    {"rummyBonuses": 20, "bigMelds": 50},
 }
 
 // ValidGameID reports whether gameID is one of the 6 Hearthside card games.

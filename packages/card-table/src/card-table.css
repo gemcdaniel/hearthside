@@ -1730,3 +1730,255 @@ button.hs-ct-card:focus-visible {
   font-weight: 700;
   pointer-events: none;
 }
+
+/* Phase 29: Cribbage Pegboard (semantic tokens only, zero hardcoded hex) */
+.hs-ct-pegboard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 440px;
+  padding: 6px 8px;
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-card);
+  box-sizing: border-box;
+}
+
+.hs-ct-pegboard-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 92px;
+}
+
+.hs-ct-pegboard-body {
+  fill: var(--hs-surface-elevated);
+  stroke: var(--hs-border);
+  stroke-width: 1.5;
+}
+
+.hs-ct-pegboard-inlay {
+  fill: var(--hs-bg);
+  stroke: var(--hs-border);
+  stroke-width: 1;
+}
+
+.hs-ct-pegboard-tick {
+  stroke: var(--hs-border);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.hs-ct-pegboard-rail {
+  stroke: var(--hs-border);
+  stroke-width: 2;
+}
+
+.hs-ct-pegboard-hole {
+  fill: var(--hs-text-muted);
+  opacity: 0.35;
+}
+
+.hs-ct-pegboard-skunk {
+  stroke: var(--hs-accent);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.hs-ct-pegboard-skunk-label {
+  fill: var(--hs-accent);
+  font-size: 7.5px;
+  font-weight: 800;
+}
+
+.hs-ct-pegboard-num {
+  fill: var(--hs-text-muted);
+  font-size: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-ct-peg {
+  stroke: var(--hs-surface);
+  stroke-width: 1.4;
+}
+
+.hs-ct-peg-back {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-ct-peg {
+    transition: cx 280ms var(--hs-ease-standard);
+  }
+}
+
+.hs-ct-pegboard-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.hs-ct-pegboard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-border);
+  font-size: var(--hs-text-xs);
+  color: var(--hs-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-ct-pegboard-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.hs-ct-pegboard-lane-name {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phase 29: Fanned Discard Pile & Shared Table Melds */
+.hs-ct-fanned-discard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.hs-ct-fanned-track {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 8px 6px 4px;
+  scrollbar-width: thin;
+}
+
+.hs-ct-fanned-slot {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  margin-left: -26px;
+  border-radius: var(--hs-radius-sm);
+  transition: transform var(--hs-motion-fast) var(--hs-ease-standard);
+}
+
+.hs-ct-fanned-slot:first-child {
+  margin-left: 0;
+}
+
+.hs-ct-fanned-slot:disabled {
+  cursor: default;
+}
+
+.hs-ct-fanned-slot[data-pickup-highlight='true'] {
+  transform: translateY(-6px);
+}
+
+.hs-ct-fanned-slot[data-pickup-anchor='true'] {
+  transform: translateY(-10px);
+}
+
+.hs-ct-fanned-slot:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-ct-fanned-empty,
+.hs-ct-melds-empty {
+  font-size: var(--hs-text-xs);
+  color: var(--hs-text-muted);
+  font-weight: 600;
+}
+
+.hs-ct-fanned-hint {
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  color: var(--hs-text);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-border);
+  border-radius: var(--hs-radius-pill);
+  padding: 1px 8px;
+}
+
+.hs-ct-melds-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-height: 112px;
+  overflow-y: auto;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.hs-ct-meld-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+}
+
+.hs-ct-meld-group[data-layoff-target='true'] {
+  border-color: var(--hs-accent);
+  box-shadow: 0 0 0 2px var(--hs-ct-playable-glow);
+}
+
+.hs-ct-meld-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.65rem;
+  color: var(--hs-text-muted);
+  font-weight: 700;
+}
+
+.hs-ct-meld-cards {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.hs-ct-meld-slot {
+  margin-left: -24px;
+}
+
+.hs-ct-meld-slot:first-child {
+  margin-left: 0;
+}
+
+.hs-ct-layoff-btn {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: var(--hs-radius-pill);
+  border: 1px solid var(--hs-accent);
+  background-color: var(--hs-accent);
+  color: var(--hs-accent-contrast);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}

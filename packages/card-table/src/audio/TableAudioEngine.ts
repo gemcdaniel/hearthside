@@ -594,6 +594,13 @@ export class TableAudioEngine {
     this.playTone(1174.66, 0.06, 0.18, 'sine', 0.1);
   }
 
+  public playPegTap(): void {
+    // Crisp wooden peg-into-board tap for Cribbage scoring jumps.
+    this.playNoiseBurst(0, 0.025, 950, 0.32);
+    this.playTone(540, 0, 0.032, 'triangle', 0.22);
+    this.playTone(280, 0.008, 0.028, 'sine', 0.14);
+  }
+
   public dispose(): void {
     if (this.disposed) {
       return;

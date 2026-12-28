@@ -123,6 +123,14 @@
       "termsUrl": "https://policies.google.com/terms"
     },
     {
+      "path": "assets/covers/cribbage-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Cribbage card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
       "path": "assets/covers/gin-rummy-cover.webp",
       "source": "Matte Ceramic & Painted Wood Gin Rummy card game cover illustration (960x720 WebP)",
       "license": "Proprietary (internal household project)",
@@ -141,6 +149,14 @@
     {
       "path": "assets/covers/hearts-cover.webp",
       "source": "Matte Ceramic & Painted Wood Hearts card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/rummy-500-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Rummy 500 card game cover illustration (960x720 WebP)",
       "license": "Proprietary (internal household project)",
       "attribution": "Hearthside project",
       "tool": "Google Gemini / Imagen (Google AI Pro)",

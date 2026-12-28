@@ -13,7 +13,29 @@ const (
 	EventWinRound        BanterEvent = "win_round"
 	EventLoseRound       BanterEvent = "lose_round"
 	EventHumanHesitating BanterEvent = "human_hesitating"
+	// Contextual Phase 29 events mapped cleanly to voice-backed canonical events.
+	EventCribSkunk    BanterEvent = "crib_skunk"
+	EventPegging31    BanterEvent = "pegging_31"
+	EventZeroHand     BanterEvent = "zero_hand"
+	EventHisHeels     BanterEvent = "his_heels"
+	EventBigMeld      BanterEvent = "big_meld"
+	EventRummyOut     BanterEvent = "rummy_out"
+	EventBuriedPickup BanterEvent = "buried_pickup"
 )
+
+// ResolveCanonicalEvent maps contextual game events to the canonical voice-backed event pool.
+func ResolveCanonicalEvent(event BanterEvent) BanterEvent {
+	switch event {
+	case EventCribSkunk, EventRummyOut:
+		return EventWinRound
+	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup:
+		return EventBigPlay
+	case EventZeroHand:
+		return EventBadDraw
+	default:
+		return event
+	}
+}
 
 var allBanterEvents = []BanterEvent{
 	EventGameStart,
@@ -35,7 +57,7 @@ func AllBanterEvents() []BanterEvent {
 
 // ExpressionForEvent maps a table event to its default reactive CPU expression.
 func ExpressionForEvent(event BanterEvent) Expression {
-	switch event {
+	switch ResolveCanonicalEvent(event) {
 	case EventGameStart:
 		return ExprHappy
 	case EventBigPlay:
@@ -451,6 +473,7 @@ func (b *BanterEngine) AllowAdult() bool {
 // It returns (beat, true) when allowed, or (zero, false) when suppressed by cooldown
 // or the global 1-speaker-per-turn-beat limit.
 func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, event BanterEvent) (BanterBeat, bool) {
+	event = ResolveCanonicalEvent(event)
 	eventsForChar, ok := banterBank[charID]
 	if !ok {
 		return BanterBeat{}, false

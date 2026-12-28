@@ -97,6 +97,11 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		WinnerSeat  int   `json:"winnerSeat"`
 		WinnerSeats []int `json:"winnerSeats"`
 		WinnerTeam  int   `json:"winnerTeam"`
+		WinnerLane  *int  `json:"winnerLane"`
+		Skunks      []int `json:"skunks"`
+		DoubleSkunk []int `json:"doubleSkunks"`
+		RummyBonus  []int `json:"rummyBonuses"`
+		BigMelds    []int `json:"bigMelds"`
 		IsTie       bool  `json:"isTie"`
 		TargetScore int   `json:"targetScore"`
 		MoonShots   []int `json:"moonShots"`
@@ -177,6 +182,24 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 			}
 			if s.Index >= 0 && s.Index < len(sum.Undercuts) && sum.Undercuts[s.Index] > 0 {
 				highlights["undercuts"] = sum.Undercuts[s.Index]
+			}
+		case "cribbage":
+			lane := s.Index
+			if len(ev.Seats) == 4 {
+				lane = s.Index % 2
+			}
+			if lane >= 0 && lane < len(sum.Skunks) && sum.Skunks[lane] > 0 {
+				highlights["skunks"] = sum.Skunks[lane]
+			}
+			if lane >= 0 && lane < len(sum.DoubleSkunk) && sum.DoubleSkunk[lane] > 0 {
+				highlights["doubleSkunks"] = sum.DoubleSkunk[lane]
+			}
+		case "rummy500":
+			if s.Index >= 0 && s.Index < len(sum.RummyBonus) && sum.RummyBonus[s.Index] > 0 {
+				highlights["rummyBonuses"] = sum.RummyBonus[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.BigMelds) && sum.BigMelds[s.Index] > 0 {
+				highlights["bigMelds"] = sum.BigMelds[s.Index]
 			}
 		}
 		matchID := ev.MatchID + ":" + s.UserID

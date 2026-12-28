@@ -22,6 +22,7 @@ export type Rank = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 export interface Card {
   readonly rank: Rank;
   readonly suit: Suit;
+  readonly joker?: 'red' | 'black';
 }
 
 export type CardSize = 'sm' | 'md' | 'lg';
@@ -293,20 +294,36 @@ export const RANK_NAMES: Readonly<Record<Rank, string>> = {
   14: 'Ace',
 };
 
+export function isJokerCard(card: Card): boolean {
+  return Boolean(card.joker);
+}
+
 export function isRedSuit(suit: Suit): boolean {
   return suit === 'H' || suit === 'D';
 }
 
 export function formatCardCode(card: Card): string {
+  if (card.joker) {
+    return card.joker === 'red' ? 'JKR' : 'JKB';
+  }
   return `${RANK_LABELS[card.rank]}${card.suit}`;
 }
 
 export function formatCardLabel(card: Card): string {
+  if (card.joker) {
+    return card.joker === 'red' ? 'Red Joker' : 'Black Joker';
+  }
   return `${RANK_NAMES[card.rank]} of ${SUIT_NAMES[card.suit]}`;
 }
 
 export function parseCardCode(code: string): Card | null {
   const trimmed = code.trim().toUpperCase();
+  if (trimmed === 'JKR') {
+    return { rank: 14, suit: 'H', joker: 'red' };
+  }
+  if (trimmed === 'JKB') {
+    return { rank: 14, suit: 'S', joker: 'black' };
+  }
   if (trimmed.length < 2 || trimmed.length > 3) {
     return null;
   }
