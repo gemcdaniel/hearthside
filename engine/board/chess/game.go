@@ -412,6 +412,23 @@ func (s *GameState) CanSeatAct(seatIndex int) bool {
 	return s != nil && s.Phase == PhasePlaying && (seatIndex == 0 || seatIndex == 1)
 }
 
+// CanBotAct reports whether a CPU occupying seatIndex should actively take a turn
+// or respond to a pending draw offer.
+func (s *GameState) CanBotAct(seatIndex int) bool {
+	if s == nil || s.Phase != PhasePlaying || (seatIndex != 0 && seatIndex != 1) {
+		return false
+	}
+	return seatIndex == s.Turn || (s.DrawOfferedBy >= 0 && s.DrawOfferedBy != seatIndex)
+}
+
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	s.Seats[seatIndex] = seat
+}
+
 func cloneState(s *GameState) *GameState {
 	cp := *s
 	cp.Seats = append([]cards.Seat(nil), s.Seats...)
@@ -460,6 +477,11 @@ func validateState(s *GameState) error {
 	}
 	if s.Phase != PhasePlaying && s.Phase != PhaseFinished {
 		return errors.New("invalid phase")
+	}
+	for i, p := range s.Board {
+		if p < -pieceKing || p > pieceKing {
+			return fmt.Errorf("invalid piece %d at square %d", p, i)
+		}
 	}
 	return nil
 }

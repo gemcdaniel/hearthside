@@ -108,3 +108,47 @@ func TestSolitaireStatsAndDailyLeaderboard(t *testing.T) {
 		t.Fatalf("card leaderboard solitaire: err=%v len=%d", err, len(cardEntries))
 	}
 }
+
+func TestSolitaireCrossUserDedupAndStreakOrder(t *testing.T) {
+	ctx := context.Background()
+	store, seedUser := openTestDB(t)
+	seedUser("u1", "Alice")
+	seedUser("u2", "Bob")
+
+	// Two different users sharing the exact same client matchId must both succeed.
+	sharedMatchID := "solitaire-2026-12-28-12345-100"
+	r1, err := store.RecordSolitaireResult(ctx, SolitaireRecordInput{
+		MatchID: sharedMatchID, UserID: "u1", DailyDate: "2026-12-28",
+		DrawCount: 1, ScoringMode: "standard", Won: true, Score: 400, Moves: 100, ElapsedMs: 120000,
+	})
+	if err != nil || !r1.Recorded || r1.Duplicate {
+		t.Fatalf("u1 shared matchId failed: err=%v res=%+v", err, r1)
+	}
+	r2, err := store.RecordSolitaireResult(ctx, SolitaireRecordInput{
+		MatchID: sharedMatchID, UserID: "u2", DailyDate: "2026-12-28",
+		DrawCount: 1, ScoringMode: "standard", Won: true, Score: 450, Moves: 95, ElapsedMs: 110000,
+	})
+	if err != nil || !r2.Recorded || r2.Duplicate {
+		t.Fatalf("u2 shared matchId was poisoned by u1: err=%v res=%+v", err, r2)
+	}
+	// Re-submitting same matchId for u1 is still deduplicated.
+	dup, err := store.RecordSolitaireResult(ctx, SolitaireRecordInput{
+		MatchID: sharedMatchID, UserID: "u1", DailyDate: "2026-12-28",
+		DrawCount: 1, ScoringMode: "standard", Won: true, Score: 999, Moves: 50, ElapsedMs: 50000,
+	})
+	if err != nil || !dup.Duplicate || dup.Recorded {
+		t.Fatalf("u1 duplicate not detected: err=%v res=%+v", err, dup)
+	}
+
+	// Late/back-dated Daily win must NOT rewind lastDailyDate or reset dailyStreak.
+	late, err := store.RecordSolitaireResult(ctx, SolitaireRecordInput{
+		MatchID: "sol-u1-backdated", UserID: "u1", DailyDate: "2026-12-20",
+		DrawCount: 1, ScoringMode: "standard", Won: true, Score: 300, Moves: 110, ElapsedMs: 140000,
+	})
+	if err != nil || !late.Recorded {
+		t.Fatalf("back-dated record failed: err=%v res=%+v", err, late)
+	}
+	if late.Stats.LastDailyDate != "2026-12-28" || late.Stats.DailyStreak != 1 {
+		t.Fatalf("back-dated daily corrupted streak state: last=%s streak=%d", late.Stats.LastDailyDate, late.Stats.DailyStreak)
+	}
+}

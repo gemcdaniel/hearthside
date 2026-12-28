@@ -326,6 +326,14 @@ func validateState(s *GameState) error {
 	if s.Bar[0] < 0 || s.Bar[1] < 0 || s.BorneOff[0] < 0 || s.BorneOff[1] < 0 {
 		return errors.New("negative checker count")
 	}
+	if s.Bar[0] > 15 || s.Bar[1] > 15 || s.BorneOff[0] > 15 || s.BorneOff[1] > 15 {
+		return errors.New("checker count exceeds 15")
+	}
+	for i, v := range s.Points {
+		if v < -15 || v > 15 {
+			return fmt.Errorf("invalid checker count %d at point %d", v, i)
+		}
+	}
 	if s.CubeValue < 1 || s.CubeValue > 64 {
 		return errors.New("invalid cube value")
 	}
@@ -897,6 +905,31 @@ func SnapshotForSeat(s *GameState, viewerSeat int) SeatSnapshot {
 // ActiveSeat returns the seat index whose turn it is.
 func (s *GameState) ActiveSeat() int {
 	return s.Turn
+}
+
+// CanSeatAct reports whether seatIndex may submit a Backgammon action right now.
+// During PhaseGameOver either seated human may advance to the next game.
+func (s *GameState) CanSeatAct(seatIndex int) bool {
+	if s == nil || s.Phase == PhaseFinished || (seatIndex != 0 && seatIndex != 1) {
+		return false
+	}
+	if s.Phase == PhaseGameOver {
+		return true
+	}
+	return seatIndex == s.Turn
+}
+
+// CanBotAct reports whether a CPU occupying seatIndex should actively take a turn.
+func (s *GameState) CanBotAct(seatIndex int) bool {
+	return s != nil && s.Phase != PhaseFinished && s.Phase != PhaseGameOver && seatIndex == s.Turn
+}
+
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	s.Seats[seatIndex] = seat
 }
 
 // Summary returns the match summary for stats recording.

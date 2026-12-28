@@ -99,4 +99,12 @@ func TestMancalaAuditBoundsAndMalformedJSON(t *testing.T) {
 		_ = ApplyActionJSON(p)
 		_ = SnapshotForSeatJSON(p)
 	}
+
+	// SyncSeat updates seat metadata and ignores out-of-range indices.
+	st.SyncSeat(1, cards.Seat{Index: 1, Kind: cards.SeatCPU, DisplayName: "Zorp"})
+	st.SyncSeat(-1, cards.Seat{DisplayName: "Bad"})
+	st.SyncSeat(5, cards.Seat{DisplayName: "Bad"})
+	if st.Seats[1].DisplayName != "Zorp" || st.Seats[1].Kind != cards.SeatCPU {
+		t.Fatalf("SyncSeat did not update Mancala seat 1: %+v", st.Seats[1])
+	}
 }

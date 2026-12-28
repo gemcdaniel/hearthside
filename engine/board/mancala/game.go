@@ -410,6 +410,14 @@ func (s *GameState) ActiveSeat() int {
 	return s.Turn
 }
 
+// SyncSeat updates seat metadata inside the authoritative game state.
+func (s *GameState) SyncSeat(seatIndex int, seat cards.Seat) {
+	if s == nil || seatIndex < 0 || seatIndex >= len(s.Seats) {
+		return
+	}
+	s.Seats[seatIndex] = seat
+}
+
 // Summary returns the match result summary for stats recording.
 func Summary(s *GameState) MatchSummary {
 	return MatchSummary{

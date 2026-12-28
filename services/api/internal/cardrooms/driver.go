@@ -50,6 +50,14 @@ type MultiSeatGameState interface {
 	CanSeatAct(seatIndex int) bool
 }
 
+// BotSeatGameState is an optional extension distinguishing which seat a CPU bot
+// should actively take a turn for when MultiSeatGameState permits off-turn human
+// interrupts (e.g., Chess resign/draw responses or Backgammon next_game).
+type BotSeatGameState interface {
+	GameState
+	CanBotAct(seatIndex int) bool
+}
+
 // SeatSyncGameState is an optional extension allowing Manager to sync seat
 // metadata (such as CPU takeover or human leave) into authoritative engine state.
 type SeatSyncGameState interface {

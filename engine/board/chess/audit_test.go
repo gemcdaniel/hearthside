@@ -1,6 +1,8 @@
 package chess
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/gemcdaniel/hearthside/engine/cards"
@@ -103,5 +105,31 @@ func TestChessAuditBoundsAndMalformedJSON(t *testing.T) {
 	for _, p := range []string{"", "null", "{}", `{"state":{"enPassantSq":99},"seatIndex":0,"action":{"type":"resign"}}`} {
 		_ = ApplyActionJSON(p)
 		_ = SnapshotForSeatJSON(p)
+	}
+
+	// Crafted out-of-range board piece values must fail validation cleanly without panicking.
+	for _, badPiece := range []int8{42, -128, 7, -7} {
+		crafted := cloneState(st)
+		crafted.Board[20] = badPiece
+		rawBot, _ := json.Marshal(map[string]any{
+			"state": crafted, "seatIndex": 0, "characterId": "nana_ruth", "difficulty": "medium",
+		})
+		if out := ComputeBotActionJSON(string(rawBot)); !strings.Contains(out, `"ok":false`) {
+			t.Fatalf("expected ok:false for crafted piece %d in ComputeBotActionJSON, got %s", badPiece, out)
+		}
+		rawAct, _ := json.Marshal(map[string]any{
+			"state": crafted, "seatIndex": 0, "action": Action{Type: ActionResign},
+		})
+		if out := ApplyActionJSON(string(rawAct)); !strings.Contains(out, `"ok":false`) {
+			t.Fatalf("expected ok:false for crafted piece %d in ApplyActionJSON, got %s", badPiece, out)
+		}
+	}
+
+	// SyncSeat updates seat metadata and ignores out-of-range indices safely.
+	st.SyncSeat(1, cards.Seat{Index: 1, Kind: cards.SeatCPU, DisplayName: "Maya"})
+	st.SyncSeat(-1, cards.Seat{DisplayName: "Bad"})
+	st.SyncSeat(9, cards.Seat{DisplayName: "Bad"})
+	if st.Seats[1].DisplayName != "Maya" || st.Seats[1].Kind != cards.SeatCPU {
+		t.Fatalf("SyncSeat did not update Chess seat 1: %+v", st.Seats[1])
 	}
 }

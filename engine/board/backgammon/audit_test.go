@@ -1,6 +1,8 @@
 package backgammon
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/gemcdaniel/hearthside/engine/cards"
@@ -115,5 +117,47 @@ func TestBackgammonAuditBoundsAndCraftedStates(t *testing.T) {
 	for _, p := range []string{"", "null", "{}", `{"state":{"bar":[-1,0]},"seatIndex":0,"action":{"type":"roll"}}`, `{"state":{"remainingDice":[99]},"seatIndex":0}`} {
 		_ = ApplyActionJSON(p)
 		_ = SnapshotForSeatJSON(p)
+	}
+
+	// Crafted out-of-range point and borneOff counts must be rejected cleanly.
+	for _, tc := range []struct {
+		name   string
+		mutate func(*GameState)
+	}{
+		{"point99", func(g *GameState) { g.Points[0] = 99 }},
+		{"pointNeg99", func(g *GameState) { g.Points[5] = -99 }},
+		{"borneOff20", func(g *GameState) { g.BorneOff[0] = 20 }},
+		{"bar16", func(g *GameState) { g.Bar[1] = 16 }},
+	} {
+		crafted := cloneState(st)
+		tc.mutate(crafted)
+		rawAct, _ := json.Marshal(map[string]any{
+			"state": crafted, "seatIndex": crafted.Turn, "action": Action{Type: ActionConfirmTurn},
+		})
+		if out := ApplyActionJSON(string(rawAct)); !strings.Contains(out, `"ok":false`) {
+			t.Fatalf("%s: expected ok:false from ApplyActionJSON, got %s", tc.name, out)
+		}
+		rawBot, _ := json.Marshal(map[string]any{
+			"state": crafted, "seatIndex": crafted.Turn, "characterId": "leo", "difficulty": "medium",
+		})
+		if out := ComputeBotActionJSON(string(rawBot)); !strings.Contains(out, `"ok":false`) {
+			t.Fatalf("%s: expected ok:false from ComputeBotActionJSON, got %s", tc.name, out)
+		}
+	}
+
+	// CanSeatAct/CanBotAct in PhaseGameOver + SyncSeat.
+	goSt := cloneState(st)
+	goSt.Phase = PhaseGameOver
+	goSt.Turn = 1
+	if !goSt.CanSeatAct(0) || !goSt.CanSeatAct(1) {
+		t.Fatal("expected both seats allowed to send next_game in PhaseGameOver")
+	}
+	if goSt.CanBotAct(0) || goSt.CanBotAct(1) {
+		t.Fatal("expected CanBotAct=false in PhaseGameOver")
+	}
+	goSt.SyncSeat(0, cards.Seat{Index: 0, Kind: cards.SeatCPU, DisplayName: "Pip"})
+	goSt.SyncSeat(-1, cards.Seat{DisplayName: "Bad"})
+	if goSt.Seats[0].DisplayName != "Pip" || goSt.Seats[0].Kind != cards.SeatCPU {
+		t.Fatalf("SyncSeat did not update Backgammon seat 0: %+v", goSt.Seats[0])
 	}
 }

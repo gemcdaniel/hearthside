@@ -133,10 +133,12 @@ func (s *Store) RecordSolitaireResult(ctx context.Context, in SolitaireRecordInp
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// Scope deduplication key per user so players finishing the same Daily Deal never collide.
+	dedupKey := userID + ":" + matchID
 	res, err := tx.ExecContext(ctx, `
 		INSERT OR IGNORE INTO card_match_dedup (match_id, user_id, game_id, recorded_at)
 		VALUES (?, ?, 'solitaire', ?)
-	`, matchID, userID, nowStr)
+	`, dedupKey, userID, nowStr)
 	if err != nil {
 		return SolitaireRecordResult{}, fmt.Errorf("insert solitaire dedup: %w", err)
 	}
@@ -216,7 +218,7 @@ func (s *Store) RecordSolitaireResult(ctx context.Context, in SolitaireRecordInp
 		if in.Score > sHigh {
 			sHigh = in.Score
 		}
-		if dailyDate != "" && dailyDate != lastDaily {
+		if dailyDate != "" && dailyDate > lastDaily {
 			if isConsecutiveDay(lastDaily, dailyDate) {
 				sStreak++
 			} else {

@@ -918,6 +918,14 @@ func (m *Manager) nextBotSeatLocked(r *room) int {
 	if r.gameState == nil {
 		return -1
 	}
+	if botState, ok := r.gameState.(BotSeatGameState); ok {
+		for i, sr := range r.seats {
+			if sr.slot.Kind == cards.SeatCPU && botState.CanBotAct(i) {
+				return i
+			}
+		}
+		return -1
+	}
 	if multi, ok := r.gameState.(MultiSeatGameState); ok {
 		for i, sr := range r.seats {
 			if sr.slot.Kind == cards.SeatCPU && multi.CanSeatAct(i) {

@@ -157,11 +157,14 @@ func ComputeBotAction(state *GameState, seatIndex int, cfg cards.BotConfig) (Act
 	if state.Phase != PhasePlaying {
 		return Action{}, errors.New("game already finished")
 	}
-	if seatIndex != state.Turn {
-		return Action{}, errors.New("not bot turn")
+	if seatIndex != 0 && seatIndex != 1 {
+		return Action{}, errors.New("invalid seat")
 	}
 	if state.DrawOfferedBy >= 0 && state.DrawOfferedBy != seatIndex {
 		return Action{Type: ActionDeclineDraw}, nil
+	}
+	if seatIndex != state.Turn {
+		return Action{}, errors.New("not bot turn")
 	}
 
 	legal := GenerateLegalMoves(state.Board, state.CastlingRights, state.EnPassantSq, state.SideToMove)

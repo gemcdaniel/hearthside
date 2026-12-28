@@ -27,6 +27,24 @@ test.describe('Phase 35 Board Surface Themes & v3.2.0 Visual Audit', () => {
     await completeOfflineOnboarding(page);
     await expect(page.locator('html')).toHaveAttribute('data-board-theme', 'warm_birch');
 
+    // Verify Warm Birch light mode well contrast on live Mancala board.
+    await page.getByRole('tab', { name: 'Board Games' }).click();
+    await page
+      .getByRole('region', { name: 'Board Games' })
+      .getByRole('article')
+      .filter({ has: page.getByRole('heading', { name: 'Mancala' }) })
+      .getByRole('button', { name: /Solo vs\. CPU/i })
+      .click();
+    const mcStart = page.getByRole('button', { name: /Start Game/i });
+    const mcBoard = page.getByTestId('mancala-board');
+    await expect(mcStart.or(mcBoard)).toBeVisible();
+    if (await mcStart.isVisible()) {
+      await mcStart.click();
+    }
+    await expect(mcBoard).toBeVisible();
+    await expectNoSevereAxeViolations(page, 'Mancala Warm Birch 1280x800');
+    await page.getByRole('button', { name: 'Exit' }).click();
+
     // Switch to Green Parlor Felt and verify on live Chess board.
     await goToTab(page, 'Settings');
     await openSettingsTab(page, 'Card Decks & Tabletop');
