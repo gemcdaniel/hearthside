@@ -267,3 +267,216 @@ func TestBotMustMeldFallbackWithTwoJokers(t *testing.T) {
 		t.Fatal("expected MustMeldCard cleared after bot melded JKR")
 	}
 }
+
+func TestReject14CardJokerRunsAndLayoffs(t *testing.T) {
+	// 2H..KH, AH + JKR = 14 cards (dual-Ace / invalid).
+	high14 := []cards.Card{
+		c("2H"), c("3H"), c("4H"), c("5H"), c("6H"), c("7H"),
+		c("8H"), c("9H"), c("10H"), c("JH"), c("QH"), c("KH"), c("AH"), c("JKR"),
+	}
+	if _, _, ok := ValidateMeld(high14); ok {
+		t.Fatal("14-card [2H..AH, JKR] run must be rejected")
+	}
+	// AH, 2H..KH + JKR = 14 cards (Ace-low + Joker at 14).
+	low14 := []cards.Card{
+		c("AH"), c("2H"), c("3H"), c("4H"), c("5H"), c("6H"),
+		c("7H"), c("8H"), c("9H"), c("10H"), c("JH"), c("QH"), c("KH"), c("JKR"),
+	}
+	if _, _, ok := ValidateMeld(low14); ok {
+		t.Fatal("14-card [AH..KH, JKR] run must be rejected")
+	}
+	// Laying off JKB onto a 13-card [2H..KH, JKR] run must be rejected.
+	run13 := Meld{
+		ID:    "m1",
+		Kind:  MeldRun,
+		Cards: []cards.Card{c("2H"), c("3H"), c("4H"), c("5H"), c("6H"), c("7H"), c("8H"), c("9H"), c("10H"), c("JH"), c("QH"), c("KH"), c("JKR")},
+	}
+	if _, ok := CanLayoff(run13, c("JKB")); ok {
+		t.Fatal("laying off Joker onto 13-card run must be rejected")
+	}
+}
+
+func TestStockExhaustionTerminatesAfterOneReshuffle(t *testing.T) {
+	seats := []cards.Seat{
+		{Index: 0, Kind: cards.SeatCPU, DisplayName: "Bot0", CharacterID: cards.CharMaya, Difficulty: cards.DifficultyEasy},
+		{Index: 1, Kind: cards.SeatCPU, DisplayName: "Bot1", CharacterID: cards.CharZorp, Difficulty: cards.DifficultyEasy},
+	}
+	g, err := NewGame(42, seats, Options{TargetScore: 500})
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := 0
+	for g.Phase == PhaseDraw || g.Phase == PhaseMeldAndLayoff {
+		steps++
+		if steps > 500 {
+			t.Fatalf("stock exhaustion infinite reshuffle loop detected (stock=%d discard=%d reshuffled=%v)", len(g.Stock), len(g.DiscardPile), g.StockReshuffled)
+		}
+		act, botErr := ComputeBotAction(g, g.Turn, cards.BotConfig{Difficulty: cards.DifficultyEasy})
+		if botErr != nil {
+			t.Fatalf("step %d bot error: %v", steps, botErr)
+		}
+		next, _, actErr := ApplyAction(g, g.Turn, act)
+		if actErr != nil {
+			t.Fatalf("step %d apply error: %v", steps, actErr)
+		}
+		g = next
+	}
+	if g.Phase != PhaseHandSummary && g.Phase != PhaseFinished {
+		t.Fatalf("expected hand to finish cleanly, got phase=%s", g.Phase)
+	}
+}
+
+func TestDeckConservation52And54Cards(t *testing.T) {
+	for _, includeJokers := range []bool{false, true} {
+		want := 52
+		if includeJokers {
+			want = 54
+		}
+		seats := []cards.Seat{
+			{Index: 0, Kind: cards.SeatCPU, DisplayName: "B0", CharacterID: cards.CharMaya, Difficulty: cards.DifficultyHard},
+			{Index: 1, Kind: cards.SeatCPU, DisplayName: "B1", CharacterID: cards.CharZorp, Difficulty: cards.DifficultyHard},
+		}
+		g, err := NewGame(123, seats, Options{TargetScore: 250, IncludeJokers: includeJokers})
+		if err != nil {
+			t.Fatal(err)
+		}
+		check := func(step int, st *GameState) {
+			t.Helper()
+			seen := make(map[cards.Card]bool, want)
+			add := func(cs []cards.Card) {
+				for _, card := range cs {
+					if seen[card] {
+						t.Fatalf("jokers=%v step=%d duplicate card %s", includeJokers, step, card)
+					}
+					seen[card] = true
+				}
+			}
+			for _, h := range st.Hands {
+				add(h)
+			}
+			add(st.Stock)
+			add(st.DiscardPile)
+			for _, m := range st.TableMelds {
+				add(m.Cards)
+			}
+			if len(seen) != want {
+				t.Fatalf("jokers=%v step=%d expected %d cards, got %d", includeJokers, step, want, len(seen))
+			}
+		}
+		check(0, g)
+		for step := 1; step <= 200 && g.Phase != PhaseFinished; step++ {
+			act, err := ComputeBotAction(g, g.Turn, cards.BotConfig{Difficulty: cards.DifficultyHard})
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, _, err = ApplyAction(g, g.Turn, act)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(step, g)
+		}
+	}
+}
+
+func TestBuriedLayoffAndInvalidLayoffsAndDuplicateMelds(t *testing.T) {
+	seats := []cards.Seat{
+		{Index: 0, Kind: cards.SeatHuman, DisplayName: "A"},
+		{Index: 1, Kind: cards.SeatHuman, DisplayName: "B"},
+	}
+	g, _ := NewGame(11, seats, Options{TargetScore: 500})
+	g.Phase = PhaseDraw
+	g.Turn = 0
+	g.Hands[0] = []cards.Card{c("2C"), c("9H")}
+	g.DiscardPile = []cards.Card{c("6C"), c("KD")} // 6C buried, can lay off onto m1
+	g.TableMelds = []Meld{
+		{ID: "m1", OwnerSeat: 1, Kind: MeldRun, Cards: []cards.Card{c("3C"), c("4C"), c("5C")}},
+		{ID: "m2", OwnerSeat: 1, Kind: MeldSet, Cards: []cards.Card{c("8C"), c("8D"), c("8H"), c("8S")}},
+	}
+	idx := 0
+	g, _, err := ApplyAction(g, 0, Action{Type: ActionDrawDiscard, DiscardIndex: &idx})
+	if err != nil {
+		t.Fatalf("buried draw_discard: %v", err)
+	}
+	sixC := c("6C")
+	if _, _, err := ApplyAction(g, 0, Action{Type: ActionDiscard, Card: &sixC}); err == nil {
+		t.Fatal("cannot discard MustMeldCard itself")
+	}
+	g, _, err = ApplyAction(g, 0, Action{Type: ActionLayoff, Card: &sixC, MeldID: "m1"})
+	if err != nil || g.MustMeldCard != nil {
+		t.Fatalf("expected layoff to satisfy MustMeldCard: err=%v must=%v", err, g.MustMeldCard)
+	}
+	// Invalid layoffs: 5th card on 4-card set, bad meldId, unowned card.
+	eightS := c("8S")
+	if _, ok := CanLayoff(g.TableMelds[1], eightS); ok {
+		t.Fatal("5th card on 4-card set must fail")
+	}
+	nineH := c("9H")
+	if _, _, err := ApplyAction(g, 0, Action{Type: ActionLayoff, Card: &nineH, MeldID: "nonexistent"}); err == nil {
+		t.Fatal("unknown meldId must fail")
+	}
+	// Duplicate cards in ActionMeld rejected.
+	if _, _, err := ApplyAction(g, 0, Action{Type: ActionMeld, Cards: []cards.Card{nineH, nineH, nineH}}); err == nil {
+		t.Fatal("duplicate cards in meld must fail")
+	}
+}
+
+func TestGoingOutByLastCardLayoffAndDiscardNoRummyBonus(t *testing.T) {
+	seats := []cards.Seat{
+		{Index: 0, Kind: cards.SeatHuman, DisplayName: "A"},
+		{Index: 1, Kind: cards.SeatHuman, DisplayName: "B"},
+	}
+	g, _ := NewGame(12, seats, Options{TargetScore: 500, RummyBonus: true, rummySet: true})
+	g.Phase = PhaseMeldAndLayoff
+	g.Turn = 0
+	g.StartTurnMelded = true
+	g.MeldedThisTurn = true
+	g.MeldedPoints = []int{40, 0}
+	g.Hands = [][]cards.Card{{c("6C")}, {c("2D")}}
+	g.TableMelds = []Meld{{ID: "m1", OwnerSeat: 1, Kind: MeldRun, Cards: []cards.Card{c("3C"), c("4C"), c("5C")}}}
+	sixC := c("6C")
+	next, _, err := ApplyAction(g, 0, Action{Type: ActionLayoff, Card: &sixC, MeldID: "m1"})
+	if err != nil {
+		t.Fatalf("last-card layoff: %v", err)
+	}
+	if next.Phase != PhaseHandSummary || next.Scores[0] != 45 {
+		t.Fatalf("expected 45 pts without Rummy bonus (StartTurnMelded=true), got phase=%s scores=%v", next.Phase, next.Scores)
+	}
+}
+
+func TestDeterministicBotAndMalformedWASMSafety(t *testing.T) {
+	seats := []cards.Seat{
+		{Index: 0, Kind: cards.SeatCPU, DisplayName: "Bot", CharacterID: cards.CharMaya, Difficulty: cards.DifficultyHard},
+		{Index: 1, Kind: cards.SeatHuman, DisplayName: "B"},
+	}
+	g, _ := NewGame(13, seats, Options{TargetScore: 500})
+	g.Phase = PhaseMeldAndLayoff
+	g.Turn = 0
+	g.Hands[0] = []cards.Card{c("2C"), c("2D"), c("2H"), c("3C"), c("3D"), c("3H"), c("9S")}
+
+	first, err := ComputeBotAction(g, 0, cards.BotConfig{Difficulty: cards.DifficultyHard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstRaw, _ := json.Marshal(first)
+	for i := 0; i < 20; i++ {
+		got, err := ComputeBotAction(g, 0, cards.BotConfig{Difficulty: cards.DifficultyHard})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotRaw, _ := json.Marshal(got)
+		if string(gotRaw) != string(firstRaw) {
+			t.Fatalf("non-deterministic bot action on iter %d: %s vs %s", i, gotRaw, firstRaw)
+		}
+	}
+
+	// Empty-hand bot & Summary(nil) & malformed JSON must never panic.
+	g.Hands[0] = nil
+	if _, err := ComputeBotAction(g, 0, cards.BotConfig{Difficulty: cards.DifficultyHard}); err == nil {
+		t.Fatal("expected error for empty hand bot")
+	}
+	_ = Summary(nil)
+	badJSON := `{"state":{"seats":[{},{}],"phase":"draw","turn":0},"seatIndex":0,"action":{"type":"draw_stock"}}`
+	if !json.Valid([]byte(ApplyActionJSON(badJSON))) || !json.Valid([]byte(ComputeBotActionJSON(badJSON))) || !json.Valid([]byte(SnapshotForSeatJSON(badJSON))) {
+		t.Fatal("expected valid JSON error responses for malformed state")
+	}
+}

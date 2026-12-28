@@ -2,6 +2,7 @@ package reversi
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/gemcdaniel/hearthside/engine/cards"
@@ -105,12 +106,17 @@ func TestForcedPassDoublePassGameOverAndTie(t *testing.T) {
 	b3[6*8+7] = LightDisc
 	g3.Board = b3
 	g3.Turn = 0
-	tieState, _, err := ApplyAction(g3, 0, Action{Type: "place", Row: 0, Col: 2})
+	tieState, tieEvents, err := ApplyAction(g3, 0, Action{Type: "place", Row: 0, Col: 2})
 	if err != nil {
 		t.Fatalf("tie move: %v", err)
 	}
 	if tieState.Phase != PhaseFinished || !tieState.IsTie || tieState.WinnerSeat != -1 {
 		t.Fatalf("expected 3-3 tie, got phase=%s tie=%v counts=%v", tieState.Phase, tieState.IsTie, tieState.DiscCounts)
+	}
+	for _, ev := range tieEvents {
+		if ev == cards.EventWinRound {
+			t.Fatalf("tie game must not emit EventWinRound, got %v", tieEvents)
+		}
 	}
 }
 
@@ -127,5 +133,46 @@ func TestAllBotDifficulties(t *testing.T) {
 				t.Fatalf("diff=%s step=%d apply error: %v", d, step, err)
 			}
 		}
+	}
+}
+
+func TestInvalidMovesNoWrapAndMalformedWASM(t *testing.T) {
+	g, _ := NewGame(1, testSeats(), OpeningCrossOpts())
+	badActions := []Action{
+		{Type: "place", Row: 3, Col: 3}, // occupied
+		{Type: "place", Row: 0, Col: 0}, // 0 flips
+		{Type: "place", Row: -1, Col: 0},
+		{Type: "place", Row: 8, Col: 8},
+		{Type: "", Row: 2, Col: 3}, // empty type
+	}
+	for _, bad := range badActions {
+		if _, _, err := ApplyAction(g, 0, bad); err == nil {
+			t.Fatalf("expected error for invalid action %+v", bad)
+		}
+	}
+	if _, _, err := ApplyAction(g, 1, Action{Type: "place", Row: 2, Col: 3}); err == nil {
+		t.Fatal("expected out-of-turn error")
+	}
+
+	// Verify no horizontal wrap-around from col 7 to col 0 of next row.
+	b := make([]int, 64)
+	b[0*8+7] = LightDisc
+	b[1*8+0] = DarkDisc
+	if flips := FlipsForMove(b, 0, 0, 6); len(flips) != 0 {
+		t.Fatalf("expected no row wrap-around flips, got %v", flips)
+	}
+
+	// Malformed JSON / missing row or col / Summary(nil) never panic.
+	_ = Summary(nil)
+	rawState, _ := json.Marshal(g)
+	missingCoords := `{"state":` + string(rawState) + `,"seatIndex":0,"action":{"type":"place"}}`
+	if !strings.Contains(ApplyActionJSON(missingCoords), `"ok":false`) {
+		t.Fatal("expected ok:false when row/col omitted")
+	}
+	badState := `{"state":{"phase":"playing","board":[],"turn":0,"seats":[{},{}]},"seatIndex":0,"action":{"type":"place","row":0,"col":0}}`
+	if !strings.Contains(ApplyActionJSON(badState), `"ok":false`) ||
+		!strings.Contains(ComputeBotActionJSON(badState), `"ok":false`) ||
+		!strings.Contains(SnapshotForSeatJSON(badState), `"ok":false`) {
+		t.Fatal("expected ok:false for malformed reversi state")
 	}
 }

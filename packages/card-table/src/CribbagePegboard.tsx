@@ -101,13 +101,11 @@ export function CribbagePegboard({ lanes, targetScore = 121, className }: Cribba
       ? [
           { score: 15, leg: 1 as const },
           { score: 30, leg: 1 as const },
-          { score: 45, leg: 2 as const },
           { score: 60, leg: 2 as const },
         ]
       : [
           { score: 30, leg: 1 as const },
           { score: 60, leg: 1 as const },
-          { score: 90, leg: 2 as const },
           { score: 120, leg: 2 as const },
         ];
 

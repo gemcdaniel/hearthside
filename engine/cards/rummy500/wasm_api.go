@@ -88,5 +88,8 @@ func SnapshotForSeatJSON(raw string) string {
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
 		return marshalResp(apiResp{OK: false, Error: err.Error()})
 	}
+	if err := validateState(&req.State); err != nil {
+		return marshalResp(apiResp{OK: false, Error: err.Error()})
+	}
 	return marshalResp(apiResp{OK: true, Snap: SnapshotForSeat(&req.State, req.ViewerSeat)})
 }

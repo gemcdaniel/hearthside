@@ -149,6 +149,9 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 	if gameID == "crazyeights" && sanitized["multiRoundWins"] > 0 && !in.Won {
 		return RecordResult{}, fmt.Errorf("%w: multiRoundWins requires won=true", ErrInvalidInput)
 	}
+	if (sanitized["fourInARowWins"] > 0 || sanitized["skunks"] > 0 || sanitized["doubleSkunks"] > 0) && !in.Won {
+		return RecordResult{}, fmt.Errorf("%w: win-only highlight requires won=true", ErrInvalidInput)
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

@@ -10,10 +10,16 @@ import (
 )
 
 const missingArgJSON = `{"ok":false,"error":"missing requestJson argument"}`
+const panicErrJSON = `{"ok":false,"error":"internal engine error"}`
 
 func wrapJSONCall(fn func(string) string) js.Func {
-	return js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if len(args) < 1 {
+	return js.FuncOf(func(_ js.Value, args []js.Value) (res any) {
+		defer func() {
+			if r := recover(); r != nil {
+				res = panicErrJSON
+			}
+		}()
+		if len(args) < 1 || args[0].Type() != js.TypeString {
 			return missingArgJSON
 		}
 		return fn(args[0].String())

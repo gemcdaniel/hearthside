@@ -9,6 +9,13 @@ export interface CharacterPortraitProps {
   readonly className?: string;
 }
 
+function safeAvatarSrc(url?: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith('/') && !url.startsWith('//')) return url;
+  if (url.startsWith('https://')) return url;
+  return null;
+}
+
 const DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
   easy: 'Easy',
   medium: 'Medium',
@@ -67,9 +74,9 @@ export function CharacterPortrait({
               backgroundPosition: `${bgPosX} 100%`,
             }}
           />
-        ) : seat.avatarUrl ? (
+        ) : safeAvatarSrc(seat.avatarUrl) ? (
           <img
-            src={seat.avatarUrl}
+            src={safeAvatarSrc(seat.avatarUrl)!}
             alt={displayName}
             className="hs-ct-human-avatar-img"
             width={48}
@@ -77,7 +84,7 @@ export function CharacterPortrait({
           />
         ) : (
           <Avatar
-            src={seat.avatarUrl ?? undefined}
+            src={safeAvatarSrc(seat.avatarUrl) ?? undefined}
             name={displayName}
             accentColor={seat.accentColor ?? 'cobalt'}
             size={size === 'sm' ? 'sm' : 'md'}

@@ -8,11 +8,14 @@ import (
 
 // ComputeBotAction chooses a legal Cribbage action for seatIndex tuned by difficulty.
 func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action, error) {
-	if g == nil {
-		return Action{}, errors.New("nil game state")
+	if err := validateState(g); err != nil {
+		return Action{}, err
 	}
 	if seatIndex < 0 || seatIndex >= len(g.Seats) {
 		return Action{}, errors.New("invalid seat index")
+	}
+	if g.Phase != PhaseCribDiscard && seatIndex != g.Turn {
+		return Action{}, errors.New("not bot's turn")
 	}
 
 	switch g.Phase {
@@ -88,7 +91,7 @@ func chooseBotDiscards(g *GameState, seatIndex int, hand []cards.Card, need int,
 		} else {
 			// Medium: sample 1 card per rank.
 			for r := cards.Two; r <= cards.Ace; r++ {
-				for _, s := range []cards.Suit{cards.Clubs, cards.Hearts} {
+				for _, s := range []cards.Suit{cards.Clubs, cards.Diamonds, cards.Hearts, cards.Spades} {
 					cand := cards.Card{Rank: r, Suit: s}
 					if !used[cand] {
 						total += float64(ScoreHand(keep, cand, false).Total)

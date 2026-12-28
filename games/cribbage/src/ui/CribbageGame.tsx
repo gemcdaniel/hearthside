@@ -405,19 +405,23 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
 
     const botSeat = gameState.seats[botSeatIndex]!;
     const delay = fastBots ? 40 : getCpuTurnDelayMs();
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           if (!fastBots) {
             await waitBeforeCpuTurn();
           }
+          if (cancelled) return;
           const act = await getClient().computeBotAction(
             gameState,
             botSeatIndex,
             botSeat.characterId ?? 'zorp',
             botSeat.difficulty ?? 'medium',
           );
+          if (cancelled) return;
           const res = await getClient().applyAction(gameState, botSeatIndex, act);
+          if (cancelled) return;
           if (act.type === 'play_card') audio.playCardSnap();
           emitBanterEvents(res.state, res.events);
           await syncSnapshot(res.state);
@@ -426,7 +430,10 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
         }
       })();
     }, delay);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     audio,
     emitBanterEvents,
@@ -831,24 +838,37 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
     });
   }
 
+  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const opponents: SeatDisplayInfo[] = activeSnap.seats
     .filter((s) => s.index !== viewerSeat)
-    .map((s) => ({
-      seatIndex: s.index,
-      kind: s.kind,
-      displayName: s.displayName,
-      cardCount: activeSnap.opponentCounts[s.index] ?? 0,
-      isActiveTurn: activeSnap.turn === s.index && activeSnap.phase !== 'finished',
-      characterId: s.characterId,
-      difficulty: s.difficulty as CpuDifficulty | undefined,
-      avatarId: (s.avatarId as SeatDisplayInfo['avatarId']) ?? 'fox',
-      accentColor: (s.accentColor as SeatDisplayInfo['accentColor']) ?? 'terracotta',
-      statusLabel: s.index === activeSnap.dealer ? 'Dealer' : undefined,
-      expression:
-        banterQueue.activeBanter?.seatIndex === s.index
-          ? banterQueue.activeBanter.expression
-          : 'idle',
-    }));
+    .map((s) => {
+      const roomSeat = isOnline ? cardRoom.room?.seats[s.index] : undefined;
+      return {
+        seatIndex: s.index,
+        kind: s.kind,
+        displayName: s.displayName,
+        cardCount: activeSnap.opponentCounts[s.index] ?? 0,
+        isActiveTurn: activeSnap.turn === s.index && activeSnap.phase !== 'finished',
+        characterId: s.characterId,
+        difficulty: s.difficulty as CpuDifficulty | undefined,
+        avatarId: (s.avatarId as SeatDisplayInfo['avatarId']) ?? 'fox',
+        accentColor: (s.accentColor as SeatDisplayInfo['accentColor']) ?? 'terracotta',
+        connected: roomSeat?.connected,
+        canHostTakeover: Boolean(
+          isOnline &&
+            viewerIsHost &&
+            activeSnap.phase !== 'finished' &&
+            s.kind === 'human' &&
+            roomSeat &&
+            !roomSeat.connected,
+        ),
+        statusLabel: s.index === activeSnap.dealer ? 'Dealer' : undefined,
+        expression:
+          banterQueue.activeBanter?.seatIndex === s.index
+            ? banterQueue.activeBanter.expression
+            : 'idle',
+      };
+    });
 
   const pegLanes = Array.from({ length: activeSnap.laneCount }).map((_, laneIdx) => {
     const label =
@@ -907,6 +927,14 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
       choreography={choreography}
       audioControls={audioControls}
       systemNotice={isOnline ? cardRoom.systemNotice : null}
+      onDismissBanter={(id) => {
+        banterQueue.dismiss(id);
+        if (isOnline) {
+          cardRoom.dismissBanter(id);
+        } else {
+          setSoloBanter((curr) => (curr?.id === id ? null : curr));
+        }
+      }}
       onHostTakeoverSeat={
         isOnline
           ? (seatIndex) => {
@@ -958,7 +986,9 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
           {activeShow ? (
             <div className="hs-cr-show-card" data-testid="cribbage-show-card">
               <strong className="hs-cr-label">
-                {activeShow.label} — {activeShow.score.total} pts
+                {activeSnap.options.muggins && activeShow.claimedPoints === undefined
+                  ? `${activeShow.label} — Count & Claim`
+                  : `${activeShow.label} — ${activeShow.score.total} pts`}
               </strong>
               <div className="hs-cr-show-cards">
                 {activeShow.hand.map((code, idx) => {
@@ -974,7 +1004,11 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
                   ) : null;
                 })}
               </div>
-              {activeShow.score.breakdown.length > 0 ? (
+              {activeSnap.options.muggins && activeShow.claimedPoints === undefined ? (
+                <span className="hs-cr-starter-lbl">
+                  Count your fifteens, pairs, runs, flush &amp; nobs!
+                </span>
+              ) : activeShow.score.breakdown.length > 0 ? (
                 <div className="hs-cr-breakdown">
                   {activeShow.score.breakdown.map((item, idx) => (
                     <button
@@ -1019,7 +1053,9 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
                       Claim Points
                     </button>
                   </>
-                ) : (
+                ) : !isOnline ||
+                  (activeSnap.turn === viewerSeat &&
+                    !(activeSnap.options.muggins && activeShow.claimedPoints === undefined)) ? (
                   <button
                     type="button"
                     className="hs-cr-btn hs-cr-btn-primary"
@@ -1027,6 +1063,8 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
                   >
                     Continue
                   </button>
+                ) : (
+                  <span className="hs-cr-starter-lbl">Waiting for turn player…</span>
                 )}
               </div>
             </div>
@@ -1042,7 +1080,7 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
             </button>
           ) : null}
 
-          {activeSnap.phase === 'hand_summary' ? (
+          {activeSnap.phase === 'hand_summary' && (!isOnline || activeSnap.turn === viewerSeat) ? (
             <button
               type="button"
               className="hs-cr-btn hs-cr-btn-primary"

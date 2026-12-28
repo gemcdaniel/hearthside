@@ -98,6 +98,25 @@ type GameState struct {
 	ActionSeq      int          `json:"actionSeq"`
 }
 
+func validateState(g *GameState) error {
+	if g == nil {
+		return errors.New("nil game state")
+	}
+	if len(g.Seats) != 2 {
+		return fmt.Errorf("invalid seat count %d", len(g.Seats))
+	}
+	if g.Turn != 0 && g.Turn != 1 {
+		return fmt.Errorf("invalid turn %d", g.Turn)
+	}
+	if len(g.Board) != BoardSize*BoardSize {
+		return fmt.Errorf("invalid board length %d", len(g.Board))
+	}
+	if len(g.CapturedCount) != 2 || len(g.KingsCrowned) != 2 || len(g.MultiJumps) != 2 {
+		return errors.New("state stat slice length mismatch")
+	}
+	return nil
+}
+
 // ActiveSeat implements cardrooms.GameState.
 func (g *GameState) ActiveSeat() int {
 	return g.Turn
@@ -303,6 +322,8 @@ func findJumpChains(
 			if enemyCell.Row < 0 {
 				continue
 			}
+			var continuing []Move
+			var stops []Move
 			for landDist := 1; landDist < BoardSize; landDist++ {
 				lr, lc := enemyCell.Row+dr*landDist, enemyCell.Col+dc*landDist
 				if !inBounds(lr, lc) || (board[lr*BoardSize+lc] != Empty && (lr != path[0].Row || lc != path[0].Col)) {
@@ -317,10 +338,15 @@ func findJumpChains(
 				nextCap := append(append([]Cell(nil), captured...), enemyCell)
 				sub := findJumpChains(nextBoard, lr, lc, p, seat, flyingKings, nextJumped, nextPath, nextCap)
 				if len(sub) == 0 {
-					results = append(results, Move{Path: nextPath, Captured: nextCap, Promotes: false})
+					stops = append(stops, Move{Path: nextPath, Captured: nextCap, Promotes: false})
 				} else {
-					results = append(results, sub...)
+					continuing = append(continuing, sub...)
 				}
+			}
+			if len(continuing) > 0 {
+				results = append(results, continuing...)
+			} else {
+				results = append(results, stops...)
 			}
 		} else {
 			mr, mc := r+dr, c+dc
@@ -401,14 +427,17 @@ func applyMoveToBoard(board []int, seat int, mv Move) []int {
 
 // ApplyAction validates and applies a Checkers move path for seatIndex.
 func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []cards.BanterEvent, error) {
-	if state == nil {
-		return nil, nil, errors.New("nil game state")
+	if err := validateState(state); err != nil {
+		return nil, nil, err
 	}
 	if state.Phase != PhasePlaying {
 		return nil, nil, errors.New("game is already finished")
 	}
 	if seatIndex != state.Turn {
 		return nil, nil, errors.New("not your turn")
+	}
+	if act.Type != "move" {
+		return nil, nil, fmt.Errorf("unsupported action type %q", act.Type)
 	}
 	legal := LegalMoves(state.Board, seatIndex, state.Options)
 	var chosen *Move
@@ -424,6 +453,7 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 
 	g := state.clone()
 	g.ActionSeq++
+	movedPiece := state.Board[chosen.Path[0].Row*BoardSize+chosen.Path[0].Col]
 	g.Board = applyMoveToBoard(g.Board, seatIndex, *chosen)
 	g.MoveCount++
 	lm := Move{
@@ -441,6 +471,8 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 			g.MultiJumps[seatIndex]++
 			events = append(events, cards.EventMultiJump)
 		}
+	} else if !isKing(movedPiece) {
+		g.HalfMovesNoCap = 0
 	} else {
 		g.HalfMovesNoCap++
 	}
@@ -510,8 +542,8 @@ type SeatSnapshot struct {
 
 // SnapshotForSeat returns the Checkers board snapshot for viewerSeat.
 func SnapshotForSeat(g *GameState, viewerSeat int) SeatSnapshot {
-	if g == nil {
-		return SeatSnapshot{WinnerSeat: -1, Board: []int{}, LegalMoves: []Move{}}
+	if err := validateState(g); err != nil {
+		return SeatSnapshot{ViewerSeat: viewerSeat, WinnerSeat: -1, Board: []int{}, LegalMoves: []Move{}}
 	}
 	legal := []Move{}
 	mustJump := false

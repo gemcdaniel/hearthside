@@ -97,6 +97,25 @@ type GameState struct {
 	ActionSeq      int          `json:"actionSeq"`
 }
 
+func validateState(g *GameState) error {
+	if g == nil {
+		return errors.New("nil game state")
+	}
+	if len(g.Seats) != 2 {
+		return fmt.Errorf("invalid seat count %d", len(g.Seats))
+	}
+	if g.Turn != 0 && g.Turn != 1 {
+		return fmt.Errorf("invalid turn %d", g.Turn)
+	}
+	if len(g.Board) != BoardSize*BoardSize {
+		return fmt.Errorf("invalid board length %d", len(g.Board))
+	}
+	if len(g.DiscCounts) != 2 || len(g.CornersTaken) != 2 || len(g.BigFlips) != 2 {
+		return errors.New("state stat slice length mismatch")
+	}
+	return nil
+}
+
 // ActiveSeat implements cardrooms.GameState.
 func (g *GameState) ActiveSeat() int {
 	return g.Turn
@@ -271,8 +290,8 @@ func applyMoveToBoard(board []int, seatIndex, row, col int, flips []Cell) []int 
 
 // ApplyAction validates and applies a Reversi disc placement for seatIndex.
 func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []cards.BanterEvent, error) {
-	if state == nil {
-		return nil, nil, errors.New("nil game state")
+	if err := validateState(state); err != nil {
+		return nil, nil, err
 	}
 	if state.Phase != PhasePlaying {
 		return nil, nil, errors.New("game is already finished")
@@ -280,7 +299,7 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 	if seatIndex != state.Turn {
 		return nil, nil, errors.New("not your turn")
 	}
-	if act.Type != "place" && act.Type != "" {
+	if act.Type != "place" {
 		return nil, nil, fmt.Errorf("unsupported action type %q", act.Type)
 	}
 	flips := FlipsForMove(state.Board, seatIndex, act.Row, act.Col)
@@ -335,18 +354,19 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		g.WinnerSeats = []int{0}
 		g.IsTie = false
 		g.LastBanner = fmt.Sprintf("%s wins %d–%d!", g.Seats[0].DisplayName, dark, light)
+		events = append(events, cards.EventWinRound)
 	} else if light > dark {
 		g.WinnerSeat = 1
 		g.WinnerSeats = []int{1}
 		g.IsTie = false
 		g.LastBanner = fmt.Sprintf("%s wins %d–%d!", g.Seats[1].DisplayName, light, dark)
+		events = append(events, cards.EventWinRound)
 	} else {
 		g.WinnerSeat = -1
 		g.WinnerSeats = []int{0, 1}
 		g.IsTie = true
 		g.LastBanner = fmt.Sprintf("Tie game %d–%d!", dark, light)
 	}
-	events = append(events, cards.EventWinRound)
 	return g, events, nil
 }
 
@@ -375,8 +395,8 @@ type SeatSnapshot struct {
 
 // SnapshotForSeat returns the Reversi board snapshot for viewerSeat.
 func SnapshotForSeat(g *GameState, viewerSeat int) SeatSnapshot {
-	if g == nil {
-		return SeatSnapshot{WinnerSeat: -1, PassedSeat: -1, Board: []int{}, LegalMoves: []Cell{}, LastFlipped: []Cell{}}
+	if err := validateState(g); err != nil {
+		return SeatSnapshot{ViewerSeat: viewerSeat, WinnerSeat: -1, PassedSeat: -1, Board: []int{}, LegalMoves: []Cell{}, LastFlipped: []Cell{}}
 	}
 	legal := []Cell{}
 	if g.Phase == PhasePlaying && g.Turn == viewerSeat {

@@ -382,19 +382,23 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
     const activeSeat = gameState.seats[gameState.turn];
     if (!activeSeat || activeSeat.kind !== 'cpu') return;
     const delay = fastBots ? 40 : getCpuTurnDelayMs();
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           if (!fastBots) {
             await waitBeforeCpuTurn();
           }
+          if (cancelled) return;
           const act = await getClient().computeBotAction(
             gameState,
             activeSeat.index,
             activeSeat.characterId ?? 'maya',
             activeSeat.difficulty ?? 'medium',
           );
+          if (cancelled) return;
           const res = await getClient().applyAction(gameState, activeSeat.index, act);
+          if (cancelled) return;
           if (act.type === 'draw_stock' || act.type === 'draw_discard') audio.playCardDraw();
           else if (act.type === 'discard') audio.playCardSnap();
           emitBanterEvents(res.state, res.events);
@@ -404,7 +408,10 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
         }
       })();
     }, delay);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     audio,
     emitBanterEvents,
@@ -865,24 +872,37 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
     .filter((c): c is Card => Boolean(c))
     .map(formatCardCode);
 
+  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const opponents: SeatDisplayInfo[] = activeSnap.seats
     .filter((s) => s.index !== viewerSeat)
-    .map((s) => ({
-      seatIndex: s.index,
-      kind: s.kind,
-      displayName: s.displayName,
-      cardCount: activeSnap.opponentCounts[s.index] ?? 0,
-      isActiveTurn: activeSnap.turn === s.index && activeSnap.phase !== 'finished',
-      characterId: s.characterId,
-      difficulty: s.difficulty as CpuDifficulty | undefined,
-      avatarId: (s.avatarId as SeatDisplayInfo['avatarId']) ?? 'fox',
-      accentColor: (s.accentColor as SeatDisplayInfo['accentColor']) ?? 'terracotta',
-      statusLabel: `${activeSnap.scores[s.index] ?? 0} pts`,
-      expression:
-        banterQueue.activeBanter?.seatIndex === s.index
-          ? banterQueue.activeBanter.expression
-          : 'idle',
-    }));
+    .map((s) => {
+      const roomSeat = isOnline ? cardRoom.room?.seats[s.index] : undefined;
+      return {
+        seatIndex: s.index,
+        kind: s.kind,
+        displayName: s.displayName,
+        cardCount: activeSnap.opponentCounts[s.index] ?? 0,
+        isActiveTurn: activeSnap.turn === s.index && activeSnap.phase !== 'finished',
+        characterId: s.characterId,
+        difficulty: s.difficulty as CpuDifficulty | undefined,
+        avatarId: (s.avatarId as SeatDisplayInfo['avatarId']) ?? 'fox',
+        accentColor: (s.accentColor as SeatDisplayInfo['accentColor']) ?? 'terracotta',
+        connected: roomSeat?.connected,
+        canHostTakeover: Boolean(
+          isOnline &&
+            viewerIsHost &&
+            activeSnap.phase !== 'finished' &&
+            s.kind === 'human' &&
+            roomSeat &&
+            !roomSeat.connected,
+        ),
+        statusLabel: `${activeSnap.scores[s.index] ?? 0} pts`,
+        expression:
+          banterQueue.activeBanter?.seatIndex === s.index
+            ? banterQueue.activeBanter.expression
+            : 'idle',
+      };
+    });
 
   const tableMelds: TableMeldDisplay[] = (activeSnap.tableMelds ?? []).map((m) => ({
     id: m.id,
@@ -933,6 +953,14 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
       choreography={choreography}
       audioControls={audioControls}
       systemNotice={isOnline ? cardRoom.systemNotice : null}
+      onDismissBanter={(id) => {
+        banterQueue.dismiss(id);
+        if (isOnline) {
+          cardRoom.dismissBanter(id);
+        } else {
+          setSoloBanter((curr) => (curr?.id === id ? null : curr));
+        }
+      }}
       onHostTakeoverSeat={
         isOnline
           ? (seatIndex) => {
@@ -1022,13 +1050,17 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
                   ))}
                 </tbody>
               </table>
-              <button
-                type="button"
-                className="hs-r5-btn hs-r5-btn-primary"
-                onClick={() => void sendAction({ type: 'next_hand' })}
-              >
-                Deal Next Hand
-              </button>
+              {!isOnline || activeSnap.turn === viewerSeat ? (
+                <button
+                  type="button"
+                  className="hs-r5-btn hs-r5-btn-primary"
+                  onClick={() => void sendAction({ type: 'next_hand' })}
+                >
+                  Deal Next Hand
+                </button>
+              ) : (
+                <span className="hs-r5-pill">Waiting for dealer…</span>
+              )}
             </div>
           ) : activeSnap.phase === 'finished' ? (
             <div className="hs-r5-modal-card" role="dialog" aria-label="Rummy 500 Match Complete">

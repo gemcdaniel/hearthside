@@ -37,7 +37,14 @@ function serveAndCopyVoiceAssets(): Plugin {
         next();
         return;
       }
-      const rel = decodeURIComponent(rawUrl.slice(VOICE_URL_PREFIX.length));
+      let rel: string;
+      try {
+        rel = decodeURIComponent(rawUrl.slice(VOICE_URL_PREFIX.length));
+      } catch {
+        res.statusCode = 400;
+        res.end('Bad Request');
+        return;
+      }
       const fullPath = resolve(VOICE_ASSETS_SRC, rel);
       if (
         !fullPath.startsWith(VOICE_ASSETS_SRC + sep) ||
@@ -203,7 +210,7 @@ export default defineConfig({
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {
-                statuses: [0, 200],
+                statuses: [200],
               },
             },
           },
@@ -212,13 +219,13 @@ export default defineConfig({
               sameOrigin && url.pathname === '/assets/audio/voices/manifest.json',
             handler: 'CacheFirst',
             options: {
-              cacheName: 'hearthside-character-voices',
+              cacheName: 'hearthside-character-voices-manifest',
               expiration: {
-                maxEntries: 16,
+                maxEntries: 4,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {
-                statuses: [0, 200],
+                statuses: [200],
               },
             },
           },

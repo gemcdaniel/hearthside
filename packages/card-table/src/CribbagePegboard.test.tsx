@@ -20,7 +20,7 @@ describe('CribbagePegboard', () => {
     expect(screen.getByText('28/121')).toBeInTheDocument();
     expect(screen.getByText('30')).toBeInTheDocument();
     expect(screen.getByText('60')).toBeInTheDocument();
-    expect(screen.getByText('90')).toBeInTheDocument();
+    expect(screen.queryByText('90')).toBeNull();
     expect(screen.getByText('120')).toBeInTheDocument();
     expect(screen.getByText('S 91')).toBeInTheDocument();
     expect(screen.getByText('SS 61')).toBeInTheDocument();

@@ -37,10 +37,18 @@ func (d *ReversiDriver) ApplyAction(state GameState, seatIndex int, rawAction js
 	if !ok {
 		return nil, nil, ErrInvalidState
 	}
-	var act reversi.Action
-	if err := json.Unmarshal(rawAction, &act); err != nil {
+	var payload *struct {
+		Type string `json:"type"`
+		Row  *int   `json:"row"`
+		Col  *int   `json:"col"`
+	}
+	if err := json.Unmarshal(rawAction, &payload); err != nil {
 		return nil, nil, fmt.Errorf("%w: malformed reversi action", ErrInvalidAction)
 	}
+	if payload == nil || payload.Row == nil || payload.Col == nil {
+		return nil, nil, fmt.Errorf("%w: reversi action.row and action.col are required", ErrInvalidAction)
+	}
+	act := reversi.Action{Type: payload.Type, Row: *payload.Row, Col: *payload.Col}
 	next, events, err := reversi.ApplyAction(st, seatIndex, act)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrInvalidAction, err)

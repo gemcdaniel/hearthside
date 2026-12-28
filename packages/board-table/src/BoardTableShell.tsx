@@ -48,6 +48,7 @@ export interface BoardTableShellProps {
   readonly newGameLabel?: string;
   readonly onExit: () => void;
   readonly onHostTakeoverSeat?: (seatIndex: number) => void;
+  readonly onDismissBanter?: (id: string) => void;
   readonly children: ReactNode;
 }
 
@@ -72,6 +73,7 @@ export function BoardTableShell({
   newGameLabel = 'New Game',
   onExit,
   onHostTakeoverSeat,
+  onDismissBanter,
   children,
 }: BoardTableShellProps) {
   const [howToOpen, setHowToOpen] = useState(false);
@@ -209,6 +211,7 @@ export function BoardTableShell({
               overlay
               tail="top"
               className="hs-bt-banter-bubble"
+              onDismiss={onDismissBanter}
             />
           </div>
         ) : null}

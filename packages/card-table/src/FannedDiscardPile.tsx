@@ -1,5 +1,5 @@
 import type { CardFaceStyleId } from '@hearthside/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PlayingCard } from './PlayingCard';
 import { formatCardCode, formatCardLabel, type Card } from './types';
 
@@ -19,6 +19,12 @@ export function FannedDiscardPile({
   className,
 }: FannedDiscardPileProps) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  useEffect(() => {
+    setHoverIndex(null);
+  }, [cards.length, canPickup]);
+
+  const safeHoverIndex =
+    hoverIndex !== null && hoverIndex >= 0 && hoverIndex < cards.length ? hoverIndex : null;
   const classes = ['hs-ct-fanned-discard', className].filter(Boolean).join(' ');
 
   if (cards.length === 0) {
@@ -41,8 +47,8 @@ export function FannedDiscardPile({
         {cards.map((card, index) => {
           const isTop = index === cards.length - 1;
           const willTakeCount = cards.length - index;
-          const isHighlighted = canPickup && hoverIndex !== null && index >= hoverIndex;
-          const isAnchor = canPickup && hoverIndex === index;
+          const isHighlighted = canPickup && safeHoverIndex !== null && index >= safeHoverIndex;
+          const isAnchor = canPickup && safeHoverIndex === index;
           const label = isTop
             ? `Pick up top discard ${formatCardLabel(card)}`
             : `Pick up ${formatCardLabel(card)} and ${willTakeCount - 1} card${willTakeCount - 1 === 1 ? '' : 's'} above it (must meld ${formatCardLabel(card)})`;
@@ -61,6 +67,7 @@ export function FannedDiscardPile({
               onFocus={() => canPickup && setHoverIndex(index)}
               onBlur={() => setHoverIndex(null)}
               onClick={() => {
+                setHoverIndex(null);
                 if (canPickup && onPickupFromIndex) {
                   onPickupFromIndex(index);
                 }
@@ -79,13 +86,13 @@ export function FannedDiscardPile({
       </div>
       <span
         className="hs-ct-fanned-hint"
-        data-visible={canPickup && hoverIndex !== null ? 'true' : 'false'}
+        data-visible={canPickup && safeHoverIndex !== null ? 'true' : 'false'}
         aria-live="polite"
       >
-        {canPickup && hoverIndex !== null
-          ? `Take ${cards.length - hoverIndex} card${cards.length - hoverIndex === 1 ? '' : 's'}${
-              hoverIndex < cards.length - 1
-                ? ` · must meld ${formatCardCode(cards[hoverIndex]!)}`
+        {canPickup && safeHoverIndex !== null
+          ? `Take ${cards.length - safeHoverIndex} card${cards.length - safeHoverIndex === 1 ? '' : 's'}${
+              safeHoverIndex < cards.length - 1
+                ? ` · must meld ${formatCardCode(cards[safeHoverIndex]!)}`
                 : ''
             }`
           : '\u00A0'}

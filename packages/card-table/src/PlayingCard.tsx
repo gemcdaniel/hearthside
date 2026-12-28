@@ -12,7 +12,7 @@ import {
   type Suit,
 } from './types';
 
-function resolvePattern(explicit?: CardBackId): CardBackId {
+function resolvePattern(explicit?: CardBackId, fallback: CardBackId = 'botanical'): CardBackId {
   if (explicit) {
     return explicit;
   }
@@ -22,7 +22,7 @@ function resolvePattern(explicit?: CardBackId): CardBackId {
       return val;
     }
   }
-  return 'botanical';
+  return fallback;
 }
 
 function resolveActiveDeckId(explicit?: CardFaceStyleId | CardDeckId): string | undefined {
@@ -72,7 +72,7 @@ export interface CardBackProps {
 
 export function CardBack({ size = 'md', pattern, deckId, className, label }: CardBackProps) {
   const deck = resolveCardDeck(resolveActiveDeckId(deckId));
-  const activePattern = resolvePattern(pattern ?? deck.defaultBack);
+  const activePattern = resolvePattern(pattern, deck.defaultBack);
   const classes = ['hs-ct-card', 'hs-ct-card-back', `hs-ct-card-${size}`, className]
     .filter(Boolean)
     .join(' ');
@@ -98,6 +98,9 @@ export interface JokerCardProps {
   readonly size?: CardSize;
   readonly className?: string;
   readonly onClick?: () => void;
+  readonly onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  readonly tabIndex?: number;
+  readonly buttonRef?: Ref<HTMLButtonElement>;
   readonly ariaLabel?: string;
 }
 
@@ -110,6 +113,9 @@ export function JokerCard({
   size = 'md',
   className,
   onClick,
+  onKeyDown,
+  tabIndex,
+  buttonRef,
   ariaLabel = 'Joker',
 }: JokerCardProps) {
   const deck = resolveCardDeck(resolveActiveDeckId(faceStyle));
@@ -146,6 +152,7 @@ export function JokerCard({
   if (onClick) {
     return (
       <button
+        ref={buttonRef}
         type="button"
         className={classes}
         style={styleVars}
@@ -154,7 +161,9 @@ export function JokerCard({
         aria-pressed={selected}
         data-card={`JOKER-${color.toUpperCase()}`}
         data-card-face={deck.id}
+        tabIndex={tabIndex}
         onClick={onClick}
+        onKeyDown={onKeyDown}
       >
         {content}
       </button>
@@ -219,6 +228,9 @@ export function PlayingCard({
         size={size}
         className={className}
         onClick={onClick}
+        onKeyDown={onKeyDown}
+        tabIndex={tabIndex}
+        buttonRef={buttonRef}
         ariaLabel={ariaLabel}
       />
     );
@@ -228,7 +240,7 @@ export function PlayingCard({
   const rankLabel = RANK_LABELS[card.rank];
   const cardCode = formatCardCode(card);
   const deck = resolveCardDeck(resolveActiveDeckId(faceStyle));
-  const activePattern = resolvePattern(backPattern);
+  const activePattern = resolvePattern(backPattern, deck.defaultBack);
   const styleVars = faceDown ? undefined : deckStyleVars(deck, card.suit);
 
   const stateParts: string[] = [];

@@ -45,12 +45,19 @@ func ApplyActionJSON(raw string) string {
 	var req struct {
 		State     GameState `json:"state"`
 		SeatIndex int       `json:"seatIndex"`
-		Action    Action    `json:"action"`
+		Action    *struct {
+			Type ActionType `json:"type"`
+			Col  *int       `json:"col"`
+		} `json:"action"`
 	}
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
 		return marshalResp(apiResp{OK: false, Error: err.Error()})
 	}
-	next, events, err := ApplyAction(&req.State, req.SeatIndex, req.Action)
+	if req.Action == nil || req.Action.Col == nil {
+		return marshalResp(apiResp{OK: false, Error: "action.col is required"})
+	}
+	act := Action{Type: req.Action.Type, Col: *req.Action.Col}
+	next, events, err := ApplyAction(&req.State, req.SeatIndex, act)
 	if err != nil {
 		return marshalResp(apiResp{OK: false, Error: err.Error()})
 	}
@@ -86,6 +93,9 @@ func SnapshotForSeatJSON(raw string) string {
 		ViewerSeat int       `json:"viewerSeat"`
 	}
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		return marshalResp(apiResp{OK: false, Error: err.Error()})
+	}
+	if err := validateState(&req.State); err != nil {
 		return marshalResp(apiResp{OK: false, Error: err.Error()})
 	}
 	return marshalResp(apiResp{OK: true, Snap: SnapshotForSeat(&req.State, req.ViewerSeat)})

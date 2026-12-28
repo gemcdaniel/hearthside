@@ -332,17 +332,21 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
     const active = gameState.seats[gameState.turn];
     if (!active || active.kind !== 'cpu') return;
     const delay = fastBots ? 40 : getCpuTurnDelayMs();
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           if (!fastBots) await waitBeforeCpuTurn();
+          if (cancelled) return;
           const act = await getClient().computeBotAction(
             gameState,
             active.index,
             active.characterId ?? 'maya',
             active.difficulty ?? 'medium',
           );
+          if (cancelled) return;
           const res = await getClient().applyAction(gameState, active.index, act);
+          if (cancelled) return;
           audio.playTileFlip();
           emitBanterEvents(res.state, res.events);
           await syncSnapshot(res.state, history);
@@ -351,7 +355,10 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
         }
       })();
     }, delay);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     audio,
     emitBanterEvents,
@@ -678,6 +685,23 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
         difficulty: oppSeat.difficulty,
         isActiveTurn: activeSnap.phase === 'playing' && activeSnap.turn === oppSeat.index,
         scoreLabel: `${activeSnap.discCounts[oppSeat.index] ?? 0} discs`,
+        connected: isOnline ? cardRoom.room?.seats[oppSeat.index]?.connected : undefined,
+        canHostTakeover: Boolean(
+          isOnline &&
+            Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) &&
+            activeSnap.phase !== 'finished' &&
+            oppSeat.kind === 'human' &&
+            cardRoom.room?.seats[oppSeat.index] &&
+            !cardRoom.room.seats[oppSeat.index]!.connected,
+        ),
+      }}
+      onDismissBanter={(id) => {
+        banterQueue.dismiss(id);
+        if (isOnline) {
+          cardRoom.dismissBanter(id);
+        } else {
+          setSoloBanter((curr) => (curr?.id === id ? null : curr));
+        }
       }}
       activeBanter={banterQueue.activeBanter}
       speakingSeatIndex={banterQueue.speakingSeatIndex}

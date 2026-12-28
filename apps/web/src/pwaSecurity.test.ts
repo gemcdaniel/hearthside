@@ -18,11 +18,13 @@ describe('PWA / Service Worker API caching policy', () => {
     expect(viteConfigSource).not.toMatch(/\/api\/v1\/users\//);
   });
 
-  it('caches /assets/audio/ clips with CacheFirst, RangeRequestsPlugin, and statuses [0, 200]', () => {
+  it('caches /assets/audio/ clips with CacheFirst, RangeRequestsPlugin, statuses [200], and isolated manifest cache', () => {
     expect(viteConfigSource).toContain('/^\\/assets\\/audio\\/.*\\.(ogg|mp3|wav)$/i');
     expect(viteConfigSource).toContain("cacheName: 'hearthside-character-voices'");
+    expect(viteConfigSource).toContain("cacheName: 'hearthside-character-voices-manifest'");
     expect(viteConfigSource).toContain('rangeRequests: true');
-    expect(viteConfigSource).toMatch(/statuses:\s*\[0,\s*200\]/);
+    expect(viteConfigSource).not.toMatch(/statuses:\s*\[0,\s*200\]/);
+    expect(viteConfigSource).toMatch(/statuses:\s*\[200\]/);
   });
 
   it('loads Go WASM glue via module import without eval or new Function in all workers', () => {

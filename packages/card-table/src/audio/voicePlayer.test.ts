@@ -87,4 +87,48 @@ describe('CharacterVoicePlayer', () => {
     expect(onFallbackBlip).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
+
+  it('resolves active playLine immediately when voiceEnabled is muted mid-clip', async () => {
+    const pause = vi.fn();
+    const player = new CharacterVoicePlayer({
+      voiceEnabled: true,
+      voiceVolume: 0.9,
+      createAudioElement: (src) => ({
+        src,
+        volume: 0,
+        onended: null,
+        onerror: null,
+        play: () => new Promise<void>(() => {}),
+        pause,
+      }),
+    });
+
+    const p = player.playLine({
+      characterId: 'zorp',
+      lineId: 'zorp_game_start_01',
+      durationMs: 2000,
+    });
+    player.updateConfig({ voiceEnabled: false });
+    await expect(p).resolves.toBeUndefined();
+    expect(pause).toHaveBeenCalled();
+  });
+
+  it('rejects invalid lineId path segments and degrades to fallback timer', async () => {
+    vi.useFakeTimers();
+    const createAudioElement = vi.fn();
+    const player = new CharacterVoicePlayer({
+      voiceEnabled: true,
+      voiceVolume: 0.9,
+      createAudioElement,
+    });
+    const p = player.playLine({
+      characterId: 'zorp',
+      lineId: '../../secret',
+      durationMs: 400,
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    await p;
+    expect(createAudioElement).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
 });

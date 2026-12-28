@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { CardBack, JokerCard, PlayingCard } from './PlayingCard';
 
 describe('PlayingCard court & Joker artwork', () => {
@@ -115,5 +116,33 @@ describe('PlayingCard court & Joker artwork', () => {
     const backSvg = backContainer.querySelector('[data-back-pattern="arcade_cabinet"]');
     expect(backSvg).not.toBeNull();
     expect(backSvg).toHaveAttribute('shape-rendering', 'crispEdges');
+  });
+
+  it('respects document data-card-back on CardBack when pattern prop is omitted', () => {
+    document.documentElement.dataset.cardBack = 'arcade_cabinet';
+    try {
+      const { container } = render(<CardBack size="sm" />);
+      expect(container.querySelector('[data-back-pattern="arcade_cabinet"]')).not.toBeNull();
+    } finally {
+      delete document.documentElement.dataset.cardBack;
+    }
+  });
+
+  it('forwards onKeyDown, tabIndex, and buttonRef to interactive Joker cards', () => {
+    const onKeyDown = vi.fn();
+    const ref = createRef<HTMLButtonElement>();
+    render(
+      <PlayingCard
+        card={{ rank: 14, suit: 'H', joker: 'red' }}
+        onClick={() => {}}
+        onKeyDown={onKeyDown}
+        tabIndex={0}
+        buttonRef={ref}
+      />,
+    );
+    expect(ref.current).toBeInstanceOf(HTMLButtonElement);
+    expect(ref.current).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(ref.current!, { key: 'ArrowRight' });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
   });
 });

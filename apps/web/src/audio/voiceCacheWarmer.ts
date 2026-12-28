@@ -1,4 +1,5 @@
 export const VOICE_CACHE_NAME = 'hearthside-character-voices';
+export const VOICE_MANIFEST_CACHE_NAME = 'hearthside-character-voices-manifest';
 const VOICE_MANIFEST_URL = '/assets/audio/voices/manifest.json';
 const CORE_EVENTS = new Set(['game_start', 'big_play', 'win_hand', 'lose_hand']);
 const BATCH_SIZE = 4;
@@ -58,10 +59,13 @@ export async function warmCoreBanterVoices(characterIds?: readonly string[]): Pr
   }
 
   try {
-    const cache = await caches.open(VOICE_CACHE_NAME);
+    const [cache, manifestCache] = await Promise.all([
+      caches.open(VOICE_CACHE_NAME),
+      caches.open(VOICE_MANIFEST_CACHE_NAME),
+    ]);
     let manifest: VoiceManifest | null = null;
 
-    const cachedManifest = await cache.match(VOICE_MANIFEST_URL);
+    const cachedManifest = await manifestCache.match(VOICE_MANIFEST_URL);
     if (cachedManifest && cachedManifest.ok) {
       manifest = (await cachedManifest.json()) as VoiceManifest;
     } else {
@@ -69,7 +73,7 @@ export async function warmCoreBanterVoices(characterIds?: readonly string[]): Pr
       if (!res.ok) {
         return;
       }
-      await cache.put(VOICE_MANIFEST_URL, res.clone());
+      await manifestCache.put(VOICE_MANIFEST_URL, res.clone());
       manifest = (await res.json()) as VoiceManifest;
     }
 

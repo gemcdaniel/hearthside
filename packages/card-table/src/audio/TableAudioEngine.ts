@@ -631,6 +631,17 @@ export class TableAudioEngine {
     this.playTone(920, 0.03, 0.032, 'sine', 0.12);
   }
 
+  public reopen(): void {
+    if (!this.disposed) {
+      return;
+    }
+    this.disposed = false;
+    if (typeof document !== 'undefined') {
+      this.hidden = document.hidden;
+      document.addEventListener('visibilitychange', this.handleVisibility);
+    }
+  }
+
   public dispose(): void {
     if (this.disposed) {
       return;
@@ -666,7 +677,8 @@ export class TableAudioEngine {
       this.unlocked &&
       this.config.sfxEnabled &&
       this.config.sfxVolume > 0 &&
-      this.ctx !== null
+      this.ctx !== null &&
+      this.ctx.state !== 'closed'
     );
   }
 
@@ -745,8 +757,19 @@ export class TableAudioEngine {
   private resetMusicBusForTrackSwitch(): void {
     if (this.musicGain && this.ctx) {
       const oldBus = this.musicGain;
-      oldBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+      try {
+        oldBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+      } catch {
+        // Ignore closed context.
+      }
       this.musicGain = null;
+      setTimeout(() => {
+        try {
+          oldBus.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }, 300);
     }
   }
 
@@ -811,75 +834,85 @@ export class TableAudioEngine {
   }
 
   private playMusicStep(): void {
-    if (this.disposed || this.hidden || !this.shouldPlayMusic() || !this.ctx) {
+    if (
+      this.disposed ||
+      this.hidden ||
+      !this.shouldPlayMusic() ||
+      !this.ctx ||
+      this.ctx.state === 'closed'
+    ) {
       return;
     }
-    const bus = this.ensureMusicBus();
-    if (!bus) {
-      return;
-    }
-    const motif = this.getActiveMotif();
-    const spec = MOTIF_ARRANGEMENTS[motif];
-    const step = this.stepIndex;
-    this.stepIndex += 1;
+    try {
+      const bus = this.ensureMusicBus();
+      if (!bus) {
+        return;
+      }
+      const motif = this.getActiveMotif();
+      const spec = MOTIF_ARRANGEMENTS[motif];
+      const step = this.stepIndex;
+      this.stepIndex += 1;
 
-    const barIndex = Math.floor(step / 3) % spec.chordsHz.length;
-    const chord = spec.chordsHz[barIndex] ?? spec.chordsHz[0]!;
-    const stepSec = spec.stepMs / 1000;
-    const durSec = stepSec * spec.releaseRatio;
+      const barIndex = Math.floor(step / 3) % spec.chordsHz.length;
+      const chord = spec.chordsHz[barIndex] ?? spec.chordsHz[0]!;
+      const stepSec = spec.stepMs / 1000;
+      const durSec = stepSec * spec.releaseRatio;
 
-    // Arpeggiated chord note per step (keeps loops lively and distinct).
-    const chordNote = chord[step % chord.length] ?? chord[0]!;
-    this.playVoice(bus, chordNote, spec.wave, spec.attackSec, durSec, 0.24, spec.filterHz);
+      // Arpeggiated chord note per step (keeps loops lively and distinct).
+      const chordNote = chord[step % chord.length] ?? chord[0]!;
+      this.playVoice(bus, chordNote, spec.wave, spec.attackSec, durSec, 0.24, spec.filterHz);
 
-    // Downbeat bass note + full chord shimmer on bar start.
-    if (step % 3 === 0) {
-      const bassNote = spec.bassHz[Math.floor(step / 3) % spec.bassHz.length] ?? spec.bassHz[0]!;
-      this.playVoice(
-        bus,
-        bassNote,
-        'triangle',
-        spec.attackSec,
-        durSec * 1.15,
-        0.28,
-        spec.filterHz * 0.8,
-      );
-      if (
-        spec.pattern === 'lounge_brush' ||
-        spec.pattern === 'nocturne' ||
-        spec.pattern === 'folk'
-      ) {
-        for (const hz of chord) {
-          this.playVoice(
-            bus,
-            hz,
-            spec.wave,
-            spec.attackSec * 1.5,
-            durSec * 1.1,
-            0.09,
-            spec.filterHz,
-          );
+      // Downbeat bass note + full chord shimmer on bar start.
+      if (step % 3 === 0) {
+        const bassNote = spec.bassHz[Math.floor(step / 3) % spec.bassHz.length] ?? spec.bassHz[0]!;
+        this.playVoice(
+          bus,
+          bassNote,
+          'triangle',
+          spec.attackSec,
+          durSec * 1.15,
+          0.28,
+          spec.filterHz * 0.8,
+        );
+        if (
+          spec.pattern === 'lounge_brush' ||
+          spec.pattern === 'nocturne' ||
+          spec.pattern === 'folk'
+        ) {
+          for (const hz of chord) {
+            this.playVoice(
+              bus,
+              hz,
+              spec.wave,
+              spec.attackSec * 1.5,
+              durSec * 1.1,
+              0.09,
+              spec.filterHz,
+            );
+          }
         }
       }
-    }
 
-    // Distinct melodic voice when step has a melody pitch.
-    const melNote = spec.melodyHz[step % spec.melodyHz.length];
-    if (melNote !== null && melNote !== undefined) {
-      this.playVoice(
-        bus,
-        melNote,
-        spec.melodyWave,
-        spec.attackSec,
-        stepSec * 1.55,
-        0.16,
-        spec.filterHz * 1.2,
-      );
-    }
+      // Distinct melodic voice when step has a melody pitch.
+      const melNote = spec.melodyHz[step % spec.melodyHz.length];
+      if (melNote !== null && melNote !== undefined) {
+        this.playVoice(
+          bus,
+          melNote,
+          spec.melodyWave,
+          spec.attackSec,
+          stepSec * 1.55,
+          0.16,
+          spec.filterHz * 1.2,
+        );
+      }
 
-    // Soft brushed percussion for lounge / walking jazz.
-    if (spec.brushAccent && step % 2 === 1) {
-      this.playBrushTick(bus);
+      // Soft brushed percussion for lounge / walking jazz.
+      if (spec.brushAccent && step % 2 === 1) {
+        this.playBrushTick(bus);
+      }
+    } catch {
+      // Ignore AudioContext teardown / hardware errors cleanly.
     }
   }
 

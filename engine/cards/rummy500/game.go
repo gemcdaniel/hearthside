@@ -122,6 +122,30 @@ type GameState struct {
 	StockReshuffled bool           `json:"stockReshuffled,omitempty"`
 }
 
+func validateState(g *GameState) error {
+	if g == nil {
+		return errors.New("nil game state")
+	}
+	n := len(g.Seats)
+	if n < 2 || n > 4 {
+		return fmt.Errorf("invalid seat count %d", n)
+	}
+	if g.Options.TargetScore <= 0 {
+		return errors.New("invalid targetScore")
+	}
+	if g.Dealer < 0 || g.Dealer >= n {
+		return fmt.Errorf("invalid dealer %d", g.Dealer)
+	}
+	if g.Turn < 0 || g.Turn >= n {
+		return fmt.Errorf("invalid turn %d", g.Turn)
+	}
+	if len(g.Hands) != n || len(g.HasMeldedHand) != n || len(g.MeldedPoints) != n ||
+		len(g.Scores) != n || len(g.RummyBonuses) != n || len(g.BigMelds) != n {
+		return errors.New("state seat slice length mismatch")
+	}
+	return nil
+}
+
 // ActiveSeat implements cardrooms.GameState.
 func (g *GameState) ActiveSeat() int {
 	return g.Turn
@@ -320,8 +344,8 @@ func (g *GameState) finishHand(outSeat int, rummyBonusTriggered bool, stockEmpti
 
 // ApplyAction validates and applies a Rummy 500 action for seatIndex.
 func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []cards.BanterEvent, error) {
-	if state == nil {
-		return nil, nil, errors.New("nil game state")
+	if err := validateState(state); err != nil {
+		return nil, nil, err
 	}
 	if seatIndex < 0 || seatIndex >= len(state.Seats) {
 		return nil, nil, fmt.Errorf("invalid seat index %d", seatIndex)
@@ -342,7 +366,7 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		switch act.Type {
 		case ActionDrawStock:
 			if len(g.Stock) == 0 {
-				if len(g.DiscardPile) > 1 {
+				if !g.StockReshuffled && len(g.DiscardPile) > 1 {
 					top := g.DiscardPile[len(g.DiscardPile)-1]
 					rest := cloneCards(g.DiscardPile[:len(g.DiscardPile)-1])
 					g.Stock = cards.Shuffle(rest, g.Seed+uint64(g.ActionSeq)*17)
@@ -515,6 +539,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		if act.Type != ActionNextHand {
 			return nil, nil, fmt.Errorf("expected next_hand, got %s", act.Type)
 		}
+		if seatIndex != g.Turn && g.Seats[g.Turn].Kind != cards.SeatCPU {
+			return nil, nil, errors.New("not your turn")
+		}
 		g.Dealer = (g.Dealer + 1) % len(g.Seats)
 		g.dealHand()
 		return g, events, nil
@@ -550,8 +577,8 @@ type SeatSnapshot struct {
 
 // SnapshotForSeat returns the private-hand-isolated view for viewerSeat.
 func SnapshotForSeat(g *GameState, viewerSeat int) SeatSnapshot {
-	if g == nil {
-		return SeatSnapshot{WinnerSeat: -1}
+	if err := validateState(g); err != nil {
+		return SeatSnapshot{ViewerSeat: viewerSeat, WinnerSeat: -1}
 	}
 	oppCounts := make([]int, len(g.Seats))
 	for i := range g.Seats {
@@ -606,6 +633,9 @@ type MatchSummary struct {
 
 // Summary returns the final public summary for g.
 func Summary(g *GameState) MatchSummary {
+	if g == nil {
+		return MatchSummary{WinnerSeat: -1}
+	}
 	return MatchSummary{
 		WinnerSeat:   g.WinnerSeat,
 		WinnerSeats:  append([]int(nil), g.WinnerSeats...),

@@ -9,16 +9,20 @@ import (
 
 // ComputeBotAction selects a legal Connect Four column drop tuned by difficulty.
 func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action, error) {
-	if g == nil {
-		return Action{}, errors.New("nil game state")
+	if err := validateState(g); err != nil {
+		return Action{}, err
 	}
 	if g.Phase != PhasePlaying {
 		return Action{}, errors.New("game is already finished")
+	}
+	if seatIndex != g.Turn {
+		return Action{}, errors.New("not bot's turn")
 	}
 	legal := g.LegalColumns()
 	if len(legal) == 0 {
 		return Action{}, errors.New("no legal moves available")
 	}
+	boardCopy := append([]int(nil), g.Board...)
 	piece := seatIndex + 1
 	oppPiece := (1 - seatIndex) + 1
 	rng := cards.NewRNG(g.Seed ^ uint64(g.ActionSeq+1)*0x9e3779b97f4a7c15 ^ uint64(seatIndex+3)*31)
@@ -27,36 +31,36 @@ func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 	case cards.DifficultyEasy:
 		// 40% chance to take an immediate win or block; otherwise pick a seeded random legal col.
 		if rng.Intn(10) < 4 {
-			if col, ok := findImmediateWin(g.Board, g.Rows, g.Cols, g.Options.WinLength, piece); ok {
+			if col, ok := findImmediateWin(boardCopy, g.Rows, g.Cols, g.Options.WinLength, piece); ok {
 				return Action{Type: ActionDrop, Col: col}, nil
 			}
-			if col, ok := findImmediateWin(g.Board, g.Rows, g.Cols, g.Options.WinLength, oppPiece); ok {
+			if col, ok := findImmediateWin(boardCopy, g.Rows, g.Cols, g.Options.WinLength, oppPiece); ok {
 				return Action{Type: ActionDrop, Col: col}, nil
 			}
 		}
 		return Action{Type: ActionDrop, Col: legal[rng.Intn(len(legal))]}, nil
 
 	case cards.DifficultyMedium:
-		if col, ok := findImmediateWin(g.Board, g.Rows, g.Cols, g.Options.WinLength, piece); ok {
+		if col, ok := findImmediateWin(boardCopy, g.Rows, g.Cols, g.Options.WinLength, piece); ok {
 			return Action{Type: ActionDrop, Col: col}, nil
 		}
-		if col, ok := findImmediateWin(g.Board, g.Rows, g.Cols, g.Options.WinLength, oppPiece); ok {
+		if col, ok := findImmediateWin(boardCopy, g.Rows, g.Cols, g.Options.WinLength, oppPiece); ok {
 			return Action{Type: ActionDrop, Col: col}, nil
 		}
 		bestCol := legal[0]
 		bestScore := math.Inf(-1)
 		center := float64(g.Cols-1) / 2.0
 		for _, col := range legal {
-			row := landingRowBoard(g.Board, g.Rows, g.Cols, col)
-			g.Board[row*g.Cols+col] = piece
-			sc := evaluateBoard(g.Board, g.Rows, g.Cols, g.Options.WinLength, piece, oppPiece)
+			row := landingRowBoard(boardCopy, g.Rows, g.Cols, col)
+			boardCopy[row*g.Cols+col] = piece
+			sc := evaluateBoard(boardCopy, g.Rows, g.Cols, g.Options.WinLength, piece, oppPiece)
 			// Penalize dropping directly underneath an opponent immediate winning square.
 			if row > 0 {
-				if len(findWinningLine(g.Board, g.Rows, g.Cols, g.Options.WinLength, row-1, col, oppPiece)) >= g.Options.WinLength {
+				if len(findWinningLine(boardCopy, g.Rows, g.Cols, g.Options.WinLength, row-1, col, oppPiece)) >= g.Options.WinLength {
 					sc -= 500
 				}
 			}
-			g.Board[row*g.Cols+col] = 0
+			boardCopy[row*g.Cols+col] = 0
 			sc -= math.Abs(float64(col)-center) * 2.5
 			sc += float64(rng.Intn(3)) * 0.25
 			if sc > bestScore {
@@ -67,13 +71,12 @@ func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 		return Action{Type: ActionDrop, Col: bestCol}, nil
 
 	default: // Hard: alpha-beta minimax with center-column move ordering.
-		if col, ok := findImmediateWin(g.Board, g.Rows, g.Cols, g.Options.WinLength, piece); ok {
+		if col, ok := findImmediateWin(boardCopy, g.Rows, g.Cols, g.Options.WinLength, piece); ok {
 			return Action{Type: ActionDrop, Col: col}, nil
 		}
-		if col, ok := findImmediateWin(g.Board, g.Rows, g.Cols, g.Options.WinLength, oppPiece); ok {
+		if col, ok := findImmediateWin(boardCopy, g.Rows, g.Cols, g.Options.WinLength, oppPiece); ok {
 			return Action{Type: ActionDrop, Col: col}, nil
 		}
-		boardCopy := append([]int(nil), g.Board...)
 		depth := 6
 		if g.Cols >= 8 {
 			depth = 5
@@ -88,7 +91,7 @@ func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 				continue
 			}
 			boardCopy[row*g.Cols+col] = piece
-			val := alphaBeta(boardCopy, g.Rows, g.Cols, g.Options.WinLength, depth-1, alpha, beta, false, piece, oppPiece, row, col)
+			val := alphaBeta(boardCopy, g.Rows, g.Cols, g.Options.WinLength, depth-1, alpha, beta, false, piece, oppPiece, row, col, ordered)
 			boardCopy[row*g.Cols+col] = 0
 			if val > bestVal {
 				bestVal = val
@@ -145,7 +148,7 @@ func orderColsCenterFirst(cols int) []int {
 	return out
 }
 
-func alphaBeta(board []int, rows, cols, winLen, depth, alpha, beta int, maximizing bool, piece, oppPiece, lastR, lastC int) int {
+func alphaBeta(board []int, rows, cols, winLen, depth, alpha, beta int, maximizing bool, piece, oppPiece, lastR, lastC int, ordered []int) int {
 	lastPlayer := piece
 	if maximizing {
 		lastPlayer = oppPiece
@@ -156,7 +159,6 @@ func alphaBeta(board []int, rows, cols, winLen, depth, alpha, beta int, maximizi
 		}
 		return -100_000 - depth
 	}
-	ordered := orderColsCenterFirst(cols)
 	anyMove := false
 	for _, col := range ordered {
 		if board[col] == 0 {
@@ -179,7 +181,7 @@ func alphaBeta(board []int, rows, cols, winLen, depth, alpha, beta int, maximizi
 				continue
 			}
 			board[row*cols+col] = piece
-			v := alphaBeta(board, rows, cols, winLen, depth-1, alpha, beta, false, piece, oppPiece, row, col)
+			v := alphaBeta(board, rows, cols, winLen, depth-1, alpha, beta, false, piece, oppPiece, row, col, ordered)
 			board[row*cols+col] = 0
 			if v > best {
 				best = v
@@ -201,7 +203,7 @@ func alphaBeta(board []int, rows, cols, winLen, depth, alpha, beta int, maximizi
 			continue
 		}
 		board[row*cols+col] = oppPiece
-		v := alphaBeta(board, rows, cols, winLen, depth-1, alpha, beta, true, piece, oppPiece, row, col)
+		v := alphaBeta(board, rows, cols, winLen, depth-1, alpha, beta, true, piece, oppPiece, row, col, ordered)
 		board[row*cols+col] = 0
 		if v < best {
 			best = v

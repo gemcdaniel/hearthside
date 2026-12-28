@@ -71,6 +71,28 @@ type GameState struct {
 	ActionSeq    int          `json:"actionSeq"`
 }
 
+func validateState(g *GameState) error {
+	if g == nil {
+		return errors.New("nil game state")
+	}
+	if len(g.Seats) != 2 {
+		return fmt.Errorf("invalid seat count %d", len(g.Seats))
+	}
+	if g.Turn != 0 && g.Turn != 1 {
+		return fmt.Errorf("invalid turn %d", g.Turn)
+	}
+	if g.Cols < 4 || g.Cols > 12 || g.Rows < 4 || g.Rows > 12 {
+		return fmt.Errorf("invalid board dimensions %dx%d", g.Cols, g.Rows)
+	}
+	if len(g.Board) != g.Cols*g.Rows {
+		return fmt.Errorf("board length %d does not match %dx%d", len(g.Board), g.Rows, g.Cols)
+	}
+	if g.Options.WinLength != 4 {
+		return fmt.Errorf("invalid winLength %d", g.Options.WinLength)
+	}
+	return nil
+}
+
 // ActiveSeat implements cardrooms.GameState.
 func (g *GameState) ActiveSeat() int {
 	return g.Turn
@@ -199,8 +221,8 @@ func findWinningLine(board []int, rows, cols, winLen, row, col, piece int) []Cel
 
 // ApplyAction validates and applies a disc drop for seatIndex.
 func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []cards.BanterEvent, error) {
-	if state == nil {
-		return nil, nil, errors.New("nil game state")
+	if err := validateState(state); err != nil {
+		return nil, nil, err
 	}
 	if state.Phase != PhasePlaying {
 		return nil, nil, errors.New("game is already finished")
@@ -208,7 +230,7 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 	if seatIndex != state.Turn {
 		return nil, nil, errors.New("not your turn")
 	}
-	if act.Type != ActionDrop && act.Type != "" {
+	if act.Type != ActionDrop {
 		return nil, nil, fmt.Errorf("unsupported action type %q", act.Type)
 	}
 	row := state.LandingRow(act.Col)
@@ -278,8 +300,8 @@ type SeatSnapshot struct {
 
 // SnapshotForSeat returns a copy of the public Connect Four board snapshot.
 func SnapshotForSeat(g *GameState, viewerSeat int) SeatSnapshot {
-	if g == nil {
-		return SeatSnapshot{WinnerSeat: -1, WinningCells: []Cell{}, Board: []int{}}
+	if err := validateState(g); err != nil {
+		return SeatSnapshot{ViewerSeat: viewerSeat, WinnerSeat: -1, WinningCells: []Cell{}, Board: []int{}}
 	}
 	winCells := make([]Cell, len(g.WinningCells))
 	copy(winCells, g.WinningCells)

@@ -32,4 +32,14 @@ describe('FannedDiscardPile', () => {
       expect(btn).toBeDisabled();
     }
   });
+
+  it('does not crash when discard pile shrinks while a card is hovered', () => {
+    const { rerender } = render(<FannedDiscardPile cards={SAMPLE_DISCARD} canPickup />);
+    const buttons = screen.getAllByRole('button');
+    fireEvent.mouseEnter(buttons[2]!);
+    expect(() =>
+      rerender(<FannedDiscardPile cards={[SAMPLE_DISCARD[0]!]} canPickup />),
+    ).not.toThrow();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
 });

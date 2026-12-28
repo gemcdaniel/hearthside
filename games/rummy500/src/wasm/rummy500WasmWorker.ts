@@ -131,7 +131,10 @@ async function loadApi(): Promise<HearthsideRummy500WasmApi> {
       }
       const go = new workerScope.Go();
       const instance = await instantiateWasm(WASM_URL, go.importObject);
-      void go.run(instance);
+      void go.run(instance).catch(() => {
+        cachedApiPromise = null;
+        delete workerScope.hearthsideRummy500;
+      });
 
       const startedAt = Date.now();
       while (!workerScope.hearthsideRummy500 && Date.now() - startedAt < 5000) {

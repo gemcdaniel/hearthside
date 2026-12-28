@@ -346,17 +346,21 @@ export function ConnectFourGame({
     const active = gameState.seats[gameState.turn];
     if (!active || active.kind !== 'cpu') return;
     const delay = fastBots ? 40 : getCpuTurnDelayMs();
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           if (!fastBots) await waitBeforeCpuTurn();
+          if (cancelled) return;
           const act = await getClient().computeBotAction(
             gameState,
             active.index,
             active.characterId ?? 'zorp',
             active.difficulty ?? 'medium',
           );
+          if (cancelled) return;
           const res = await getClient().applyAction(gameState, active.index, act);
+          if (cancelled) return;
           audio.playDiscDrop();
           emitBanterEvents(res.state, res.events);
           await syncSnapshot(res.state, history);
@@ -365,7 +369,10 @@ export function ConnectFourGame({
         }
       })();
     }, delay);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     audio,
     emitBanterEvents,
@@ -672,6 +679,9 @@ export function ConnectFourGame({
         ? 'Your Turn'
         : `${oppSeat.displayName}…`;
 
+  const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
+  const oppRoomSeat = isOnline ? cardRoom.room?.seats[oppSeat.index] : undefined;
+
   return (
     <BoardTableShell
       ariaLabel="Connect Four table"
@@ -685,6 +695,23 @@ export function ConnectFourGame({
         difficulty: oppSeat.difficulty,
         isActiveTurn: activeSnap.phase === 'playing' && activeSnap.turn === oppSeat.index,
         scoreLabel: viewerSeat === 0 ? 'Gold' : 'Red',
+        connected: oppRoomSeat?.connected,
+        canHostTakeover: Boolean(
+          isOnline &&
+            viewerIsHost &&
+            activeSnap.phase !== 'finished' &&
+            oppSeat.kind === 'human' &&
+            oppRoomSeat &&
+            !oppRoomSeat.connected,
+        ),
+      }}
+      onDismissBanter={(id) => {
+        banterQueue.dismiss(id);
+        if (isOnline) {
+          cardRoom.dismissBanter(id);
+        } else {
+          setSoloBanter((curr) => (curr?.id === id ? null : curr));
+        }
       }}
       activeBanter={banterQueue.activeBanter}
       speakingSeatIndex={banterQueue.speakingSeatIndex}

@@ -37,10 +37,17 @@ func (d *ConnectFourDriver) ApplyAction(state GameState, seatIndex int, rawActio
 	if !ok {
 		return nil, nil, ErrInvalidState
 	}
-	var act connectfour.Action
-	if err := json.Unmarshal(rawAction, &act); err != nil {
+	var payload *struct {
+		Type connectfour.ActionType `json:"type"`
+		Col  *int                   `json:"col"`
+	}
+	if err := json.Unmarshal(rawAction, &payload); err != nil {
 		return nil, nil, fmt.Errorf("%w: malformed connectfour action", ErrInvalidAction)
 	}
+	if payload == nil || payload.Col == nil {
+		return nil, nil, fmt.Errorf("%w: connectfour action.col is required", ErrInvalidAction)
+	}
+	act := connectfour.Action{Type: payload.Type, Col: *payload.Col}
 	next, events, err := connectfour.ApplyAction(st, seatIndex, act)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrInvalidAction, err)

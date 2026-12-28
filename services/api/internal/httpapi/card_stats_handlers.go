@@ -139,7 +139,7 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 			}
 		}
 	}
-	isTie := sum.IsTie || len(sum.WinnerSeats) > 1
+	isTie := sum.IsTie || (ev.GameID != "cribbage" && ev.GameID != "euchre" && ev.GameID != "spades" && len(sum.WinnerSeats) > 1)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

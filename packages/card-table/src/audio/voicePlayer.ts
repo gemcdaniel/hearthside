@@ -61,7 +61,7 @@ export class CharacterVoicePlayer {
     if (this.activeEl) {
       this.activeEl.volume = this.voiceVolume;
       if (!this.voiceEnabled) {
-        this.activeEl.pause();
+        this.stopAll();
       }
     }
   }
@@ -114,7 +114,14 @@ export class CharacterVoicePlayer {
         }, durationMs);
       });
 
-    if (!this.voiceEnabled || this.voiceVolume <= 0 || !req.lineId) {
+    const safeSegment = /^[a-z0-9_-]+$/i;
+    if (
+      !this.voiceEnabled ||
+      this.voiceVolume <= 0 ||
+      !req.lineId ||
+      !safeSegment.test(req.lineId) ||
+      !safeSegment.test(req.characterId)
+    ) {
       return waitFallback();
     }
 
@@ -152,6 +159,7 @@ export class CharacterVoicePlayer {
           resolve();
           return;
         }
+        let attemptFailed = false;
         let el: VoiceAudioElementLike;
         try {
           el = this.createAudio(src);
@@ -159,6 +167,18 @@ export class CharacterVoicePlayer {
           void waitFallback().then(resolve);
           return;
         }
+        const handleFailure = (err?: unknown) => {
+          if (attemptFailed || settled || myToken !== this.token) {
+            return;
+          }
+          attemptFailed = true;
+          this.activeEl = null;
+          if (fallbackSrc) {
+            tryPlay(fallbackSrc, null);
+          } else {
+            scheduleOfflineFallback(src, err);
+          }
+        };
         this.activeEl = el;
         el.volume = this.voiceVolume;
         el.onended = () => {
@@ -171,33 +191,17 @@ export class CharacterVoicePlayer {
           resolve();
         };
         el.onerror = () => {
-          if (settled || myToken !== this.token) {
-            return;
-          }
-          this.activeEl = null;
-          if (fallbackSrc) {
-            tryPlay(fallbackSrc, null);
-          } else {
-            scheduleOfflineFallback(src);
-          }
+          handleFailure();
         };
         let playResult: Promise<void>;
         try {
           playResult = Promise.resolve(el.play());
         } catch (err: unknown) {
-          scheduleOfflineFallback(src, err);
+          handleFailure(err);
           return;
         }
         playResult.catch((err: unknown) => {
-          if (settled || myToken !== this.token) {
-            return;
-          }
-          this.activeEl = null;
-          if (fallbackSrc) {
-            tryPlay(fallbackSrc, null);
-          } else {
-            scheduleOfflineFallback(src, err);
-          }
+          handleFailure(err);
         });
       };
 

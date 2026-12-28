@@ -133,7 +133,10 @@ async function loadApi(): Promise<HearthsideConnectFourWasmApi> {
       }
       const go = new workerScope.Go();
       const instance = await instantiateWasm(WASM_URL, go.importObject);
-      void go.run(instance);
+      void go.run(instance).catch(() => {
+        cachedApiPromise = null;
+        delete workerScope.hearthsideConnectFour;
+      });
 
       const startedAt = Date.now();
       while (!workerScope.hearthsideConnectFour && Date.now() - startedAt < 5000) {

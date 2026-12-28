@@ -8,11 +8,14 @@ import (
 
 // ComputeBotAction picks a legal Rummy 500 action tuned by difficulty.
 func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action, error) {
-	if g == nil {
-		return Action{}, errors.New("nil game state")
+	if err := validateState(g); err != nil {
+		return Action{}, err
 	}
 	if seatIndex < 0 || seatIndex >= len(g.Seats) {
 		return Action{}, errors.New("invalid seat index")
+	}
+	if seatIndex != g.Turn {
+		return Action{}, errors.New("not bot's turn")
 	}
 	hand := g.Hands[seatIndex]
 
@@ -116,6 +119,9 @@ func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 		}
 
 		// 4. Discard highest deadwood card that does not look like a live Joker.
+		if len(hand) == 0 {
+			return Action{}, errors.New("empty hand")
+		}
 		discard := hand[0]
 		if cfg.Difficulty != cards.DifficultyEasy {
 			bestVal := -1

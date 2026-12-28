@@ -3,7 +3,6 @@ package cribbage
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 
 	"github.com/gemcdaniel/hearthside/engine/cards"
 )
@@ -111,7 +110,45 @@ type GameState struct {
 	LastBanner      string         `json:"lastBanner,omitempty"`
 	LastScoreDelta  int            `json:"lastScoreDelta,omitempty"`
 	LastScoreLane   int            `json:"lastScoreLane"`
-	rngState        uint64
+}
+
+func validateState(g *GameState) error {
+	if g == nil {
+		return errors.New("nil game state")
+	}
+	n := len(g.Seats)
+	if n < 2 || n > 4 {
+		return fmt.Errorf("invalid seat count %d", n)
+	}
+	if g.LaneCount <= 0 {
+		return fmt.Errorf("invalid lane count %d", g.LaneCount)
+	}
+	if g.Options.TargetScore <= 0 {
+		return errors.New("invalid targetScore")
+	}
+	if g.Dealer < 0 || g.Dealer >= n {
+		return fmt.Errorf("invalid dealer %d", g.Dealer)
+	}
+	if g.Turn < 0 || g.Turn >= n {
+		return fmt.Errorf("invalid turn %d", g.Turn)
+	}
+	if len(g.Hands) != n || len(g.PegHands) != n || len(g.DiscardDone) != n || len(g.Passed) != n {
+		return errors.New("state seat slice length mismatch")
+	}
+	if len(g.Scores) != g.LaneCount || len(g.PrevScores) != g.LaneCount {
+		return errors.New("state lane slice length mismatch")
+	}
+	if len(g.ShowOrder) > 0 {
+		if len(g.ShowOrder) != n {
+			return errors.New("invalid showOrder length")
+		}
+		for _, s := range g.ShowOrder {
+			if s < 0 || s >= n {
+				return fmt.Errorf("invalid showOrder seat %d", s)
+			}
+		}
+	}
+	return nil
 }
 
 // ActiveSeat implements cardrooms.GameState.
@@ -202,7 +239,6 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 		WinnerLane:    -1,
 		LastPegSeat:   -1,
 		LastScoreLane: -1,
-		rngState:      seed ^ 0x517cc1b727220a95,
 	}
 	g.dealHand()
 	return g, nil
@@ -392,22 +428,16 @@ func (g *GameState) advancePeggingTurn(events *[]cards.BanterEvent) {
 	}
 
 	n := len(g.Seats)
-	// Look for next seat with a playable card <= 31.
 	for step := 1; step <= n; step++ {
 		next := (g.Turn + step) % n
-		if len(g.PegHands[next]) > 0 && !g.Passed[next] && g.seatHasPlayableCard(next) {
-			g.Turn = next
-			return
+		if len(g.PegHands[next]) == 0 || g.Passed[next] {
+			continue
 		}
-	}
-
-	// If someone still has a playable card but hasn't been checked (e.g. Go on others):
-	for step := 1; step <= n; step++ {
-		next := (g.Turn + step) % n
-		if len(g.PegHands[next]) > 0 && !g.Passed[next] {
-			g.Turn = next
-			return
+		if next == g.LastPegSeat && !g.seatHasPlayableCard(next) {
+			break
 		}
+		g.Turn = next
+		return
 	}
 
 	// Everyone passed or empty → award +1 Go / Last Card to LastPegSeat and reset count to 0.
@@ -468,7 +498,9 @@ func (g *GameState) prepareCurrentShow(events *[]cards.BanterEvent) {
 			Score:     score,
 			Label:     label,
 		}
-		if score.Total == 0 {
+		if g.Options.Muggins {
+			g.LastBanner = fmt.Sprintf("%s counts their hand.", g.Seats[seat].DisplayName)
+		} else if score.Total == 0 {
 			*events = append(*events, cards.EventZeroHand)
 			g.LastBanner = fmt.Sprintf("%s shows a 19-point (0) hand!", g.Seats[seat].DisplayName)
 		} else {
@@ -495,7 +527,9 @@ func (g *GameState) prepareCurrentShow(events *[]cards.BanterEvent) {
 			Score:     score,
 			Label:     fmt.Sprintf("%s's Crib", g.Seats[g.Dealer].DisplayName),
 		}
-		if score.Total == 0 {
+		if g.Options.Muggins {
+			g.LastBanner = fmt.Sprintf("%s counts the crib.", g.Seats[g.Dealer].DisplayName)
+		} else if score.Total == 0 {
 			*events = append(*events, cards.EventZeroHand)
 			g.LastBanner = fmt.Sprintf("%s's crib scores 0!", g.Seats[g.Dealer].DisplayName)
 		} else {
@@ -517,8 +551,8 @@ func (g *GameState) prepareCurrentShow(events *[]cards.BanterEvent) {
 
 // ApplyAction validates and applies a player action to state, returning the new state and banter events.
 func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []cards.BanterEvent, error) {
-	if state == nil {
-		return nil, nil, errors.New("nil game state")
+	if err := validateState(state); err != nil {
+		return nil, nil, err
 	}
 	if seatIndex < 0 || seatIndex >= len(state.Seats) {
 		return nil, nil, fmt.Errorf("invalid seat index %d", seatIndex)
@@ -581,8 +615,8 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		if len(g.Stock) == 0 {
 			return nil, nil, errors.New("stock empty")
 		}
-		r := rand.New(rand.NewSource(int64(g.Seed) + int64(g.HandNumber)*31 + int64(g.ActionSeq)))
-		cutIdx := r.Intn(len(g.Stock))
+		rng := cards.NewRNG(g.Seed + uint64(g.HandNumber)*31 + uint64(g.ActionSeq))
+		cutIdx := int(rng.Uint64() % uint64(len(g.Stock)))
 		starter := g.Stock[cutIdx]
 		g.Starter = &starter
 		g.Stock = append(g.Stock[:cutIdx], g.Stock[cutIdx+1:]...)
@@ -669,31 +703,56 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		if g.CurrentShow == nil {
 			return nil, nil, errors.New("no active show")
 		}
-		if g.Options.Muggins && act.Type == ActionClaimScore {
-			if seatIndex != g.Turn {
-				return nil, nil, errors.New("not your turn to claim score")
+		if g.Options.Muggins && g.CurrentShow.ClaimedPoints == nil {
+			if g.Seats[g.Turn].Kind == cards.SeatHuman {
+				if seatIndex != g.Turn {
+					return nil, nil, errors.New("not your turn to claim score")
+				}
+				if act.Type != ActionClaimScore {
+					return nil, nil, errors.New("expected claim_score in muggins mode")
+				}
 			}
-			if act.ClaimPoints == nil {
-				return nil, nil, errors.New("claimPoints required")
-			}
-			actual := g.CurrentShow.Score.Total
-			claimed := *act.ClaimPoints
-			if claimed < 0 || claimed > actual {
-				// Overclaiming scores 0 (strict family-friendly muggins rule).
-				claimed = 0
-			}
-			g.CurrentShow.ClaimedPoints = &claimed
-			g.CurrentShow.MugginsPoints = actual - claimed
-			g.HandShows = append(g.HandShows, *g.CurrentShow)
-			if g.addPoints(g.CurrentShow.OwnerLane, claimed, &events) {
-				return g, events, nil
-			}
-			if g.CurrentShow.MugginsPoints > 0 {
-				oppLane := (g.CurrentShow.OwnerLane + 1) % g.LaneCount
-				g.LastBanner = fmt.Sprintf("Muggins! +%d missed pts to opponent.", g.CurrentShow.MugginsPoints)
-				if g.addPoints(oppLane, g.CurrentShow.MugginsPoints, &events) {
+			if act.Type == ActionClaimScore {
+				if seatIndex != g.Turn {
+					return nil, nil, errors.New("not your turn to claim score")
+				}
+				if act.ClaimPoints == nil {
+					return nil, nil, errors.New("claimPoints required")
+				}
+				actual := g.CurrentShow.Score.Total
+				claimed := *act.ClaimPoints
+				if claimed < 0 || claimed > actual {
+					// Overclaiming scores 0 (strict family-friendly muggins rule).
+					claimed = 0
+				}
+				g.CurrentShow.ClaimedPoints = &claimed
+				g.CurrentShow.MugginsPoints = actual - claimed
+				g.HandShows = append(g.HandShows, *g.CurrentShow)
+				if g.addPoints(g.CurrentShow.OwnerLane, claimed, &events) {
 					return g, events, nil
 				}
+				if g.CurrentShow.MugginsPoints > 0 {
+					oppLane := (g.CurrentShow.OwnerLane + 1) % g.LaneCount
+					g.LastBanner = fmt.Sprintf("Muggins! +%d missed pts to opponent.", g.CurrentShow.MugginsPoints)
+					if g.addPoints(oppLane, g.CurrentShow.MugginsPoints, &events) {
+						return g, events, nil
+					}
+				}
+				g.ShowCursor++
+				g.prepareCurrentShow(&events)
+				return g, events, nil
+			}
+			if act.Type != ActionAckShow {
+				return nil, nil, fmt.Errorf("expected ack_show, got %s", act.Type)
+			}
+			if seatIndex != g.Turn && g.Seats[g.Turn].Kind != cards.SeatCPU {
+				return nil, nil, errors.New("not your turn")
+			}
+			actual := g.CurrentShow.Score.Total
+			g.CurrentShow.ClaimedPoints = &actual
+			g.HandShows = append(g.HandShows, *g.CurrentShow)
+			if g.addPoints(g.CurrentShow.OwnerLane, actual, &events) {
+				return g, events, nil
 			}
 			g.ShowCursor++
 			g.prepareCurrentShow(&events)
@@ -702,14 +761,8 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		if act.Type != ActionAckShow {
 			return nil, nil, fmt.Errorf("expected ack_show, got %s", act.Type)
 		}
-		if g.Options.Muggins && g.CurrentShow.ClaimedPoints == nil {
-			// Allow ack_show fallback to auto-claim actual points for bots/accessibility.
-			actual := g.CurrentShow.Score.Total
-			g.CurrentShow.ClaimedPoints = &actual
-			g.HandShows = append(g.HandShows, *g.CurrentShow)
-			if g.addPoints(g.CurrentShow.OwnerLane, actual, &events) {
-				return g, events, nil
-			}
+		if seatIndex != g.Turn && g.Seats[g.Turn].Kind != cards.SeatCPU {
+			return nil, nil, errors.New("not your turn")
 		}
 		g.ShowCursor++
 		g.prepareCurrentShow(&events)
@@ -718,6 +771,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 	case PhaseHandSummary:
 		if act.Type != ActionNextHand {
 			return nil, nil, fmt.Errorf("expected next_hand, got %s", act.Type)
+		}
+		if seatIndex != g.Turn && g.Seats[g.Turn].Kind != cards.SeatCPU {
+			return nil, nil, errors.New("not your turn")
 		}
 		g.Dealer = (g.Dealer + 1) % len(g.Seats)
 		g.dealHand()
@@ -769,8 +825,8 @@ type SeatSnapshot struct {
 
 // SnapshotForSeat returns the hidden-hand-safe view strictly for viewerSeat.
 func SnapshotForSeat(g *GameState, viewerSeat int) SeatSnapshot {
-	if g == nil {
-		return SeatSnapshot{WinnerLane: -1, LastScoreLane: -1}
+	if err := validateState(g); err != nil {
+		return SeatSnapshot{ViewerSeat: viewerSeat, WinnerLane: -1, LastScoreLane: -1}
 	}
 	oppCounts := make([]int, len(g.Seats))
 	for i := range g.Seats {
@@ -802,6 +858,11 @@ func SnapshotForSeat(g *GameState, viewerSeat int) SeatSnapshot {
 	if g.CurrentShow != nil {
 		tmp := *g.CurrentShow
 		tmp.Hand = cloneCards(tmp.Hand)
+		if g.Options.Muggins && tmp.ClaimedPoints == nil {
+			tmp.Score = HandScore{}
+		} else {
+			tmp.Score.Breakdown = append([]ScoreItem(nil), tmp.Score.Breakdown...)
+		}
 		cs = &tmp
 	}
 	hist := g.PegHistory
@@ -867,9 +928,12 @@ type MatchSummary struct {
 
 // Summary returns the final public summary for g.
 func Summary(g *GameState) MatchSummary {
+	if g == nil || g.LaneCount <= 0 {
+		return MatchSummary{WinnerLane: -1}
+	}
 	skunks := make([]int, g.LaneCount)
 	dblSkunks := make([]int, g.LaneCount)
-	if g.Phase == PhaseFinished && g.WinnerLane >= 0 {
+	if g.Phase == PhaseFinished && g.WinnerLane >= 0 && g.WinnerLane < g.LaneCount {
 		if g.Skunk {
 			skunks[g.WinnerLane] = 1
 		}

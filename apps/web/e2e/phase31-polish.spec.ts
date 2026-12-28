@@ -135,7 +135,7 @@ test.describe('Phase 31 v3.1.0 Polish & Final Integration', () => {
 
     const discardCard = page
       .locator('[data-testid="fanned-discard-pile"] .hs-ct-fanned-slot')
-      .first();
+      .last();
     await discardCard.hover();
     await page.waitForTimeout(180);
 

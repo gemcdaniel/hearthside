@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   TableAudioEngine,
   type TableAudioConfig,
@@ -30,9 +30,11 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
     engineRef.current = new TableAudioEngine({ initialConfig: config });
   }
   const engine = engineRef.current;
+  const [activeMotif, setActiveMotif] = useState<TableMusicMotifId>(() => engine.getActiveMotif());
 
   useEffect(() => {
     engine.updateConfig(config);
+    setActiveMotif(engine.getActiveMotif());
   }, [
     engine,
     config.sfxEnabled,
@@ -45,6 +47,7 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
   ]);
 
   useEffect(() => {
+    engine.reopen();
     const onFirstGesture = () => {
       void engine.unlock();
     };
@@ -54,14 +57,13 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       window.removeEventListener('pointerdown', onFirstGesture);
       window.removeEventListener('keydown', onFirstGesture);
       engine.dispose();
-      engineRef.current = null;
     };
   }, [engine]);
 
   return useMemo(
     () => ({
       engine,
-      activeMotif: engine.getActiveMotif(),
+      activeMotif,
       unlock: () => engine.unlock(),
       playShuffle: () => engine.playShuffle(),
       playDeal: () => engine.playDeal(),
@@ -77,6 +79,6 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playKingCrown: () => engine.playKingCrown(),
       playTileFlip: () => engine.playTileFlip(),
     }),
-    [engine],
+    [engine, activeMotif],
   );
 }

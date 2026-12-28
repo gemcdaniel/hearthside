@@ -155,11 +155,15 @@ func tryBuildRun(naturals, jokers []cards.Card, aceLow bool) ([]cards.Card, bool
 		return nil, false
 	}
 
-	// Ensure remaining Jokers can fit within [1..14] bounds.
+	// Ensure remaining Jokers can fit within valid rank bounds ([2..14] Ace-high, [1..13] Ace-low).
+	lowBound, highBound := 2, 14
+	if aceLow {
+		lowBound, highBound = 1, 13
+	}
 	minRank := rankForRun(sorted[0].Rank, aceLow)
 	maxRank := rankForRun(sorted[len(sorted)-1].Rank, aceLow)
 	extra := len(jokers) - gaps
-	room := (minRank - 1) + (14 - maxRank)
+	room := (minRank - lowBound) + (highBound - maxRank)
 	if extra > room {
 		return nil, false
 	}
@@ -179,7 +183,7 @@ func tryBuildRun(naturals, jokers []cards.Card, aceLow bool) ([]cards.Card, bool
 		out = append(out, c)
 	}
 	// Place remaining jokers at high end first if room, else low end.
-	hiRoom := 14 - maxRank
+	hiRoom := highBound - maxRank
 	for jkIdx < len(jokers) {
 		if hiRoom > 0 {
 			out = append(out, jokers[jkIdx])
@@ -224,8 +228,9 @@ func FindAllMelds(hand []cards.Card) [][]cards.Card {
 		bySuit[c.Suit] = append(bySuit[c.Suit], c)
 	}
 
-	// Natural sets (3 or 4).
-	for _, grp := range byRank {
+	// Natural sets (3 or 4) in deterministic rank order.
+	for r := cards.Two; r <= cards.Ace; r++ {
+		grp := byRank[r]
 		uniq := uniqueBySuit(grp)
 		if len(uniq) >= 3 {
 			out = append(out, cloneCards(uniq))
@@ -237,8 +242,9 @@ func FindAllMelds(hand []cards.Card) [][]cards.Card {
 		}
 	}
 
-	// Runs by suit (Ace low & high).
-	for _, grp := range bySuit {
+	// Runs by suit (Ace low & high) in deterministic suit order.
+	for _, s := range []cards.Suit{cards.Clubs, cards.Diamonds, cards.Hearts, cards.Spades} {
+		grp := bySuit[s]
 		if len(grp) < 2 {
 			continue
 		}
