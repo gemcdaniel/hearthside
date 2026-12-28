@@ -22,6 +22,9 @@ export interface UseTableAudioResult {
   readonly playPieceSlide: () => void;
   readonly playKingCrown: () => void;
   readonly playTileFlip: () => void;
+  readonly playDiceRoll: () => void;
+  readonly playStoneDrop: () => void;
+  readonly playCheckerSlide: () => void;
 }
 
 export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
@@ -78,6 +81,9 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playPieceSlide: () => engine.playPieceSlide(),
       playKingCrown: () => engine.playKingCrown(),
       playTileFlip: () => engine.playTileFlip(),
+      playDiceRoll: () => engine.playDiceRoll(),
+      playStoneDrop: () => engine.playStoneDrop(),
+      playCheckerSlide: () => engine.playCheckerSlide(),
     }),
     [engine, activeMotif],
   );

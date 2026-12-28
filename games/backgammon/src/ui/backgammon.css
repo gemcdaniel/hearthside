@@ -1,0 +1,336 @@
+/* Backgammon inlaid wood & felt 24-point board — Warm Hearthside semantic tokens only. */
+
+.hs-bg-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.hs-bg-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.hs-bg-board-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: min(100%, 700px);
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.hs-bg-case {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+  gap: 4px;
+  padding: clamp(5px, 1.2vw, 10px);
+  border-radius: var(--hs-radius-lg);
+  background: linear-gradient(
+    180deg,
+    var(--hs-peg-wood-light),
+    var(--hs-peg-wood-mid) 52%,
+    var(--hs-peg-wood-dark)
+  );
+  border: 2px solid var(--hs-peg-bevel-lo);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--hs-peg-bevel-hi) 60%, transparent),
+    var(--hs-shadow-board);
+  box-sizing: border-box;
+}
+
+.hs-bg-half {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: clamp(10px, 2.6vw, 22px);
+  background-color: color-mix(in srgb, var(--hs-peg-track-bg) 45%, var(--hs-ct-felt-bg));
+  border: 1px solid color-mix(in srgb, var(--hs-peg-bevel-lo) 55%, transparent);
+  border-radius: 6px;
+  padding: 2px;
+  min-width: 0;
+}
+
+.hs-bg-quad {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  min-width: 0;
+  min-height: clamp(104px, 24vw, 152px);
+}
+
+.hs-bg-point {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 1px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.hs-bg-point-top {
+  justify-content: flex-start;
+}
+
+.hs-bg-point-bot {
+  justify-content: flex-end;
+}
+
+.hs-bg-point:disabled {
+  cursor: default;
+}
+
+.hs-bg-point:focus-visible {
+  outline: 2.5px solid var(--hs-focus-ring);
+  outline-offset: -2px;
+  z-index: 4;
+}
+
+.hs-bg-tri {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.hs-bg-point-top .hs-bg-tri {
+  clip-path: polygon(6% 0%, 94% 0%, 50% 96%);
+}
+
+.hs-bg-point-bot .hs-bg-tri {
+  clip-path: polygon(50% 4%, 94% 100%, 6% 100%);
+}
+
+.hs-bg-tri-a {
+  background-color: color-mix(in srgb, var(--hs-accent) 76%, var(--hs-peg-wood-mid));
+}
+
+.hs-bg-tri-b {
+  background-color: color-mix(in srgb, var(--hs-surface-elevated) 92%, var(--hs-peg-label));
+}
+
+.hs-bg-point-selected .hs-bg-tri {
+  box-shadow: inset 0 0 0 2px var(--hs-peg-0-hi);
+  filter: brightness(1.15);
+}
+
+.hs-bg-point-dest::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--hs-peg-0-mid);
+  border: 2px solid var(--hs-surface);
+  box-shadow: 0 0 0 2px var(--hs-focus-ring);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.hs-bg-point-top.hs-bg-point-dest::after {
+  bottom: 10px;
+}
+
+.hs-bg-point-bot.hs-bg-point-dest::after {
+  top: 10px;
+}
+
+.hs-bg-point-source {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hs-peg-0-hi) 80%, transparent);
+  border-radius: 3px;
+}
+
+.hs-bg-stack {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: 0;
+  pointer-events: none;
+}
+
+.hs-bg-point-bot .hs-bg-stack {
+  flex-direction: column-reverse;
+}
+
+.hs-bg-checker {
+  position: relative;
+  width: clamp(17px, 4vw, 28px);
+  height: clamp(17px, 4vw, 28px);
+  border-radius: 50%;
+  margin-top: -3px;
+  box-shadow:
+    0 2px 3px color-mix(in srgb, #000 42%, transparent),
+    inset 0 1px 2px color-mix(in srgb, #fff 35%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+.hs-bg-stack .hs-bg-checker:first-child {
+  margin-top: 0;
+}
+
+.hs-bg-checker-0 {
+  background: radial-gradient(
+    circle at 34% 30%,
+    var(--hs-peg-1-hi),
+    var(--hs-peg-1-mid) 65%,
+    var(--hs-peg-1-lo)
+  );
+  color: var(--hs-text);
+  border: 1px solid color-mix(in srgb, var(--hs-peg-bevel-lo) 50%, transparent);
+}
+
+.hs-bg-checker-1 {
+  background: radial-gradient(
+    circle at 34% 30%,
+    var(--hs-peg-2-hi),
+    var(--hs-peg-2-mid) 65%,
+    var(--hs-peg-2-lo)
+  );
+  color: var(--hs-surface);
+  border: 1px solid color-mix(in srgb, var(--hs-peg-bevel-lo) 65%, transparent);
+}
+
+.hs-bg-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--hs-peg-wood-dark) 92%, #000);
+  border: 1px solid color-mix(in srgb, var(--hs-peg-bevel-hi) 35%, transparent);
+}
+
+.hs-bg-bar-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: transparent;
+  border: 0;
+  padding: 2px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.hs-bg-bar-slot:disabled {
+  cursor: default;
+}
+
+.hs-bg-bar-slot-active {
+  box-shadow: 0 0 0 2px var(--hs-peg-0-hi);
+}
+
+.hs-bg-bearoff {
+  width: clamp(34px, 7.2vw, 48px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hs-bg-tray {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hs-peg-wood-dark) 88%, #000);
+  border: 1.5px solid var(--hs-peg-bevel-lo);
+  color: var(--hs-peg-label);
+  font-size: 0.65rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.hs-bg-tray-dest {
+  cursor: pointer;
+  border-color: var(--hs-peg-0-hi);
+  box-shadow: 0 0 0 2px var(--hs-focus-ring);
+}
+
+.hs-bg-cube-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  color: var(--hs-text);
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Setup wrapper & desktop no-scroll compact rhythm */
+.hs-bg-setup-screen {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .hs-bg-setup-screen .hs-bt-setup-screen {
+    max-width: 960px;
+    gap: 10px;
+    padding: 12px 20px;
+  }
+
+  .hs-bg-setup-screen .hs-ct-setup-card {
+    gap: 12px;
+    padding: 16px 20px;
+  }
+}
+
+@media (min-width: 768px) {
+  .hs-bg-setup-screen .hs-ct-cast-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .hs-bg-setup-screen .hs-ct-cast-option {
+    padding: 6px 4px;
+  }
+
+  .hs-bg-setup-screen .hs-ct-cast-thumb,
+  .hs-bg-setup-screen .hs-ct-cast-random-badge {
+    width: 40px;
+    height: 40px;
+  }
+
+  .hs-bg-setup-screen .hs-ct-cast-style {
+    display: none;
+  }
+}

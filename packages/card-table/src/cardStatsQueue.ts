@@ -11,7 +11,9 @@ export type CardGameStatsId =
   | 'rummy500'
   | 'connectfour'
   | 'checkers'
-  | 'reversi';
+  | 'reversi'
+  | 'mancala'
+  | 'backgammon';
 
 export interface PendingCardStatRecord {
   readonly matchId: string;

@@ -1,0 +1,278 @@
+/* Mancala (Kalah) carved wood board — Warm Hearthside semantic tokens only. */
+
+.hs-mc-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.hs-mc-board {
+  display: grid;
+  grid-template-columns: minmax(48px, 0.95fr) minmax(0, 5.2fr) minmax(48px, 0.95fr);
+  align-items: stretch;
+  gap: clamp(6px, 1.4vw, 12px);
+  width: min(100%, 660px);
+  padding: clamp(8px, 2vw, 16px);
+  border-radius: clamp(18px, 3vw, 28px);
+  background: linear-gradient(
+    180deg,
+    var(--hs-peg-wood-light),
+    var(--hs-peg-wood-mid) 52%,
+    var(--hs-peg-wood-dark)
+  );
+  border: 2px solid var(--hs-peg-bevel-lo);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--hs-peg-bevel-hi) 65%, transparent),
+    var(--hs-shadow-board);
+  box-sizing: border-box;
+}
+
+.hs-mc-store {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 4px;
+  min-height: clamp(148px, 32vw, 210px);
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    color-mix(in srgb, var(--hs-peg-track-bg) 88%, #000),
+    var(--hs-peg-hole)
+  );
+  border: 1.5px solid color-mix(in srgb, var(--hs-peg-inlay) 45%, transparent);
+  box-shadow: inset 0 4px 10px color-mix(in srgb, #000 55%, transparent);
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.hs-mc-store-pulse {
+  border-color: var(--hs-peg-inlay);
+  box-shadow:
+    inset 0 4px 10px color-mix(in srgb, #000 45%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--hs-peg-inlay) 55%, transparent),
+    0 0 18px color-mix(in srgb, var(--hs-peg-inlay) 50%, transparent);
+}
+
+.hs-mc-store-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hs-peg-label);
+  opacity: 0.9;
+}
+
+.hs-mc-store-count {
+  font-size: clamp(0.95rem, 2.4vw, 1.25rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--hs-peg-label);
+}
+
+.hs-mc-pits-grid {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: clamp(8px, 1.8vw, 14px);
+  min-width: 0;
+}
+
+.hs-mc-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 10px);
+}
+
+.hs-mc-pit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: clamp(66px, 14vw, 94px);
+  padding: 4px 2px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--hs-peg-bevel-lo) 70%, transparent);
+  background: radial-gradient(
+    circle at 50% 44%,
+    color-mix(in srgb, var(--hs-peg-track-bg) 88%, #000),
+    var(--hs-peg-hole)
+  );
+  box-shadow: inset 0 3px 8px color-mix(in srgb, #000 58%, transparent);
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.hs-mc-pit:disabled {
+  cursor: default;
+}
+
+.hs-mc-pit-legal:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--hs-peg-inlay);
+  box-shadow:
+    inset 0 3px 8px color-mix(in srgb, #000 45%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--hs-peg-inlay) 45%, transparent);
+}
+
+.hs-mc-pit:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-mc-pit-active-sow {
+  border-color: var(--hs-peg-0-hi);
+  box-shadow:
+    inset 0 3px 8px color-mix(in srgb, #000 35%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--hs-peg-0-mid) 70%, transparent);
+  transform: scale(1.04);
+}
+
+.hs-mc-gem-cluster {
+  position: relative;
+  width: 82%;
+  height: 62%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.hs-mc-store-gems {
+  flex: 1 1 auto;
+  width: 82%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.hs-mc-gem {
+  width: clamp(8px, 1.8vw, 12px);
+  height: clamp(8px, 1.8vw, 12px);
+  border-radius: 50%;
+  box-shadow:
+    inset -1px -1px 2px color-mix(in srgb, #000 35%, transparent),
+    inset 1px 1px 2px color-mix(in srgb, #fff 55%, transparent),
+    0 1px 2px color-mix(in srgb, #000 40%, transparent);
+}
+
+.hs-mc-gem-0 {
+  background: var(--hs-peg-0-mid);
+}
+.hs-mc-gem-1 {
+  background: var(--hs-peg-2-mid);
+}
+.hs-mc-gem-2 {
+  background: var(--hs-peg-1-mid);
+}
+.hs-mc-gem-3 {
+  background: var(--hs-accent);
+}
+
+.hs-mc-pit-count {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  color: var(--hs-text);
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.hs-mc-pit-count-hover {
+  opacity: 0;
+}
+
+.hs-mc-pit:hover .hs-mc-pit-count-hover,
+.hs-mc-pit:focus-visible .hs-mc-pit-count-hover {
+  opacity: 1;
+}
+
+.hs-mc-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-mc-pit,
+  .hs-mc-store,
+  .hs-mc-pit-count {
+    transition: none;
+  }
+}
+
+/* Setup wrapper & desktop no-scroll compact rhythm */
+.hs-mc-setup-screen {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .hs-mc-setup-screen .hs-bt-setup-screen {
+    max-width: 960px;
+    gap: 10px;
+    padding: 12px 20px;
+  }
+
+  .hs-mc-setup-screen .hs-ct-setup-card {
+    gap: 12px;
+    padding: 16px 20px;
+  }
+}
+
+@media (min-width: 768px) {
+  .hs-mc-setup-screen .hs-ct-cast-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .hs-mc-setup-screen .hs-ct-cast-option {
+    padding: 6px 4px;
+  }
+
+  .hs-mc-setup-screen .hs-ct-cast-thumb,
+  .hs-mc-setup-screen .hs-ct-cast-random-badge {
+    width: 40px;
+    height: 40px;
+  }
+
+  .hs-mc-setup-screen .hs-ct-cast-style {
+    display: none;
+  }
+}

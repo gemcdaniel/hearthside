@@ -624,6 +624,31 @@ export class TableAudioEngine {
     this.playTone(1046.5, 0.22, 0.28, 'sine', 0.14);
   }
 
+  public playDiceRoll(): void {
+    // Crisp wooden dice rattle + settle taps for Backgammon rolls.
+    const offsets = [0, 0.055, 0.11, 0.17, 0.235, 0.31];
+    offsets.forEach((delay, i) => {
+      const pitch = 780 + ((i * 190) % 480);
+      this.playNoiseBurst(delay, 0.026, pitch, 0.24 - i * 0.018);
+      this.playTone(340 + i * 35, delay, 0.024, 'triangle', 0.16 - i * 0.012);
+    });
+    this.playTone(260, 0.36, 0.04, 'sine', 0.18);
+  }
+
+  public playStoneDrop(): void {
+    // Warm resonant glass/pebble click for Mancala sequential sowing.
+    this.playNoiseBurst(0, 0.018, 2200, 0.2);
+    this.playTone(760, 0, 0.055, 'sine', 0.22);
+    this.playTone(1140, 0.004, 0.04, 'triangle', 0.12);
+  }
+
+  public playCheckerSlide(): void {
+    // Soft wooden slide + crisp tap for Backgammon checker moves & bar hits.
+    this.playNoiseBurst(0, 0.065, 1050, 0.15);
+    this.playTone(290, 0.058, 0.036, 'triangle', 0.22);
+    this.playNoiseBurst(0.058, 0.02, 780, 0.25);
+  }
+
   public playTileFlip(): void {
     // Crisp ceramic/wood disc flip for Reversi captures.
     this.playNoiseBurst(0, 0.02, 1650, 0.24);

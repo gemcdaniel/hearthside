@@ -14,6 +14,8 @@ const BOARD_FILTERS = [
   { id: 'connectfour', label: 'Connect Four' },
   { id: 'checkers', label: 'Checkers' },
   { id: 'reversi', label: 'Reversi' },
+  { id: 'mancala', label: 'Mancala' },
+  { id: 'backgammon', label: 'Backgammon' },
 ] as const;
 
 const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
@@ -22,6 +24,11 @@ const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
   multiJumps: 'Multi-Jumps',
   cornersTaken: 'Corners',
   bigFlips: 'Big Flips',
+  extraTurns: 'Extra Turns',
+  captures: 'Captures',
+  gammons: 'Gammons',
+  backgammons: 'Backgammons',
+  barHits: 'Bar Hits',
 };
 
 export function BoardLeaderboardSection({

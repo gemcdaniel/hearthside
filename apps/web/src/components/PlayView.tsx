@@ -147,7 +147,9 @@ const FEATURED_GAME_META: readonly {
   readonly badge: string;
   readonly ctaLabel: string;
 }[] = [
-  { id: 'connectfour', badge: 'New · Board Classic', ctaLabel: 'Play Connect Four' },
+  { id: 'mancala', badge: 'New · Kalah', ctaLabel: 'Play Mancala' },
+  { id: 'backgammon', badge: 'New · Dice Classic', ctaLabel: 'Play Backgammon' },
+  { id: 'connectfour', badge: 'Board Classic', ctaLabel: 'Play Connect Four' },
   { id: 'checkers', badge: 'New · Multi-Jump', ctaLabel: 'Play Checkers' },
   { id: 'reversi', badge: 'New · Flip Strategy', ctaLabel: 'Play Reversi' },
   { id: 'cribbage', badge: 'Pegboard Classic', ctaLabel: 'Play Cribbage' },

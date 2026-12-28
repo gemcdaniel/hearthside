@@ -114,6 +114,11 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		MultiJumps   []int `json:"multiJumps"`
 		CornersTaken []int `json:"cornersTaken"`
 		BigFlips     []int `json:"bigFlips"`
+		ExtraTurns   []int `json:"extraTurns"`
+		Captures     []int `json:"captures"`
+		Gammons      []int `json:"gammons"`
+		Backgammons  []int `json:"backgammons"`
+		BarHits      []int `json:"barHits"`
 		Seats        []struct {
 			Index int   `json:"index"`
 			Books []int `json:"books"`
@@ -222,6 +227,23 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 			}
 			if s.Index >= 0 && s.Index < len(sum.BigFlips) && sum.BigFlips[s.Index] > 0 {
 				highlights["bigFlips"] = sum.BigFlips[s.Index]
+			}
+		case "mancala":
+			if s.Index >= 0 && s.Index < len(sum.ExtraTurns) && sum.ExtraTurns[s.Index] > 0 {
+				highlights["extraTurns"] = sum.ExtraTurns[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.Captures) && sum.Captures[s.Index] > 0 {
+				highlights["captures"] = sum.Captures[s.Index]
+			}
+		case "backgammon":
+			if s.Index >= 0 && s.Index < len(sum.Gammons) && sum.Gammons[s.Index] > 0 {
+				highlights["gammons"] = sum.Gammons[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.Backgammons) && sum.Backgammons[s.Index] > 0 {
+				highlights["backgammons"] = sum.Backgammons[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.BarHits) && sum.BarHits[s.Index] > 0 {
+				highlights["barHits"] = sum.BarHits[s.Index]
 			}
 		}
 		matchID := ev.MatchID + ":" + s.UserID

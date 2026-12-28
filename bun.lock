@@ -32,12 +32,13 @@
     },
     "apps/web": {
       "name": "@hearthside/web",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@fontsource-variable/fraunces": "^5.3.0",
         "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
         "@hearthside/board-table": "workspace:*",
         "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-backgammon": "workspace:*",
         "@hearthside/game-checkers": "workspace:*",
         "@hearthside/game-clearings": "workspace:*",
         "@hearthside/game-connectfour": "workspace:*",
@@ -50,6 +51,7 @@
         "@hearthside/game-gofish": "workspace:*",
         "@hearthside/game-hearts": "workspace:*",
         "@hearthside/game-lettergrid": "workspace:*",
+        "@hearthside/game-mancala": "workspace:*",
         "@hearthside/game-nonograms": "workspace:*",
         "@hearthside/game-reversi": "workspace:*",
         "@hearthside/game-rummy500": "workspace:*",
@@ -61,6 +63,20 @@
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "workbox-window": "^7.4.1",
+      },
+    },
+    "games/backgammon": {
+      "name": "@hearthside/game-backgammon",
+      "version": "3.2.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
       },
     },
     "games/checkers": {
@@ -79,7 +95,7 @@
     },
     "games/clearings": {
       "name": "@hearthside/game-clearings",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -105,7 +121,7 @@
     },
     "games/crazyeights": {
       "name": "@hearthside/game-crazyeights",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -118,7 +134,7 @@
     },
     "games/cribbage": {
       "name": "@hearthside/game-cribbage",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -131,7 +147,7 @@
     },
     "games/crowns": {
       "name": "@hearthside/game-crowns",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -143,7 +159,7 @@
     },
     "games/euchre": {
       "name": "@hearthside/game-euchre",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -156,7 +172,7 @@
     },
     "games/ginrummy": {
       "name": "@hearthside/game-ginrummy",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -169,7 +185,7 @@
     },
     "games/gofish": {
       "name": "@hearthside/game-gofish",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -182,7 +198,7 @@
     },
     "games/hearts": {
       "name": "@hearthside/game-hearts",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -195,8 +211,22 @@
     },
     "games/lettergrid": {
       "name": "@hearthside/game-lettergrid",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/mancala": {
+      "name": "@hearthside/game-mancala",
+      "version": "3.2.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
       },
@@ -207,7 +237,7 @@
     },
     "games/nonograms": {
       "name": "@hearthside/game-nonograms",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -233,7 +263,7 @@
     },
     "games/rummy500": {
       "name": "@hearthside/game-rummy500",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -246,7 +276,7 @@
     },
     "games/spades": {
       "name": "@hearthside/game-spades",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -259,7 +289,7 @@
     },
     "games/sudoku": {
       "name": "@hearthside/game-sudoku",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -270,7 +300,7 @@
     },
     "games/wordsearch": {
       "name": "@hearthside/game-wordsearch",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -282,7 +312,7 @@
     },
     "games/wordtiles": {
       "name": "@hearthside/game-wordtiles",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -305,7 +335,7 @@
     },
     "packages/card-table": {
       "name": "@hearthside/card-table",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "dependencies": {
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -316,11 +346,11 @@
     },
     "packages/game-core": {
       "name": "@hearthside/game-core",
-      "version": "3.0.0",
+      "version": "3.1.0",
     },
     "packages/ui": {
       "name": "@hearthside/ui",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "peerDependencies": {
         "react": "^19.0.0",
       },
@@ -541,6 +571,8 @@
 
     "@hearthside/card-table": ["@hearthside/card-table@workspace:packages/card-table"],
 
+    "@hearthside/game-backgammon": ["@hearthside/game-backgammon@workspace:games/backgammon"],
+
     "@hearthside/game-checkers": ["@hearthside/game-checkers@workspace:games/checkers"],
 
     "@hearthside/game-clearings": ["@hearthside/game-clearings@workspace:games/clearings"],
@@ -564,6 +596,8 @@
     "@hearthside/game-hearts": ["@hearthside/game-hearts@workspace:games/hearts"],
 
     "@hearthside/game-lettergrid": ["@hearthside/game-lettergrid@workspace:games/lettergrid"],
+
+    "@hearthside/game-mancala": ["@hearthside/game-mancala@workspace:games/mancala"],
 
     "@hearthside/game-nonograms": ["@hearthside/game-nonograms@workspace:games/nonograms"],
 

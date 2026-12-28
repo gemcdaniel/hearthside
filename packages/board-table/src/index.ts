@@ -4,6 +4,7 @@ export {
   type BoardOpponentInfo,
   type BoardTableShellProps,
 } from './BoardTableShell';
+export { DiceTray, type DiceTrayProps, type DieState } from './DiceTray';
 export {
   CardTableLobby,
   CPU_CHARACTERS,

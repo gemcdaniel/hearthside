@@ -38,10 +38,12 @@ COPY games/crazyeights/package.json ./games/crazyeights/
 COPY games/cribbage/package.json ./games/cribbage/
 COPY games/crowns/package.json ./games/crowns/
 COPY games/euchre/package.json ./games/euchre/
+COPY games/backgammon/package.json ./games/backgammon/
 COPY games/ginrummy/package.json ./games/ginrummy/
 COPY games/gofish/package.json ./games/gofish/
 COPY games/hearts/package.json ./games/hearts/
 COPY games/lettergrid/package.json ./games/lettergrid/
+COPY games/mancala/package.json ./games/mancala/
 COPY games/nonograms/package.json ./games/nonograms/
 COPY games/reversi/package.json ./games/reversi/
 COPY games/rummy500/package.json ./games/rummy500/

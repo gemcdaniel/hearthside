@@ -35,6 +35,8 @@ var validGames = map[string]bool{
 	"connectfour": true,
 	"checkers":    true,
 	"reversi":     true,
+	"mancala":     true,
+	"backgammon":  true,
 }
 
 var gameHighlightLimits = map[string]map[string]int{
@@ -49,6 +51,8 @@ var gameHighlightLimits = map[string]map[string]int{
 	"connectfour": {"fourInARowWins": 1},
 	"checkers":    {"kingsCrowned": 12, "multiJumps": 12},
 	"reversi":     {"cornersTaken": 4, "bigFlips": 20},
+	"mancala":     {"extraTurns": 50, "captures": 50},
+	"backgammon":  {"gammons": 10, "backgammons": 10, "barHits": 50},
 }
 
 // ValidGameID reports whether gameID is one of the 6 Hearthside card games.
@@ -288,7 +292,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
-			  AND s.game_id IN ('connectfour', 'checkers', 'reversi')
+			  AND s.game_id IN ('connectfour', 'checkers', 'reversi', 'mancala', 'backgammon')
 		`)
 	default:
 		rows, err = s.db.QueryContext(ctx, `

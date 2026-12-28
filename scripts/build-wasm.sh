@@ -22,6 +22,8 @@ RUMMY500_DIR="$REPO_ROOT/engine/cards/rummy500"
 CONNECTFOUR_DIR="$REPO_ROOT/engine/board/connectfour"
 CHECKERS_DIR="$REPO_ROOT/engine/board/checkers"
 REVERSI_DIR="$REPO_ROOT/engine/board/reversi"
+MANCALA_DIR="$REPO_ROOT/engine/board/mancala"
+BACKGAMMON_DIR="$REPO_ROOT/engine/board/backgammon"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -139,6 +141,16 @@ echo "Building Standard Go WASM (Reversi)..."
   cd "$BOARD_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/reversi-go.wasm" ./reversi/cmd/wasm
 )
+echo "Building Standard Go WASM (Mancala)..."
+(
+  cd "$BOARD_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/mancala-go.wasm" ./mancala/cmd/wasm
+)
+echo "Building Standard Go WASM (Backgammon)..."
+(
+  cd "$BOARD_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/backgammon-go.wasm" ./backgammon/cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -179,6 +191,10 @@ CHECKERS_WASM_BYTES=$(byte_size "$OUT_DIR/checkers-go.wasm")
 CHECKERS_WASM_GZIP=$(gzip_size "$OUT_DIR/checkers-go.wasm")
 REVERSI_WASM_BYTES=$(byte_size "$OUT_DIR/reversi-go.wasm")
 REVERSI_WASM_GZIP=$(gzip_size "$OUT_DIR/reversi-go.wasm")
+MANCALA_WASM_BYTES=$(byte_size "$OUT_DIR/mancala-go.wasm")
+MANCALA_WASM_GZIP=$(gzip_size "$OUT_DIR/mancala-go.wasm")
+BACKGAMMON_WASM_BYTES=$(byte_size "$OUT_DIR/backgammon-go.wasm")
+BACKGAMMON_WASM_GZIP=$(gzip_size "$OUT_DIR/backgammon-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -257,6 +273,14 @@ fi
 REVERSI_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$REVERSI_DIR/engine.go" | head -n 1)
 if [ -z "$REVERSI_VERSION" ]; then
   REVERSI_VERSION="unknown"
+fi
+MANCALA_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$MANCALA_DIR/engine.go" | head -n 1)
+if [ -z "$MANCALA_VERSION" ]; then
+  MANCALA_VERSION="unknown"
+fi
+BACKGAMMON_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$BACKGAMMON_DIR/engine.go" | head -n 1)
+if [ -z "$BACKGAMMON_VERSION" ]; then
+  BACKGAMMON_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -447,6 +471,20 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$REVERSI_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$REVERSI_WASM_GZIP"
+  printf '  },\n'
+  printf '  "mancala": {\n'
+  printf '    "engineVersion": "%s",\n' "$MANCALA_VERSION"
+  printf '    "wasmUrl": "/wasm/mancala-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$MANCALA_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$MANCALA_WASM_GZIP"
+  printf '  },\n'
+  printf '  "backgammon": {\n'
+  printf '    "engineVersion": "%s",\n' "$BACKGAMMON_VERSION"
+  printf '    "wasmUrl": "/wasm/backgammon-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$BACKGAMMON_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$BACKGAMMON_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -490,6 +528,10 @@ printf "  Checkers Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$CHECKERS_WASM_BYTES" "$CHECKERS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Reversi Go:    wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$REVERSI_WASM_BYTES" "$REVERSI_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Mancala Go:    wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$MANCALA_WASM_BYTES" "$MANCALA_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Backgammon Go: wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$BACKGAMMON_WASM_BYTES" "$BACKGAMMON_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"

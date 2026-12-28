@@ -185,6 +185,24 @@ import {
   recomputeReversiStatsFromRecords,
   reversiPlugin,
 } from '@hearthside/game-reversi';
+import {
+  MANCALA_STATS_SCHEMA_VERSION,
+  MancalaGame,
+  formatMancalaSlotLabel,
+  mancalaPlugin,
+  normalizeMancalaStats,
+  parseMancalaLaunchMode,
+  recomputeMancalaStatsFromRecords,
+} from '@hearthside/game-mancala';
+import {
+  BACKGAMMON_STATS_SCHEMA_VERSION,
+  BackgammonGame,
+  backgammonPlugin,
+  formatBackgammonSlotLabel,
+  normalizeBackgammonStats,
+  parseBackgammonLaunchMode,
+  recomputeBackgammonStatsFromRecords,
+} from '@hearthside/game-backgammon';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -727,6 +745,62 @@ shellGameRegistry.register({
     stats: recomputeReversiStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeReversiStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: mancalaPlugin.metadata,
+  schemaVersion: mancalaPlugin.schemaVersion,
+  Component: MancalaGame,
+  resolveSlot: (modeId) => parseMancalaLaunchMode(modeId).slot,
+  formatSlotLabel: formatMancalaSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Move ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = mancalaPlugin.deserializeState(payload);
+      return mancalaPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: MANCALA_STATS_SCHEMA_VERSION,
+    stats: recomputeMancalaStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeMancalaStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: backgammonPlugin.metadata,
+  schemaVersion: backgammonPlugin.schemaVersion,
+  Component: BackgammonGame,
+  resolveSlot: (modeId) => parseBackgammonLaunchMode(modeId).slot,
+  formatSlotLabel: formatBackgammonSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Move ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = backgammonPlugin.deserializeState(payload);
+      return backgammonPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: BACKGAMMON_STATS_SCHEMA_VERSION,
+    stats: recomputeBackgammonStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeBackgammonStats(legacyBaseline) : undefined,
     ),
   }),
 });
