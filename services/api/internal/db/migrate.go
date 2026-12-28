@@ -63,9 +63,39 @@ func Migrate(ctx context.Context, database *sql.DB) error {
 			return fmt.Errorf("begin migration %s: %w", name, err)
 		}
 
-		if _, err := tx.ExecContext(ctx, string(sqlBytes)); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("execute migration %s: %w", name, err)
+		execMigration := true
+		switch name {
+		case "0011_card_game_stats_v31.sql":
+			hasGamesTied, checkErr := cardGameStatsHasGamesTied(ctx, tx)
+			if checkErr != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("check card_game_stats.games_tied before %s: %w", name, checkErr)
+			}
+			// On existing v3.0.0 databases where 0011_card_game_ties.sql already ran,
+			// skip recreating card_game_stats without games_tied; 0012_board_game_stats.sql
+			// expands both CHECK constraints immediately next while preserving games_tied.
+			execMigration = !hasGamesTied
+		case "0012_board_game_stats.sql":
+			hasGamesTied, checkErr := cardGameStatsHasGamesTied(ctx, tx)
+			if checkErr != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("check card_game_stats.games_tied before %s: %w", name, checkErr)
+			}
+			// Self-heal databases where 0011_card_game_stats_v31.sql ran after
+			// 0011_card_game_ties.sql and dropped games_tied before 0012 rolled back.
+			if !hasGamesTied {
+				if _, alterErr := tx.ExecContext(ctx, `ALTER TABLE card_game_stats ADD COLUMN games_tied INTEGER NOT NULL DEFAULT 0;`); alterErr != nil {
+					_ = tx.Rollback()
+					return fmt.Errorf("restore card_game_stats.games_tied before %s: %w", name, alterErr)
+				}
+			}
+		}
+
+		if execMigration {
+			if _, err := tx.ExecContext(ctx, string(sqlBytes)); err != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("execute migration %s: %w", name, err)
+			}
 		}
 
 		if _, err := tx.ExecContext(
@@ -83,4 +113,19 @@ func Migrate(ctx context.Context, database *sql.DB) error {
 	}
 
 	return nil
+}
+
+func cardGameStatsHasGamesTied(ctx context.Context, tx *sql.Tx) (bool, error) {
+	var exists int
+	err := tx.QueryRowContext(
+		ctx,
+		`SELECT 1 FROM pragma_table_info('card_game_stats') WHERE name = 'games_tied'`,
+	).Scan(&exists)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
