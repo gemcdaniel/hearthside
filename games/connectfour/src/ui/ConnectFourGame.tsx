@@ -6,13 +6,12 @@ import {
   getCardGamesSettings,
   getCharacterById,
   recordSoloCardMatch,
+  resolveRandomOpponents,
   useCardRoom,
   useCardTableRuntime,
   useTablePreset,
   type BanterMessage,
-  type CharacterId,
   type HowToPlayContent,
-  type OpponentSlotSelection,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -54,7 +53,7 @@ type ConnectFourRules = {
 const C4_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['zorp'] as const,
+  opponents: ['random'] as const,
   rules: {
     boardSize: 'standard' as ConnectFourBoardSize,
     winLength: 4 as const,
@@ -75,18 +74,7 @@ function buildSeats(
   hostAccent: string,
   setup: TableSetupConfig,
 ): ConnectFourSeat[] {
-  const sel: OpponentSlotSelection = setup.opponents[0] ?? 'random';
-  const pool: CharacterId[] = [
-    'zorp',
-    'pip',
-    'aurelia',
-    'barnaby',
-    'nana_ruth',
-    'leo',
-    'captain_sal',
-    'maya',
-  ];
-  const cid: CharacterId = sel !== 'random' ? sel : pool[Math.floor(Math.random() * pool.length)]!;
+  const cid = resolveRandomOpponents(setup.opponents, 1)[0]!;
   const meta = getCharacterById(cid);
   return [
     {

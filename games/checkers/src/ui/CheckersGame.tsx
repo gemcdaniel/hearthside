@@ -6,13 +6,12 @@ import {
   getCardGamesSettings,
   getCharacterById,
   recordSoloCardMatch,
+  resolveRandomOpponents,
   useCardRoom,
   useCardTableRuntime,
   useTablePreset,
   type BanterMessage,
-  type CharacterId,
   type HowToPlayContent,
-  type OpponentSlotSelection,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -44,7 +43,7 @@ type CheckersRules = {
 const CK_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['barnaby'] as const,
+  opponents: ['random'] as const,
   rules: { forcedJump: true as boolean, flyingKings: false as boolean } satisfies CheckersRules,
 };
 
@@ -63,18 +62,7 @@ function buildSeats(
   hostAccent: string,
   setup: TableSetupConfig,
 ): CheckersSeat[] {
-  const sel: OpponentSlotSelection = setup.opponents[0] ?? 'random';
-  const pool: CharacterId[] = [
-    'barnaby',
-    'zorp',
-    'pip',
-    'aurelia',
-    'nana_ruth',
-    'leo',
-    'captain_sal',
-    'maya',
-  ];
-  const cid: CharacterId = sel !== 'random' ? sel : pool[Math.floor(Math.random() * pool.length)]!;
+  const cid = resolveRandomOpponents(setup.opponents, 1)[0]!;
   const meta = getCharacterById(cid);
   return [
     {

@@ -67,6 +67,7 @@ export {
   CPU_CHARACTERS,
   EXPRESSION_FRAME_INDEX,
   getCharacterById,
+  resolveRandomOpponents,
 } from './characters';
 export { CharacterPortrait, type CharacterPortraitProps } from './CharacterPortrait';
 export {

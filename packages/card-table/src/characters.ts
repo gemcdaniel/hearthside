@@ -6,7 +6,7 @@ import mayaSprites from '../../../assets/characters/maya-sprites.webp';
 import nanaRuthSprites from '../../../assets/characters/nana-ruth-sprites.webp';
 import pipSprites from '../../../assets/characters/pip-sprites.webp';
 import zorpSprites from '../../../assets/characters/zorp-sprites.webp';
-import type { CharacterId, CpuCharacterMeta, Expression } from './types';
+import type { CharacterId, CpuCharacterMeta, Expression, OpponentSlotSelection } from './types';
 
 export const EXPRESSION_FRAME_INDEX: Readonly<Record<Expression, number>> = {
   idle: 0,
@@ -107,4 +107,39 @@ export const CPU_CHARACTER_MAP: Readonly<Record<CharacterId, CpuCharacterMeta>> 
 
 export function getCharacterById(id: CharacterId): CpuCharacterMeta {
   return CPU_CHARACTER_MAP[id];
+}
+
+export function resolveRandomOpponents(
+  selections: readonly OpponentSlotSelection[],
+  count: number,
+  rng: () => number = Math.random,
+): CharacterId[] {
+  const safeCount = Math.max(0, count);
+  const reserved = new Set<CharacterId>();
+  for (let i = 0; i < safeCount; i += 1) {
+    const sel = selections[i];
+    if (sel && sel !== 'random' && sel in CPU_CHARACTER_MAP) {
+      reserved.add(sel);
+    }
+  }
+
+  const used = new Set<CharacterId>();
+  const result: CharacterId[] = [];
+  for (let i = 0; i < safeCount; i += 1) {
+    const sel = selections[i];
+    if (sel && sel !== 'random' && sel in CPU_CHARACTER_MAP && !used.has(sel)) {
+      used.add(sel);
+      result.push(sel);
+      continue;
+    }
+    const unreserved = CPU_CHARACTERS.filter((c) => !used.has(c.id) && !reserved.has(c.id));
+    const unused = CPU_CHARACTERS.filter((c) => !used.has(c.id));
+    const pool = unreserved.length > 0 ? unreserved : unused.length > 0 ? unused : CPU_CHARACTERS;
+    const rawIdx = Math.floor(rng() * pool.length);
+    const idx = Math.max(0, Math.min(pool.length - 1, rawIdx));
+    const chosen = pool[idx] ?? CPU_CHARACTERS[0]!;
+    used.add(chosen.id);
+    result.push(chosen.id);
+  }
+  return result;
 }

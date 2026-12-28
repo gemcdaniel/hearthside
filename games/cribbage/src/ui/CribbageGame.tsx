@@ -13,15 +13,14 @@ import {
   getCharacterById,
   parseCardCode,
   recordSoloCardMatch,
+  resolveRandomOpponents,
   useCardRoom,
   useCardTableRuntime,
   useTablePreset,
   type BanterMessage,
   type Card,
-  type CharacterId,
   type CpuDifficulty,
   type HowToPlayContent,
-  type OpponentSlotSelection,
   type SeatDisplayInfo,
   type TableSetupConfig,
 } from '@hearthside/card-table';
@@ -54,7 +53,7 @@ type CribbageRules = {
 const CRIBBAGE_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['zorp'] as const,
+  opponents: ['random', 'random', 'random'] as const,
   rules: {
     targetScore: 121 as CribbageTargetScore,
     muggins: false as boolean,
@@ -81,17 +80,7 @@ function buildSeats(
   hostAccent: string,
   setup: TableSetupConfig,
 ): CribbageSeat[] {
-  const pool: CharacterId[] = [
-    'zorp',
-    'pip',
-    'aurelia',
-    'barnaby',
-    'nana_ruth',
-    'leo',
-    'captain_sal',
-    'maya',
-  ];
-  const used = new Set<CharacterId>();
+  const chosenIds = resolveRandomOpponents(setup.opponents, setup.opponentCount);
   const seats: CribbageSeat[] = [
     {
       index: 0,
@@ -101,11 +90,8 @@ function buildSeats(
       accentColor: hostAccent,
     },
   ];
-  for (let i = 0; i < setup.opponentCount; i++) {
-    const sel: OpponentSlotSelection = setup.opponents[i] ?? 'random';
-    const cid: CharacterId =
-      sel !== 'random' && !used.has(sel) ? sel : (pool.find((c) => !used.has(c)) ?? 'zorp');
-    used.add(cid);
+  for (let i = 0; i < chosenIds.length; i++) {
+    const cid = chosenIds[i]!;
     const meta = getCharacterById(cid);
     seats.push({
       index: i + 1,

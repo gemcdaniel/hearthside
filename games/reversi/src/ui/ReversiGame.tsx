@@ -6,13 +6,12 @@ import {
   getCardGamesSettings,
   getCharacterById,
   recordSoloCardMatch,
+  resolveRandomOpponents,
   useCardRoom,
   useCardTableRuntime,
   useTablePreset,
   type BanterMessage,
-  type CharacterId,
   type HowToPlayContent,
-  type OpponentSlotSelection,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -43,7 +42,7 @@ type ReversiRules = {
 const RV_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['maya'] as const,
+  opponents: ['random'] as const,
   rules: {
     openingStyle: 'cross' as ReversiOpeningStyle,
     showHints: true as boolean,
@@ -64,18 +63,7 @@ function buildSeats(
   hostAccent: string,
   setup: TableSetupConfig,
 ): ReversiSeat[] {
-  const sel: OpponentSlotSelection = setup.opponents[0] ?? 'random';
-  const pool: CharacterId[] = [
-    'maya',
-    'zorp',
-    'pip',
-    'aurelia',
-    'barnaby',
-    'nana_ruth',
-    'leo',
-    'captain_sal',
-  ];
-  const cid: CharacterId = sel !== 'random' ? sel : pool[Math.floor(Math.random() * pool.length)]!;
+  const cid = resolveRandomOpponents(setup.opponents, 1)[0]!;
   const meta = getCharacterById(cid);
   return [
     {

@@ -12,6 +12,7 @@ export {
   getCharacterById,
   HowToPlayDrawer,
   recordSoloCardMatch,
+  resolveRandomOpponents,
   useCardRoom,
   useCardTableRuntime,
   useTablePreset,
