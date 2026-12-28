@@ -686,11 +686,11 @@ export function ConnectFourGame({
         connected: oppRoomSeat?.connected,
         canHostTakeover: Boolean(
           isOnline &&
-            viewerIsHost &&
-            activeSnap.phase !== 'finished' &&
-            oppSeat.kind === 'human' &&
-            oppRoomSeat &&
-            !oppRoomSeat.connected,
+          viewerIsHost &&
+          activeSnap.phase !== 'finished' &&
+          oppSeat.kind === 'human' &&
+          oppRoomSeat &&
+          !oppRoomSeat.connected,
         ),
       }}
       onDismissBanter={(id) => {

@@ -876,11 +876,11 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
         connected: roomSeat?.connected,
         canHostTakeover: Boolean(
           isOnline &&
-            viewerIsHost &&
-            activeSnap.phase !== 'finished' &&
-            s.kind === 'human' &&
-            roomSeat &&
-            !roomSeat.connected,
+          viewerIsHost &&
+          activeSnap.phase !== 'finished' &&
+          s.kind === 'human' &&
+          roomSeat &&
+          !roomSeat.connected,
         ),
         statusLabel: `${activeSnap.scores[s.index] ?? 0} pts`,
         expression:

@@ -676,11 +676,11 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
         connected: isOnline ? cardRoom.room?.seats[oppSeat.index]?.connected : undefined,
         canHostTakeover: Boolean(
           isOnline &&
-            Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) &&
-            activeSnap.phase !== 'finished' &&
-            oppSeat.kind === 'human' &&
-            cardRoom.room?.seats[oppSeat.index] &&
-            !cardRoom.room.seats[oppSeat.index]!.connected,
+          Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) &&
+          activeSnap.phase !== 'finished' &&
+          oppSeat.kind === 'human' &&
+          cardRoom.room?.seats[oppSeat.index] &&
+          !cardRoom.room.seats[oppSeat.index]!.connected,
         ),
       }}
       onDismissBanter={(id) => {

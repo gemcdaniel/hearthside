@@ -842,11 +842,11 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
         connected: roomSeat?.connected,
         canHostTakeover: Boolean(
           isOnline &&
-            viewerIsHost &&
-            activeSnap.phase !== 'finished' &&
-            s.kind === 'human' &&
-            roomSeat &&
-            !roomSeat.connected,
+          viewerIsHost &&
+          activeSnap.phase !== 'finished' &&
+          s.kind === 'human' &&
+          roomSeat &&
+          !roomSeat.connected,
         ),
         statusLabel: s.index === activeSnap.dealer ? 'Dealer' : undefined,
         expression:

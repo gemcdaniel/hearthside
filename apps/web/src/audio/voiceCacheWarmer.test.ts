@@ -75,7 +75,10 @@ describe('warmCoreBanterVoices offline safety and cache isolation', () => {
         put: vi.fn(async () => undefined),
       })),
     });
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('network down'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new Error('network down'))),
+    );
     await expect(warmCoreBanterVoices()).resolves.toBeUndefined();
   });
 });
