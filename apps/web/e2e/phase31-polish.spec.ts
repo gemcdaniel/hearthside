@@ -226,4 +226,59 @@ test.describe('Phase 31 v3.1.0 Polish & Final Integration', () => {
       expect(info.objectFit).toBe('cover');
     }
   });
+
+  test('Reversi mobile score labels sit above the bar without clipping (375x667 & 390x844)', async ({
+    page,
+  }) => {
+    for (const vp of [
+      { width: 375, height: 667 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+      await completeOfflineOnboarding(page);
+      await page.getByRole('tab', { name: 'Board Games' }).click();
+      await page
+        .getByRole('region', { name: 'Board Games' })
+        .getByRole('article')
+        .filter({ has: page.getByRole('heading', { name: 'Reversi' }) })
+        .getByRole('button', { name: /Solo vs\. CPU/i })
+        .click();
+
+      const startBtn = page.getByRole('button', { name: /Start Game/i });
+      const table = page.getByRole('region', { name: 'Reversi table' });
+      await expect(startBtn.or(table)).toBeVisible();
+      if (await startBtn.isVisible()) {
+        await startBtn.click();
+      }
+      await expect(table).toBeVisible();
+
+      const metrics = await page.evaluate(() => {
+        const labels = document.querySelectorAll('.hs-rv-meter-labels > span');
+        const bar = document.querySelector('.hs-rv-bar');
+        const stage = document.querySelector('.hs-bt-stage');
+        if (labels.length !== 2 || !bar || !stage) return null;
+        const barRect = bar.getBoundingClientRect();
+        const stageRect = stage.getBoundingClientRect();
+        return {
+          dark: labels[0]!.getBoundingClientRect(),
+          light: labels[1]!.getBoundingClientRect(),
+          barTop: barRect.top,
+          stageLeft: stageRect.left,
+          stageRight: stageRect.right,
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+        };
+      });
+
+      expect(metrics).not.toBeNull();
+      expect(metrics!.dark.bottom).toBeLessThanOrEqual(metrics!.barTop + 1);
+      expect(metrics!.light.bottom).toBeLessThanOrEqual(metrics!.barTop + 1);
+      expect(metrics!.dark.left).toBeGreaterThanOrEqual(0);
+      expect(metrics!.light.right).toBeLessThanOrEqual(vp.width);
+      expect(metrics!.dark.left).toBeGreaterThanOrEqual(metrics!.stageLeft - 0.5);
+      expect(metrics!.light.right).toBeLessThanOrEqual(metrics!.stageRight + 0.5);
+      expect(metrics!.scrollWidth).toBeLessThanOrEqual(metrics!.innerWidth);
+    }
+  });
 });

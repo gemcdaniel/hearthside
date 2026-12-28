@@ -724,12 +724,14 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
     >
       <div className="hs-rv-wrap">
         <div className="hs-rv-meter" aria-label={`Score Dark ${darkCount}, Light ${lightCount}`}>
-          <span>Dark {darkCount}</span>
+          <div className="hs-rv-meter-labels">
+            <span>Dark {darkCount}</span>
+            <span>Light {lightCount}</span>
+          </div>
           <div className="hs-rv-bar" aria-hidden="true">
             <div className="hs-rv-bar-dark" style={{ width: `${darkPct}%` }} />
             <div className="hs-rv-bar-light" style={{ width: `${lightPct}%` }} />
           </div>
-          <span>Light {lightCount}</span>
         </div>
 
         <div className="hs-rv-frame">
