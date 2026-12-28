@@ -2,6 +2,26 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [3.2.0] - 2026-12-28
+
+Hearthside v3.2.0 — Parlor Classics & Solo Sanctuary adds **Mancala (Kalah)**, **Backgammon**, **Chess**, and **Klondike Solitaire** with **Daily Solitaire Deal** leaderboards, selectable **Board Surface Themes**, zero-layout-shift tabletop stability, and pre-release security & game-logic audit hardening.
+
+### Parlor Board Classics (`engine/board`, `packages/board-table`)
+
+- **Mancala (Kalah):** Carved wooden board overlaid on themed tabletops, deterministic overlapping translucent jewel-tone glass gems, sequential sowing, extra turns, opposite-pit captures, 3 CPU difficulty tiers, and Online Family Tables.
+- **Backgammon:** Brass-hinged inlaid parlor case with reusable `DiceTray` primitive and procedural dice foley, server-authoritative multiplayer dice, doubles, bar re-entry, bearing off, optional Doubling Cube, and Gammon/Backgammon scoring.
+- **Chess:** Full standard rules (castling, en passant, pawn promotion, checkmate/stalemate, insufficient material, threefold repetition, 50-move rule), high-contrast Staunton SVG pieces, 3 CPU difficulty tiers (with stabilized Black/White CPU turn loop), and Online Family Tables.
+
+### Solo Card Sanctuary (`engine/cards/solitaire`, `games/solitaire`)
+
+- **Klondike Solitaire & Daily Deal:** Full-bleed card table overlay supporting all 6 SVG decks, Draw 1 / Draw 3, Standard / Vegas scoring, unlimited Undo, smart Hint, Auto-Complete cascade, offline-first resume/sync, and deterministic date-seeded **Daily Solitaire** leaderboards.
+
+### Themes, Polish & Security
+
+- **Board Surface Themes:** Added Settings picker for `Classic Walnut`, `Warm Birch`, and `Green Parlor Felt` across all 6 board games with WCAG AA contrast.
+- **Tabletop Stability & Art:** Zero-layout-shift tabletop layout across Mancala, Backgammon, Chess, and Solitaire, plus frameless 4:3 cover art for all 4 new games.
+- **Pre-Release Audit Hardening:** Online Chess CPU/draw-offer scheduling via `BotSeatGameState`, Backgammon multi-point `next_game` off-turn support, `SyncSeat` takeover sync across Chess/Backgammon/Mancala, cross-user Solitaire `matchId` dedup scoping & monotonic Daily streak ordering, and strict WASM bounds validation.
+
 ## [3.1.0] - 2026-12-28
 
 Hearthside v3.1.0 — Card Room Expansion & Board Games expands the family tabletop with **Cribbage**, **Rummy 500**, a new **Board Games** shelf (**Connect Four**, **Checkers**, **Reversi**), two hand-crafted SVG decks, offline banter audio caching, and comprehensive pre-release security & game-logic hardening.
