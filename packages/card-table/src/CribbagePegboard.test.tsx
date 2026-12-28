@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CribbagePegboard } from './CribbagePegboard';
 
 describe('CribbagePegboard', () => {
-  it('renders 2-lane 121-point track with front and back pegs and skunk line', () => {
+  it('renders 2-lane 121-point heirloom U-turn track with milestones, Skunk, and Double Skunk', () => {
     render(
       <CribbagePegboard
         targetScore={121}
@@ -14,13 +14,19 @@ describe('CribbagePegboard', () => {
       />,
     );
 
-    expect(screen.getByTestId('cribbage-pegboard')).toHaveAttribute('data-target-score', '121');
+    const board = screen.getByTestId('cribbage-pegboard');
+    expect(board).toHaveAttribute('data-target-score', '121');
     expect(screen.getByText('42/121')).toBeInTheDocument();
     expect(screen.getByText('28/121')).toBeInTheDocument();
-    expect(screen.getByText('S91')).toBeInTheDocument();
+    expect(screen.getByText('30')).toBeInTheDocument();
+    expect(screen.getByText('60')).toBeInTheDocument();
+    expect(screen.getByText('90')).toBeInTheDocument();
+    expect(screen.getByText('120')).toBeInTheDocument();
+    expect(screen.getByText('S 91')).toBeInTheDocument();
+    expect(screen.getByText('SS 61')).toBeInTheDocument();
   });
 
-  it('renders 3-lane 61-point short track', () => {
+  it('renders 3-lane 61-point short track with skunk markers', () => {
     render(
       <CribbagePegboard
         targetScore={61}
@@ -33,7 +39,8 @@ describe('CribbagePegboard', () => {
     );
 
     expect(screen.getByTestId('cribbage-pegboard')).toHaveAttribute('data-target-score', '61');
-    expect(screen.getByText('S46')).toBeInTheDocument();
+    expect(screen.getByText('S 46')).toBeInTheDocument();
+    expect(screen.getByText('SS 31')).toBeInTheDocument();
     expect(screen.getByText('22/61')).toBeInTheDocument();
   });
 });

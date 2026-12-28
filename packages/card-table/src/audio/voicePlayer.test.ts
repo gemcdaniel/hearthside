@@ -53,4 +53,38 @@ describe('CharacterVoicePlayer', () => {
 
     expect(requested).toEqual([`/assets/audio/voices/zorp/${msg.lineId}.ogg`]);
   });
+
+  it('handles simultaneous onerror and rejected play gracefully without double fallback', async () => {
+    vi.useFakeTimers();
+    const onFallbackBlip = vi.fn();
+    const player = new CharacterVoicePlayer({
+      voiceEnabled: true,
+      voiceVolume: 0.9,
+      onFallbackBlip,
+      createAudioElement: (src) => {
+        const el: VoiceAudioElementLike = {
+          src,
+          volume: 0,
+          onended: null,
+          onerror: null,
+          play: () => {
+            el.onerror?.();
+            return Promise.reject(new Error('offline uncached clip'));
+          },
+          pause: vi.fn(),
+        };
+        return el;
+      },
+    });
+
+    const p = player.playLine({
+      characterId: 'zorp',
+      lineId: 'zorp_game_start_01',
+      durationMs: 500,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    await p;
+    expect(onFallbackBlip).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });

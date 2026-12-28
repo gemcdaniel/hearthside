@@ -120,10 +120,35 @@ export class CharacterVoicePlayer {
 
     const base = `/assets/audio/voices/${req.characterId}/${req.lineId}`;
     return new Promise<void>((resolve) => {
+      let settled = false;
       this.activeResolve = resolve;
 
+      const scheduleOfflineFallback = (src: string, err?: unknown) => {
+        if (settled || myToken !== this.token) {
+          return;
+        }
+        settled = true;
+        this.activeEl = null;
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          if (err !== undefined) {
+            console.warn(`[voice] Failed to play voice clip: ${src}`, err);
+          } else {
+            console.warn(`[voice] Failed to load voice clip: ${src}`);
+          }
+        }
+        this.onFallbackBlip?.(req.characterId);
+        this.activeTimer = setTimeout(() => {
+          if (myToken !== this.token) {
+            return;
+          }
+          this.activeTimer = null;
+          this.activeResolve = null;
+          resolve();
+        }, durationMs);
+      };
+
       const tryPlay = (src: string, fallbackSrc: string | null) => {
-        if (myToken !== this.token) {
+        if (settled || myToken !== this.token) {
           resolve();
           return;
         }
@@ -137,51 +162,41 @@ export class CharacterVoicePlayer {
         this.activeEl = el;
         el.volume = this.voiceVolume;
         el.onended = () => {
-          if (myToken !== this.token) {
+          if (settled || myToken !== this.token) {
             return;
           }
+          settled = true;
           this.activeEl = null;
           this.activeResolve = null;
           resolve();
         };
         el.onerror = () => {
-          if (myToken !== this.token) {
+          if (settled || myToken !== this.token) {
             return;
           }
-          console.warn(`[voice] Failed to load voice clip: ${src}`);
           this.activeEl = null;
           if (fallbackSrc) {
             tryPlay(fallbackSrc, null);
           } else {
-            this.onFallbackBlip?.(req.characterId);
-            this.activeTimer = setTimeout(() => {
-              if (myToken !== this.token) {
-                return;
-              }
-              this.activeTimer = null;
-              this.activeResolve = null;
-              resolve();
-            }, durationMs);
+            scheduleOfflineFallback(src);
           }
         };
-        el.play().catch((err: unknown) => {
-          if (myToken !== this.token) {
+        let playResult: Promise<void>;
+        try {
+          playResult = Promise.resolve(el.play());
+        } catch (err: unknown) {
+          scheduleOfflineFallback(src, err);
+          return;
+        }
+        playResult.catch((err: unknown) => {
+          if (settled || myToken !== this.token) {
             return;
           }
-          console.warn(`[voice] Failed to play voice clip: ${src}`, err);
           this.activeEl = null;
           if (fallbackSrc) {
             tryPlay(fallbackSrc, null);
           } else {
-            this.onFallbackBlip?.(req.characterId);
-            this.activeTimer = setTimeout(() => {
-              if (myToken !== this.token) {
-                return;
-              }
-              this.activeTimer = null;
-              this.activeResolve = null;
-              resolve();
-            }, durationMs);
+            scheduleOfflineFallback(src, err);
           }
         });
       };

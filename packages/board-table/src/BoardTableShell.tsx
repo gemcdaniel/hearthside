@@ -202,8 +202,14 @@ export function BoardTableShell({
         </div>
 
         {showBanter && activeBanter ? (
-          <div className="hs-bt-banter-wrap">
-            <BanterBubble message={activeBanter} isVoicePlaying={isVoicePlaying && isSpeaking} />
+          <div className="hs-bt-banter-wrap" data-testid="banter-overlay">
+            <BanterBubble
+              message={activeBanter}
+              isVoicePlaying={isVoicePlaying && isSpeaking}
+              overlay
+              tail="top"
+              className="hs-bt-banter-bubble"
+            />
           </div>
         ) : null}
       </div>

@@ -585,56 +585,64 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
           rulesSlot={
-            <div className="hs-ct-setup-group">
-              <span className="hs-ct-setup-label">Target Score</span>
-              <div className="hs-ct-setup-pills">
-                {([250, 500] as Rummy500TargetScore[]).map((pts) => (
+            <div className="hs-r5-rules-grid">
+              <div className="hs-r5-rule-item">
+                <span className="hs-ct-setup-label">Target Score</span>
+                <div className="hs-ct-setup-pills">
+                  {([250, 500] as Rummy500TargetScore[]).map((pts) => (
+                    <button
+                      key={pts}
+                      type="button"
+                      className="hs-ct-pill-btn"
+                      aria-pressed={options.targetScore === pts}
+                      onClick={() => updateRules({ targetScore: pts })}
+                    >
+                      {pts} pts
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="hs-r5-rule-item">
+                <span className="hs-ct-setup-label">Include Jokers</span>
+                <div className="hs-ct-setup-pills">
                   <button
-                    key={pts}
                     type="button"
                     className="hs-ct-pill-btn"
-                    aria-pressed={options.targetScore === pts}
-                    onClick={() => updateRules({ targetScore: pts })}
+                    aria-pressed={options.includeJokers}
+                    onClick={() => updateRules({ includeJokers: !options.includeJokers })}
                   >
-                    {pts} pts
+                    {options.includeJokers ? 'On (25 pts)' : 'Off'}
                   </button>
-                ))}
+                </div>
               </div>
-              <span className="hs-ct-setup-label">Include Jokers</span>
-              <div className="hs-ct-setup-pills">
-                <button
-                  type="button"
-                  className="hs-ct-pill-btn"
-                  aria-pressed={options.includeJokers}
-                  onClick={() => updateRules({ includeJokers: !options.includeJokers })}
-                >
-                  {options.includeJokers ? 'On (25 pts)' : 'Off'}
-                </button>
+              <div className="hs-r5-rule-item">
+                <span className="hs-ct-setup-label">Ace Value</span>
+                <div className="hs-ct-setup-pills">
+                  {([15, 10] as const).map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className="hs-ct-pill-btn"
+                      aria-pressed={options.aceValue === val}
+                      onClick={() => updateRules({ aceValue: val })}
+                    >
+                      {val} pts
+                    </button>
+                  ))}
+                </div>
               </div>
-              <span className="hs-ct-setup-label">Ace Value</span>
-              <div className="hs-ct-setup-pills">
-                {([15, 10] as const).map((val) => (
+              <div className="hs-r5-rule-item">
+                <span className="hs-ct-setup-label">Rummy Bonus</span>
+                <div className="hs-ct-setup-pills">
                   <button
-                    key={val}
                     type="button"
                     className="hs-ct-pill-btn"
-                    aria-pressed={options.aceValue === val}
-                    onClick={() => updateRules({ aceValue: val })}
+                    aria-pressed={options.rummyBonus}
+                    onClick={() => updateRules({ rummyBonus: !options.rummyBonus })}
                   >
-                    {val} pts
+                    {options.rummyBonus ? 'On (2×)' : 'Off'}
                   </button>
-                ))}
-              </div>
-              <span className="hs-ct-setup-label">Rummy Bonus</span>
-              <div className="hs-ct-setup-pills">
-                <button
-                  type="button"
-                  className="hs-ct-pill-btn"
-                  aria-pressed={options.rummyBonus}
-                  onClick={() => updateRules({ rummyBonus: !options.rummyBonus })}
-                >
-                  {options.rummyBonus ? 'On (2×)' : 'Off'}
-                </button>
+                </div>
               </div>
             </div>
           }
@@ -1055,8 +1063,8 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
         </div>
       }
       hand={
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-          <div className="hs-r5-actions-row">
+        <div className="hs-r5-hand-zone">
+          <div className="hs-r5-actions-row hs-r5-hand-actions">
             {isMyTurn && activeSnap.phase === 'meld_and_layoff' ? (
               <>
                 <button

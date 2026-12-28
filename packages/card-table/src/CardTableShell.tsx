@@ -1,5 +1,12 @@
 import type { CardBackId, CardFaceStyleId, TableThemeId } from '@hearthside/ui';
-import { useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { CardFlightLayer } from './animations/CardFlightLayer';
 import type { CardChoreographyController } from './animations/types';
 import { BanterBubble } from './BanterBubble';
@@ -68,6 +75,12 @@ function getOpponentPlacement(
   return { position: 'east', banterPlacement: 'left' };
 }
 
+interface ComputedBanterOverlay {
+  readonly style: CSSProperties | undefined;
+  readonly tail: 'top' | 'left' | 'right' | 'none';
+  readonly fallbackClass: string;
+}
+
 export function CardTableShell({
   header,
   opponents,
@@ -94,35 +107,153 @@ export function CardTableShell({
 }: CardTableShellProps) {
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const seatSlotRefs = useRef<Partial<Record<CompassPosition, HTMLDivElement | null>>>({});
+  const [banterOverlay, setBanterOverlay] = useState<ComputedBanterOverlay>({
+    style: undefined,
+    tail: 'top',
+    fallbackClass: 'hs-ct-banter-pos-north',
+  });
   const visibleOpponents = opponents.slice(0, 3);
   const classes = ['hs-ct-shell', className].filter(Boolean).join(' ');
 
   let northSeat: SeatDisplayInfo | null = null;
   let westSeat: SeatDisplayInfo | null = null;
   let eastSeat: SeatDisplayInfo | null = null;
+  let activeBanterPosition: CompassPosition | null = null;
 
   visibleOpponents.forEach((seat, idx) => {
     const { position } = getOpponentPlacement(visibleOpponents.length, idx);
     if (position === 'north') northSeat = seat;
     if (position === 'west') westSeat = seat;
     if (position === 'east') eastSeat = seat;
+    if (activeBanter && activeBanter.seatIndex === seat.seatIndex) {
+      activeBanterPosition = position;
+    }
   });
+
+  const updateBanterPosition = useCallback(() => {
+    if (!activeBanterPosition) {
+      return;
+    }
+    const anchor = seatSlotRefs.current[activeBanterPosition];
+    const fallbackClass = `hs-ct-banter-pos-${activeBanterPosition}`;
+    if (!anchor) {
+      setBanterOverlay({ style: undefined, tail: 'top', fallbackClass });
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setBanterOverlay({ style: undefined, tail: 'top', fallbackClass });
+      return;
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const maxTop = Math.max(52, vh - 110);
+
+    if (activeBanterPosition === 'north') {
+      const top = Math.max(52, Math.min(rect.bottom + 8, maxTop));
+      setBanterOverlay({
+        fallbackClass,
+        tail: 'top',
+        style: {
+          top: `${Math.round(top)}px`,
+          left: '50%',
+          right: 'auto',
+          transform: 'translateX(-50%)',
+          '--hs-ct-tail-left': '50%',
+        } as CSSProperties,
+      });
+      return;
+    }
+
+    if (activeBanterPosition === 'west') {
+      if (vw < 640) {
+        const top = Math.max(52, Math.min(rect.bottom + 8, maxTop));
+        const tailLeft = Math.max(18, Math.min(rect.left + rect.width / 2 - 8, 224));
+        setBanterOverlay({
+          fallbackClass,
+          tail: 'top',
+          style: {
+            top: `${Math.round(top)}px`,
+            left: '8px',
+            right: 'auto',
+            transform: 'none',
+            '--hs-ct-tail-left': `${Math.round(tailLeft)}px`,
+          } as CSSProperties,
+        });
+      } else {
+        const left = Math.max(12, Math.min(rect.right + 10, vw - 272));
+        const top = Math.max(52, Math.min(rect.top + 6, maxTop));
+        setBanterOverlay({
+          fallbackClass,
+          tail: 'left',
+          style: {
+            top: `${Math.round(top)}px`,
+            left: `${Math.round(left)}px`,
+            right: 'auto',
+            transform: 'none',
+          } as CSSProperties,
+        });
+      }
+      return;
+    }
+
+    // east
+    if (vw < 640) {
+      const top = Math.max(52, Math.min(rect.bottom + 8, maxTop));
+      const tailRight = Math.max(18, Math.min(vw - (rect.left + rect.width / 2) - 8, 224));
+      setBanterOverlay({
+        fallbackClass,
+        tail: 'top',
+        style: {
+          top: `${Math.round(top)}px`,
+          right: '8px',
+          left: 'auto',
+          transform: 'none',
+          '--hs-ct-tail-right': `${Math.round(tailRight)}px`,
+        } as CSSProperties,
+      });
+    } else {
+      const right = Math.max(12, Math.min(vw - rect.left + 10, vw - 272));
+      const top = Math.max(52, Math.min(rect.top + 6, maxTop));
+      setBanterOverlay({
+        fallbackClass,
+        tail: 'right',
+        style: {
+          top: `${Math.round(top)}px`,
+          right: `${Math.round(right)}px`,
+          left: 'auto',
+          transform: 'none',
+        } as CSSProperties,
+      });
+    }
+  }, [activeBanterPosition]);
+
+  useLayoutEffect(() => {
+    updateBanterPosition();
+    if (!activeBanterPosition) {
+      return;
+    }
+    window.addEventListener('resize', updateBanterPosition);
+    return () => window.removeEventListener('resize', updateBanterPosition);
+  }, [activeBanterPosition, activeBanter?.id, visibleOpponents.length, updateBanterPosition]);
 
   function renderSeat(seat: SeatDisplayInfo | null, position: CompassPosition) {
     if (!seat) {
       return null;
     }
-    const banterPlacement =
-      position === 'north' ? 'bottom' : position === 'west' ? 'right' : 'left';
-    const seatBanter =
-      activeBanter && activeBanter.seatIndex === seat.seatIndex ? activeBanter : null;
     const isSpeaking = speakingSeatIndex === seat.seatIndex;
 
     return (
       <div
         className={`hs-ct-opponent-slot hs-ct-opponent-${position}`}
         data-compass-seat={position}
-        ref={choreography ? (el) => choreography.registerAnchor(position, el) : undefined}
+        ref={(el) => {
+          seatSlotRefs.current[position] = el;
+          if (choreography) {
+            choreography.registerAnchor(position, el);
+          }
+        }}
       >
         <CharacterPortrait
           seat={seat}
@@ -139,14 +270,6 @@ export function CardTableShell({
           </button>
         ) : null}
         <OpponentCardFan count={seat.cardCount} orientation={position} cardBack={cardBack} />
-        <BanterBubble
-          message={seatBanter}
-          enabled={cpuBanterEnabled}
-          captionsEnabled={captionsEnabled}
-          isVoicePlaying={isVoicePlaying && Boolean(seatBanter)}
-          placement={banterPlacement}
-          onDismiss={onDismissBanter}
-        />
       </div>
     );
   }
@@ -286,6 +409,22 @@ export function CardTableShell({
         {footer ? <div className="hs-ct-footer">{footer}</div> : null}
         {hand ? <div className="hs-ct-hand-wrap">{hand}</div> : null}
       </div>
+
+      {activeBanter && activeBanterPosition ? (
+        <div className="hs-ct-banter-layer" data-testid="banter-overlay">
+          <BanterBubble
+            message={activeBanter}
+            enabled={cpuBanterEnabled}
+            captionsEnabled={captionsEnabled}
+            isVoicePlaying={isVoicePlaying}
+            overlay
+            tail={banterOverlay.tail}
+            style={banterOverlay.style}
+            className={banterOverlay.style ? undefined : banterOverlay.fallbackClass}
+            onDismiss={onDismissBanter}
+          />
+        </div>
+      ) : null}
 
       {systemNotice ? (
         <div className="hs-ct-system-notice" role="status" aria-live="polite">

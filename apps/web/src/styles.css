@@ -2594,6 +2594,8 @@ input[type='range'] {
 .hs-art-slot-cover {
   aspect-ratio: 4 / 3;
   width: 100%;
+  border: none;
+  box-shadow: none;
 }
 
 .hs-art-img {

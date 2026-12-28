@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { getCharacterById } from './characters';
 import type { BanterMessage } from './types';
 
@@ -9,6 +9,9 @@ export interface BanterBubbleProps {
   readonly isVoicePlaying?: boolean;
   readonly durationMs?: number;
   readonly placement?: 'bottom' | 'left' | 'right';
+  readonly tail?: 'top' | 'left' | 'right' | 'none';
+  readonly overlay?: boolean;
+  readonly style?: CSSProperties;
   readonly onDismiss?: (messageId: string) => void;
   readonly className?: string;
 }
@@ -22,6 +25,9 @@ export function BanterBubble({
   isVoicePlaying = false,
   durationMs,
   placement = 'bottom',
+  tail = 'none',
+  overlay = false,
+  style,
   onDismiss,
   className,
 }: BanterBubbleProps) {
@@ -42,19 +48,25 @@ export function BanterBubble({
   }
 
   const speaker = message.speakerName ?? getCharacterById(message.characterId)?.name;
-  const classes = ['hs-ct-banter', `hs-ct-banter-${placement}`, className]
+  const classes = [
+    'hs-ct-banter',
+    overlay ? 'hs-ct-banter-overlay' : `hs-ct-banter-${placement}`,
+    className,
+  ]
     .filter(Boolean)
     .join(' ');
 
   return (
     <div
       className={classes}
+      style={style}
       role="status"
       aria-live="polite"
       aria-atomic="true"
       data-banter-id={message.id}
       data-expression={message.expression}
       data-tier={message.tier ?? 'family'}
+      data-tail={tail}
     >
       <div className="hs-ct-banter-header">
         {speaker ? <span className="hs-ct-banter-speaker">{speaker}</span> : null}

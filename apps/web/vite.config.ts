@@ -13,7 +13,11 @@ function serveAndCopyVoiceAssets(): Plugin {
   const attachMiddleware = (middlewares: {
     use: (
       handler: (
-        req: { method?: string; url?: string },
+        req: {
+          method?: string;
+          url?: string;
+          headers?: Record<string, string | string[] | undefined>;
+        },
         res: {
           statusCode: number;
           setHeader: (name: string, value: string | number) => void;
@@ -50,11 +54,50 @@ function serveAndCopyVoiceAssets(): Plugin {
           ? 'audio/ogg'
           : ext === '.mp3'
             ? 'audio/mpeg'
-            : ext === '.json'
-              ? 'application/json; charset=utf-8'
-              : 'application/octet-stream';
+            : ext === '.wav'
+              ? 'audio/wav'
+              : ext === '.json'
+                ? 'application/json; charset=utf-8'
+                : 'application/octet-stream';
+      const totalSize = statSync(fullPath).size;
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Length', statSync(fullPath).size);
+      res.setHeader('Accept-Ranges', 'bytes');
+
+      const rawRange = req.headers?.range;
+      const rangeHeader = Array.isArray(rawRange) ? rawRange[0] : rawRange;
+      if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+        if (match && (match[1] || match[2])) {
+          const start = match[1] ? Number(match[1]) : Math.max(0, totalSize - Number(match[2]));
+          const end =
+            match[1] && match[2] ? Math.min(Number(match[2]), totalSize - 1) : totalSize - 1;
+          if (
+            Number.isFinite(start) &&
+            Number.isFinite(end) &&
+            start >= 0 &&
+            start <= end &&
+            start < totalSize
+          ) {
+            res.statusCode = 206;
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+            res.setHeader('Content-Length', end - start + 1);
+            if (req.method === 'HEAD') {
+              res.end();
+              return;
+            }
+            createReadStream(fullPath, { start, end }).pipe(
+              res as unknown as NodeJS.WritableStream,
+            );
+            return;
+          }
+          res.statusCode = 416;
+          res.setHeader('Content-Range', `bytes */${totalSize}`);
+          res.end();
+          return;
+        }
+      }
+
+      res.setHeader('Content-Length', totalSize);
       if (req.method === 'HEAD') {
         res.end();
         return;
@@ -149,12 +192,29 @@ export default defineConfig({
             handler: 'NetworkOnly',
           },
           {
-            urlPattern: /^\/assets\/audio\/voices\//,
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && /^\/assets\/audio\/.*\.(ogg|mp3|wav)$/i.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hearthside-character-voices',
+              rangeRequests: true,
+              expiration: {
+                maxEntries: 512,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && url.pathname === '/assets/audio/voices/manifest.json',
             handler: 'CacheFirst',
             options: {
               cacheName: 'hearthside-character-voices',
               expiration: {
-                maxEntries: 512,
+                maxEntries: 16,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {

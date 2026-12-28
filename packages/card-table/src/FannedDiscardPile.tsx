@@ -77,14 +77,19 @@ export function FannedDiscardPile({
           );
         })}
       </div>
-      {canPickup && hoverIndex !== null ? (
-        <span className="hs-ct-fanned-hint" aria-live="polite">
-          Take {cards.length - hoverIndex} card{cards.length - hoverIndex === 1 ? '' : 's'}
-          {hoverIndex < cards.length - 1
-            ? ` · must meld ${formatCardCode(cards[hoverIndex]!)}`
-            : ''}
-        </span>
-      ) : null}
+      <span
+        className="hs-ct-fanned-hint"
+        data-visible={canPickup && hoverIndex !== null ? 'true' : 'false'}
+        aria-live="polite"
+      >
+        {canPickup && hoverIndex !== null
+          ? `Take ${cards.length - hoverIndex} card${cards.length - hoverIndex === 1 ? '' : 's'}${
+              hoverIndex < cards.length - 1
+                ? ` · must meld ${formatCardCode(cards[hoverIndex]!)}`
+                : ''
+            }`
+          : '\u00A0'}
+      </span>
     </div>
   );
 }

@@ -189,11 +189,22 @@
 
 .hs-bt-banter-wrap {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 30;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 24px));
+  z-index: 65;
   pointer-events: none;
+}
+
+.hs-bt-banter-bubble {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  transform: none;
+  max-width: 100%;
 }
 
 .hs-bt-notice {

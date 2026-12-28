@@ -104,39 +104,41 @@ export function TableSetup({
         ) : null}
       </div>
 
-      {countOptions.length > 1 ? (
+      <div className={countOptions.length > 1 ? 'hs-ct-setup-top-row' : undefined}>
+        {countOptions.length > 1 ? (
+          <div className="hs-ct-setup-group">
+            <span className="hs-ct-setup-label">Opponents</span>
+            <div className="hs-ct-setup-pills" role="group" aria-label="Opponent count">
+              {countOptions.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={opponentCount === n}
+                  onClick={() => handleSelectCount(n)}
+                >
+                  {n} CPU ({n + 1}P)
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <div className="hs-ct-setup-group">
-          <span className="hs-ct-setup-label">Opponents</span>
-          <div className="hs-ct-setup-pills" role="group" aria-label="Opponent count">
-            {countOptions.map((n) => (
+          <span className="hs-ct-setup-label">Difficulty</span>
+          <div className="hs-ct-setup-pills" role="group" aria-label="CPU difficulty">
+            {DIFFICULTIES.map((diff) => (
               <button
-                key={n}
+                key={diff.id}
                 type="button"
                 className="hs-ct-pill-btn"
-                aria-pressed={opponentCount === n}
-                onClick={() => handleSelectCount(n)}
+                aria-pressed={difficulty === diff.id}
+                onClick={() => setDifficulty(diff.id)}
               >
-                {n} CPU ({n + 1}P)
+                {diff.label}
               </button>
             ))}
           </div>
-        </div>
-      ) : null}
-
-      <div className="hs-ct-setup-group">
-        <span className="hs-ct-setup-label">Difficulty</span>
-        <div className="hs-ct-setup-pills" role="group" aria-label="CPU difficulty">
-          {DIFFICULTIES.map((diff) => (
-            <button
-              key={diff.id}
-              type="button"
-              className="hs-ct-pill-btn"
-              aria-pressed={difficulty === diff.id}
-              onClick={() => setDifficulty(diff.id)}
-            >
-              {diff.label}
-            </button>
-          ))}
         </div>
       </div>
 

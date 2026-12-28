@@ -281,6 +281,28 @@
   --hs-ct-banter-text: #24211e;
   --hs-ct-banter-shadow: 0 6px 16px rgba(36, 33, 30, 0.18);
 
+  /* Heirloom Cribbage Pegboard (Warm Hearthside Light) */
+  --hs-peg-wood-light: #9e6b43;
+  --hs-peg-wood-mid: #7d4e2d;
+  --hs-peg-wood-dark: #54321a;
+  --hs-peg-bevel-hi: #c4956a;
+  --hs-peg-bevel-lo: #3a200f;
+  --hs-peg-inlay: #d6b26f;
+  --hs-peg-track-bg: #462814;
+  --hs-peg-hole: #1b0f07;
+  --hs-peg-hole-rim: #b88a5d;
+  --hs-peg-label: #f4e2c2;
+  --hs-peg-skunk: #ffd0a6;
+  --hs-peg-0-hi: #fff3b8;
+  --hs-peg-0-mid: #e0a938;
+  --hs-peg-0-lo: #855a0e;
+  --hs-peg-1-hi: #f8fafc;
+  --hs-peg-1-mid: #b6c2cf;
+  --hs-peg-1-lo: #5b6775;
+  --hs-peg-2-hi: #ffd0be;
+  --hs-peg-2-mid: #d2573c;
+  --hs-peg-2-lo: #7a2514;
+
   /* Warm terracotta accent */
   --hs-accent: #b84a27;
   --hs-accent-hover: #96391c;
@@ -623,6 +645,28 @@
   --hs-ct-banter-border: #786e64;
   --hs-ct-banter-text: #f5f0e8;
   --hs-ct-banter-shadow: 0 8px 22px rgba(0, 0, 0, 0.52);
+
+  /* Heirloom Cribbage Pegboard (Warm Hearthside Dark) */
+  --hs-peg-wood-light: #7c5132;
+  --hs-peg-wood-mid: #5d3a22;
+  --hs-peg-wood-dark: #3b2313;
+  --hs-peg-bevel-hi: #a6784e;
+  --hs-peg-bevel-lo: #1f1108;
+  --hs-peg-inlay: #c9a15a;
+  --hs-peg-track-bg: #2b180b;
+  --hs-peg-hole: #120904;
+  --hs-peg-hole-rim: #8f6742;
+  --hs-peg-label: #f0ddc0;
+  --hs-peg-skunk: #ffc394;
+  --hs-peg-0-hi: #fff0ad;
+  --hs-peg-0-mid: #daa22e;
+  --hs-peg-0-lo: #7a520b;
+  --hs-peg-1-hi: #f1f5f9;
+  --hs-peg-1-mid: #a8b5c4;
+  --hs-peg-1-lo: #4b5563;
+  --hs-peg-2-hi: #ffcab5;
+  --hs-peg-2-mid: #d95d42;
+  --hs-peg-2-lo: #6e2010;
 
   --hs-accent: #f29d80;
   --hs-accent-hover: #f7b8a2;
