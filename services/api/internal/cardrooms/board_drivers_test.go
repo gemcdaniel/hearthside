@@ -23,6 +23,7 @@ func TestBoardDriversLifecycleAndSeatValidation(t *testing.T) {
 		{"reversi", NewReversiDriver(), json.RawMessage(`{"openingStyle":"cross","showHints":true}`)},
 		{"mancala", NewMancalaDriver(), json.RawMessage(`{"stonesPerPit":4,"captureRule":true}`)},
 		{"backgammon", NewBackgammonDriver(), json.RawMessage(`{"matchTarget":1,"doublingCube":false,"showPipCount":true}`)},
+		{"chess", NewChessDriver(), json.RawMessage(`{"playAs":"white","moveHints":true,"allowUndo":true}`)},
 	}
 
 	for _, tc := range drivers {
@@ -52,7 +53,7 @@ func TestBoardDriversLifecycleAndSeatValidation(t *testing.T) {
 	mgr := NewManager(ManagerOptions{SeedFunc: func() uint64 { return 1 }})
 	defer mgr.Close()
 	host := PlayerIdentity{UserID: "u1", Nickname: "Host"}
-	for idx, gid := range []string{"connectfour", "checkers", "reversi", "mancala", "backgammon"} {
+	for idx, gid := range []string{"connectfour", "checkers", "reversi", "mancala", "backgammon", "chess"} {
 		gameHost := PlayerIdentity{UserID: "u-" + gid, Nickname: host.Nickname + string(rune('1'+idx))}
 		if _, err := mgr.CreateRoom(gameHost, CreateRoomOptions{GameID: gid, SeatCount: 3}); err == nil {
 			t.Fatalf("expected error creating 3-seat %s room", gid)

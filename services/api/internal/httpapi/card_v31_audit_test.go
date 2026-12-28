@@ -133,6 +133,7 @@ func TestV31Cribbage4pPartnershipWinAndStatsSQLAllowlist(t *testing.T) {
 		{"reversi", http.StatusOK},
 		{"mancala", http.StatusOK},
 		{"backgammon", http.StatusOK},
+		{"chess", http.StatusOK},
 		{"cribbage' OR 1=1--", http.StatusBadRequest},
 		{"unknown_game", http.StatusBadRequest},
 	} {

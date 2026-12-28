@@ -16,6 +16,7 @@ const BOARD_FILTERS = [
   { id: 'reversi', label: 'Reversi' },
   { id: 'mancala', label: 'Mancala' },
   { id: 'backgammon', label: 'Backgammon' },
+  { id: 'chess', label: 'Chess' },
 ] as const;
 
 const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
@@ -29,6 +30,10 @@ const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
   gammons: 'Gammons',
   backgammons: 'Backgammons',
   barHits: 'Bar Hits',
+  checkmates: 'Checkmates',
+  promotions: 'Promotions',
+  castles: 'Castles',
+  queenCaptures: 'Queens',
 };
 
 export function BoardLeaderboardSection({

@@ -203,6 +203,15 @@ import {
   parseBackgammonLaunchMode,
   recomputeBackgammonStatsFromRecords,
 } from '@hearthside/game-backgammon';
+import {
+  CHESS_STATS_SCHEMA_VERSION,
+  ChessGame,
+  chessPlugin,
+  formatChessSlotLabel,
+  normalizeChessStats,
+  parseChessLaunchMode,
+  recomputeChessStatsFromRecords,
+} from '@hearthside/game-chess';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -801,6 +810,34 @@ shellGameRegistry.register({
     stats: recomputeBackgammonStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeBackgammonStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: chessPlugin.metadata,
+  schemaVersion: chessPlugin.schemaVersion,
+  Component: ChessGame,
+  resolveSlot: (modeId) => parseChessLaunchMode(modeId).slot,
+  formatSlotLabel: formatChessSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Move ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = chessPlugin.deserializeState(payload);
+      return chessPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: CHESS_STATS_SCHEMA_VERSION,
+    stats: recomputeChessStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeChessStats(legacyBaseline) : undefined,
     ),
   }),
 });

@@ -214,6 +214,7 @@ func NewManager(opts ManagerOptions) *Manager {
 	m.drivers["reversi"] = NewReversiDriver()
 	m.drivers["mancala"] = NewMancalaDriver()
 	m.drivers["backgammon"] = NewBackgammonDriver()
+	m.drivers["chess"] = NewChessDriver()
 	return m
 }
 
@@ -267,7 +268,7 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 		if seatCount != 4 {
 			return RoomSnapshot{}, fmt.Errorf("%w: %s requires exactly 4 seats", ErrInvalidInput, gameID)
 		}
-	case "ginrummy", "connectfour", "checkers", "reversi", "mancala", "backgammon":
+	case "ginrummy", "connectfour", "checkers", "reversi", "mancala", "backgammon", "chess":
 		if seatCount != 2 {
 			return RoomSnapshot{}, fmt.Errorf("%w: %s requires exactly 2 seats", ErrInvalidInput, gameID)
 		}

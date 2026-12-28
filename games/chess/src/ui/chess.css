@@ -1,0 +1,284 @@
+/* Chess inlaid maple & walnut board — Warm Hearthside semantic tokens only. */
+
+.hs-ch-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.hs-ch-captured-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: min(100%, calc(100dvh - 260px), 520px);
+  min-height: 22px;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+
+.hs-ch-captured-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 1px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.hs-ch-cap-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.hs-ch-mat-badge {
+  padding: 1px 7px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface-elevated);
+  border: 1px solid var(--hs-border);
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--hs-text);
+  white-space: nowrap;
+}
+
+.hs-ch-frame {
+  position: relative;
+  width: min(100%, calc(100dvh - 255px), 520px);
+  aspect-ratio: 1 / 1;
+  padding: clamp(6px, 1.5vw, 12px);
+  border-radius: calc(var(--hs-radius-lg) + 2px);
+  background: linear-gradient(
+    180deg,
+    var(--hs-peg-wood-light),
+    var(--hs-peg-wood-mid) 52%,
+    var(--hs-peg-wood-dark)
+  );
+  border: 2px solid var(--hs-peg-bevel-lo);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--hs-peg-bevel-hi) 60%, transparent),
+    var(--hs-shadow-board);
+  box-sizing: border-box;
+  display: flex;
+}
+
+.hs-ch-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--hs-peg-bevel-lo) 75%, transparent);
+  box-sizing: border-box;
+}
+
+.hs-ch-sq {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background-color: var(--hs-ch-sq-light);
+  cursor: pointer;
+  touch-action: manipulation;
+  box-sizing: border-box;
+}
+
+.hs-ch-sq-dark {
+  background-color: var(--hs-ch-sq-dark);
+}
+
+.hs-ch-sq-last {
+  background-color: var(--hs-ch-sq-last-light);
+}
+
+.hs-ch-sq-dark.hs-ch-sq-last {
+  background-color: var(--hs-ch-sq-last-dark);
+}
+
+.hs-ch-sq-selected {
+  background-color: var(--hs-ch-sq-select);
+}
+
+.hs-ch-sq-check {
+  box-shadow: inset 0 0 0 4px var(--hs-ch-check-ring);
+}
+
+.hs-ch-sq:disabled {
+  cursor: default;
+}
+
+.hs-ch-sq:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: -3px;
+  z-index: 4;
+}
+
+.hs-ch-piece {
+  width: 84%;
+  height: 84%;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--hs-peg-bevel-lo) 45%, transparent));
+}
+
+.hs-ch-sq[data-rank]::before {
+  content: attr(data-rank);
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1;
+  color: color-mix(in srgb, var(--hs-ch-coord) 90%, var(--hs-text));
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.hs-ch-sq[data-file]::after {
+  content: attr(data-file);
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1;
+  color: color-mix(in srgb, var(--hs-ch-coord) 90%, var(--hs-text));
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.hs-ch-hint-dot {
+  position: absolute;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--hs-text) 32%, transparent);
+  pointer-events: none;
+}
+
+.hs-ch-hint-ring {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: 3.5px solid color-mix(in srgb, var(--hs-text) 38%, transparent);
+  pointer-events: none;
+}
+
+.hs-ch-promo-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--hs-backdrop);
+  padding: 16px;
+}
+
+.hs-ch-promo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface);
+  border: 2px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-modal);
+}
+
+.hs-ch-promo-title {
+  margin: 0;
+  font-family: var(--hs-font-heading);
+  font-size: var(--hs-text-base);
+  color: var(--hs-text);
+}
+
+.hs-ch-promo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hs-ch-promo-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--hs-radius-md);
+  border: 2px solid var(--hs-control-border);
+  background-color: var(--hs-control-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.hs-ch-promo-btn:hover {
+  border-color: var(--hs-accent);
+  background-color: var(--hs-surface-elevated);
+}
+
+.hs-ch-promo-btn:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-ch-online-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Setup wrapper & desktop no-scroll compact rhythm */
+.hs-ch-setup-screen {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .hs-ch-setup-screen .hs-bt-setup-screen {
+    max-width: 960px;
+    gap: 10px;
+    padding: 12px 20px;
+  }
+
+  .hs-ch-setup-screen .hs-ct-setup-card {
+    gap: 12px;
+    padding: 16px 20px;
+  }
+}
+
+@media (min-width: 768px) {
+  .hs-ch-setup-screen .hs-ct-cast-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .hs-ch-setup-screen .hs-ct-cast-option {
+    padding: 6px 4px;
+  }
+
+  .hs-ch-setup-screen .hs-ct-cast-thumb,
+  .hs-ch-setup-screen .hs-ct-cast-random-badge {
+    width: 40px;
+    height: 40px;
+  }
+
+  .hs-ch-setup-screen .hs-ct-cast-style {
+    display: none;
+  }
+}

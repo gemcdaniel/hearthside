@@ -32,6 +32,7 @@ COPY packages/card-table/package.json ./packages/card-table/
 COPY packages/game-core/package.json ./packages/game-core/
 COPY packages/ui/package.json ./packages/ui/
 COPY games/checkers/package.json ./games/checkers/
+COPY games/chess/package.json ./games/chess/
 COPY games/clearings/package.json ./games/clearings/
 COPY games/connectfour/package.json ./games/connectfour/
 COPY games/crazyeights/package.json ./games/crazyeights/

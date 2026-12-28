@@ -649,6 +649,27 @@ export class TableAudioEngine {
     this.playNoiseBurst(0.058, 0.02, 780, 0.25);
   }
 
+  public playChessMove(): void {
+    // Warm resonant wooden piece placement for Chess moves.
+    this.playNoiseBurst(0, 0.028, 860, 0.28);
+    this.playTone(240, 0, 0.045, 'triangle', 0.22);
+    this.playTone(480, 0.006, 0.025, 'sine', 0.09);
+  }
+
+  public playChessCapture(): void {
+    // Crisp heavier wood clack for Chess captures.
+    this.playNoiseBurst(0, 0.035, 1280, 0.36);
+    this.playTone(195, 0, 0.055, 'triangle', 0.28);
+    this.playNoiseBurst(0.028, 0.024, 920, 0.22);
+  }
+
+  public playChessCheck(): void {
+    // Subtle alert chime paired with wooden placement for Chess check.
+    this.playChessMove();
+    this.playTone(698.46, 0.04, 0.16, 'sine', 0.16);
+    this.playTone(880, 0.09, 0.2, 'sine', 0.12);
+  }
+
   public playTileFlip(): void {
     // Crisp ceramic/wood disc flip for Reversi captures.
     this.playNoiseBurst(0, 0.02, 1650, 0.24);

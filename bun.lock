@@ -40,6 +40,7 @@
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-backgammon": "workspace:*",
         "@hearthside/game-checkers": "workspace:*",
+        "@hearthside/game-chess": "workspace:*",
         "@hearthside/game-clearings": "workspace:*",
         "@hearthside/game-connectfour": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -82,6 +83,20 @@
     "games/checkers": {
       "name": "@hearthside/game-checkers",
       "version": "3.1.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/chess": {
+      "name": "@hearthside/game-chess",
+      "version": "3.2.0",
       "dependencies": {
         "@hearthside/board-table": "workspace:*",
         "@hearthside/card-table": "workspace:*",
@@ -574,6 +589,8 @@
     "@hearthside/game-backgammon": ["@hearthside/game-backgammon@workspace:games/backgammon"],
 
     "@hearthside/game-checkers": ["@hearthside/game-checkers@workspace:games/checkers"],
+
+    "@hearthside/game-chess": ["@hearthside/game-chess@workspace:games/chess"],
 
     "@hearthside/game-clearings": ["@hearthside/game-clearings@workspace:games/clearings"],
 

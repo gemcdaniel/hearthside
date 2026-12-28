@@ -11,6 +11,7 @@
     "@hearthside/card-table": "workspace:*",
     "@hearthside/game-backgammon": "workspace:*",
     "@hearthside/game-checkers": "workspace:*",
+    "@hearthside/game-chess": "workspace:*",
     "@hearthside/game-clearings": "workspace:*",
     "@hearthside/game-connectfour": "workspace:*",
     "@hearthside/game-core": "workspace:*",

@@ -37,6 +37,7 @@ var validGames = map[string]bool{
 	"reversi":     true,
 	"mancala":     true,
 	"backgammon":  true,
+	"chess":       true,
 }
 
 var gameHighlightLimits = map[string]map[string]int{
@@ -53,6 +54,7 @@ var gameHighlightLimits = map[string]map[string]int{
 	"reversi":     {"cornersTaken": 4, "bigFlips": 20},
 	"mancala":     {"extraTurns": 50, "captures": 50},
 	"backgammon":  {"gammons": 10, "backgammons": 10, "barHits": 50},
+	"chess":       {"checkmates": 1, "promotions": 8, "castles": 1, "queenCaptures": 2},
 }
 
 // ValidGameID reports whether gameID is one of the 6 Hearthside card games.
@@ -153,7 +155,7 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 	if gameID == "crazyeights" && sanitized["multiRoundWins"] > 0 && !in.Won {
 		return RecordResult{}, fmt.Errorf("%w: multiRoundWins requires won=true", ErrInvalidInput)
 	}
-	if (sanitized["fourInARowWins"] > 0 || sanitized["skunks"] > 0 || sanitized["doubleSkunks"] > 0) && !in.Won {
+	if (sanitized["fourInARowWins"] > 0 || sanitized["skunks"] > 0 || sanitized["doubleSkunks"] > 0 || sanitized["checkmates"] > 0) && !in.Won {
 		return RecordResult{}, fmt.Errorf("%w: win-only highlight requires won=true", ErrInvalidInput)
 	}
 
@@ -292,7 +294,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
-			  AND s.game_id IN ('connectfour', 'checkers', 'reversi', 'mancala', 'backgammon')
+			  AND s.game_id IN ('connectfour', 'checkers', 'reversi', 'mancala', 'backgammon', 'chess')
 		`)
 	default:
 		rows, err = s.db.QueryContext(ctx, `

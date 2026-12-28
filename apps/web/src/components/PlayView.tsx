@@ -147,6 +147,7 @@ const FEATURED_GAME_META: readonly {
   readonly badge: string;
   readonly ctaLabel: string;
 }[] = [
+  { id: 'chess', badge: 'New · Staunton 8×8', ctaLabel: 'Play Chess' },
   { id: 'mancala', badge: 'New · Kalah', ctaLabel: 'Play Mancala' },
   { id: 'backgammon', badge: 'New · Dice Classic', ctaLabel: 'Play Backgammon' },
   { id: 'connectfour', badge: 'Board Classic', ctaLabel: 'Play Connect Four' },

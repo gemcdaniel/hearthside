@@ -30,6 +30,12 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   backgammon_hit_bar: 'happy',
   backgammon_blocked: 'shocked',
   backgammon_gammon: 'celebrating',
+  chess_check: 'happy',
+  chess_capture_queen: 'celebrating',
+  chess_castle: 'happy',
+  chess_promotion: 'celebrating',
+  chess_checkmate: 'celebrating',
+  chess_stalemate: 'shocked',
 };
 
 const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
@@ -53,6 +59,12 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   backgammon_hit_bar: 'big_play',
   backgammon_blocked: 'got_blocked',
   backgammon_gammon: 'win_round',
+  chess_check: 'big_play',
+  chess_capture_queen: 'big_play',
+  chess_castle: 'big_play',
+  chess_promotion: 'big_play',
+  chess_checkmate: 'win_round',
+  chess_stalemate: 'got_blocked',
 };
 
 /**

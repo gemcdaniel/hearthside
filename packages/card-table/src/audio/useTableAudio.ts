@@ -25,6 +25,9 @@ export interface UseTableAudioResult {
   readonly playDiceRoll: () => void;
   readonly playStoneDrop: () => void;
   readonly playCheckerSlide: () => void;
+  readonly playChessMove: () => void;
+  readonly playChessCapture: () => void;
+  readonly playChessCheck: () => void;
 }
 
 export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
@@ -84,6 +87,9 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playDiceRoll: () => engine.playDiceRoll(),
       playStoneDrop: () => engine.playStoneDrop(),
       playCheckerSlide: () => engine.playCheckerSlide(),
+      playChessMove: () => engine.playChessMove(),
+      playChessCapture: () => engine.playChessCapture(),
+      playChessCheck: () => engine.playChessCheck(),
     }),
     [engine, activeMotif],
   );
