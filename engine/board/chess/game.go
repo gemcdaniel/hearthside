@@ -405,6 +405,13 @@ func (s *GameState) ActiveSeat() int {
 	return s.Turn
 }
 
+// CanSeatAct reports whether seatIndex may submit a Chess action right now.
+// Off-turn players may still resign or respond to a pending draw offer; move and
+// offer_draw remain strictly gated to the active turn inside ApplyAction.
+func (s *GameState) CanSeatAct(seatIndex int) bool {
+	return s != nil && s.Phase == PhasePlaying && (seatIndex == 0 || seatIndex == 1)
+}
+
 func cloneState(s *GameState) *GameState {
 	cp := *s
 	cp.Seats = append([]cards.Seat(nil), s.Seats...)
@@ -429,8 +436,27 @@ func validateState(s *GameState) error {
 	if len(s.Seats) != 2 {
 		return errors.New("chess requires 2 seats")
 	}
+	if s.WhiteSeat != 0 && s.WhiteSeat != 1 {
+		return errors.New("invalid whiteSeat")
+	}
+	if s.SideToMove != SideWhite && s.SideToMove != SideBlack {
+		return errors.New("invalid sideToMove")
+	}
 	if s.Turn != 0 && s.Turn != 1 {
 		return errors.New("invalid turn seat")
+	}
+	expectedTurn := s.WhiteSeat
+	if s.SideToMove == SideBlack {
+		expectedTurn = 1 - s.WhiteSeat
+	}
+	if s.Turn != expectedTurn {
+		return errors.New("turn does not match sideToMove and whiteSeat")
+	}
+	if s.EnPassantSq < -1 || s.EnPassantSq >= 64 {
+		return errors.New("invalid enPassantSq")
+	}
+	if s.DrawOfferedBy < -1 || s.DrawOfferedBy > 1 {
+		return errors.New("invalid drawOfferedBy")
 	}
 	if s.Phase != PhasePlaying && s.Phase != PhaseFinished {
 		return errors.New("invalid phase")
@@ -937,6 +963,11 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		}
 		legal := GenerateLegalMoves(state.Board, state.CastlingRights, state.EnPassantSq, state.SideToMove)
 		promo := strings.ToLower(strings.TrimSpace(act.Promotion))
+		if promo != "" {
+			if _, ok := promoPiece(promo); !ok {
+				return nil, nil, fmt.Errorf("invalid promotion piece %q (must be q, r, b, or n)", act.Promotion)
+			}
+		}
 		var matched *Move
 		for i := range legal {
 			cand := &legal[i]
@@ -950,6 +981,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 						break
 					}
 				} else {
+					if promo != "" {
+						return nil, nil, errors.New("promotion is only allowed on pawn promotion moves")
+					}
 					matched = cand
 					break
 				}

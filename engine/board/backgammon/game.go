@@ -323,6 +323,23 @@ func validateState(s *GameState) error {
 	if s.Turn != 0 && s.Turn != 1 {
 		return errors.New("invalid turn seat")
 	}
+	if s.Bar[0] < 0 || s.Bar[1] < 0 || s.BorneOff[0] < 0 || s.BorneOff[1] < 0 {
+		return errors.New("negative checker count")
+	}
+	if s.CubeValue < 1 || s.CubeValue > 64 {
+		return errors.New("invalid cube value")
+	}
+	if s.CubeOwner < -1 || s.CubeOwner > 1 || s.CubeOfferer < -1 || s.CubeOfferer > 1 {
+		return errors.New("invalid cube seat reference")
+	}
+	if len(s.RemainingDice) > 4 {
+		return errors.New("too many remaining dice")
+	}
+	for _, d := range s.RemainingDice {
+		if d < 1 || d > 6 {
+			return fmt.Errorf("invalid die value %d", d)
+		}
+	}
 	switch s.Phase {
 	case PhaseRolling, PhaseMoving, PhaseCubeResponse, PhaseGameOver, PhaseFinished:
 	default:
@@ -650,6 +667,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 
 	switch act.Type {
 	case ActionNextGame:
+		if seatIndex != 0 && seatIndex != 1 {
+			return nil, nil, errors.New("invalid seat")
+		}
 		if state.Phase != PhaseGameOver {
 			return nil, nil, errors.New("not between games")
 		}
@@ -708,6 +728,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		if state.Phase != PhaseCubeResponse || seatIndex != state.Turn {
 			return nil, nil, errors.New("no double to accept")
 		}
+		if state.CubeOfferer != 0 && state.CubeOfferer != 1 {
+			return nil, nil, errors.New("invalid cube offerer")
+		}
 		next.CubeValue *= 2
 		next.CubeOwner = seatIndex
 		next.Turn = state.CubeOfferer
@@ -719,6 +742,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 	case ActionDropDouble:
 		if state.Phase != PhaseCubeResponse || seatIndex != state.Turn {
 			return nil, nil, errors.New("no double to drop")
+		}
+		if state.CubeOfferer != 0 && state.CubeOfferer != 1 {
+			return nil, nil, errors.New("invalid cube offerer")
 		}
 		winner := state.CubeOfferer
 		finishGame(next, winner, true, &events)
@@ -787,7 +813,14 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 		next.RemainingDice = top.RemainingDice
 		next.PipCounts = ComputePipCounts(next.Points, next.Bar)
 		if len(next.PendingSteps) > 0 {
+			last := next.PendingSteps[len(next.PendingSteps)-1]
 			next.PendingSteps = next.PendingSteps[:len(next.PendingSteps)-1]
+			if last.Hit && next.BarHits[seatIndex] > 0 {
+				next.BarHits[seatIndex]--
+			}
+			if next.MoveCount > 0 {
+				next.MoveCount--
+			}
 		}
 		next.LastStep = nil
 		next.LastBanner = "Undid last step."

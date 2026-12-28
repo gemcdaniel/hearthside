@@ -2488,6 +2488,18 @@ input[type='range'] {
   box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.25);
 }
 
+.hs-board-swatch {
+  width: 56px;
+  height: 32px;
+  border-radius: var(--hs-radius-sm);
+  border: 2px solid var(--hs-bt-frame-border);
+  background: repeating-conic-gradient(var(--hs-bt-sq-light) 0% 25%, var(--hs-bt-sq-dark) 0% 50%)
+    50% / 14px 14px;
+  box-shadow:
+    inset 0 0 0 3px var(--hs-bt-frame-mid),
+    inset 0 0 6px rgba(0, 0, 0, 0.22);
+}
+
 .hs-swatch-card-back.hs-ct-card-sm {
   width: 30px;
   height: 42px;

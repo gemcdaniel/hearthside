@@ -61,12 +61,13 @@
   border-radius: calc(var(--hs-radius-lg) + 4px);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--hs-accent) 22%, var(--hs-surface-elevated)),
-    color-mix(in srgb, var(--hs-accent) 36%, var(--hs-surface))
+    var(--hs-bt-frame-light),
+    var(--hs-bt-frame-mid) 54%,
+    var(--hs-bt-frame-dark)
   );
-  border: 2px solid color-mix(in srgb, var(--hs-accent) 52%, var(--hs-border));
+  border: 2px solid var(--hs-bt-frame-border);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, #fff 20%, transparent),
+    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 55%, transparent),
     var(--hs-shadow-card);
   width: min(100%, calc(100dvh - 260px), 510px);
   aspect-ratio: 1 / 1;
@@ -83,7 +84,7 @@
   height: 100%;
   padding: 2px;
   border-radius: var(--hs-radius-sm);
-  background-color: color-mix(in srgb, var(--hs-success, var(--hs-text)) 35%, #000);
+  background-color: var(--hs-bt-surface-line);
   box-sizing: border-box;
 }
 
@@ -92,7 +93,7 @@
   border: 0;
   padding: 0;
   border-radius: 2px;
-  background-color: color-mix(in srgb, var(--hs-success, var(--hs-accent)) 68%, var(--hs-bg));
+  background-color: var(--hs-bt-surface-felt);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TABLETOP_THEME_PREFERENCE,
   applyTabletopThemeToDocument,
+  isBoardThemeId,
   isCardBackId,
   isCardFaceStyleId,
   resolveActiveHoliday,
@@ -97,5 +98,27 @@ describe('tabletopTheme', () => {
     );
     expect(cleared).toBeNull();
     expect(root.dataset.holidayTheme).toBeUndefined();
+  });
+
+  it('validates and applies board surface theme dataset attributes', () => {
+    expect(isBoardThemeId('classic_walnut')).toBe(true);
+    expect(isBoardThemeId('warm_birch')).toBe(true);
+    expect(isBoardThemeId('green_parlor_felt')).toBe(true);
+    expect(isBoardThemeId('marble')).toBe(false);
+
+    const root = document.createElement('div');
+    applyTabletopThemeToDocument(
+      { ...DEFAULT_TABLETOP_THEME_PREFERENCE, boardTheme: 'warm_birch' },
+      root,
+      new Date(2026, 4, 15),
+    );
+    expect(root.dataset.boardTheme).toBe('warm_birch');
+
+    applyTabletopThemeToDocument(
+      { ...DEFAULT_TABLETOP_THEME_PREFERENCE, boardTheme: 'green_parlor_felt' },
+      root,
+      new Date(2026, 4, 15),
+    );
+    expect(root.dataset.boardTheme).toBe('green_parlor_felt');
   });
 });

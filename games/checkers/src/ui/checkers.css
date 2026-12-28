@@ -16,12 +16,13 @@
   border-radius: calc(var(--hs-radius-lg) + 4px);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--hs-accent) 22%, var(--hs-surface-elevated)),
-    color-mix(in srgb, var(--hs-accent) 36%, var(--hs-surface))
+    var(--hs-bt-frame-light),
+    var(--hs-bt-frame-mid) 54%,
+    var(--hs-bt-frame-dark)
   );
-  border: 2px solid color-mix(in srgb, var(--hs-accent) 52%, var(--hs-border));
+  border: 2px solid var(--hs-bt-frame-border);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, #fff 20%, transparent),
+    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 55%, transparent),
     var(--hs-shadow-card);
   width: min(94vw, calc(100dvh - 220px), 520px);
   aspect-ratio: 1 / 1;
@@ -51,12 +52,12 @@
 }
 
 .hs-ck-sq-light {
-  background-color: color-mix(in srgb, var(--hs-surface-elevated) 92%, var(--hs-bg));
+  background-color: var(--hs-bt-sq-light);
   cursor: default;
 }
 
 .hs-ck-sq-dark {
-  background-color: color-mix(in srgb, var(--hs-text) 58%, var(--hs-accent) 22%);
+  background-color: var(--hs-bt-sq-dark);
 }
 
 .hs-ck-sq[data-selected='true'] {

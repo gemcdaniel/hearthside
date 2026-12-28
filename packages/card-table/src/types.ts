@@ -6,10 +6,12 @@ import {
 } from '@hearthside/game-core';
 import {
   DEFAULT_TABLETOP_THEME_PREFERENCE,
+  isBoardThemeId,
   isCardBackId,
   isCardFaceStyleId,
   isHolidayThemeMode,
   isTableThemeId,
+  type BoardThemeId,
   type CardBackId,
   type CardFaceStyleId,
   type HolidayThemeMode,
@@ -158,6 +160,7 @@ export interface CardGamesSettings {
   readonly cpuBanterEnabled: boolean;
   readonly banterFrequency: BanterFrequency;
   readonly tableTheme: TableThemeId;
+  readonly boardTheme: BoardThemeId;
   readonly cardBack: CardBackId;
   readonly cardFaceStyle: CardFaceStyleId;
   readonly holidayThemeMode: HolidayThemeMode;
@@ -176,6 +179,7 @@ export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
   cpuBanterEnabled: true,
   banterFrequency: 'normal',
   tableTheme: DEFAULT_TABLETOP_THEME_PREFERENCE.tableTheme,
+  boardTheme: DEFAULT_TABLETOP_THEME_PREFERENCE.boardTheme ?? 'classic_walnut',
   cardBack: DEFAULT_TABLETOP_THEME_PREFERENCE.cardBack,
   cardFaceStyle: DEFAULT_TABLETOP_THEME_PREFERENCE.cardFaceStyle,
   holidayThemeMode: DEFAULT_TABLETOP_THEME_PREFERENCE.holidayThemeMode,
@@ -195,6 +199,7 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
   const rawBanter = section['cpuBanterEnabled'];
   const rawBanterFreq = section['banterFrequency'];
   const rawTable = section['tableTheme'];
+  const rawBoard = section['boardTheme'];
   const rawBack = section['cardBack'];
   const rawFace = section['cardFaceStyle'];
   const rawHoliday = section['holidayThemeMode'];
@@ -219,6 +224,7 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
     cpuBanterEnabled: banterFrequency !== 'off',
     banterFrequency,
     tableTheme: isTableThemeId(rawTable) ? rawTable : DEFAULT_CARD_GAMES_SETTINGS.tableTheme,
+    boardTheme: isBoardThemeId(rawBoard) ? rawBoard : DEFAULT_CARD_GAMES_SETTINGS.boardTheme,
     cardBack: isCardBackId(rawBack) ? rawBack : DEFAULT_CARD_GAMES_SETTINGS.cardBack,
     cardFaceStyle: isCardFaceStyleId(rawFace) ? rawFace : DEFAULT_CARD_GAMES_SETTINGS.cardFaceStyle,
     holidayThemeMode: isHolidayThemeMode(rawHoliday)

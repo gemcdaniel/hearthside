@@ -75,11 +75,7 @@
   overflow: hidden;
   box-sizing: border-box;
   background-color: var(--hs-bg);
-  background-image: radial-gradient(
-    ellipse at 50% 42%,
-    color-mix(in srgb, var(--hs-accent) 10%, var(--hs-surface)),
-    var(--hs-bg) 78%
-  );
+  background-image: radial-gradient(ellipse at 50% 42%, var(--hs-bt-shell-glow), var(--hs-bg) 78%);
   color: var(--hs-text);
   padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   gap: 6px;

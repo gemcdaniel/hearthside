@@ -414,8 +414,48 @@ func addScore(st *GameState, delta int) {
 	}
 }
 
+func validateState(st *GameState) error {
+	if st == nil {
+		return errors.New("nil solitaire state")
+	}
+	if st.Phase != PhasePlaying && st.Phase != PhaseWon {
+		return fmt.Errorf("invalid phase %q", st.Phase)
+	}
+	if st.Moves < 0 || st.Recycles < 0 || st.WasteVisible < 0 {
+		return errors.New("negative solitaire counter")
+	}
+	for c := 0; c < 7; c++ {
+		for _, tc := range st.Tableau[c] {
+			if !tc.Card.Valid() || tc.Card.IsJoker() {
+				return fmt.Errorf("invalid tableau card %+v", tc.Card)
+			}
+		}
+	}
+	for f := 0; f < 4; f++ {
+		for _, card := range st.Foundations[f] {
+			if !card.Valid() || card.IsJoker() {
+				return fmt.Errorf("invalid foundation card %+v", card)
+			}
+		}
+	}
+	for _, card := range st.Stock {
+		if !card.Valid() || card.IsJoker() {
+			return fmt.Errorf("invalid stock card %+v", card)
+		}
+	}
+	for _, card := range st.Waste {
+		if !card.Valid() || card.IsJoker() {
+			return fmt.Errorf("invalid waste card %+v", card)
+		}
+	}
+	return nil
+}
+
 // ApplyAction validates and executes act against st, returning the new state and event codes.
 func ApplyAction(st GameState, act Action) (GameState, []string, error) {
+	if err := validateState(&st); err != nil {
+		return GameState{}, nil, err
+	}
 	if act.Type == "undo" {
 		return applyUndo(st)
 	}
@@ -866,7 +906,7 @@ func hasMovableKing(st *GameState) bool {
 
 // GetHint returns the highest-priority constructive move, avoiding back-and-forth loops.
 func GetHint(st GameState) *Hint {
-	if st.Phase != PhasePlaying {
+	if err := validateState(&st); err != nil || st.Phase != PhasePlaying {
 		return nil
 	}
 

@@ -1132,3 +1132,125 @@
   --hs-ct-holiday-border: #d97706;
   --hs-ct-holiday-glow: rgba(252, 211, 77, 0.26);
 }
+
+/* ==========================================================================
+   Phase 35: Board Surface Themes (Classic Walnut, Warm Birch, Green Parlor Felt)
+   ========================================================================== */
+
+:root,
+:root[data-board-theme='classic_walnut'],
+[data-preview-board-theme='classic_walnut'] {
+  --hs-bt-frame-light: #9e6b43;
+  --hs-bt-frame-mid: #7d4e2d;
+  --hs-bt-frame-dark: #54321a;
+  --hs-bt-frame-border: #3a200f;
+  --hs-bt-frame-bevel: #c4956a;
+  --hs-bt-frame-inlay: #d6b26f;
+  --hs-bt-frame-label: #f4e2c2;
+  --hs-bt-surface-felt: #4e6953;
+  --hs-bt-surface-line: #233326;
+  --hs-bt-sq-light: #e9d9be;
+  --hs-bt-sq-dark: #9c6b45;
+  --hs-bt-well-bg: #3e2311;
+  --hs-bt-well-deep: #1b0f07;
+  --hs-bt-tri-a: #9e4730;
+  --hs-bt-tri-b: #eadec8;
+  --hs-bt-shell-glow: rgba(158, 107, 67, 0.14);
+}
+
+:root[data-board-theme='classic_walnut'][data-mode='dark'] {
+  --hs-bt-frame-light: #7c5132;
+  --hs-bt-frame-mid: #5b3921;
+  --hs-bt-frame-dark: #3d2413;
+  --hs-bt-frame-border: #24140a;
+  --hs-bt-frame-bevel: #9d704a;
+  --hs-bt-frame-inlay: #c8a258;
+  --hs-bt-frame-label: #f4e2c2;
+  --hs-bt-surface-felt: #36503c;
+  --hs-bt-surface-line: #1b281d;
+  --hs-bt-sq-light: #d9c7a8;
+  --hs-bt-sq-dark: #7d5333;
+  --hs-bt-well-bg: #2c180b;
+  --hs-bt-well-deep: #140b05;
+  --hs-bt-tri-a: #8a3a25;
+  --hs-bt-tri-b: #d8c9ae;
+  --hs-bt-shell-glow: rgba(124, 81, 50, 0.18);
+}
+
+:root[data-board-theme='warm_birch'],
+[data-preview-board-theme='warm_birch'] {
+  --hs-bt-frame-light: #e5d2b5;
+  --hs-bt-frame-mid: #cfb691;
+  --hs-bt-frame-dark: #b3956e;
+  --hs-bt-frame-border: #8a6e4c;
+  --hs-bt-frame-bevel: #f4e8d4;
+  --hs-bt-frame-inlay: #758c76;
+  --hs-bt-frame-label: #2c241d;
+  --hs-bt-surface-felt: #88a088;
+  --hs-bt-surface-line: #506652;
+  --hs-bt-sq-light: #f4ece0;
+  --hs-bt-sq-dark: #b79c7b;
+  --hs-bt-well-bg: #8c704f;
+  --hs-bt-well-deep: #5a462f;
+  --hs-bt-tri-a: #b86a4c;
+  --hs-bt-tri-b: #f1eadf;
+  --hs-bt-shell-glow: rgba(181, 149, 110, 0.16);
+}
+
+:root[data-board-theme='warm_birch'][data-mode='dark'] {
+  --hs-bt-frame-light: #cbb596;
+  --hs-bt-frame-mid: #b39873;
+  --hs-bt-frame-dark: #917654;
+  --hs-bt-frame-border: #634e35;
+  --hs-bt-frame-bevel: #e3d2b8;
+  --hs-bt-frame-inlay: #8fa891;
+  --hs-bt-frame-label: #241c15;
+  --hs-bt-surface-felt: #617a63;
+  --hs-bt-surface-line: #344435;
+  --hs-bt-sq-light: #e6dac8;
+  --hs-bt-sq-dark: #8c7253;
+  --hs-bt-well-bg: #6b5338;
+  --hs-bt-well-deep: #40301f;
+  --hs-bt-tri-a: #9e5439;
+  --hs-bt-tri-b: #e0d6c7;
+  --hs-bt-shell-glow: rgba(179, 152, 115, 0.14);
+}
+
+:root[data-board-theme='green_parlor_felt'],
+[data-preview-board-theme='green_parlor_felt'] {
+  --hs-bt-frame-light: #306a4d;
+  --hs-bt-frame-mid: #23503a;
+  --hs-bt-frame-dark: #183828;
+  --hs-bt-frame-border: #0e2419;
+  --hs-bt-frame-bevel: #c9a65d;
+  --hs-bt-frame-inlay: #d8b873;
+  --hs-bt-frame-label: #f6ead0;
+  --hs-bt-surface-felt: #265941;
+  --hs-bt-surface-line: #112a1d;
+  --hs-bt-sq-light: #e6e2cf;
+  --hs-bt-sq-dark: #3a6b51;
+  --hs-bt-well-bg: #173626;
+  --hs-bt-well-deep: #0b1c13;
+  --hs-bt-tri-a: #9c4a32;
+  --hs-bt-tri-b: #e7dfc9;
+  --hs-bt-shell-glow: rgba(38, 89, 65, 0.18);
+}
+
+:root[data-board-theme='green_parlor_felt'][data-mode='dark'] {
+  --hs-bt-frame-light: #25543d;
+  --hs-bt-frame-mid: #1a3f2d;
+  --hs-bt-frame-dark: #112b1e;
+  --hs-bt-frame-border: #091710;
+  --hs-bt-frame-bevel: #b8954d;
+  --hs-bt-frame-inlay: #cfa95f;
+  --hs-bt-frame-label: #f3e6ca;
+  --hs-bt-surface-felt: #1c4733;
+  --hs-bt-surface-line: #0b1d14;
+  --hs-bt-sq-light: #d7d2be;
+  --hs-bt-sq-dark: #2c5740;
+  --hs-bt-well-bg: #10261b;
+  --hs-bt-well-deep: #06100b;
+  --hs-bt-tri-a: #863c27;
+  --hs-bt-tri-b: #d8cfb8;
+  --hs-bt-shell-glow: rgba(28, 71, 51, 0.24);
+}

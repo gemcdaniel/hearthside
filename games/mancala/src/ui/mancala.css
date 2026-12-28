@@ -23,13 +23,13 @@
   border-radius: clamp(18px, 3vw, 28px);
   background: linear-gradient(
     180deg,
-    var(--hs-peg-wood-light),
-    var(--hs-peg-wood-mid) 52%,
-    var(--hs-peg-wood-dark)
+    var(--hs-bt-frame-light),
+    var(--hs-bt-frame-mid) 52%,
+    var(--hs-bt-frame-dark)
   );
-  border: 2px solid var(--hs-peg-bevel-lo);
+  border: 2px solid var(--hs-bt-frame-border);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, var(--hs-peg-bevel-hi) 65%, transparent),
+    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 65%, transparent),
     var(--hs-shadow-board);
   box-sizing: border-box;
 }
@@ -43,12 +43,8 @@
   padding: 8px 4px;
   min-height: clamp(148px, 32vw, 210px);
   border-radius: 999px;
-  background: radial-gradient(
-    ellipse at 50% 45%,
-    color-mix(in srgb, var(--hs-peg-track-bg) 88%, #000),
-    var(--hs-peg-hole)
-  );
-  border: 1.5px solid color-mix(in srgb, var(--hs-peg-inlay) 45%, transparent);
+  background: radial-gradient(ellipse at 50% 45%, var(--hs-bt-well-bg), var(--hs-bt-well-deep));
+  border: 1.5px solid color-mix(in srgb, var(--hs-bt-frame-inlay) 55%, transparent);
   box-shadow: inset 0 4px 10px color-mix(in srgb, #000 55%, transparent);
   transition:
     box-shadow 0.2s ease,
@@ -56,11 +52,11 @@
 }
 
 .hs-mc-store-pulse {
-  border-color: var(--hs-peg-inlay);
+  border-color: var(--hs-bt-frame-inlay);
   box-shadow:
     inset 0 4px 10px color-mix(in srgb, #000 45%, transparent),
-    0 0 0 3px color-mix(in srgb, var(--hs-peg-inlay) 55%, transparent),
-    0 0 18px color-mix(in srgb, var(--hs-peg-inlay) 50%, transparent);
+    0 0 0 3px color-mix(in srgb, var(--hs-bt-frame-inlay) 55%, transparent),
+    0 0 18px color-mix(in srgb, var(--hs-bt-frame-inlay) 50%, transparent);
 }
 
 .hs-mc-store-label {
@@ -102,12 +98,8 @@
   min-height: clamp(66px, 14vw, 94px);
   padding: 4px 2px;
   border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--hs-peg-bevel-lo) 70%, transparent);
-  background: radial-gradient(
-    circle at 50% 44%,
-    color-mix(in srgb, var(--hs-peg-track-bg) 88%, #000),
-    var(--hs-peg-hole)
-  );
+  border: 2px solid color-mix(in srgb, var(--hs-bt-frame-border) 70%, transparent);
+  background: radial-gradient(circle at 50% 44%, var(--hs-bt-well-bg), var(--hs-bt-well-deep));
   box-shadow: inset 0 3px 8px color-mix(in srgb, #000 58%, transparent);
   cursor: pointer;
   transition:

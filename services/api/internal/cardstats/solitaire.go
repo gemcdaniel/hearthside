@@ -118,6 +118,12 @@ func (s *Store) RecordSolitaireResult(ctx context.Context, in SolitaireRecordInp
 		if err := ValidateDailyDate(dailyDate); err != nil {
 			return SolitaireRecordResult{}, err
 		}
+		parsedDate, _ := time.Parse("2006-01-02", dailyDate)
+		earliest := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+		latest := s.now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
+		if parsedDate.Before(earliest) || parsedDate.After(latest) {
+			return SolitaireRecordResult{}, fmt.Errorf("%w: dailyDate %q out of allowed range", ErrInvalidInput, dailyDate)
+		}
 	}
 
 	nowStr := s.now().UTC().Format(time.RFC3339Nano)

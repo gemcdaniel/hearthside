@@ -48,6 +48,9 @@ func TestSolitaireStatsAndDailyLeaderboard(t *testing.T) {
 		{MatchID: "m1", UserID: "u1", DrawCount: 1, ScoringMode: "bad", Won: true, Moves: 10, Score: 100},
 		{MatchID: "m1", UserID: "u1", DrawCount: 1, ScoringMode: "standard", Won: true, Moves: 0, Score: 100},
 		{MatchID: "m1", UserID: "u1", DrawCount: 1, ScoringMode: "standard", Won: true, Moves: 10, Score: 100, DailyDate: "bad"},
+		{MatchID: "m1", UserID: "u1", DrawCount: 1, ScoringMode: "standard", Won: true, Moves: 10, Score: 100, DailyDate: "2099-01-01"},
+		{MatchID: "m1", UserID: "u1", DrawCount: 1, ScoringMode: "standard", Won: true, Moves: 10, Score: 100, DailyDate: "2020-01-01"},
+		{MatchID: "m1", UserID: "u1", DrawCount: 1, ScoringMode: "standard", Won: true, Moves: 10, Score: 100, ElapsedMs: -5},
 	}
 	for i, bad := range badInputs {
 		if _, err := store.RecordSolitaireResult(ctx, bad); err == nil {

@@ -20,12 +20,13 @@
   border-radius: calc(var(--hs-radius-lg) + 4px);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--hs-accent) 26%, var(--hs-surface-elevated)),
-    color-mix(in srgb, var(--hs-accent) 44%, var(--hs-surface))
+    var(--hs-bt-frame-light),
+    var(--hs-bt-frame-mid) 54%,
+    var(--hs-bt-frame-dark)
   );
-  border: 2px solid color-mix(in srgb, var(--hs-accent) 55%, var(--hs-border));
+  border: 2px solid var(--hs-bt-frame-border);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, #fff 24%, transparent),
+    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 55%, transparent),
     var(--hs-shadow-card);
   max-width: min(94vw, calc((100dvh - 245px) * (var(--c4-cols, 7) / var(--c4-rows, 6))), 540px);
   width: 100%;

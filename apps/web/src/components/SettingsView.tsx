@@ -22,12 +22,14 @@ import {
   type SyncStatusState,
 } from '@hearthside/game-core';
 import {
+  BOARD_THEME_OPTIONS,
   CARD_BACK_OPTIONS,
   HOLIDAY_LABELS,
   HOLIDAY_OPTIONS,
   TABLE_THEME_OPTIONS,
   ThemeSwitcher,
   resolveActiveHoliday,
+  type BoardThemeId,
   type CardBackId,
   type CardFaceStyleId,
   type HolidayThemeMode,
@@ -221,6 +223,7 @@ export function SettingsView({
   function updateCardTheme(
     patch: Partial<{
       tableTheme: TableThemeId;
+      boardTheme: BoardThemeId;
       cardBack: CardBackId;
       cardFaceStyle: CardFaceStyleId;
       holidayThemeMode: HolidayThemeMode;
@@ -429,6 +432,31 @@ export function SettingsView({
                           <span
                             className="hs-table-swatch"
                             data-preview-table-theme={opt.id}
+                            aria-hidden="true"
+                          />
+                          <span className="hs-swatch-label">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="hs-theme-group hs-settings-divider">
+                  <span className="hs-field-label">Board Surface</span>
+                  <div className="hs-swatch-grid" role="group" aria-label="Board Surface">
+                    {BOARD_THEME_OPTIONS.map((opt) => {
+                      const selected = cardSettings.boardTheme === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className="hs-swatch-btn"
+                          aria-pressed={selected}
+                          onClick={() => updateCardTheme({ boardTheme: opt.id })}
+                        >
+                          <span
+                            className="hs-board-swatch"
+                            data-preview-board-theme={opt.id}
                             aria-hidden="true"
                           />
                           <span className="hs-swatch-label">{opt.label}</span>

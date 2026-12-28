@@ -1,4 +1,5 @@
 export type TableThemeId = 'classic_felt' | 'navy_linen' | 'warm_terracotta' | 'cabin_wood';
+export type BoardThemeId = 'classic_walnut' | 'warm_birch' | 'green_parlor_felt';
 export type CardBackId =
   | 'botanical'
   | 'geometric_quilt'
@@ -27,6 +28,7 @@ export type HolidayThemeMode = 'auto' | 'off' | HolidayId;
 
 export interface TabletopThemePreference {
   readonly tableTheme: TableThemeId;
+  readonly boardTheme?: BoardThemeId;
   readonly cardBack: CardBackId;
   readonly cardFaceStyle: CardFaceStyleId;
   readonly holidayThemeMode: HolidayThemeMode;
@@ -42,6 +44,12 @@ export const TABLE_THEME_OPTIONS: readonly TabletopOption<TableThemeId>[] = [
   { id: 'navy_linen', label: 'Navy Linen' },
   { id: 'warm_terracotta', label: 'Warm Terracotta' },
   { id: 'cabin_wood', label: 'Cabin Wood' },
+];
+
+export const BOARD_THEME_OPTIONS: readonly TabletopOption<BoardThemeId>[] = [
+  { id: 'classic_walnut', label: 'Classic Walnut' },
+  { id: 'warm_birch', label: 'Warm Birch' },
+  { id: 'green_parlor_felt', label: 'Green Parlor Felt' },
 ];
 
 export const CARD_BACK_OPTIONS: readonly TabletopOption<CardBackId>[] = [
@@ -84,10 +92,15 @@ export const HOLIDAY_LABELS: Readonly<Record<HolidayId, string>> = {
 
 export const DEFAULT_TABLETOP_THEME_PREFERENCE: TabletopThemePreference = {
   tableTheme: 'classic_felt',
+  boardTheme: 'classic_walnut',
   cardBack: 'botanical',
   cardFaceStyle: 'classic',
   holidayThemeMode: 'auto',
 };
+
+export function isBoardThemeId(value: unknown): value is BoardThemeId {
+  return value === 'classic_walnut' || value === 'warm_birch' || value === 'green_parlor_felt';
+}
 
 export function isTableThemeId(value: unknown): value is TableThemeId {
   return (
@@ -196,6 +209,7 @@ export function applyTabletopThemeToDocument(
     return activeHoliday;
   }
   root.dataset.tableTheme = preference.tableTheme;
+  root.dataset.boardTheme = preference.boardTheme ?? 'classic_walnut';
   root.dataset.cardBack = preference.cardBack;
   root.dataset.cardFace = preference.cardFaceStyle;
   if (activeHoliday) {

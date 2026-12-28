@@ -19,6 +19,7 @@ export {
   type ThemePreference,
 } from './theme';
 export {
+  BOARD_THEME_OPTIONS,
   CARD_BACK_OPTIONS,
   CARD_FACE_OPTIONS,
   DEFAULT_TABLETOP_THEME_PREFERENCE,
@@ -26,6 +27,7 @@ export {
   HOLIDAY_OPTIONS,
   TABLE_THEME_OPTIONS,
   applyTabletopThemeToDocument,
+  isBoardThemeId,
   isCardBackId,
   isCardFaceStyleId,
   isHolidayId,
@@ -33,6 +35,7 @@ export {
   isTableThemeId,
   resolveActiveHoliday,
   resolveEffectiveCardBack,
+  type BoardThemeId,
   type CardBackId,
   type CardFaceStyleId,
   type HolidayId,
