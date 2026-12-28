@@ -212,6 +212,16 @@ import {
   parseChessLaunchMode,
   recomputeChessStatsFromRecords,
 } from '@hearthside/game-chess';
+import {
+  SOLITAIRE_STATS_SCHEMA_VERSION,
+  SolitaireGame,
+  formatSolitaireSlotLabel,
+  normalizeSolitaireStats,
+  parseSolitaireLaunchMode,
+  recomputeSolitaireStatsFromRecords,
+  solitairePlugin,
+  summarizeSolitairePlayerProgress,
+} from '@hearthside/game-solitaire';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -838,6 +848,35 @@ shellGameRegistry.register({
     stats: recomputeChessStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeChessStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: solitairePlugin.metadata,
+  schemaVersion: solitairePlugin.schemaVersion,
+  Component: SolitaireGame,
+  resolveSlot: (modeId) => parseSolitaireLaunchMode(modeId).slot,
+  formatSlotLabel: formatSolitaireSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount}/52 foundation${completed ? ' (Solved)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = solitairePlugin.deserializeState(payload);
+      return solitairePlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  summarizePlayerProgress: summarizeSolitairePlayerProgress,
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: SOLITAIRE_STATS_SCHEMA_VERSION,
+    stats: recomputeSolitaireStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeSolitaireStats(legacyBaseline) : undefined,
     ),
   }),
 });

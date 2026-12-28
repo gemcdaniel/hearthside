@@ -32,6 +32,7 @@ var validGames = map[string]bool{
 	"ginrummy":    true,
 	"cribbage":    true,
 	"rummy500":    true,
+	"solitaire":   true,
 	"connectfour": true,
 	"checkers":    true,
 	"reversi":     true,
@@ -49,6 +50,7 @@ var gameHighlightLimits = map[string]map[string]int{
 	"ginrummy":    {"gins": 20, "undercuts": 20},
 	"cribbage":    {"skunks": 5, "doubleSkunks": 5},
 	"rummy500":    {"rummyBonuses": 20, "bigMelds": 50},
+	"solitaire":   {"dailyWins": 1, "vegasWins": 1, "autoCompletes": 1},
 	"connectfour": {"fourInARowWins": 1},
 	"checkers":    {"kingsCrowned": 12, "multiJumps": 12},
 	"reversi":     {"cornersTaken": 4, "bigFlips": 20},
@@ -285,7 +287,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
-			  AND s.game_id IN ('crazyeights', 'gofish', 'hearts', 'euchre', 'spades', 'ginrummy', 'cribbage', 'rummy500')
+			  AND s.game_id IN ('crazyeights', 'gofish', 'hearts', 'euchre', 'spades', 'ginrummy', 'cribbage', 'rummy500', 'solitaire')
 		`)
 	case "board":
 		rows, err = s.db.QueryContext(ctx, `

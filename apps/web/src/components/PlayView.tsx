@@ -147,6 +147,7 @@ const FEATURED_GAME_META: readonly {
   readonly badge: string;
   readonly ctaLabel: string;
 }[] = [
+  { id: 'solitaire', badge: 'New · Daily Deal', ctaLabel: 'Play Solitaire' },
   { id: 'chess', badge: 'New · Staunton 8×8', ctaLabel: 'Play Chess' },
   { id: 'mancala', badge: 'New · Kalah', ctaLabel: 'Play Mancala' },
   { id: 'backgammon', badge: 'New · Dice Classic', ctaLabel: 'Play Backgammon' },
@@ -181,7 +182,10 @@ export function PlayView({
   const cardGames = games.filter((game) => game.category === 'card');
   const boardGames = games.filter((game) => game.category === 'board');
 
-  const dailyGroups: DailyGameGroup[] = puzzleGames
+  const dailyGroups: DailyGameGroup[] = [
+    ...puzzleGames,
+    ...cardGames.filter((g) => g.id === 'solitaire'),
+  ]
     .map((game) => {
       const summary = playerSummaryByGame[game.id];
       const fallbackTiers: GameDailyTierStatus[] = game.supportedModes.map((mode) => ({
@@ -808,6 +812,10 @@ export function PlayView({
                     <div className="hs-boutique-game-body">
                       <div className="hs-game-card-badges">
                         <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.category === 'card' &&
+                        !game.supportedModes.some((m) => m.id === 'online') ? (
+                          <span className="hs-badge">Solo</span>
+                        ) : null}
                         {game.supportsOffline ? (
                           <span className="hs-badge" data-tone="success">
                             Offline Ready
@@ -881,6 +889,10 @@ export function PlayView({
                     <div className="hs-boutique-game-body">
                       <div className="hs-game-card-badges">
                         <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.category === 'card' &&
+                        !game.supportedModes.some((m) => m.id === 'online') ? (
+                          <span className="hs-badge">Solo</span>
+                        ) : null}
                         {game.supportsOffline ? (
                           <span className="hs-badge" data-tone="success">
                             Offline Ready
@@ -954,6 +966,10 @@ export function PlayView({
                     <div className="hs-boutique-game-body">
                       <div className="hs-game-card-badges">
                         <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.category === 'card' &&
+                        !game.supportedModes.some((m) => m.id === 'online') ? (
+                          <span className="hs-badge">Solo</span>
+                        ) : null}
                         {game.supportsOffline ? (
                           <span className="hs-badge" data-tone="success">
                             Offline Ready

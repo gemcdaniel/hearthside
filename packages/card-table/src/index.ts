@@ -35,6 +35,12 @@ export {
   type CardGameStatsId,
   type PendingCardStatRecord,
 } from './cardStatsQueue';
+export {
+  clearPendingSolitaireRuns,
+  flushPendingSolitaireRuns,
+  recordSoloSolitaireRun,
+  type PendingSolitaireRecord,
+} from './solitaireStatsQueue';
 export { createOfflineBanter } from './offlineBanter';
 export { BanterBubble, DEFAULT_BANTER_DURATION_MS, type BanterBubbleProps } from './BanterBubble';
 export { CardTableLobby, formatCardRoomCode, type CardTableLobbyProps } from './CardTableLobby';

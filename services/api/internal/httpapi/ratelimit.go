@@ -196,6 +196,7 @@ func classifyRateLimitTier(urlPath string) rateLimitTier {
 		urlPath == "/api/v1/auth/bootstrap",
 		urlPath == "/api/v1/auth/test-login",
 		urlPath == "/api/v1/card-stats/record",
+		urlPath == "/api/v1/solitaire/record",
 		strings.HasPrefix(urlPath, "/api/v1/auth/oidc/"),
 		urlPath == "/api/v1/invites",
 		strings.HasPrefix(urlPath, "/api/v1/invites/"),

@@ -27,6 +27,7 @@
     "@hearthside/game-nonograms": "workspace:*",
     "@hearthside/game-reversi": "workspace:*",
     "@hearthside/game-rummy500": "workspace:*",
+    "@hearthside/game-solitaire": "workspace:*",
     "@hearthside/game-spades": "workspace:*",
     "@hearthside/game-sudoku": "workspace:*",
     "@hearthside/game-wordsearch": "workspace:*",

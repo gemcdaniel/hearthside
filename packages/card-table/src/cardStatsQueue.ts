@@ -9,6 +9,7 @@ export type CardGameStatsId =
   | 'ginrummy'
   | 'cribbage'
   | 'rummy500'
+  | 'solitaire'
   | 'connectfour'
   | 'checkers'
   | 'reversi'

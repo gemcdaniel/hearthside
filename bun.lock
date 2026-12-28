@@ -56,6 +56,7 @@
         "@hearthside/game-nonograms": "workspace:*",
         "@hearthside/game-reversi": "workspace:*",
         "@hearthside/game-rummy500": "workspace:*",
+        "@hearthside/game-solitaire": "workspace:*",
         "@hearthside/game-spades": "workspace:*",
         "@hearthside/game-sudoku": "workspace:*",
         "@hearthside/game-wordsearch": "workspace:*",
@@ -279,6 +280,19 @@
     "games/rummy500": {
       "name": "@hearthside/game-rummy500",
       "version": "3.1.0",
+      "dependencies": {
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/solitaire": {
+      "name": "@hearthside/game-solitaire",
+      "version": "3.2.0",
       "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
@@ -621,6 +635,8 @@
     "@hearthside/game-reversi": ["@hearthside/game-reversi@workspace:games/reversi"],
 
     "@hearthside/game-rummy500": ["@hearthside/game-rummy500@workspace:games/rummy500"],
+
+    "@hearthside/game-solitaire": ["@hearthside/game-solitaire@workspace:games/solitaire"],
 
     "@hearthside/game-spades": ["@hearthside/game-spades@workspace:games/spades"],
 

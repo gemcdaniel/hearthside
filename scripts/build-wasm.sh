@@ -19,6 +19,7 @@ SPADES_DIR="$REPO_ROOT/engine/spades"
 GINRUMMY_DIR="$REPO_ROOT/engine/ginrummy"
 CRIBBAGE_DIR="$REPO_ROOT/engine/cards/cribbage"
 RUMMY500_DIR="$REPO_ROOT/engine/cards/rummy500"
+SOLITAIRE_DIR="$REPO_ROOT/engine/cards/solitaire"
 CONNECTFOUR_DIR="$REPO_ROOT/engine/board/connectfour"
 CHECKERS_DIR="$REPO_ROOT/engine/board/checkers"
 REVERSI_DIR="$REPO_ROOT/engine/board/reversi"
@@ -127,6 +128,11 @@ echo "Building Standard Go WASM (Rummy 500)..."
   cd "$CARDS_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/rummy500-go.wasm" ./rummy500/cmd/wasm
 )
+echo "Building Standard Go WASM (Solitaire)..."
+(
+  cd "$CARDS_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/solitaire-go.wasm" ./solitaire/cmd/wasm
+)
 echo "Building Standard Go WASM (Connect Four)..."
 (
   cd "$BOARD_DIR"
@@ -191,6 +197,8 @@ CRIBBAGE_WASM_BYTES=$(byte_size "$OUT_DIR/cribbage-go.wasm")
 CRIBBAGE_WASM_GZIP=$(gzip_size "$OUT_DIR/cribbage-go.wasm")
 RUMMY500_WASM_BYTES=$(byte_size "$OUT_DIR/rummy500-go.wasm")
 RUMMY500_WASM_GZIP=$(gzip_size "$OUT_DIR/rummy500-go.wasm")
+SOLITAIRE_WASM_BYTES=$(byte_size "$OUT_DIR/solitaire-go.wasm")
+SOLITAIRE_WASM_GZIP=$(gzip_size "$OUT_DIR/solitaire-go.wasm")
 CONNECTFOUR_WASM_BYTES=$(byte_size "$OUT_DIR/connectfour-go.wasm")
 CONNECTFOUR_WASM_GZIP=$(gzip_size "$OUT_DIR/connectfour-go.wasm")
 CHECKERS_WASM_BYTES=$(byte_size "$OUT_DIR/checkers-go.wasm")
@@ -269,6 +277,10 @@ fi
 RUMMY500_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$RUMMY500_DIR/engine.go" | head -n 1)
 if [ -z "$RUMMY500_VERSION" ]; then
   RUMMY500_VERSION="unknown"
+fi
+SOLITAIRE_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$SOLITAIRE_DIR/engine.go" | head -n 1)
+if [ -z "$SOLITAIRE_VERSION" ]; then
+  SOLITAIRE_VERSION="unknown"
 fi
 CONNECTFOUR_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CONNECTFOUR_DIR/engine.go" | head -n 1)
 if [ -z "$CONNECTFOUR_VERSION" ]; then
@@ -463,6 +475,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "wasmRawBytes": %s,\n' "$RUMMY500_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$RUMMY500_WASM_GZIP"
   printf '  },\n'
+  printf '  "solitaire": {\n'
+  printf '    "engineVersion": "%s",\n' "$SOLITAIRE_VERSION"
+  printf '    "wasmUrl": "/wasm/solitaire-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$SOLITAIRE_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$SOLITAIRE_WASM_GZIP"
+  printf '  },\n'
   printf '  "connectfour": {\n'
   printf '    "engineVersion": "%s",\n' "$CONNECTFOUR_VERSION"
   printf '    "wasmUrl": "/wasm/connectfour-go.wasm",\n'
@@ -541,6 +560,8 @@ printf "  Cribbage Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$CRIBBAGE_WASM_BYTES" "$CRIBBAGE_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Rummy500 Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$RUMMY500_WASM_BYTES" "$RUMMY500_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Solitaire Go:  wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$SOLITAIRE_WASM_BYTES" "$SOLITAIRE_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  ConnectFour Go:wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$CONNECTFOUR_WASM_BYTES" "$CONNECTFOUR_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Checkers Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \

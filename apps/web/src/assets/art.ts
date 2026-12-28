@@ -28,6 +28,7 @@ import mancalaCoverUrl from '../../../../assets/covers/mancala-cover.webp';
 import nonogramsCoverUrl from '../../../../assets/games/nonograms-cover.webp';
 import reversiCoverUrl from '../../../../assets/covers/reversi-cover.webp';
 import rummy500CoverUrl from '../../../../assets/covers/rummy-500-cover.webp';
+import solitaireCoverUrl from '../../../../assets/covers/solitaire-cover.webp';
 import spadesCoverUrl from '../../../../assets/covers/spades-cover.webp';
 import sudokuCoverUrl from '../../../../assets/games/sudoku-cover.webp';
 import wordsearchCoverUrl from '../../../../assets/games/wordsearch-cover.webp';
@@ -52,6 +53,7 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   ginrummy: ginRummyCoverUrl,
   cribbage: cribbageCoverUrl,
   rummy500: rummy500CoverUrl,
+  solitaire: solitaireCoverUrl,
   connectfour: connectFourCoverUrl,
   checkers: checkersCoverUrl,
   reversi: reversiCoverUrl,

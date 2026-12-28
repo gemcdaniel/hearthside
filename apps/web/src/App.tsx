@@ -1,4 +1,9 @@
-import { clearPendingCardStats, flushPendingCardStats } from '@hearthside/card-table';
+import {
+  clearPendingCardStats,
+  clearPendingSolitaireRuns,
+  flushPendingCardStats,
+  flushPendingSolitaireRuns,
+} from '@hearthside/card-table';
 import {
   APP_DISPLAY_NAME,
   createDefaultProfileSettings,
@@ -387,6 +392,7 @@ export function App() {
       await applyProfileAndSettings(profile, userSettings);
       if (triggerSync) {
         void flushPendingCardStats(profile.id);
+        void flushPendingSolitaireRuns(profile.id);
       }
       setRemoteUser(user);
       setAuthGate('approved');
@@ -489,6 +495,7 @@ export function App() {
       if (authGate === 'approved' && remoteUser) {
         void syncManager.syncNow(remoteUser.id);
         void flushPendingCardStats(remoteUser.id);
+        void flushPendingSolitaireRuns(remoteUser.id);
       }
     };
     const handleOffline = () => {
@@ -536,8 +543,10 @@ export function App() {
       await logout().catch(() => {});
       await clearCachedMe().catch(() => {});
       clearPendingCardStats(activeProfileIdRef.current);
+      clearPendingSolitaireRuns(activeProfileIdRef.current);
       if (remoteUser?.id && remoteUser.id !== activeProfileIdRef.current) {
         clearPendingCardStats(remoteUser.id);
+        clearPendingSolitaireRuns(remoteUser.id);
       }
       if (typeof window !== 'undefined' && 'caches' in window) {
         await window.caches.delete('hearthside-user-avatars').catch(() => {});

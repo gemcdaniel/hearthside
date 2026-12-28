@@ -726,6 +726,32 @@ export async function getCardLeaderboard(
   return { status: 'ok', data: res.data.entries ?? [] };
 }
 
+export interface SolitaireDailyEntry {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly avatarId?: string;
+  readonly avatarUrl?: string;
+  readonly accentColor?: string;
+  readonly dailyDate: string;
+  readonly drawCount: number;
+  readonly scoringMode: string;
+  readonly score: number;
+  readonly moves: number;
+  readonly elapsedMs: number;
+  readonly completedAt: string;
+}
+
+export async function getSolitaireDailyLeaderboard(
+  date?: string,
+): Promise<
+  ApiResult<{ readonly dailyDate: string; readonly entries: readonly SolitaireDailyEntry[] }>
+> {
+  const params = new URLSearchParams();
+  if (date) params.set('date', date);
+  const qs = params.toString();
+  return requestJson(`/api/v1/leaderboards/solitaire/daily${qs ? `?${qs}` : ''}`);
+}
+
 export const defaultSyncApiClient: SyncApiClient = {
   pullSync,
   pushSaveSlot,
