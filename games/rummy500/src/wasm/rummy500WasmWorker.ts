@@ -98,38 +98,53 @@ async function instantiateWasm(
 ): Promise<WebAssembly.Instance> {
   const response = await fetch(wasmHref);
   if (!response.ok) {
-    throw new Error(`Failed to fetch ${wasmHref} (${response.status})`);
+    throw new Error(`Failed to fetch Rummy 500 WASM (${response.status} ${response.statusText}).`);
   }
-  const bytes = await response.arrayBuffer();
-  const result = await WebAssembly.instantiate(bytes, importObject);
-  return result.instance;
+  if (typeof WebAssembly.instantiateStreaming === 'function') {
+    try {
+      const streamingResult = await WebAssembly.instantiateStreaming(
+        response.clone(),
+        importObject,
+      );
+      return streamingResult.instance;
+    } catch {
+      // Fallback to ArrayBuffer when MIME type is not application/wasm.
+    }
+  }
+  const buffer = await response.arrayBuffer();
+  const compiled = await WebAssembly.instantiate(buffer, importObject);
+  return compiled.instance;
 }
 
 async function loadApi(): Promise<HearthsideRummy500WasmApi> {
+  if (workerScope.hearthsideRummy500) {
+    return workerScope.hearthsideRummy500;
+  }
   if (!cachedApiPromise) {
     cachedApiPromise = (async () => {
-      if (!workerScope.Go) {
+      if (typeof workerScope.Go !== 'function') {
         const glueHref = new URL(GLUE_URL, workerScope.location.origin).href;
-        const res = await fetch(glueHref);
-        if (!res.ok) {
-          throw new Error(`Failed to fetch ${glueHref} (${res.status})`);
-        }
-        const scriptText = await res.text();
-        (0, eval)(scriptText);
+        await import(/* @vite-ignore */ glueHref);
       }
-      if (!workerScope.Go) {
-        throw new Error('Go WASM runtime failed to load');
+      if (typeof workerScope.Go !== 'function') {
+        throw new Error('Go WASM runtime failed to initialize.');
       }
       const go = new workerScope.Go();
-      const wasmHref = new URL(WASM_URL, workerScope.location.origin).href;
-      const instance = await instantiateWasm(wasmHref, go.importObject);
+      const instance = await instantiateWasm(WASM_URL, go.importObject);
       void go.run(instance);
-      const api = workerScope.hearthsideRummy500;
-      if (!api) {
-        throw new Error('hearthsideRummy500 API not registered by WASM');
+
+      const startedAt = Date.now();
+      while (!workerScope.hearthsideRummy500 && Date.now() - startedAt < 5000) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      return api;
-    })();
+      if (!workerScope.hearthsideRummy500) {
+        throw new Error('hearthsideRummy500 API not registered by WASM.');
+      }
+      return workerScope.hearthsideRummy500;
+    })().catch((err) => {
+      cachedApiPromise = null;
+      throw err;
+    });
   }
   return cachedApiPromise;
 }

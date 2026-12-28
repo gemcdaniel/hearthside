@@ -15,6 +15,7 @@ import {
   recordSoloCardMatch,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type Card,
   type CharacterId,
@@ -46,11 +47,33 @@ export interface Rummy500GameProps {
   readonly wasmClientFactory?: () => Rummy500WasmClient;
 }
 
-const DEFAULT_OPTS: Rummy500Options = {
-  targetScore: 500,
-  includeJokers: false,
-  aceValue: 15,
-  rummyBonus: true,
+type Rummy500Rules = {
+  targetScore: Rummy500TargetScore;
+  includeJokers: boolean;
+  aceValue: 10 | 15;
+  rummyBonus: boolean;
+};
+
+const RUMMY500_DEFAULT_PRESET = {
+  opponentCount: 1,
+  difficulty: 'medium' as const,
+  opponents: ['maya'] as const,
+  rules: {
+    targetScore: 500 as Rummy500TargetScore,
+    includeJokers: false as boolean,
+    aceValue: 15 as 10 | 15,
+    rummyBonus: true as boolean,
+  } satisfies Rummy500Rules,
+};
+
+const RUMMY500_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: {
+    targetScore: 250 as Rummy500TargetScore,
+    includeJokers: false as boolean,
+    aceValue: 15 as 10 | 15,
+    rummyBonus: true as boolean,
+  } satisfies Rummy500Rules,
 };
 
 function buildSeats(
@@ -111,14 +134,27 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
     waitBeforeCpuTurn,
   } = useCardTableRuntime(services, cardSettings);
 
-  const [mode, setMode] = useState<'setup' | 'solo' | 'online_lobby' | 'online_playing'>(() =>
-    launch.mode === 'online' && !isGuest ? 'online_lobby' : 'setup',
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'rummy500',
+    RUMMY500_DEFAULT_PRESET,
+    RUMMY500_CHILD_DEFAULTS,
   );
-  const [options, setOptions] = useState<Rummy500Options>(DEFAULT_OPTS);
+  const options: Rummy500Options = preset.rules;
+
+  const [mode, setMode] = useState<
+    'setup' | 'solo' | 'online_entry' | 'online_lobby' | 'online_playing'
+  >(() =>
+    launch.roomCode && !isGuest
+      ? 'online_lobby'
+      : launch.mode === 'online' && !isGuest
+        ? 'online_entry'
+        : 'setup',
+  );
   const [setupConfig, setSetupConfig] = useState<TableSetupConfig>({
-    opponentCount: 1,
-    difficulty: 'medium',
-    opponents: ['maya'],
+    opponentCount: preset.opponentCount,
+    difficulty: preset.difficulty,
+    opponents: preset.opponents,
   });
   const [gameState, setGameState] = useState<Rummy500GameState | null>(null);
   const [snapshot, setSnapshot] = useState<Rummy500SeatSnapshot | null>(null);
@@ -127,14 +163,17 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [howToOpen, setHowToOpen] = useState(false);
   const [joinCode, setJoinCode] = useState(launch.roomCode ?? '');
+  const [onlineSeatCount, setOnlineSeatCount] = useState<number>(preset.opponentCount + 1);
   const [onlineCode, setOnlineCode] = useState<string | null>(
     launch.roomCode && !isGuest ? launch.roomCode : null,
   );
+  const [busy, setBusy] = useState(false);
 
   const clientRef = useRef<Rummy500WasmClient | null>(null);
   const banterSeqRef = useRef(1);
   const lastEnqueuedBanterRef = useRef<string | null>(null);
   const recordedMatchRef = useRef<string | null>(null);
+  const prevOnlineTurnRef = useRef<number | null>(null);
   const fastBots =
     typeof window !== 'undefined' &&
     Boolean((window as unknown as { __HEARTHSIDE_FAST_BOTS__?: boolean }).__HEARTHSIDE_FAST_BOTS__);
@@ -155,6 +194,10 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
 
   const persistSolo = useCallback(
     async (st: Rummy500GameState) => {
+      if (st.phase === 'finished') {
+        await services.storage.deleteSave('solo').catch(() => {});
+        return;
+      }
       const save: Rummy500SaveState = { state: st, options: st.options, elapsedMs: 0 };
       await services.storage
         .saveGame({
@@ -165,7 +208,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
           updatedAt: new Date().toISOString(),
           summary: {
             puzzleId: `rummy500:${st.seed}`,
-            completed: st.phase === 'finished',
+            completed: false,
             elapsedMs: 0,
             filledCells: st.handNumber,
             progressLabel: `Hand ${st.handNumber} · ${st.scores.join('–')}`,
@@ -195,7 +238,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
   );
 
   const syncSnapshot = useCallback(
-    async (st: Rummy500GameState) => {
+    async (st: Rummy500GameState, persist = true) => {
       const snap = await getClient().snapshotForSeat(st, 0);
       setGameState(st);
       setSnapshot(snap);
@@ -215,16 +258,63 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
           },
         });
       }
-      await persistSolo(st);
+      if (persist) {
+        await persistSolo(st);
+      }
     },
     [audio, getClient, persistSolo, services],
   );
 
+  // Restore any in-progress Solo save from IndexedDB on mount.
+  useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
+    let active = true;
+    void services.storage
+      .loadSave<string>('solo')
+      .then(async (envelope) => {
+        if (!active || !envelope || typeof envelope.payload !== 'string') {
+          return;
+        }
+        const parsed = JSON.parse(envelope.payload) as Rummy500SaveState | null;
+        if (!parsed?.state || parsed.state.phase === 'finished') {
+          return;
+        }
+        if (parsed.options) {
+          updateRules({
+            targetScore: parsed.options.targetScore === 250 ? 250 : 500,
+            includeJokers: Boolean(parsed.options.includeJokers),
+            aceValue: parsed.options.aceValue === 10 ? 10 : 15,
+            rummyBonus: Boolean(parsed.options.rummyBonus),
+          });
+        }
+        await syncSnapshot(parsed.state, false);
+        if (active) {
+          setMode('solo');
+        }
+      })
+      .catch(() => {
+        // Ignore corrupt save cleanly.
+      });
+    return () => {
+      active = false;
+    };
+  }, [launch.mode, launch.roomCode, services.storage, syncSnapshot, updateRules]);
+
   const startSolo = useCallback(
     async (cfg: TableSetupConfig = setupConfig) => {
+      if (busy) return;
+      setBusy(true);
       setSetupConfig(cfg);
       setErrorMsg(null);
       recordedMatchRef.current = null;
+      savePreset({
+        opponentCount: cfg.opponentCount,
+        difficulty: cfg.difficulty,
+        opponents: cfg.opponents,
+        rules: options,
+      });
       await audio.unlock();
       audio.playShuffle();
       const seats = buildSeats(
@@ -241,13 +331,17 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
         await syncSnapshot(res.state);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Unable to start Rummy 500.');
+      } finally {
+        setBusy(false);
       }
     },
     [
       audio,
+      busy,
       emitBanterEvents,
       getClient,
       options,
+      savePreset,
       services.activeProfile,
       setupConfig,
       syncSnapshot,
@@ -351,6 +445,24 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
 
   const activeSnap = mode === 'online_playing' ? (cardRoom.room?.driverState ?? null) : snapshot;
   const isOnline = mode === 'online_playing';
+
+  useEffect(() => {
+    if (!isOnline || !activeSnap) {
+      prevOnlineTurnRef.current = null;
+      return;
+    }
+    const prevTurn = prevOnlineTurnRef.current;
+    prevOnlineTurnRef.current = activeSnap.turn;
+    if (
+      prevTurn !== null &&
+      prevTurn !== activeSnap.viewerSeat &&
+      activeSnap.turn === activeSnap.viewerSeat &&
+      activeSnap.phase !== 'finished'
+    ) {
+      audio.playTurnPing();
+    }
+  }, [activeSnap, audio, isOnline]);
+
   const sendAction = useCallback(
     async (action: Rummy500Action) => {
       if (isOnline) {
@@ -400,6 +512,8 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
   );
 
   const handleHostOnline = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
     setErrorMsg(null);
     try {
       const res = await fetch('/api/v1/card-rooms', {
@@ -408,8 +522,13 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
         credentials: 'same-origin',
         body: JSON.stringify({
           gameId: 'rummy500',
-          seatCount: setupConfig.opponentCount + 1,
-          options,
+          seatCount: onlineSeatCount,
+          options: {
+            ...options,
+            cpuSpeed: cardSettings.cpuSpeed,
+            tieSpeedToBanter: cardSettings.tieSpeedToBanter,
+            adultBanter: effectiveAdultBanter,
+          },
         }),
       });
       if (!res.ok) {
@@ -420,8 +539,17 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
       setMode('online_lobby');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to host room.');
+    } finally {
+      setBusy(false);
     }
-  }, [options, setupConfig.opponentCount]);
+  }, [
+    busy,
+    cardSettings.cpuSpeed,
+    cardSettings.tieSpeedToBanter,
+    effectiveAdultBanter,
+    onlineSeatCount,
+    options,
+  ]);
 
   if (mode === 'setup') {
     return (
@@ -441,13 +569,21 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
           </button>
         </div>
 
+        {errorMsg ? (
+          <p className="hs-r5-banner" role="alert">
+            {errorMsg}
+          </p>
+        ) : null}
+
         <TableSetup
           title="Rummy 500"
           minOpponents={1}
           maxOpponents={3}
-          defaultOpponentCount={setupConfig.opponentCount}
-          defaultDifficulty={setupConfig.difficulty}
-          initialOpponents={setupConfig.opponents}
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
           rulesSlot={
             <div className="hs-ct-setup-group">
               <span className="hs-ct-setup-label">Target Score</span>
@@ -458,7 +594,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
                     type="button"
                     className="hs-ct-pill-btn"
                     aria-pressed={options.targetScore === pts}
-                    onClick={() => setOptions((o) => ({ ...o, targetScore: pts }))}
+                    onClick={() => updateRules({ targetScore: pts })}
                   >
                     {pts} pts
                   </button>
@@ -470,7 +606,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
                   type="button"
                   className="hs-ct-pill-btn"
                   aria-pressed={options.includeJokers}
-                  onClick={() => setOptions((o) => ({ ...o, includeJokers: !o.includeJokers }))}
+                  onClick={() => updateRules({ includeJokers: !options.includeJokers })}
                 >
                   {options.includeJokers ? 'On (25 pts)' : 'Off'}
                 </button>
@@ -483,7 +619,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
                     type="button"
                     className="hs-ct-pill-btn"
                     aria-pressed={options.aceValue === val}
-                    onClick={() => setOptions((o) => ({ ...o, aceValue: val }))}
+                    onClick={() => updateRules({ aceValue: val })}
                   >
                     {val} pts
                   </button>
@@ -495,49 +631,32 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
                   type="button"
                   className="hs-ct-pill-btn"
                   aria-pressed={options.rummyBonus}
-                  onClick={() => setOptions((o) => ({ ...o, rummyBonus: !o.rummyBonus }))}
+                  onClick={() => updateRules({ rummyBonus: !options.rummyBonus })}
                 >
                   {options.rummyBonus ? 'On (2×)' : 'Off'}
                 </button>
               </div>
             </div>
           }
-          confirmLabel="Deal Cards"
+          confirmLabel={busy ? 'Dealing…' : 'Deal Cards'}
           onStart={(cfg) => void startSolo(cfg)}
         />
 
         {!isGuest ? (
           <div className="hs-r5-option-bar">
-            <button type="button" className="hs-r5-btn" onClick={() => void handleHostOnline()}>
-              Play Online with Family
-            </button>
-            <input
-              type="text"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Room Code"
-              aria-label="Room code"
-              className="hs-r5-btn"
-              style={{ maxWidth: '140px' }}
-            />
+            <span className="hs-r5-label">Play Online with Family</span>
             <button
               type="button"
-              className="hs-r5-btn"
-              disabled={joinCode.trim().length < 4}
+              className="hs-r5-btn hs-r5-btn-primary"
               onClick={() => {
-                setOnlineCode(joinCode.trim().toUpperCase());
-                setMode('online_lobby');
+                setErrorMsg(null);
+                setOnlineSeatCount(setupConfig.opponentCount + 1);
+                setMode('online_entry');
               }}
             >
-              Join
+              Host / Join Table
             </button>
           </div>
-        ) : null}
-
-        {errorMsg ? (
-          <p className="hs-r5-banner" role="alert">
-            {errorMsg}
-          </p>
         ) : null}
 
         <HowToPlayDrawer
@@ -545,6 +664,150 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
           content={howToPlayContent}
           onClose={() => setHowToOpen(false)}
         />
+      </div>
+    );
+  }
+
+  if (mode === 'online_entry' && !isGuest) {
+    return (
+      <div className="hs-r5-screen" data-testid="rummy500-online-entry">
+        <div className="hs-r5-topbar">
+          <button
+            type="button"
+            className="hs-r5-btn"
+            onClick={() => {
+              setErrorMsg(null);
+              setMode('setup');
+            }}
+          >
+            ← Back
+          </button>
+          <h2 className="hs-r5-title">Rummy 500 Online</h2>
+          <span />
+        </div>
+
+        {errorMsg ? (
+          <p className="hs-r5-banner" role="alert">
+            {errorMsg}
+          </p>
+        ) : null}
+
+        <div
+          className="hs-r5-option-bar"
+          style={{ flexDirection: 'column', alignItems: 'stretch' }}
+        >
+          <strong className="hs-r5-title">Host a Table</strong>
+          <div className="hs-ct-setup-group">
+            <span className="hs-ct-setup-label">Players</span>
+            <div className="hs-ct-setup-pills">
+              {([2, 3, 4] as const).map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={onlineSeatCount === cnt}
+                  onClick={() => setOnlineSeatCount(cnt)}
+                >
+                  {cnt} Players
+                </button>
+              ))}
+            </div>
+            <span className="hs-ct-setup-label">Target Score</span>
+            <div className="hs-ct-setup-pills">
+              {([250, 500] as Rummy500TargetScore[]).map((pts) => (
+                <button
+                  key={pts}
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={options.targetScore === pts}
+                  onClick={() => updateRules({ targetScore: pts })}
+                >
+                  {pts} pts
+                </button>
+              ))}
+            </div>
+            <span className="hs-ct-setup-label">Include Jokers</span>
+            <div className="hs-ct-setup-pills">
+              <button
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={options.includeJokers}
+                onClick={() => updateRules({ includeJokers: !options.includeJokers })}
+              >
+                {options.includeJokers ? 'On (25 pts)' : 'Off'}
+              </button>
+            </div>
+            <span className="hs-ct-setup-label">Ace Value</span>
+            <div className="hs-ct-setup-pills">
+              {([15, 10] as const).map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={options.aceValue === val}
+                  onClick={() => updateRules({ aceValue: val })}
+                >
+                  {val} pts
+                </button>
+              ))}
+            </div>
+            <span className="hs-ct-setup-label">Rummy Bonus</span>
+            <div className="hs-ct-setup-pills">
+              <button
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={options.rummyBonus}
+                onClick={() => updateRules({ rummyBonus: !options.rummyBonus })}
+              >
+                {options.rummyBonus ? 'On (2×)' : 'Off'}
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="hs-r5-btn hs-r5-btn-primary"
+            disabled={busy}
+            onClick={() => void handleHostOnline()}
+          >
+            {busy ? 'Creating…' : 'Host Table'}
+          </button>
+        </div>
+
+        <div
+          className="hs-r5-option-bar"
+          style={{ flexDirection: 'column', alignItems: 'stretch' }}
+        >
+          <strong className="hs-r5-title">Join with Code</strong>
+          <div className="hs-r5-actions-row" style={{ justifyContent: 'flex-start' }}>
+            <input
+              type="text"
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              placeholder="K7M4P2"
+              aria-label="Room code"
+              maxLength={8}
+              className="hs-r5-btn"
+              style={{ maxWidth: '160px' }}
+            />
+            <button
+              type="button"
+              className="hs-r5-btn hs-r5-btn-primary"
+              disabled={joinCode.replace(/[^A-Za-z0-9]/g, '').length !== 6}
+              onClick={() => {
+                const cleaned = joinCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+                if (cleaned.length !== 6) {
+                  setErrorMsg('Enter a 6-character room code.');
+                  return;
+                }
+                setErrorMsg(null);
+                setOnlineCode(cleaned);
+                setMode('online_lobby');
+              }}
+            >
+              Join Table
+            </button>
+          </div>
+        </div>
       </div>
     );
   }

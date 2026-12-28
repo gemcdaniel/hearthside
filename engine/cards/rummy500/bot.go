@@ -69,6 +69,24 @@ func ComputeBotAction(g *GameState, seatIndex int, cfg cards.BotConfig) (Action,
 					return Action{Type: ActionMeld, Cards: meld}, nil
 				}
 			}
+			// Fallback 2-other-card scan (mirrors canCardBeMeldedOrLaidOff so bots with 2 Jokers never deadlock).
+			others := make([]cards.Card, 0, len(hand))
+			removed := false
+			for _, c := range hand {
+				if !removed && c == target {
+					removed = true
+					continue
+				}
+				others = append(others, c)
+			}
+			for i := 0; i < len(others); i++ {
+				for j := i + 1; j < len(others); j++ {
+					cand := []cards.Card{target, others[i], others[j]}
+					if _, ordered, ok := ValidateMeld(cand); ok {
+						return Action{Type: ActionMeld, Cards: ordered}, nil
+					}
+				}
+			}
 		}
 
 		// 2. Lay down profitable melds (Hard picks highest-point meld; Easy melds first found).

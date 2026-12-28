@@ -1,6 +1,7 @@
 package rummy500
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -47,6 +48,29 @@ type Options struct {
 	AceValue      int  `json:"aceValue,omitempty"`      // 15 or 10; default 15
 	RummyBonus    bool `json:"rummyBonus"`              // double points for melding entire hand in one turn (default true via NewGame)
 	rummySet      bool
+}
+
+// UnmarshalJSON preserves an explicit rummyBonus: false while defaulting omitted rummyBonus to true.
+func (o *Options) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		TargetScore   int   `json:"targetScore"`
+		IncludeJokers bool  `json:"includeJokers"`
+		AceValue      int   `json:"aceValue"`
+		RummyBonus    *bool `json:"rummyBonus"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	o.TargetScore = raw.TargetScore
+	o.IncludeJokers = raw.IncludeJokers
+	o.AceValue = raw.AceValue
+	o.rummySet = true
+	if raw.RummyBonus != nil {
+		o.RummyBonus = *raw.RummyBonus
+	} else {
+		o.RummyBonus = true
+	}
+	return nil
 }
 
 // RoundScoreRow stores one seat's scoring breakdown for a completed hand.
@@ -398,6 +422,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 				Kind:      kind,
 				Cards:     ordered,
 			})
+			if g.MustMeldCard != nil && !canCardBeMeldedOrLaidOff(*g.MustMeldCard, g.Hands[seatIndex], g.TableMelds) {
+				return nil, nil, fmt.Errorf("must meld or lay off %s before playing those cards", g.MustMeldCard.String())
+			}
 			pts := SumCardPoints(ordered, g.Options.AceValue)
 			g.MeldedPoints[seatIndex] += pts
 			g.HasMeldedHand[seatIndex] = true
@@ -440,6 +467,9 @@ func ApplyAction(state *GameState, seatIndex int, act Action) (*GameState, []car
 			g.Hands[seatIndex], _ = cards.RemoveCard(g.Hands[seatIndex], c)
 			if g.MustMeldCard != nil && c == *g.MustMeldCard {
 				g.MustMeldCard = nil
+			}
+			if g.MustMeldCard != nil && !canCardBeMeldedOrLaidOff(*g.MustMeldCard, g.Hands[seatIndex], g.TableMelds) {
+				return nil, nil, fmt.Errorf("must meld or lay off %s before playing those cards", g.MustMeldCard.String())
 			}
 			pts := CardPoints(c, g.Options.AceValue)
 			g.MeldedPoints[seatIndex] += pts

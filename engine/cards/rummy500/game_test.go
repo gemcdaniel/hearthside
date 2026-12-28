@@ -1,6 +1,7 @@
 package rummy500
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/gemcdaniel/hearthside/engine/cards"
@@ -169,5 +170,100 @@ func TestFullSimulatedMatches2to4PlayersAndSecrecy(t *testing.T) {
 		if g.Phase != PhaseFinished {
 			t.Fatalf("%dp match did not finish within %d steps (scores=%v)", n, steps, g.Scores)
 		}
+	}
+}
+
+func TestOptionsUnmarshalPreservesExplicitRummyBonusFalse(t *testing.T) {
+	var opts Options
+	if err := json.Unmarshal([]byte(`{"rummyBonus":false}`), &opts); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	seats := []cards.Seat{
+		{Index: 0, Kind: cards.SeatHuman, DisplayName: "A"},
+		{Index: 1, Kind: cards.SeatHuman, DisplayName: "B"},
+	}
+	g, err := NewGame(42, seats, opts)
+	if err != nil {
+		t.Fatalf("NewGame failed: %v", err)
+	}
+	if g.Options.RummyBonus {
+		t.Fatal("expected explicit rummyBonus: false to be preserved")
+	}
+
+	var optsDefault Options
+	if err := json.Unmarshal([]byte(`{"targetScore":250}`), &optsDefault); err != nil {
+		t.Fatalf("unmarshal default failed: %v", err)
+	}
+	gDef, err := NewGame(42, seats, optsDefault)
+	if err != nil {
+		t.Fatalf("NewGame default failed: %v", err)
+	}
+	if !gDef.Options.RummyBonus {
+		t.Fatal("expected omitted rummyBonus to default to true")
+	}
+}
+
+func TestMustMeldCardPreventsSoftlockOnMeldAndLayoff(t *testing.T) {
+	seats := []cards.Seat{
+		{Index: 0, Kind: cards.SeatHuman, DisplayName: "A"},
+		{Index: 1, Kind: cards.SeatHuman, DisplayName: "B"},
+	}
+	g, err := NewGame(7, seats, Options{TargetScore: 500})
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
+	g.Phase = PhaseDraw
+	g.Turn = 0
+	// 5H can only meld as 5H-6H-7H; melding 7H-7D-7C first would softlock 5H.
+	g.Hands[0] = []cards.Card{c("6H"), c("7H"), c("7D"), c("7C"), c("2S")}
+	g.DiscardPile = []cards.Card{c("5H")}
+	g.TableMelds = nil
+
+	idx := 0
+	next, _, err := ApplyAction(g, 0, Action{Type: ActionDrawDiscard, DiscardIndex: &idx})
+	if err != nil {
+		t.Fatalf("pickup 5H failed: %v", err)
+	}
+	if _, _, err := ApplyAction(next, 0, Action{Type: ActionMeld, Cards: []cards.Card{c("7H"), c("7D"), c("7C")}}); err == nil {
+		t.Fatal("expected melding 7H-7D-7C to be rejected when it softlocks MustMeldCard 5H")
+	}
+	next2, _, err := ApplyAction(next, 0, Action{Type: ActionMeld, Cards: []cards.Card{c("5H"), c("6H"), c("7H")}})
+	if err != nil {
+		t.Fatalf("melding 5H-6H-7H should succeed: %v", err)
+	}
+	if next2.MustMeldCard != nil {
+		t.Fatal("expected MustMeldCard cleared after melding 5H")
+	}
+}
+
+func TestBotMustMeldFallbackWithTwoJokers(t *testing.T) {
+	seats := []cards.Seat{
+		{Index: 0, Kind: cards.SeatCPU, DisplayName: "Bot", CharacterID: cards.CharMaya, Difficulty: cards.DifficultyHard},
+		{Index: 1, Kind: cards.SeatHuman, DisplayName: "B"},
+	}
+	g, err := NewGame(9, seats, Options{TargetScore: 500, IncludeJokers: true})
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
+	jkr := c("JKR")
+	g.Phase = PhaseMeldAndLayoff
+	g.Turn = 0
+	g.Hands[0] = []cards.Card{jkr, c("JKB"), c("5H"), c("9C")}
+	g.MustMeldCard = &jkr
+	g.TableMelds = nil
+
+	act, err := ComputeBotAction(g, 0, cards.BotConfig{Difficulty: cards.DifficultyHard})
+	if err != nil {
+		t.Fatalf("ComputeBotAction failed: %v", err)
+	}
+	if act.Type != ActionMeld || !cards.HasCard(act.Cards, jkr) {
+		t.Fatalf("expected ActionMeld containing JKR, got %+v", act)
+	}
+	next, _, err := ApplyAction(g, 0, act)
+	if err != nil {
+		t.Fatalf("ApplyAction(%+v) failed: %v", act, err)
+	}
+	if next.MustMeldCard != nil {
+		t.Fatal("expected MustMeldCard cleared after bot melded JKR")
 	}
 }

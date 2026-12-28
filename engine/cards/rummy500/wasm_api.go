@@ -28,27 +28,12 @@ func NewGameJSON(raw string) string {
 	var req struct {
 		Seed    uint64       `json:"seed"`
 		Seats   []cards.Seat `json:"seats"`
-		Options struct {
-			TargetScore   int   `json:"targetScore"`
-			IncludeJokers bool  `json:"includeJokers"`
-			AceValue      int   `json:"aceValue"`
-			RummyBonus    *bool `json:"rummyBonus"`
-		} `json:"options"`
+		Options Options      `json:"options"`
 	}
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
 		return marshalResp(apiResp{OK: false, Error: err.Error()})
 	}
-	opts := Options{
-		TargetScore:   req.Options.TargetScore,
-		IncludeJokers: req.Options.IncludeJokers,
-		AceValue:      req.Options.AceValue,
-		RummyBonus:    true,
-		rummySet:      true,
-	}
-	if req.Options.RummyBonus != nil {
-		opts.RummyBonus = *req.Options.RummyBonus
-	}
-	state, err := NewGame(req.Seed, req.Seats, opts)
+	state, err := NewGame(req.Seed, req.Seats, req.Options)
 	if err != nil {
 		return marshalResp(apiResp{OK: false, Error: err.Error()})
 	}

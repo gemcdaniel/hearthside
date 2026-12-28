@@ -15,6 +15,7 @@ import {
   recordSoloCardMatch,
   useCardRoom,
   useCardTableRuntime,
+  useTablePreset,
   type BanterMessage,
   type Card,
   type CharacterId,
@@ -45,7 +46,28 @@ export interface CribbageGameProps {
   readonly wasmClientFactory?: () => CribbageWasmClient;
 }
 
-const DEFAULT_OPTS: CribbageOptions = { targetScore: 121, muggins: false };
+type CribbageRules = {
+  targetScore: CribbageTargetScore;
+  muggins: boolean;
+};
+
+const CRIBBAGE_DEFAULT_PRESET = {
+  opponentCount: 1,
+  difficulty: 'medium' as const,
+  opponents: ['zorp'] as const,
+  rules: {
+    targetScore: 121 as CribbageTargetScore,
+    muggins: false as boolean,
+  } satisfies CribbageRules,
+};
+
+const CRIBBAGE_CHILD_DEFAULTS = {
+  difficulty: 'easy' as const,
+  rules: {
+    targetScore: 61 as CribbageTargetScore,
+    muggins: false as boolean,
+  } satisfies CribbageRules,
+};
 
 function pipValue(card: Card): number {
   if (card.rank === 14) return 1;
@@ -111,14 +133,27 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
     waitBeforeCpuTurn,
   } = useCardTableRuntime(services, cardSettings);
 
-  const [mode, setMode] = useState<'setup' | 'solo' | 'online_lobby' | 'online_playing'>(() =>
-    launch.mode === 'online' && !isGuest ? 'online_lobby' : 'setup',
+  const { preset, resetKey, savePreset, updateRules, resetToDefaults } = useTablePreset(
+    services,
+    'cribbage',
+    CRIBBAGE_DEFAULT_PRESET,
+    CRIBBAGE_CHILD_DEFAULTS,
   );
-  const [options, setOptions] = useState<CribbageOptions>(DEFAULT_OPTS);
+  const options: CribbageOptions = preset.rules;
+
+  const [mode, setMode] = useState<
+    'setup' | 'solo' | 'online_entry' | 'online_lobby' | 'online_playing'
+  >(() =>
+    launch.roomCode && !isGuest
+      ? 'online_lobby'
+      : launch.mode === 'online' && !isGuest
+        ? 'online_entry'
+        : 'setup',
+  );
   const [setupConfig, setSetupConfig] = useState<TableSetupConfig>({
-    opponentCount: 1,
-    difficulty: 'medium',
-    opponents: ['zorp'],
+    opponentCount: preset.opponentCount,
+    difficulty: preset.difficulty,
+    opponents: preset.opponents,
   });
   const [gameState, setGameState] = useState<CribbageGameState | null>(null);
   const [snapshot, setSnapshot] = useState<CribbageSeatSnapshot | null>(null);
@@ -129,15 +164,19 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
   const [howToOpen, setHowToOpen] = useState(false);
   const [claimInput, setClaimInput] = useState('0');
   const [joinCode, setJoinCode] = useState(launch.roomCode ?? '');
+  const [onlineSeatCount, setOnlineSeatCount] = useState<number>(preset.opponentCount + 1);
   const [onlineCode, setOnlineCode] = useState<string | null>(
     launch.roomCode && !isGuest ? launch.roomCode : null,
   );
+  const [busy, setBusy] = useState(false);
 
   const clientRef = useRef<CribbageWasmClient | null>(null);
   const banterSeqRef = useRef(1);
   const lastEnqueuedBanterRef = useRef<string | null>(null);
   const recordedMatchRef = useRef<string | null>(null);
   const prevScoresRef = useRef<readonly number[]>([]);
+  const prevHandKeyRef = useRef<string>('');
+  const prevOnlineTurnRef = useRef<number | null>(null);
   const fastBots =
     typeof window !== 'undefined' &&
     Boolean((window as unknown as { __HEARTHSIDE_FAST_BOTS__?: boolean }).__HEARTHSIDE_FAST_BOTS__);
@@ -158,6 +197,10 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
 
   const persistSolo = useCallback(
     async (st: CribbageGameState) => {
+      if (st.phase === 'finished') {
+        await services.storage.deleteSave('solo').catch(() => {});
+        return;
+      }
       const save: CribbageSaveState = { state: st, options: st.options, elapsedMs: 0 };
       await services.storage
         .saveGame({
@@ -168,7 +211,7 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
           updatedAt: new Date().toISOString(),
           summary: {
             puzzleId: `cribbage:${st.seed}`,
-            completed: st.phase === 'finished',
+            completed: false,
             elapsedMs: 0,
             filledCells: st.handNumber,
             progressLabel: `Hand ${st.handNumber} · ${st.scores.join('–')}`,
@@ -198,11 +241,15 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
   );
 
   const syncSnapshot = useCallback(
-    async (st: CribbageGameState) => {
+    async (st: CribbageGameState, persist = true) => {
       const snap = await getClient().snapshotForSeat(st, 0);
       setGameState(st);
       setSnapshot(snap);
-      setSelectedIndices(new Set());
+      const handKey = `${(snap.myHand ?? []).join(',')}|${(snap.myPegHand ?? []).join(',')}|${snap.phase}`;
+      if (handKey !== prevHandKeyRef.current) {
+        prevHandKeyRef.current = handKey;
+        setSelectedIndices(new Set());
+      }
       setActiveBreakdownIdx(null);
       if (snap.currentShow) {
         setClaimInput(String(snap.currentShow.score.total));
@@ -226,17 +273,63 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
           },
         });
       }
-      await persistSolo(st);
+      if (persist) {
+        await persistSolo(st);
+      }
     },
     [audio, getClient, persistSolo, services],
   );
 
+  // Restore any in-progress Solo save from IndexedDB on mount.
+  useEffect(() => {
+    if (launch.mode === 'online' || launch.roomCode) {
+      return;
+    }
+    let active = true;
+    void services.storage
+      .loadSave<string>('solo')
+      .then(async (envelope) => {
+        if (!active || !envelope || typeof envelope.payload !== 'string') {
+          return;
+        }
+        const parsed = JSON.parse(envelope.payload) as CribbageSaveState | null;
+        if (!parsed?.state || parsed.state.phase === 'finished') {
+          return;
+        }
+        if (parsed.options) {
+          updateRules({
+            targetScore: parsed.options.targetScore === 61 ? 61 : 121,
+            muggins: Boolean(parsed.options.muggins),
+          });
+        }
+        await syncSnapshot(parsed.state, false);
+        if (active) {
+          setMode('solo');
+        }
+      })
+      .catch(() => {
+        // Ignore corrupt save cleanly.
+      });
+    return () => {
+      active = false;
+    };
+  }, [launch.mode, launch.roomCode, services.storage, syncSnapshot, updateRules]);
+
   const startSolo = useCallback(
     async (cfg: TableSetupConfig = setupConfig) => {
+      if (busy) return;
+      setBusy(true);
       setSetupConfig(cfg);
       setErrorMsg(null);
       recordedMatchRef.current = null;
       prevScoresRef.current = [];
+      prevHandKeyRef.current = '';
+      savePreset({
+        opponentCount: cfg.opponentCount,
+        difficulty: cfg.difficulty,
+        opponents: cfg.opponents,
+        rules: options,
+      });
       await audio.unlock();
       audio.playShuffle();
       const seats = buildSeats(
@@ -253,13 +346,17 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
         await syncSnapshot(res.state);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Unable to start Cribbage.');
+      } finally {
+        setBusy(false);
       }
     },
     [
       audio,
+      busy,
       emitBanterEvents,
       getClient,
       options,
+      savePreset,
       services.activeProfile,
       setupConfig,
       syncSnapshot,
@@ -370,6 +467,24 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
 
   const activeSnap = mode === 'online_playing' ? (cardRoom.room?.driverState ?? null) : snapshot;
   const isOnline = mode === 'online_playing';
+
+  useEffect(() => {
+    if (!isOnline || !activeSnap) {
+      prevOnlineTurnRef.current = null;
+      return;
+    }
+    const prevTurn = prevOnlineTurnRef.current;
+    prevOnlineTurnRef.current = activeSnap.turn;
+    if (
+      prevTurn !== null &&
+      prevTurn !== activeSnap.viewerSeat &&
+      activeSnap.turn === activeSnap.viewerSeat &&
+      activeSnap.phase !== 'finished'
+    ) {
+      audio.playTurnPing();
+    }
+  }, [activeSnap, audio, isOnline]);
+
   const sendAction = useCallback(
     async (action: CribbageAction) => {
       if (isOnline) {
@@ -418,6 +533,8 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
   );
 
   const handleHostOnline = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
     setErrorMsg(null);
     try {
       const res = await fetch('/api/v1/card-rooms', {
@@ -426,8 +543,13 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
         credentials: 'same-origin',
         body: JSON.stringify({
           gameId: 'cribbage',
-          seatCount: setupConfig.opponentCount + 1,
-          options,
+          seatCount: onlineSeatCount,
+          options: {
+            ...options,
+            cpuSpeed: cardSettings.cpuSpeed,
+            tieSpeedToBanter: cardSettings.tieSpeedToBanter,
+            adultBanter: effectiveAdultBanter,
+          },
         }),
       });
       if (!res.ok) {
@@ -438,8 +560,17 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
       setMode('online_lobby');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to host room.');
+    } finally {
+      setBusy(false);
     }
-  }, [options, setupConfig.opponentCount]);
+  }, [
+    busy,
+    cardSettings.cpuSpeed,
+    cardSettings.tieSpeedToBanter,
+    effectiveAdultBanter,
+    onlineSeatCount,
+    options,
+  ]);
 
   if (mode === 'setup') {
     return (
@@ -459,13 +590,21 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
           </button>
         </div>
 
+        {errorMsg ? (
+          <p className="hs-cr-banner" role="alert">
+            {errorMsg}
+          </p>
+        ) : null}
+
         <TableSetup
           title="Cribbage"
           minOpponents={1}
           maxOpponents={3}
-          defaultOpponentCount={setupConfig.opponentCount}
-          defaultDifficulty={setupConfig.difficulty}
-          initialOpponents={setupConfig.opponents}
+          defaultOpponentCount={preset.opponentCount}
+          defaultDifficulty={preset.difficulty}
+          initialOpponents={preset.opponents}
+          resetKey={resetKey}
+          onResetDefaults={resetToDefaults}
           rulesSlot={
             <div className="hs-ct-setup-group">
               <span className="hs-ct-setup-label">Match Length</span>
@@ -476,7 +615,7 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
                     type="button"
                     className="hs-ct-pill-btn"
                     aria-pressed={options.targetScore === pts}
-                    onClick={() => setOptions((o) => ({ ...o, targetScore: pts }))}
+                    onClick={() => updateRules({ targetScore: pts })}
                   >
                     {pts} pts{pts === 61 ? ' (Short)' : ''}
                   </button>
@@ -488,49 +627,32 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
                   type="button"
                   className="hs-ct-pill-btn"
                   aria-pressed={options.muggins}
-                  onClick={() => setOptions((o) => ({ ...o, muggins: !o.muggins }))}
+                  onClick={() => updateRules({ muggins: !options.muggins })}
                 >
                   {options.muggins ? 'On (Manual)' : 'Off (Auto)'}
                 </button>
               </div>
             </div>
           }
-          confirmLabel="Deal Cards"
+          confirmLabel={busy ? 'Dealing…' : 'Deal Cards'}
           onStart={(cfg) => void startSolo(cfg)}
         />
 
         {!isGuest ? (
           <div className="hs-cr-option-bar">
-            <button type="button" className="hs-cr-btn" onClick={() => void handleHostOnline()}>
-              Play Online with Family
-            </button>
-            <input
-              type="text"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Room Code"
-              aria-label="Room code"
-              className="hs-cr-btn"
-              style={{ maxWidth: '140px' }}
-            />
+            <span className="hs-cr-label">Play Online with Family</span>
             <button
               type="button"
-              className="hs-cr-btn"
-              disabled={joinCode.trim().length < 4}
+              className="hs-cr-btn hs-cr-btn-primary"
               onClick={() => {
-                setOnlineCode(joinCode.trim().toUpperCase());
-                setMode('online_lobby');
+                setErrorMsg(null);
+                setOnlineSeatCount(setupConfig.opponentCount + 1);
+                setMode('online_entry');
               }}
             >
-              Join
+              Host / Join Table
             </button>
           </div>
-        ) : null}
-
-        {errorMsg ? (
-          <p className="hs-cr-banner" role="alert">
-            {errorMsg}
-          </p>
         ) : null}
 
         <HowToPlayDrawer
@@ -538,6 +660,125 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
           content={howToPlayContent}
           onClose={() => setHowToOpen(false)}
         />
+      </div>
+    );
+  }
+
+  if (mode === 'online_entry' && !isGuest) {
+    return (
+      <div className="hs-cr-screen" data-testid="cribbage-online-entry">
+        <div className="hs-cr-topbar">
+          <button
+            type="button"
+            className="hs-cr-btn"
+            onClick={() => {
+              setErrorMsg(null);
+              setMode('setup');
+            }}
+          >
+            ← Back
+          </button>
+          <h2 className="hs-cr-title">Cribbage Online</h2>
+          <span />
+        </div>
+
+        {errorMsg ? (
+          <p className="hs-cr-banner" role="alert">
+            {errorMsg}
+          </p>
+        ) : null}
+
+        <div
+          className="hs-cr-option-bar"
+          style={{ flexDirection: 'column', alignItems: 'stretch' }}
+        >
+          <strong className="hs-cr-title">Host a Table</strong>
+          <div className="hs-ct-setup-group">
+            <span className="hs-ct-setup-label">Players</span>
+            <div className="hs-ct-setup-pills">
+              {([2, 3, 4] as const).map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={onlineSeatCount === cnt}
+                  onClick={() => setOnlineSeatCount(cnt)}
+                >
+                  {cnt} Players{cnt === 4 ? ' (2v2)' : ''}
+                </button>
+              ))}
+            </div>
+            <span className="hs-ct-setup-label">Match Length</span>
+            <div className="hs-ct-setup-pills">
+              {([61, 121] as CribbageTargetScore[]).map((pts) => (
+                <button
+                  key={pts}
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={options.targetScore === pts}
+                  onClick={() => updateRules({ targetScore: pts })}
+                >
+                  {pts} pts{pts === 61 ? ' (Short)' : ''}
+                </button>
+              ))}
+            </div>
+            <span className="hs-ct-setup-label">Muggins</span>
+            <div className="hs-ct-setup-pills">
+              <button
+                type="button"
+                className="hs-ct-pill-btn"
+                aria-pressed={options.muggins}
+                onClick={() => updateRules({ muggins: !options.muggins })}
+              >
+                {options.muggins ? 'On (Manual)' : 'Off (Auto)'}
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="hs-cr-btn hs-cr-btn-primary"
+            disabled={busy}
+            onClick={() => void handleHostOnline()}
+          >
+            {busy ? 'Creating…' : 'Host Table'}
+          </button>
+        </div>
+
+        <div
+          className="hs-cr-option-bar"
+          style={{ flexDirection: 'column', alignItems: 'stretch' }}
+        >
+          <strong className="hs-cr-title">Join with Code</strong>
+          <div className="hs-cr-hand-action-row" style={{ justifyContent: 'flex-start' }}>
+            <input
+              type="text"
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              placeholder="K7M4P2"
+              aria-label="Room code"
+              maxLength={8}
+              className="hs-cr-btn"
+              style={{ maxWidth: '160px' }}
+            />
+            <button
+              type="button"
+              className="hs-cr-btn hs-cr-btn-primary"
+              disabled={joinCode.replace(/[^A-Za-z0-9]/g, '').length !== 6}
+              onClick={() => {
+                const cleaned = joinCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+                if (cleaned.length !== 6) {
+                  setErrorMsg('Enter a 6-character room code.');
+                  return;
+                }
+                setErrorMsg(null);
+                setOnlineCode(cleaned);
+                setMode('online_lobby');
+              }}
+            >
+              Join Table
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
