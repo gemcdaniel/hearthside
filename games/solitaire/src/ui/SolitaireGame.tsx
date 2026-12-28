@@ -116,9 +116,9 @@ export function computeColumnOffsets(
 
   const faceDownCount = cards.slice(0, -1).filter((c) => !c.faceUp).length;
   const faceUpCount = n - 1 - faceDownCount;
-  const baseDown = Math.max(8, Math.round(cardHeight * 0.14));
-  const baseUp = Math.max(18, Math.round(cardHeight * 0.28));
-  const maxSpan = Math.max(24, availHeight - cardHeight - 4);
+  const baseDown = Math.max(9, Math.round(cardHeight * 0.14));
+  const baseUp = Math.max(20, Math.round(cardHeight * 0.28));
+  const maxSpan = Math.max(24, availHeight - cardHeight - 48);
   const desiredSpan = faceDownCount * baseDown + faceUpCount * baseUp;
   const scale = desiredSpan > maxSpan ? maxSpan / desiredSpan : 1;
 
@@ -822,24 +822,6 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
       </header>
 
       <div className="hs-sol-felt">
-        <div className="hs-sol-status-bar" role="status" aria-live="polite">
-          <span className="hs-sol-status-text">
-            {errorMsg ?? hint?.description ?? gameState.lastBanner}
-          </span>
-          {gameState.canAutoComplete && gameState.phase === 'playing' && !autoRunning ? (
-            <button
-              type="button"
-              className="hs-sol-autocomplete-btn"
-              onClick={() => {
-                usedAutoRef.current = true;
-                setAutoRunning(true);
-              }}
-            >
-              Auto-Complete
-            </button>
-          ) : null}
-        </div>
-
         {/* Upper row: Stock, Waste fan, 4 Foundations */}
         <div className="hs-sol-upper">
           <div className="hs-sol-stock-wrap">
@@ -1066,6 +1048,25 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
             );
           })}
         </div>
+
+        {/* Floating non-shifting status toast & Auto-Complete CTA */}
+        <div className="hs-sol-status-toast" role="status" aria-live="polite">
+          <span className="hs-sol-status-text">
+            {errorMsg ?? hint?.description ?? gameState.lastBanner}
+          </span>
+        </div>
+        {gameState.canAutoComplete && gameState.phase === 'playing' && !autoRunning ? (
+          <button
+            type="button"
+            className="hs-sol-autocomplete-btn hs-sol-autocomplete-float"
+            onClick={() => {
+              usedAutoRef.current = true;
+              setAutoRunning(true);
+            }}
+          >
+            Auto-Complete
+          </button>
+        ) : null}
       </div>
 
       {/* GPU-accelerated floating drag stack */}

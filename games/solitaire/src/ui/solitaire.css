@@ -265,14 +265,15 @@
 
 /* Live tabletop — strictly locked to 100dvh, 0px overflow across all breakpoints */
 .hs-sol-table {
-  --sol-card-w: clamp(46px, calc((min(100vw, 880px) - 52px) / 7), 104px);
+  --sol-card-w: clamp(46px, calc((min(100vw, 900px) - 68px) / 7), 108px);
   --sol-card-h: calc(var(--sol-card-w) * 1.42);
-  --sol-gap: clamp(4px, 1vw, 12px);
+  --sol-gap: clamp(4px, 1.1vw, 14px);
 
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  height: 100dvh;
-  max-height: 100dvh;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
   width: 100%;
   overflow: hidden;
   background-color: var(--hs-ct-felt-rail);
@@ -360,53 +361,76 @@
 
 .hs-sol-felt {
   position: relative;
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: clamp(6px, 1.2vh, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 18px);
   width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: clamp(6px, 1.2vh, 12px) clamp(6px, 1.5vw, 18px);
   height: 100%;
   min-height: 0;
+  padding: clamp(10px, 1.6vh, 18px) clamp(8px, 2vw, 24px) clamp(44px, 5.5vh, 52px);
   box-sizing: border-box;
   background-color: var(--hs-ct-felt-bg);
-  background-image: radial-gradient(
-    ellipse at 50% 35%,
-    color-mix(in srgb, var(--hs-ct-felt-surface) 35%, transparent),
-    transparent 70%
-  );
-  border-left: 1px solid color-mix(in srgb, var(--hs-ct-felt-rail) 60%, transparent);
-  border-right: 1px solid color-mix(in srgb, var(--hs-ct-felt-rail) 60%, transparent);
+  background-image:
+    radial-gradient(
+      ellipse at 50% 34%,
+      color-mix(in srgb, var(--hs-ct-felt-surface) 62%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse at 50% 50%,
+      transparent 48%,
+      color-mix(in srgb, var(--hs-ct-felt-border) 42%, transparent) 100%
+    );
+  box-shadow:
+    inset 0 0 0 8px var(--hs-ct-felt-rail),
+    inset 0 0 0 10px var(--hs-ct-felt-border);
   overflow: hidden;
 }
 
-.hs-sol-status-bar {
+.hs-sol-status-toast {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(calc(100% - 28px), 520px);
+  z-index: 30;
+  pointer-events: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 24px;
-  font-size: var(--hs-text-xs);
-  font-weight: 700;
+  justify-content: center;
 }
 
 .hs-sol-status-text {
   background-color: var(--hs-ct-badge-bg);
   color: var(--hs-ct-badge-text);
-  padding: 3px 10px;
+  padding: 4px 12px;
   border-radius: var(--hs-radius-pill);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  box-shadow: var(--hs-shadow-popover);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.hs-sol-autocomplete-float {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  z-index: 35;
+  box-shadow: var(--hs-shadow-popover);
+}
+
 .hs-sol-upper {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(7, var(--sol-card-w));
   justify-content: center;
   gap: var(--sol-gap);
   align-items: start;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
 }
 
 .hs-sol-stock-wrap {
@@ -523,15 +547,17 @@
 }
 
 .hs-sol-tableau {
+  flex: 1 1 0;
   display: grid;
   grid-template-columns: repeat(7, var(--sol-card-w));
   justify-content: center;
   gap: var(--sol-gap);
   width: 100%;
-  height: 100%;
+  max-width: 960px;
+  margin: 0 auto;
   min-height: 0;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .hs-sol-col {

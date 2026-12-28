@@ -21,16 +21,26 @@
   width: min(100%, 660px);
   padding: clamp(8px, 2vw, 16px);
   border-radius: clamp(18px, 3vw, 28px);
-  background: linear-gradient(
-    180deg,
-    var(--hs-bt-frame-light),
-    var(--hs-bt-frame-mid) 52%,
-    var(--hs-bt-frame-dark)
-  );
-  border: 2px solid var(--hs-bt-frame-border);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0 2px,
+      rgba(0, 0, 0, 0.04) 2px 5px,
+      transparent 5px 14px
+    ),
+    linear-gradient(
+      180deg,
+      var(--hs-bt-frame-light),
+      var(--hs-bt-frame-mid) 48%,
+      var(--hs-bt-frame-dark)
+    );
+  border: 2.5px solid var(--hs-bt-frame-border);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 65%, transparent),
-    var(--hs-shadow-board);
+    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 72%, transparent),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.28),
+    inset 0 0 0 3px color-mix(in srgb, var(--hs-bt-frame-inlay) 24%, transparent),
+    0 16px 34px rgba(0, 0, 0, 0.34),
+    0 4px 10px rgba(0, 0, 0, 0.2);
   box-sizing: border-box;
 }
 
@@ -40,12 +50,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 4px;
-  min-height: clamp(148px, 32vw, 210px);
+  padding: 10px 4px;
+  min-height: clamp(160px, 34vw, 224px);
   border-radius: 999px;
-  background: radial-gradient(ellipse at 50% 45%, var(--hs-bt-well-bg), var(--hs-bt-well-deep));
-  border: 1.5px solid color-mix(in srgb, var(--hs-bt-frame-inlay) 55%, transparent);
-  box-shadow: inset 0 4px 10px color-mix(in srgb, #000 55%, transparent);
+  background: radial-gradient(ellipse at 54% 58%, var(--hs-bt-well-bg), var(--hs-bt-well-deep) 88%);
+  border: 1.5px solid color-mix(in srgb, var(--hs-bt-frame-inlay) 58%, transparent);
+  box-shadow:
+    inset 3px 6px 12px color-mix(in srgb, #000 62%, transparent),
+    inset -2px -3px 6px color-mix(in srgb, var(--hs-bt-frame-bevel) 28%, transparent),
+    0 1px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 36%, transparent);
   transition:
     box-shadow 0.2s ease,
     border-color 0.2s ease;
@@ -98,9 +111,12 @@
   min-height: clamp(66px, 14vw, 94px);
   padding: 4px 2px;
   border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--hs-bt-frame-border) 70%, transparent);
-  background: radial-gradient(circle at 50% 44%, var(--hs-bt-well-bg), var(--hs-bt-well-deep));
-  box-shadow: inset 0 3px 8px color-mix(in srgb, #000 58%, transparent);
+  border: 2px solid color-mix(in srgb, var(--hs-bt-frame-border) 72%, transparent);
+  background: radial-gradient(circle at 56% 58%, var(--hs-bt-well-bg), var(--hs-bt-well-deep) 86%);
+  box-shadow:
+    inset 3px 5px 10px color-mix(in srgb, #000 64%, transparent),
+    inset -2px -2px 5px color-mix(in srgb, var(--hs-bt-frame-bevel) 26%, transparent),
+    0 1px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 35%, transparent);
   cursor: pointer;
   transition:
     transform 0.14s ease,
@@ -136,48 +152,89 @@
 .hs-mc-gem-cluster {
   position: relative;
   width: 82%;
-  height: 62%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
+  height: 78%;
   pointer-events: none;
 }
 
 .hs-mc-store-gems {
+  position: relative;
   flex: 1 1 auto;
-  width: 82%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  align-content: center;
-  gap: 2px;
+  width: 86%;
   pointer-events: none;
 }
 
 .hs-mc-gem {
-  width: clamp(8px, 1.8vw, 12px);
-  height: clamp(8px, 1.8vw, 12px);
-  border-radius: 50%;
+  position: absolute;
+  width: clamp(13px, 2.7vw, 18px);
+  height: clamp(11px, 2.2vw, 15px);
+  border-radius: 52% 48% 46% 54% / 56% 48% 52% 44%;
   box-shadow:
-    inset -1px -1px 2px color-mix(in srgb, #000 35%, transparent),
-    inset 1px 1px 2px color-mix(in srgb, #fff 55%, transparent),
-    0 1px 2px color-mix(in srgb, #000 40%, transparent);
+    inset -2px -2px 4px rgba(0, 0, 0, 0.42),
+    inset 1px 2px 3px rgba(255, 255, 255, 0.55),
+    1px 3px 4px rgba(0, 0, 0, 0.46);
+  opacity: 0.94;
+}
+
+.hs-mc-gem::after {
+  content: '';
+  position: absolute;
+  top: 14%;
+  left: 18%;
+  width: 44%;
+  height: 30%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.06));
+  transform: rotate(-18deg);
+  pointer-events: none;
 }
 
 .hs-mc-gem-0 {
-  background: var(--hs-peg-0-mid);
+  background: radial-gradient(
+    circle at 32% 30%,
+    var(--hs-gem-0-hi),
+    var(--hs-gem-0-mid) 44%,
+    var(--hs-gem-0-lo) 100%
+  );
 }
 .hs-mc-gem-1 {
-  background: var(--hs-peg-2-mid);
+  background: radial-gradient(
+    circle at 32% 30%,
+    var(--hs-gem-1-hi),
+    var(--hs-gem-1-mid) 44%,
+    var(--hs-gem-1-lo) 100%
+  );
 }
 .hs-mc-gem-2 {
-  background: var(--hs-peg-1-mid);
+  background: radial-gradient(
+    circle at 32% 30%,
+    var(--hs-gem-2-hi),
+    var(--hs-gem-2-mid) 44%,
+    var(--hs-gem-2-lo) 100%
+  );
 }
 .hs-mc-gem-3 {
-  background: var(--hs-accent);
+  background: radial-gradient(
+    circle at 32% 30%,
+    var(--hs-gem-3-hi),
+    var(--hs-gem-3-mid) 44%,
+    var(--hs-gem-3-lo) 100%
+  );
+}
+.hs-mc-gem-4 {
+  background: radial-gradient(
+    circle at 32% 30%,
+    var(--hs-gem-4-hi),
+    var(--hs-gem-4-mid) 44%,
+    var(--hs-gem-4-lo) 100%
+  );
+}
+.hs-mc-gem-5 {
+  background: radial-gradient(
+    circle at 32% 30%,
+    var(--hs-gem-5-hi),
+    var(--hs-gem-5-mid) 44%,
+    var(--hs-gem-5-lo) 100%
+  );
 }
 
 .hs-mc-pit-count {

@@ -219,4 +219,66 @@ describe('ChessGame', () => {
       });
     });
   });
+
+  it('automatically triggers CPU opening move when player chooses Black', async () => {
+    const startBoard = emptyBoard();
+    startBoard[4] = -6;
+    startBoard[60] = 6;
+    startBoard[12] = -1; // Black pawn e7
+    startBoard[52] = 1; // White pawn e2 (CPU)
+    const startState = makeState({
+      board: startBoard,
+      whiteSeat: 1,
+      sideToMove: 0,
+      turn: 1,
+      moveCount: 0,
+      lastBanner: 'Nana Ruth (White) to move',
+    });
+    const afterCpuBoard = [...startBoard];
+    afterCpuBoard[52] = 0;
+    afterCpuBoard[36] = 1; // e4
+    const afterCpuState = makeState({
+      board: afterCpuBoard,
+      whiteSeat: 1,
+      sideToMove: 1,
+      turn: 0,
+      moveCount: 1,
+      lastMove: { from: 52, to: 36 },
+      lastBanner: 'e4 — Alex to move',
+    });
+
+    const computeBotAction = vi.fn(async () => ({
+      type: 'move' as const,
+      from: 52,
+      to: 36,
+    }));
+    const applyAction = vi.fn(async () => ({
+      state: afterCpuState,
+      events: ['game_start'],
+    }));
+    const mockClient: ChessWasmClient = {
+      newGame: vi.fn(async () => ({ state: startState, events: ['game_start'] })),
+      applyAction,
+      computeBotAction,
+      snapshotForSeat: vi.fn(async (st) => toSnapshot(st, [])),
+      dispose: vi.fn(),
+    };
+
+    render(<ChessGame services={makeServices()} wasmClientFactory={() => mockClient} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Black' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+
+    await waitFor(
+      () => {
+        expect(computeBotAction).toHaveBeenCalledTimes(1);
+        expect(applyAction).toHaveBeenCalledWith(startState, 1, {
+          type: 'move',
+          from: 52,
+          to: 36,
+        });
+        expect(screen.getByText('Your Move')).toBeInTheDocument();
+      },
+      { timeout: 2500 },
+    );
+  });
 });

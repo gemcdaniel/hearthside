@@ -217,19 +217,22 @@ export function BoardTableShell({
         ) : null}
       </div>
 
-      {systemNotice ? (
-        <p className="hs-bt-notice" role="status">
-          {systemNotice}
-        </p>
-      ) : null}
+      <div className="hs-bt-stage">
+        {systemNotice ? (
+          <p className="hs-bt-notice hs-bt-system-toast" role="status">
+            {systemNotice}
+          </p>
+        ) : null}
+        {children}
+      </div>
 
-      <div className="hs-bt-stage">{children}</div>
-
-      {banner ? (
-        <p className="hs-bt-notice" role="status">
-          {banner}
-        </p>
-      ) : null}
+      <div className="hs-bt-banner-slot">
+        {banner ? (
+          <p className="hs-bt-notice" role="status">
+            {banner}
+          </p>
+        ) : null}
+      </div>
 
       <footer className="hs-bt-footer">
         <div className="hs-bt-footer-status">{playerStatus}</div>

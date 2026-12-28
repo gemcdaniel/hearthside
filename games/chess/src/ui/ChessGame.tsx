@@ -372,45 +372,81 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
     await syncSnapshot(target, history.slice(0, targetIdx));
   }, [history, syncSnapshot]);
 
+  const cpuRuntimeRef = useRef({
+    gameState,
+    history,
+    getClient,
+    playMoveFoley,
+    emitBanterEvents,
+    syncSnapshot,
+    waitBeforeCpuTurn,
+    getCpuTurnDelayMs,
+  });
+  cpuRuntimeRef.current = {
+    gameState,
+    history,
+    getClient,
+    playMoveFoley,
+    emitBanterEvents,
+    syncSnapshot,
+    waitBeforeCpuTurn,
+    getCpuTurnDelayMs,
+  };
+
   useEffect(() => {
-    if (mode !== 'solo' || !gameState || gameState.phase !== 'playing') return;
-    const active = gameState.seats[gameState.turn];
+    const st = cpuRuntimeRef.current.gameState;
+    if (mode !== 'solo' || !st || st.phase !== 'playing') return;
+    const active = st.seats[st.turn];
     if (!active || active.kind !== 'cpu') return;
-    const delay = fastBots ? 40 : getCpuTurnDelayMs();
+    let cancelled = false;
+    const delay = fastBots
+      ? 40
+      : Math.min(480, Math.max(350, cpuRuntimeRef.current.getCpuTurnDelayMs()));
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          if (!fastBots) await waitBeforeCpuTurn();
-          const act = await getClient().computeBotAction(
-            gameState,
-            active.index,
-            active.characterId ?? 'nana_ruth',
-            active.difficulty ?? 'medium',
-          );
-          const prevCap = gameState.capturedByWhite.length + gameState.capturedByBlack.length;
-          const res = await getClient().applyAction(gameState, active.index, act);
-          const nextCap = res.state.capturedByWhite.length + res.state.capturedByBlack.length;
-          if (act.type === 'move') playMoveFoley(res.state, nextCap > prevCap);
-          emitBanterEvents(res.state, res.events);
-          await syncSnapshot(res.state, history);
-        } catch {
-          // Ignore stale state on unmount.
+          if (!fastBots) {
+            await Promise.race([
+              cpuRuntimeRef.current.waitBeforeCpuTurn(),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 1800)),
+            ]);
+          }
+          if (cancelled) return;
+          const rt = cpuRuntimeRef.current;
+          const live = rt.gameState;
+          if (!live || live.phase !== 'playing') return;
+          const liveSeat = live.seats[live.turn];
+          if (!liveSeat || liveSeat.kind !== 'cpu') return;
+          const act = await rt
+            .getClient()
+            .computeBotAction(
+              live,
+              liveSeat.index,
+              liveSeat.characterId ?? 'nana_ruth',
+              liveSeat.difficulty ?? 'medium',
+            );
+          if (cancelled) return;
+          const prevCap = (live.capturedByWhite?.length ?? 0) + (live.capturedByBlack?.length ?? 0);
+          const res = await rt.getClient().applyAction(live, liveSeat.index, act);
+          if (cancelled) return;
+          const nextCap =
+            (res.state.capturedByWhite?.length ?? 0) + (res.state.capturedByBlack?.length ?? 0);
+          if (act.type === 'move') rt.playMoveFoley(res.state, nextCap > prevCap);
+          rt.emitBanterEvents(res.state, res.events);
+          await rt.syncSnapshot(res.state, rt.history);
+        } catch (err) {
+          if (!cancelled) {
+            console.error('[Chess CPU] failed to compute or apply move:', err);
+            setErrorMsg(err instanceof Error ? `CPU error: ${err.message}` : 'CPU failed to move.');
+          }
         }
       })();
     }, delay);
-    return () => window.clearTimeout(timer);
-  }, [
-    emitBanterEvents,
-    fastBots,
-    gameState,
-    getClient,
-    getCpuTurnDelayMs,
-    history,
-    mode,
-    playMoveFoley,
-    syncSnapshot,
-    waitBeforeCpuTurn,
-  ]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [fastBots, gameState?.moveCount, gameState?.phase, gameState?.seed, gameState?.turn, mode]);
 
   const cardRoom = useCardRoom<ChessSeatSnapshot>({
     roomCode: onlineCode,

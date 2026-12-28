@@ -74,20 +74,29 @@
   min-height: 0;
   overflow: hidden;
   box-sizing: border-box;
-  background-color: var(--hs-bg);
-  background-image: radial-gradient(ellipse at 50% 42%, var(--hs-bt-shell-glow), var(--hs-bg) 78%);
+  background-color: var(--hs-bt-table-bg);
+  background-image:
+    radial-gradient(ellipse at 50% 44%, var(--hs-bt-table-accent), transparent 64%),
+    radial-gradient(ellipse at 50% 50%, transparent 45%, var(--hs-bt-table-vignette) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 6px);
   color: var(--hs-text);
   padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   gap: 6px;
 }
 
 .hs-bt-header {
-  flex: 0 0 auto;
+  flex: 0 0 46px;
+  height: 46px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  padding: 0 8px;
+  border-radius: var(--hs-radius-lg);
+  background-color: color-mix(in srgb, var(--hs-surface) 92%, transparent);
+  border: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-card);
+  box-sizing: border-box;
 }
 
 .hs-bt-header-left,
@@ -132,6 +141,7 @@
 
 .hs-bt-opponent-bar {
   flex: 0 0 auto;
+  min-height: 54px;
   position: relative;
   display: flex;
   align-items: center;
@@ -203,8 +213,16 @@
   max-width: 100%;
 }
 
+.hs-bt-banner-slot {
+  flex: 0 0 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
 .hs-bt-notice {
-  flex: 0 0 auto;
   margin: 0 auto;
   padding: 3px 12px;
   border-radius: var(--hs-radius-pill);
@@ -214,7 +232,20 @@
   font-size: var(--hs-text-xs);
   font-weight: 600;
   text-align: center;
-  max-width: 96%;
+  max-width: min(96%, 640px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hs-bt-system-toast {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  pointer-events: none;
+  box-shadow: var(--hs-shadow-popover);
 }
 
 .hs-bt-stage {
@@ -232,6 +263,7 @@
 
 .hs-bt-footer {
   flex: 0 0 auto;
+  min-height: 54px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

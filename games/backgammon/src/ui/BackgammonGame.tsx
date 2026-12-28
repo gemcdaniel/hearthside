@@ -362,48 +362,84 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
     [audio, emitBanterEvents, gameState, getClient, syncSnapshot],
   );
 
+  const bgCpuRef = useRef({
+    gameState,
+    getClient,
+    audio,
+    emitBanterEvents,
+    syncSnapshot,
+    waitBeforeCpuTurn,
+    getCpuTurnDelayMs,
+  });
+  bgCpuRef.current = {
+    gameState,
+    getClient,
+    audio,
+    emitBanterEvents,
+    syncSnapshot,
+    waitBeforeCpuTurn,
+    getCpuTurnDelayMs,
+  };
+
   useEffect(() => {
-    if (
-      mode !== 'solo' ||
-      !gameState ||
-      gameState.phase === 'finished' ||
-      gameState.phase === 'game_over'
-    ) {
+    const st = bgCpuRef.current.gameState;
+    if (mode !== 'solo' || !st || st.phase === 'finished' || st.phase === 'game_over') {
       return;
     }
-    const active = gameState.seats[gameState.turn];
+    const active = st.seats[st.turn];
     if (!active || active.kind !== 'cpu') return;
-    const delay = fastBots ? 40 : getCpuTurnDelayMs();
+    let cancelled = false;
+    const delay = fastBots
+      ? 40
+      : Math.min(500, Math.max(350, bgCpuRef.current.getCpuTurnDelayMs()));
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          if (!fastBots) await waitBeforeCpuTurn();
-          const act = await getClient().computeBotAction(
-            gameState,
-            active.index,
-            active.characterId ?? 'leo',
-            active.difficulty ?? 'medium',
-          );
-          const res = await getClient().applyAction(gameState, active.index, act);
-          if (act.type === 'move') audio.playCheckerSlide();
-          emitBanterEvents(res.state, res.events);
-          await syncSnapshot(res.state);
-        } catch {
-          // Ignore stale state on unmount.
+          if (!fastBots) {
+            await Promise.race([
+              bgCpuRef.current.waitBeforeCpuTurn(),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 1800)),
+            ]);
+          }
+          if (cancelled) return;
+          const rt = bgCpuRef.current;
+          const live = rt.gameState;
+          if (!live || live.phase === 'finished' || live.phase === 'game_over') return;
+          const liveSeat = live.seats[live.turn];
+          if (!liveSeat || liveSeat.kind !== 'cpu') return;
+          const act = await rt
+            .getClient()
+            .computeBotAction(
+              live,
+              liveSeat.index,
+              liveSeat.characterId ?? 'leo',
+              liveSeat.difficulty ?? 'medium',
+            );
+          if (cancelled) return;
+          const res = await rt.getClient().applyAction(live, liveSeat.index, act);
+          if (cancelled) return;
+          if (act.type === 'move') rt.audio.playCheckerSlide();
+          rt.emitBanterEvents(res.state, res.events);
+          await rt.syncSnapshot(res.state);
+        } catch (err) {
+          if (!cancelled) {
+            console.error('[Backgammon CPU] failed to act:', err);
+          }
         }
       })();
     }, delay);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
-    audio,
-    emitBanterEvents,
     fastBots,
-    gameState,
-    getClient,
-    getCpuTurnDelayMs,
+    gameState?.moveCount,
+    gameState?.phase,
+    gameState?.rollSeq,
+    gameState?.seed,
+    gameState?.turn,
     mode,
-    syncSnapshot,
-    waitBeforeCpuTurn,
   ]);
 
   const cardRoom = useCardRoom<BackgammonSeatSnapshot>({
@@ -933,8 +969,10 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
               </div>
             </div>
 
-            {/* Center Bar + Doubling Cube */}
+            {/* Center Bar + Brass Hinges + Doubling Cube */}
             <div className="hs-bg-bar" aria-label="Bar">
+              <span className="hs-bg-hinge hs-bg-hinge-top" aria-hidden="true" />
+              <span className="hs-bg-hinge hs-bg-hinge-bot" aria-hidden="true" />
               <div className="hs-bg-bar-slot">
                 {((activeSnap.bar ?? [0, 0])[oppSeatIdx] ?? 0) > 0 ? (
                   <span

@@ -94,11 +94,45 @@ function buildSeats(
   ];
 }
 
-function renderGems(count: number, seedOffset: number, maxShown = 14) {
+/**
+ * Deterministic PRNG layout seeded by (pitIndex, stoneIndex) so glass gems
+ * cluster and overlap naturally inside each well with zero jitter on re-render.
+ */
+function gemHash(pitIndex: number, stoneIndex: number, salt: number): number {
+  let h = (pitIndex + 1) * 374761393 + (stoneIndex + 1) * 668265263 + salt * 1442695041;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967295;
+}
+
+function renderGems(count: number, pitIndex: number, isStore = false, maxShown = 18) {
   const visible = Math.min(count, maxShown);
-  return Array.from({ length: visible }, (_, i) => (
-    <span key={i} className={`hs-mc-gem hs-mc-gem-${(i + seedOffset) % 4}`} aria-hidden="true" />
-  ));
+  return Array.from({ length: visible }, (_, i) => {
+    const angle = gemHash(pitIndex, i, 1) * Math.PI * 2;
+    const radius = Math.sqrt(gemHash(pitIndex, i, 2));
+    const leftPct = isStore
+      ? 50 + Math.cos(angle) * radius * 28
+      : 50 + Math.cos(angle) * radius * 27;
+    const topPct = isStore
+      ? 50 + (gemHash(pitIndex, i, 3) * 2 - 1) * 34
+      : 50 + Math.sin(angle) * radius * 25;
+    const rotDeg = Math.round(gemHash(pitIndex, i, 4) * 360);
+    const scale = (0.88 + gemHash(pitIndex, i, 5) * 0.24).toFixed(2);
+    const colorIdx = (i * 3 + pitIndex) % 6;
+    return (
+      <span
+        key={i}
+        className={`hs-mc-gem hs-mc-gem-${colorIdx}`}
+        style={{
+          left: `${leftPct.toFixed(1)}%`,
+          top: `${topPct.toFixed(1)}%`,
+          transform: `translate(-50%, -50%) rotate(${rotDeg}deg) scale(${scale})`,
+          zIndex: i + 1,
+        }}
+        aria-hidden="true"
+      />
+    );
+  });
 }
 
 export function MancalaGame({ services, initialMode, wasmClientFactory }: MancalaGameProps) {
@@ -362,43 +396,77 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
     await syncSnapshot(prev, history.slice(0, -1));
   }, [history, syncSnapshot]);
 
+  const mcCpuRef = useRef({
+    gameState,
+    history,
+    getClient,
+    animateSowing,
+    emitBanterEvents,
+    syncSnapshot,
+    waitBeforeCpuTurn,
+    getCpuTurnDelayMs,
+  });
+  mcCpuRef.current = {
+    gameState,
+    history,
+    getClient,
+    animateSowing,
+    emitBanterEvents,
+    syncSnapshot,
+    waitBeforeCpuTurn,
+    getCpuTurnDelayMs,
+  };
+
   useEffect(() => {
-    if (mode !== 'solo' || !gameState || gameState.phase !== 'playing') return;
-    const active = gameState.seats[gameState.turn];
+    const st = mcCpuRef.current.gameState;
+    if (mode !== 'solo' || !st || st.phase !== 'playing') return;
+    const active = st.seats[st.turn];
     if (!active || active.kind !== 'cpu') return;
-    const delay = fastBots ? 40 : getCpuTurnDelayMs();
+    let cancelled = false;
+    const delay = fastBots
+      ? 40
+      : Math.min(500, Math.max(350, mcCpuRef.current.getCpuTurnDelayMs()));
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          if (!fastBots) await waitBeforeCpuTurn();
-          const act = await getClient().computeBotAction(
-            gameState,
-            active.index,
-            active.characterId ?? 'barnaby',
-            active.difficulty ?? 'medium',
-          );
-          const res = await getClient().applyAction(gameState, active.index, act);
-          animateSowing(res.state.lastSowingSteps);
-          emitBanterEvents(res.state, res.events);
-          await syncSnapshot(res.state, history);
-        } catch {
-          // Ignore stale state on unmount.
+          if (!fastBots) {
+            await Promise.race([
+              mcCpuRef.current.waitBeforeCpuTurn(),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 1800)),
+            ]);
+          }
+          if (cancelled) return;
+          const rt = mcCpuRef.current;
+          const live = rt.gameState;
+          if (!live || live.phase !== 'playing') return;
+          const liveSeat = live.seats[live.turn];
+          if (!liveSeat || liveSeat.kind !== 'cpu') return;
+          const act = await rt
+            .getClient()
+            .computeBotAction(
+              live,
+              liveSeat.index,
+              liveSeat.characterId ?? 'barnaby',
+              liveSeat.difficulty ?? 'medium',
+            );
+          if (cancelled) return;
+          const res = await rt.getClient().applyAction(live, liveSeat.index, act);
+          if (cancelled) return;
+          rt.animateSowing(res.state.lastSowingSteps);
+          rt.emitBanterEvents(res.state, res.events);
+          await rt.syncSnapshot(res.state, rt.history);
+        } catch (err) {
+          if (!cancelled) {
+            console.error('[Mancala CPU] failed to move:', err);
+          }
         }
       })();
     }, delay);
-    return () => window.clearTimeout(timer);
-  }, [
-    animateSowing,
-    emitBanterEvents,
-    fastBots,
-    gameState,
-    getClient,
-    getCpuTurnDelayMs,
-    history,
-    mode,
-    syncSnapshot,
-    waitBeforeCpuTurn,
-  ]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [fastBots, gameState?.moveCount, gameState?.phase, gameState?.seed, gameState?.turn, mode]);
 
   const cardRoom = useCardRoom<MancalaSeatSnapshot>({
     roomCode: onlineCode,
@@ -771,7 +839,9 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
             aria-label={`${oppSeat.displayName} store: ${oppStoreCount} stones`}
           >
             <span className="hs-mc-store-label">Opp</span>
-            <div className="hs-mc-store-gems">{renderGems(oppStoreCount, 3, 20)}</div>
+            <div className="hs-mc-store-gems">
+              {renderGems(oppStoreCount, oppStoreIdx, true, 24)}
+            </div>
             <span className="hs-mc-store-count">{oppStoreCount}</span>
           </div>
 
@@ -841,7 +911,7 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
             aria-label={`Your store: ${myStoreCount} stones`}
           >
             <span className="hs-mc-store-label">You</span>
-            <div className="hs-mc-store-gems">{renderGems(myStoreCount, 1, 20)}</div>
+            <div className="hs-mc-store-gems">{renderGems(myStoreCount, myStoreIdx, true, 24)}</div>
             <span className="hs-mc-store-count">{myStoreCount}</span>
           </div>
         </div>

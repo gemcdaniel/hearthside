@@ -1156,6 +1156,11 @@
   --hs-bt-tri-a: #9e4730;
   --hs-bt-tri-b: #eadec8;
   --hs-bt-shell-glow: rgba(158, 107, 67, 0.14);
+  --hs-bt-table-bg: #2e241d;
+  --hs-bt-table-accent: rgba(158, 107, 67, 0.24);
+  --hs-bt-table-vignette: rgba(15, 10, 6, 0.45);
+  --hs-bt-brass-hi: #f1d994;
+  --hs-bt-brass-lo: #8c6a28;
 }
 
 :root[data-board-theme='classic_walnut'][data-mode='dark'] {
@@ -1175,6 +1180,11 @@
   --hs-bt-tri-a: #8a3a25;
   --hs-bt-tri-b: #d8c9ae;
   --hs-bt-shell-glow: rgba(124, 81, 50, 0.18);
+  --hs-bt-table-bg: #211914;
+  --hs-bt-table-accent: rgba(124, 81, 50, 0.22);
+  --hs-bt-table-vignette: rgba(0, 0, 0, 0.56);
+  --hs-bt-brass-hi: #e0c478;
+  --hs-bt-brass-lo: #73551e;
 }
 
 :root[data-board-theme='warm_birch'],
@@ -1195,6 +1205,11 @@
   --hs-bt-tri-a: #b86a4c;
   --hs-bt-tri-b: #f1eadf;
   --hs-bt-shell-glow: rgba(181, 149, 110, 0.16);
+  --hs-bt-table-bg: #dce3d5;
+  --hs-bt-table-accent: rgba(244, 232, 212, 0.5);
+  --hs-bt-table-vignette: rgba(82, 102, 82, 0.24);
+  --hs-bt-brass-hi: #e7ce88;
+  --hs-bt-brass-lo: #8d7134;
 }
 
 :root[data-board-theme='warm_birch'][data-mode='dark'] {
@@ -1214,6 +1229,11 @@
   --hs-bt-tri-a: #9e5439;
   --hs-bt-tri-b: #e0d6c7;
   --hs-bt-shell-glow: rgba(179, 152, 115, 0.14);
+  --hs-bt-table-bg: #262e26;
+  --hs-bt-table-accent: rgba(143, 168, 145, 0.16);
+  --hs-bt-table-vignette: rgba(0, 0, 0, 0.48);
+  --hs-bt-brass-hi: #d8be76;
+  --hs-bt-brass-lo: #755b26;
 }
 
 :root[data-board-theme='green_parlor_felt'],
@@ -1234,6 +1254,11 @@
   --hs-bt-tri-a: #9c4a32;
   --hs-bt-tri-b: #e7dfc9;
   --hs-bt-shell-glow: rgba(38, 89, 65, 0.18);
+  --hs-bt-table-bg: #1a3d2d;
+  --hs-bt-table-accent: rgba(48, 106, 77, 0.42);
+  --hs-bt-table-vignette: rgba(8, 22, 15, 0.56);
+  --hs-bt-brass-hi: #f2da92;
+  --hs-bt-brass-lo: #8d6b26;
 }
 
 :root[data-board-theme='green_parlor_felt'][data-mode='dark'] {
@@ -1253,4 +1278,31 @@
   --hs-bt-tri-a: #863c27;
   --hs-bt-tri-b: #d8cfb8;
   --hs-bt-shell-glow: rgba(28, 71, 51, 0.24);
+  --hs-bt-table-bg: #122b20;
+  --hs-bt-table-accent: rgba(37, 84, 61, 0.34);
+  --hs-bt-table-vignette: rgba(0, 0, 0, 0.62);
+  --hs-bt-brass-hi: #dfc476;
+  --hs-bt-brass-lo: #72551b;
+}
+
+/* Mancala translucent jewel-tone glass gems */
+:root {
+  --hs-gem-0-hi: #d8ffec;
+  --hs-gem-0-mid: #28a36c;
+  --hs-gem-0-lo: #0d4b2f;
+  --hs-gem-1-hi: #dcecff;
+  --hs-gem-1-mid: #3a78d8;
+  --hs-gem-1-lo: #12316b;
+  --hs-gem-2-hi: #fff3c7;
+  --hs-gem-2-mid: #e69d24;
+  --hs-gem-2-lo: #7a4607;
+  --hs-gem-3-hi: #ffd9e2;
+  --hs-gem-3-mid: #d6455d;
+  --hs-gem-3-lo: #6c1426;
+  --hs-gem-4-hi: #d9fffb;
+  --hs-gem-4-mid: #2aa8a0;
+  --hs-gem-4-lo: #0f4c49;
+  --hs-gem-5-hi: #f1ddff;
+  --hs-gem-5-mid: #9652d6;
+  --hs-gem-5-lo: #451c6e;
 }

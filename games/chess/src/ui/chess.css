@@ -14,14 +14,16 @@
 }
 
 .hs-ch-captured-bar {
+  flex: 0 0 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   width: min(100%, calc(100dvh - 260px), 520px);
-  min-height: 22px;
   padding: 0 2px;
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .hs-ch-captured-row {

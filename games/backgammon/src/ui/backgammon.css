@@ -14,12 +14,15 @@
 }
 
 .hs-bg-controls {
+  flex: 0 0 54px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   width: 100%;
+  overflow: visible;
 }
 
 .hs-bg-board-row {
@@ -39,16 +42,25 @@
   gap: 4px;
   padding: clamp(5px, 1.2vw, 10px);
   border-radius: var(--hs-radius-lg);
-  background: linear-gradient(
-    180deg,
-    var(--hs-bt-frame-light),
-    var(--hs-bt-frame-mid) 52%,
-    var(--hs-bt-frame-dark)
-  );
-  border: 2px solid var(--hs-bt-frame-border);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0 2px,
+      rgba(0, 0, 0, 0.04) 2px 6px,
+      transparent 6px 14px
+    ),
+    linear-gradient(
+      180deg,
+      var(--hs-bt-frame-light),
+      var(--hs-bt-frame-mid) 52%,
+      var(--hs-bt-frame-dark)
+    );
+  border: 2.5px solid var(--hs-bt-frame-border);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 60%, transparent),
-    var(--hs-shadow-board);
+    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 72%, transparent),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.28),
+    0 16px 34px rgba(0, 0, 0, 0.36),
+    0 4px 10px rgba(0, 0, 0, 0.22);
   box-sizing: border-box;
 }
 
@@ -57,7 +69,15 @@
   grid-template-rows: 1fr 1fr;
   gap: clamp(10px, 2.6vw, 22px);
   background-color: var(--hs-bt-surface-felt);
-  border: 1px solid color-mix(in srgb, var(--hs-bt-frame-border) 55%, transparent);
+  background-image: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(255, 255, 255, 0.07),
+    rgba(0, 0, 0, 0.16) 100%
+  );
+  border: 1.5px solid color-mix(in srgb, var(--hs-bt-frame-border) 68%, transparent);
+  box-shadow:
+    inset 2px 3px 8px rgba(0, 0, 0, 0.35),
+    inset -1px -1px 3px rgba(255, 255, 255, 0.12);
   border-radius: 6px;
   padding: 2px;
   min-width: 0;
@@ -178,8 +198,10 @@
   border-radius: 50%;
   margin-top: -3px;
   box-shadow:
-    0 2px 3px color-mix(in srgb, #000 42%, transparent),
-    inset 0 1px 2px color-mix(in srgb, #fff 35%, transparent);
+    0 2px 4px color-mix(in srgb, #000 46%, transparent),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 5px rgba(0, 0, 0, 0.08),
+    inset 0 2px 3px color-mix(in srgb, #fff 40%, transparent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -216,14 +238,46 @@
 }
 
 .hs-bg-bar {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 2px;
+  padding: 16px 2px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--hs-peg-wood-dark) 92%, #000);
-  border: 1px solid color-mix(in srgb, var(--hs-peg-bevel-hi) 35%, transparent);
+  background: linear-gradient(
+    90deg,
+    var(--hs-bt-frame-dark),
+    var(--hs-bt-frame-mid) 50%,
+    var(--hs-bt-frame-dark)
+  );
+  border: 1.5px solid var(--hs-bt-frame-border);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 45%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.hs-bg-hinge {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--hs-bt-brass-hi), var(--hs-bt-brass-lo));
+  border: 1px solid color-mix(in srgb, var(--hs-bt-brass-lo) 75%, #000);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+}
+
+.hs-bg-hinge-top {
+  top: 4px;
+}
+
+.hs-bg-hinge-bot {
+  bottom: 4px;
 }
 
 .hs-bg-bar-slot {
@@ -263,8 +317,11 @@
   justify-content: space-between;
   padding: 6px 2px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--hs-peg-wood-dark) 88%, #000);
-  border: 1.5px solid var(--hs-peg-bevel-lo);
+  background: linear-gradient(180deg, var(--hs-bt-well-bg), var(--hs-bt-well-deep));
+  border: 2px solid var(--hs-bt-frame-border);
+  box-shadow:
+    inset 2px 3px 8px rgba(0, 0, 0, 0.52),
+    0 8px 18px rgba(0, 0, 0, 0.28);
   color: var(--hs-peg-label);
   font-size: 0.65rem;
   font-weight: 800;
