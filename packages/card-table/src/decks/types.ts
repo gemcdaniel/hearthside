@@ -2,7 +2,13 @@ import type { CardBackId } from '@hearthside/ui';
 import type { ReactNode } from 'react';
 import type { Suit } from '../types';
 
-export type CardDeckId = 'classic_ivory' | 'crisp_contrast' | 'royal_hearth' | 'midnight_gilded';
+export type CardDeckId =
+  | 'classic_ivory'
+  | 'crisp_contrast'
+  | 'royal_hearth'
+  | 'midnight_gilded'
+  | 'woodland_cozy'
+  | 'retro_arcade';
 
 export interface CardDeckPalette {
   readonly faceBg: string;

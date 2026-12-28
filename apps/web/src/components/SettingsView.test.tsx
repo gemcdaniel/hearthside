@@ -87,6 +87,10 @@ describe('SettingsView', () => {
     expect(screen.getByRole('button', { name: /Crisp High-Contrast/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Royal Hearth/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Midnight Gilded/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Woodland Cozy/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retro Arcade/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Woodland Quilt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Arcade Cabinet' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Navy Linen' }));
     expect(onUpdateSettings.mock.calls[0]?.[0]?.gameSettings?.cards?.tableTheme).toBe('navy_linen');
@@ -99,6 +103,16 @@ describe('SettingsView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Crisp High-Contrast/ }));
     expect(onUpdateSettings.mock.calls[2]?.[0]?.gameSettings?.cards?.cardFaceStyle).toBe(
       'crisp_contrast',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Woodland Cozy/ }));
+    expect(onUpdateSettings.mock.calls[3]?.[0]?.gameSettings?.cards?.cardFaceStyle).toBe(
+      'woodland_cozy',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arcade Cabinet' }));
+    expect(onUpdateSettings.mock.calls[4]?.[0]?.gameSettings?.cards?.cardBack).toBe(
+      'arcade_cabinet',
     );
   });
 

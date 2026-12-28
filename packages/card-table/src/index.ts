@@ -99,6 +99,7 @@ export {
   DEFAULT_CARD_DECK_ID,
   normalizeCardDeckId,
   registerCardDeck,
+  renderCardBackPattern,
   resolveCardDeck,
 } from './decks/registry';
 export type { CardDeckDefinition, CardDeckId, CardDeckPalette } from './decks/types';

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TABLETOP_THEME_PREFERENCE,
   applyTabletopThemeToDocument,
+  isCardBackId,
+  isCardFaceStyleId,
   resolveActiveHoliday,
   resolveEffectiveCardBack,
 } from './tabletopTheme';
@@ -31,9 +33,42 @@ describe('tabletopTheme', () => {
     expect(resolveActiveHoliday(new Date(2026, 4, 15), 'winter_holidays')).toBe('winter_holidays');
   });
 
-  it('preserves explicit card back choices', () => {
+  it('preserves explicit card back choices and validates Woodland Cozy & Retro Arcade IDs', () => {
     expect(resolveEffectiveCardBack('midnight_star')).toBe('midnight_star');
     expect(resolveEffectiveCardBack('holiday_seasonal')).toBe('holiday_seasonal');
+    expect(resolveEffectiveCardBack('woodland_quilt')).toBe('woodland_quilt');
+    expect(resolveEffectiveCardBack('arcade_cabinet')).toBe('arcade_cabinet');
+    expect(isCardBackId('woodland_quilt')).toBe(true);
+    expect(isCardBackId('arcade_cabinet')).toBe(true);
+    expect(isCardFaceStyleId('woodland_cozy')).toBe(true);
+    expect(isCardFaceStyleId('retro_arcade')).toBe(true);
+  });
+
+  it('applies Woodland Cozy and Retro Arcade dataset attributes to root element', () => {
+    const root = document.createElement('div');
+    applyTabletopThemeToDocument(
+      {
+        ...DEFAULT_TABLETOP_THEME_PREFERENCE,
+        cardBack: 'woodland_quilt',
+        cardFaceStyle: 'woodland_cozy',
+      },
+      root,
+      new Date(2026, 4, 15),
+    );
+    expect(root.dataset.cardBack).toBe('woodland_quilt');
+    expect(root.dataset.cardFace).toBe('woodland_cozy');
+
+    applyTabletopThemeToDocument(
+      {
+        ...DEFAULT_TABLETOP_THEME_PREFERENCE,
+        cardBack: 'arcade_cabinet',
+        cardFaceStyle: 'retro_arcade',
+      },
+      root,
+      new Date(2026, 4, 15),
+    );
+    expect(root.dataset.cardBack).toBe('arcade_cabinet');
+    expect(root.dataset.cardFace).toBe('retro_arcade');
   });
 
   it('applies dataset attributes to root element and clears holidayTheme when inactive', () => {

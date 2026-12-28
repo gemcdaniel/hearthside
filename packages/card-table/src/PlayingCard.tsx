@@ -1,6 +1,6 @@
-import type { CardBackId, CardFaceStyleId } from '@hearthside/ui';
+import { isCardBackId, type CardBackId, type CardFaceStyleId } from '@hearthside/ui';
 import type { CSSProperties, KeyboardEvent, Ref } from 'react';
-import { resolveCardDeck } from './decks/registry';
+import { renderCardBackPattern, resolveCardDeck } from './decks/registry';
 import type { CardDeckId } from './decks/types';
 import {
   formatCardCode,
@@ -18,12 +18,7 @@ function resolvePattern(explicit?: CardBackId): CardBackId {
   }
   if (typeof document !== 'undefined') {
     const val = document.documentElement.dataset.cardBack;
-    if (
-      val === 'botanical' ||
-      val === 'geometric_quilt' ||
-      val === 'midnight_star' ||
-      val === 'holiday_seasonal'
-    ) {
+    if (isCardBackId(val)) {
       return val;
     }
   }
@@ -89,7 +84,7 @@ export function CardBack({ size = 'md', pattern, deckId, className, label }: Car
       aria-hidden={label ? undefined : true}
       data-card-back={activePattern}
     >
-      {deck.renderCardBack(activePattern)}
+      {renderCardBackPattern(activePattern, deck)}
     </div>
   );
 }
@@ -250,7 +245,7 @@ export function PlayingCard({
     .join(' ');
 
   const content = faceDown ? (
-    deck.renderCardBack(activePattern)
+    renderCardBackPattern(activePattern, deck)
   ) : (
     <>
       <span className="hs-ct-card-corner hs-ct-card-corner-top" aria-hidden="true">

@@ -1,7 +1,20 @@
 export type TableThemeId = 'classic_felt' | 'navy_linen' | 'warm_terracotta' | 'cabin_wood';
-export type CardBackId = 'botanical' | 'geometric_quilt' | 'midnight_star' | 'holiday_seasonal';
+export type CardBackId =
+  | 'botanical'
+  | 'geometric_quilt'
+  | 'midnight_star'
+  | 'holiday_seasonal'
+  | 'woodland_quilt'
+  | 'arcade_cabinet';
 export type CardFaceStyleId =
-  'classic' | 'crisp' | 'classic_ivory' | 'crisp_contrast' | 'royal_hearth' | 'midnight_gilded';
+  | 'classic'
+  | 'crisp'
+  | 'classic_ivory'
+  | 'crisp_contrast'
+  | 'royal_hearth'
+  | 'midnight_gilded'
+  | 'woodland_cozy'
+  | 'retro_arcade';
 export type HolidayId =
   | 'winter_holidays'
   | 'new_year'
@@ -36,6 +49,8 @@ export const CARD_BACK_OPTIONS: readonly TabletopOption<CardBackId>[] = [
   { id: 'geometric_quilt', label: 'Geometric Quilt' },
   { id: 'midnight_star', label: 'Midnight Star' },
   { id: 'holiday_seasonal', label: 'Holiday Seasonal' },
+  { id: 'woodland_quilt', label: 'Woodland Quilt' },
+  { id: 'arcade_cabinet', label: 'Arcade Cabinet' },
 ];
 
 export const CARD_FACE_OPTIONS: readonly TabletopOption<CardFaceStyleId>[] = [
@@ -43,6 +58,8 @@ export const CARD_FACE_OPTIONS: readonly TabletopOption<CardFaceStyleId>[] = [
   { id: 'crisp_contrast', label: 'Crisp High-Contrast' },
   { id: 'royal_hearth', label: 'Royal Hearth' },
   { id: 'midnight_gilded', label: 'Midnight Gilded' },
+  { id: 'woodland_cozy', label: 'Woodland Cozy' },
+  { id: 'retro_arcade', label: 'Retro Arcade' },
 ];
 
 export const HOLIDAY_OPTIONS: readonly TabletopOption<HolidayId>[] = [
@@ -86,7 +103,9 @@ export function isCardBackId(value: unknown): value is CardBackId {
     value === 'botanical' ||
     value === 'geometric_quilt' ||
     value === 'midnight_star' ||
-    value === 'holiday_seasonal'
+    value === 'holiday_seasonal' ||
+    value === 'woodland_quilt' ||
+    value === 'arcade_cabinet'
   );
 }
 
@@ -97,7 +116,9 @@ export function isCardFaceStyleId(value: unknown): value is CardFaceStyleId {
     value === 'classic_ivory' ||
     value === 'crisp_contrast' ||
     value === 'royal_hearth' ||
-    value === 'midnight_gilded'
+    value === 'midnight_gilded' ||
+    value === 'woodland_cozy' ||
+    value === 'retro_arcade'
   );
 }
 

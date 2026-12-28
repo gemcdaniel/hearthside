@@ -646,6 +646,7 @@ button.hs-ct-card:focus-visible {
 }
 
 .hs-ct-card-rank {
+  font-family: var(--hs-ct-corner-font, var(--hs-font-sans));
   font-size: 0.85rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -743,7 +744,7 @@ button.hs-ct-card:focus-visible {
 }
 
 .hs-ct-joker-index {
-  font-family: var(--hs-font-heading);
+  font-family: var(--hs-ct-corner-font, var(--hs-font-heading));
   font-size: 0.65rem;
   font-weight: 900;
   line-height: 1;

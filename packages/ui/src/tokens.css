@@ -978,6 +978,48 @@
   --hs-ct-court-frame: rgba(230, 190, 103, 0.42);
 }
 
+:root[data-card-face='woodland_cozy'],
+[data-card-face='woodland_cozy'] {
+  --hs-ct-card-bg: #f7f2e7;
+  --hs-ct-card-border: #c8bca6;
+  --hs-ct-suit-red: #b93b2a;
+  --hs-ct-suit-black: #1f3a2e;
+  --hs-ct-court-gold: #d49a3a;
+  --hs-ct-court-gold-soft: rgba(212, 154, 58, 0.2);
+  --hs-ct-court-frame: rgba(31, 58, 46, 0.28);
+  --hs-ct-corner-font: var(--hs-font-heading);
+}
+
+:root[data-card-face='retro_arcade'],
+[data-card-face='retro_arcade'] {
+  --hs-ct-card-bg: #14172a;
+  --hs-ct-card-border: #3d4775;
+  --hs-ct-suit-red: #ff4d79;
+  --hs-ct-suit-black: #4ce0ff;
+  --hs-ct-court-gold: #ffd23f;
+  --hs-ct-court-gold-soft: rgba(255, 210, 63, 0.16);
+  --hs-ct-court-frame: rgba(76, 224, 255, 0.36);
+  --hs-ct-corner-font: var(--hs-font-mono);
+}
+
+:not(:root)[data-card-back='woodland_quilt'] {
+  --hs-ct-back-bg: #1f3a2e;
+  --hs-ct-back-pattern: #1f3a2e;
+  --hs-ct-back-border: #c8bca6;
+  --hs-ct-back-accent: #d49a3a;
+  --hs-ct-back-secondary: #3f6f57;
+  --hs-ct-back-highlight: #f7f2e7;
+}
+
+:not(:root)[data-card-back='arcade_cabinet'] {
+  --hs-ct-back-bg: #1a1d38;
+  --hs-ct-back-pattern: #1a1d38;
+  --hs-ct-back-border: #3d4775;
+  --hs-ct-back-accent: #4ce0ff;
+  --hs-ct-back-secondary: #ffd23f;
+  --hs-ct-back-highlight: #ff4d79;
+}
+
 /* Seasonal / Holiday Tabletop Accents (WCAG-safe subtle corner filigree + border tint) */
 :root[data-holiday-theme='winter_holidays'] {
   --hs-ct-holiday-accent: #f5d073;
