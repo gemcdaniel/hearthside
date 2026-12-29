@@ -216,6 +216,8 @@ func NewManager(opts ManagerOptions) *Manager {
 	m.drivers["backgammon"] = NewBackgammonDriver()
 	m.drivers["chess"] = NewChessDriver()
 	m.drivers["wondertrail"] = NewWonderTrailDriver()
+	m.drivers["yacht"] = NewYachtDriver()
+	m.drivers["farkle"] = NewFarkleDriver()
 	return m
 }
 

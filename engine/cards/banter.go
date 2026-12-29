@@ -36,18 +36,25 @@ const (
 	EventTrailLandmarkForward BanterEvent = "trail_landmark_forward"
 	EventTrailLandmarkBack    BanterEvent = "trail_landmark_back"
 	EventTrailCloseFinish     BanterEvent = "trail_close_finish"
+	// Contextual Phase 38 dice-game events mapped cleanly to voice-backed canonical events.
+	EventYachtFiveOfAKind BanterEvent = "yacht_five_of_a_kind"
+	EventYachtUpperBonus  BanterEvent = "yacht_upper_bonus"
+	EventYachtScratch     BanterEvent = "yacht_scratch"
+	EventFarkleHotDice    BanterEvent = "farkle_hot_dice"
+	EventFarkleBigBank    BanterEvent = "farkle_big_bank"
+	EventFarkleBust       BanterEvent = "farkle_bust"
 )
 
 // ResolveCanonicalEvent maps contextual game events to the canonical voice-backed event pool.
 func ResolveCanonicalEvent(event BanterEvent) BanterEvent {
 	switch event {
-	case EventCribSkunk, EventRummyOut, EventFourInARow:
+	case EventCribSkunk, EventRummyOut, EventFourInARow, EventYachtFiveOfAKind:
 		return EventWinRound
-	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip, EventTrailDoubleCard, EventTrailShortcut, EventTrailLandmarkForward, EventTrailCloseFinish:
+	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip, EventTrailDoubleCard, EventTrailShortcut, EventTrailLandmarkForward, EventTrailCloseFinish, EventYachtUpperBonus, EventFarkleHotDice, EventFarkleBigBank:
 		return EventBigPlay
-	case EventZeroHand, EventTrailLandmarkBack:
+	case EventZeroHand, EventTrailLandmarkBack, EventYachtScratch:
 		return EventBadDraw
-	case EventNearWinBlock, EventForcedPass, EventTrailSticky:
+	case EventNearWinBlock, EventForcedPass, EventTrailSticky, EventFarkleBust:
 		return EventGotBlocked
 	default:
 		return event

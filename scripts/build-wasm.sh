@@ -11,6 +11,7 @@ CLEARINGS_DIR="$REPO_ROOT/engine/clearings"
 CROWNS_DIR="$REPO_ROOT/engine/crowns"
 CARDS_DIR="$REPO_ROOT/engine/cards"
 BOARD_DIR="$REPO_ROOT/engine/board"
+DICE_DIR="$REPO_ROOT/engine/dice"
 CRAZYEIGHTS_DIR="$REPO_ROOT/engine/crazyeights"
 GOFISH_DIR="$REPO_ROOT/engine/gofish"
 HEARTS_DIR="$REPO_ROOT/engine/hearts"
@@ -27,6 +28,8 @@ MANCALA_DIR="$REPO_ROOT/engine/board/mancala"
 BACKGAMMON_DIR="$REPO_ROOT/engine/board/backgammon"
 CHESS_DIR="$REPO_ROOT/engine/board/chess"
 TRAIL_DIR="$REPO_ROOT/engine/board/trail"
+YACHT_DIR="$REPO_ROOT/engine/dice/yacht"
+FARKLE_DIR="$REPO_ROOT/engine/dice/farkle"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -169,6 +172,16 @@ echo "Building Standard Go WASM (Wonder Trail)..."
   cd "$BOARD_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/trail-go.wasm" ./trail/cmd/wasm
 )
+echo "Building Standard Go WASM (Yacht Dice)..."
+(
+  cd "$DICE_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/yacht-go.wasm" ./yacht/cmd/wasm
+)
+echo "Building Standard Go WASM (Farkle)..."
+(
+  cd "$DICE_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/farkle-go.wasm" ./farkle/cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -219,6 +232,10 @@ CHESS_WASM_BYTES=$(byte_size "$OUT_DIR/chess-go.wasm")
 CHESS_WASM_GZIP=$(gzip_size "$OUT_DIR/chess-go.wasm")
 TRAIL_WASM_BYTES=$(byte_size "$OUT_DIR/trail-go.wasm")
 TRAIL_WASM_GZIP=$(gzip_size "$OUT_DIR/trail-go.wasm")
+YACHT_WASM_BYTES=$(byte_size "$OUT_DIR/yacht-go.wasm")
+YACHT_WASM_GZIP=$(gzip_size "$OUT_DIR/yacht-go.wasm")
+FARKLE_WASM_BYTES=$(byte_size "$OUT_DIR/farkle-go.wasm")
+FARKLE_WASM_GZIP=$(gzip_size "$OUT_DIR/farkle-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -317,6 +334,14 @@ fi
 TRAIL_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$TRAIL_DIR/engine.go" | head -n 1)
 if [ -z "$TRAIL_VERSION" ]; then
   TRAIL_VERSION="unknown"
+fi
+YACHT_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$YACHT_DIR/engine.go" | head -n 1)
+if [ -z "$YACHT_VERSION" ]; then
+  YACHT_VERSION="unknown"
+fi
+FARKLE_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$FARKLE_DIR/engine.go" | head -n 1)
+if [ -z "$FARKLE_VERSION" ]; then
+  FARKLE_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -542,6 +567,20 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$TRAIL_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$TRAIL_WASM_GZIP"
+  printf '  },\n'
+  printf '  "yacht": {\n'
+  printf '    "engineVersion": "%s",\n' "$YACHT_VERSION"
+  printf '    "wasmUrl": "/wasm/yacht-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$YACHT_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$YACHT_WASM_GZIP"
+  printf '  },\n'
+  printf '  "farkle": {\n'
+  printf '    "engineVersion": "%s",\n' "$FARKLE_VERSION"
+  printf '    "wasmUrl": "/wasm/farkle-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$FARKLE_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$FARKLE_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -595,6 +634,10 @@ printf "  Chess Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$CHESS_WASM_BYTES" "$CHESS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Trail Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$TRAIL_WASM_BYTES" "$TRAIL_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Yacht Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$YACHT_WASM_BYTES" "$YACHT_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Farkle Go:     wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$FARKLE_WASM_BYTES" "$FARKLE_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"

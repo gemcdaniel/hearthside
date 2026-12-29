@@ -6,7 +6,7 @@ import type { HeadToHeadMatchService } from './room';
 import type { GameStorageService, PuzzleSyncService, SaveSlotSummary } from './storage';
 import type { CloudSyncService, PuzzleRecordLogEntry, SaveSummaryMetadata } from './sync';
 
-export type GameCategory = 'puzzle' | 'card' | 'board' | 'arcade';
+export type GameCategory = 'puzzle' | 'card' | 'board' | 'dice' | 'arcade';
 
 export interface GameModeDescriptor {
   readonly id: string;

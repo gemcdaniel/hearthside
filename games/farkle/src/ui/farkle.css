@@ -1,0 +1,283 @@
+/* Farkle — full-bleed themed tabletop, zero scroll overflow, semantic tokens only. */
+
+.hs-fk-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  background-color: var(--hs-bt-table-bg);
+  background-image:
+    radial-gradient(ellipse at 50% 42%, var(--hs-bt-table-accent), transparent 65%),
+    radial-gradient(ellipse at 50% 50%, transparent 48%, var(--hs-bt-table-vignette) 100%);
+  color: var(--hs-text);
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  gap: 8px;
+}
+
+.hs-fk-header {
+  flex: 0 0 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: var(--hs-radius-lg);
+  background-color: color-mix(in srgb, var(--hs-surface) 92%, transparent);
+  border: 1px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-card);
+  box-sizing: border-box;
+}
+
+.hs-fk-header-left,
+.hs-fk-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hs-fk-title {
+  margin: 0;
+  font-family: var(--hs-font-heading);
+  font-size: var(--hs-text-base);
+  font-weight: 700;
+  color: var(--hs-text);
+  white-space: nowrap;
+}
+
+.hs-fk-scoreboard {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.hs-fk-score-card {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--hs-radius-lg);
+  background-color: color-mix(in srgb, var(--hs-surface) 92%, transparent);
+  border: 1.5px solid var(--hs-border);
+  box-sizing: border-box;
+}
+
+.hs-fk-score-active {
+  border-color: var(--hs-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hs-accent) 32%, transparent);
+}
+
+.hs-fk-score-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.hs-fk-score-name {
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  color: var(--hs-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hs-fk-score-val {
+  font-size: var(--hs-text-base);
+  font-weight: 800;
+  color: var(--hs-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-fk-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.hs-fk-toast {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  margin: 0;
+  padding: 6px 16px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface);
+  border: 2px solid var(--hs-accent);
+  color: var(--hs-text);
+  font-size: var(--hs-text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: var(--hs-shadow-card);
+  pointer-events: none;
+}
+
+.hs-fk-toast-hot {
+  border-color: var(--hs-bt-brass-hi);
+}
+
+.hs-fk-toast-bust {
+  border-color: var(--hs-danger, var(--hs-accent));
+}
+
+.hs-fk-quick-ref {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(300px, calc(100% - 16px));
+  padding: 10px 12px;
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface);
+  border: 1.5px solid var(--hs-accent);
+  box-shadow: var(--hs-shadow-card);
+  font-size: 0.72rem;
+  color: var(--hs-text);
+}
+
+.hs-fk-banter-overlay {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  max-width: min(260px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.hs-fk-bank-strip {
+  flex: 0 0 58px;
+  height: 58px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--hs-radius-lg);
+  background-color: color-mix(in srgb, var(--hs-surface) 92%, transparent);
+  border: 1.5px solid var(--hs-border);
+  box-shadow: var(--hs-shadow-card);
+  box-sizing: border-box;
+}
+
+.hs-fk-bank-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.hs-fk-bank-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--hs-text-muted);
+}
+
+.hs-fk-bank-val {
+  font-size: var(--hs-text-lg);
+  font-weight: 800;
+  color: var(--hs-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-fk-locked-list {
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  color: var(--hs-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-fk-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hs-fk-action-btn {
+  min-height: 48px;
+  font-weight: 800;
+}
+
+.hs-fk-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hs-fk-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.hs-fk-victory-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: color-mix(in srgb, var(--hs-bg) 74%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.hs-fk-victory-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 22px 18px;
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface);
+  border: 2px solid var(--hs-accent);
+  box-shadow: var(--hs-shadow-card);
+}
+
+.hs-fk-victory-title {
+  margin: 0;
+  font-family: var(--hs-font-heading);
+  font-size: var(--hs-text-xl);
+  color: var(--hs-text);
+}
+
+.hs-fk-victory-sub {
+  margin: 0;
+  font-size: var(--hs-text-sm);
+  color: var(--hs-text-muted);
+}

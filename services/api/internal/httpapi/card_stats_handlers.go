@@ -126,6 +126,11 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		ShortcutsTaken []int `json:"shortcutsTaken"`
 		LandmarksHit   []int `json:"landmarksHit"`
 		StickyEscapes  []int `json:"stickyEscapes"`
+		HighScores     []int `json:"highScores"`
+		Yachts         []int `json:"yachts"`
+		UpperBonuses   []int `json:"upperBonuses"`
+		BestTurnBank   []int `json:"bestTurnBank"`
+		HotDiceCount   []int `json:"hotDiceCount"`
 		Seats          []struct {
 			Index int   `json:"index"`
 			Books []int `json:"books"`
@@ -274,6 +279,23 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 			}
 			if s.Index >= 0 && s.Index < len(sum.StickyEscapes) && sum.StickyEscapes[s.Index] > 0 {
 				highlights["stickyEscapes"] = sum.StickyEscapes[s.Index]
+			}
+		case "yacht":
+			if s.Index >= 0 && s.Index < len(sum.HighScores) && sum.HighScores[s.Index] > 0 {
+				highlights["highScore"] = sum.HighScores[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.Yachts) && sum.Yachts[s.Index] > 0 {
+				highlights["yachts"] = sum.Yachts[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.UpperBonuses) && sum.UpperBonuses[s.Index] > 0 {
+				highlights["upperBonuses"] = sum.UpperBonuses[s.Index]
+			}
+		case "farkle":
+			if s.Index >= 0 && s.Index < len(sum.BestTurnBank) && sum.BestTurnBank[s.Index] > 0 {
+				highlights["bestTurnBank"] = sum.BestTurnBank[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.HotDiceCount) && sum.HotDiceCount[s.Index] > 0 {
+				highlights["hotDice"] = sum.HotDiceCount[s.Index]
 			}
 		}
 		matchID := ev.MatchID + ":" + s.UserID

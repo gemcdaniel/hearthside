@@ -511,6 +511,170 @@
   border: 0;
 }
 
+/* Phase 38: Tabletop interactive DiceTray with held rail & selection states */
+.hs-dt-tray-tabletop {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--hs-radius-lg);
+  background-color: color-mix(in srgb, var(--hs-bt-well-bg) 92%, transparent);
+  border: 2px solid color-mix(in srgb, var(--hs-bt-brass-hi) 46%, var(--hs-border));
+  box-shadow:
+    inset 0 2px 8px color-mix(in srgb, var(--hs-bt-well-deep) 60%, transparent),
+    var(--hs-shadow-card);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.hs-dt-held-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-bt-well-bg);
+  border: 1.5px solid color-mix(in srgb, var(--hs-bt-brass-hi) 68%, var(--hs-border));
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.hs-dt-rail-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--hs-peg-label);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.hs-dt-rail-row,
+.hs-dt-active-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-height: 46px;
+}
+
+.hs-dt-die-lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+@media (min-width: 640px) {
+  .hs-dt-die-lg {
+    width: 52px;
+    height: 52px;
+    border-radius: 11px;
+  }
+
+  .hs-dt-rail-row,
+  .hs-dt-active-row {
+    gap: 8px;
+    min-height: 54px;
+  }
+}
+
+.hs-dt-die-btn {
+  padding: 0;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.14s ease,
+    opacity 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.hs-dt-die-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.hs-dt-die-btn:focus-visible {
+  outline: 2.5px solid var(--hs-accent);
+  outline-offset: 2px;
+}
+
+.hs-dt-die-btn:disabled {
+  cursor: default;
+}
+
+.hs-dt-die-held {
+  border-color: var(--hs-bt-brass-hi);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hs-bt-brass-hi) 38%, transparent);
+}
+
+.hs-dt-die-selected {
+  border-color: var(--hs-accent);
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hs-accent) 44%, transparent);
+}
+
+.hs-dt-die-selectable {
+  border-color: color-mix(in srgb, var(--hs-bt-brass-hi) 65%, transparent);
+}
+
+.hs-dt-die-muted {
+  opacity: 0.42;
+}
+
+.hs-dt-die-blank {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  border: 2px dashed var(--hs-bt-brass-hi);
+  background-color: color-mix(in srgb, var(--hs-surface) 14%, transparent);
+  color: var(--hs-bt-brass-hi);
+  font-weight: 800;
+  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hs-dt-die-slot {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1.5px dashed color-mix(in srgb, var(--hs-bt-brass-hi) 30%, transparent);
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.hs-dt-die-slot-lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+@media (min-width: 640px) {
+  .hs-dt-die-slot-lg {
+    width: 52px;
+    height: 52px;
+    border-radius: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-dt-die-rolling {
+    animation: none;
+  }
+
+  .hs-dt-die-btn {
+    transition: none;
+  }
+}
+
 /* Phase 37: Pass & Play setup & reusable privacy curtain */
 .hs-bt-setup-screen-wide {
   max-width: 960px;

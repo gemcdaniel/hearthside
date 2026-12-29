@@ -42,6 +42,12 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   trail_landmark_forward: 'celebrating',
   trail_landmark_back: 'shocked',
   trail_close_finish: 'happy',
+  yacht_five_of_a_kind: 'celebrating',
+  yacht_upper_bonus: 'celebrating',
+  yacht_scratch: 'shocked',
+  farkle_hot_dice: 'celebrating',
+  farkle_big_bank: 'happy',
+  farkle_bust: 'shocked',
 };
 
 const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
@@ -77,6 +83,12 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   trail_landmark_forward: 'big_play',
   trail_landmark_back: 'bad_draw',
   trail_close_finish: 'big_play',
+  yacht_five_of_a_kind: 'win_round',
+  yacht_upper_bonus: 'big_play',
+  yacht_scratch: 'bad_draw',
+  farkle_hot_dice: 'big_play',
+  farkle_big_bank: 'big_play',
+  farkle_bust: 'got_blocked',
 };
 
 /**

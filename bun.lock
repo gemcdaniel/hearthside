@@ -48,6 +48,7 @@
         "@hearthside/game-cribbage": "workspace:*",
         "@hearthside/game-crowns": "workspace:*",
         "@hearthside/game-euchre": "workspace:*",
+        "@hearthside/game-farkle": "workspace:*",
         "@hearthside/game-ginrummy": "workspace:*",
         "@hearthside/game-gofish": "workspace:*",
         "@hearthside/game-hearts": "workspace:*",
@@ -62,6 +63,7 @@
         "@hearthside/game-wondertrail": "workspace:*",
         "@hearthside/game-wordsearch": "workspace:*",
         "@hearthside/game-wordtiles": "workspace:*",
+        "@hearthside/game-yacht": "workspace:*",
         "@hearthside/ui": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -178,6 +180,20 @@
       "name": "@hearthside/game-euchre",
       "version": "3.2.0",
       "dependencies": {
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/farkle": {
+      "name": "@hearthside/game-farkle",
+      "version": "3.3.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -363,6 +379,20 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
+      },
+    },
+    "games/yacht": {
+      "name": "@hearthside/game-yacht",
+      "version": "3.3.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
       },
     },
     "packages/board-table": {
@@ -635,6 +665,8 @@
 
     "@hearthside/game-euchre": ["@hearthside/game-euchre@workspace:games/euchre"],
 
+    "@hearthside/game-farkle": ["@hearthside/game-farkle@workspace:games/farkle"],
+
     "@hearthside/game-ginrummy": ["@hearthside/game-ginrummy@workspace:games/ginrummy"],
 
     "@hearthside/game-gofish": ["@hearthside/game-gofish@workspace:games/gofish"],
@@ -662,6 +694,8 @@
     "@hearthside/game-wordsearch": ["@hearthside/game-wordsearch@workspace:games/wordsearch"],
 
     "@hearthside/game-wordtiles": ["@hearthside/game-wordtiles@workspace:games/wordtiles"],
+
+    "@hearthside/game-yacht": ["@hearthside/game-yacht@workspace:games/yacht"],
 
     "@hearthside/ui": ["@hearthside/ui@workspace:packages/ui"],
 

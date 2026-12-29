@@ -40,6 +40,8 @@ var validGames = map[string]bool{
 	"backgammon":  true,
 	"chess":       true,
 	"wondertrail": true,
+	"yacht":       true,
+	"farkle":      true,
 }
 
 var gameHighlightLimits = map[string]map[string]int{
@@ -59,6 +61,13 @@ var gameHighlightLimits = map[string]map[string]int{
 	"backgammon":  {"gammons": 10, "backgammons": 10, "barHits": 50},
 	"chess":       {"checkmates": 1, "promotions": 8, "castles": 1, "queenCaptures": 2},
 	"wondertrail": {"shortcutsTaken": 20, "landmarksHit": 20, "stickyEscapes": 20},
+	"yacht":       {"highScore": 1575, "yachts": 13, "upperBonuses": 1},
+	"farkle":      {"bestTurnBank": 25000, "hotDice": 50},
+}
+
+var maxHighlightKeys = map[string]bool{
+	"highScore":    true,
+	"bestTurnBank": true,
 }
 
 // ValidGameID reports whether gameID is one of the 6 Hearthside card games.
@@ -225,7 +234,13 @@ func (s *Store) RecordMatch(ctx context.Context, in RecordInput) (RecordResult, 
 		tied++
 	}
 	for k, v := range sanitized {
-		highlights[k] += v
+		if maxHighlightKeys[k] {
+			if v > highlights[k] {
+				highlights[k] = v
+			}
+		} else {
+			highlights[k] += v
+		}
 	}
 	hlBytes, err := json.Marshal(highlights)
 	if err != nil {
@@ -275,7 +290,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 	if normalized == "" {
 		normalized = "all"
 	}
-	if normalized != "all" && normalized != "board" && !ValidGameID(normalized) {
+	if normalized != "all" && normalized != "board" && normalized != "dice" && !ValidGameID(normalized) {
 		return nil, fmt.Errorf("%w: unknown gameId %q", ErrInvalidInput, gameID)
 	}
 
@@ -299,6 +314,15 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
 			  AND s.game_id IN ('connectfour', 'checkers', 'reversi', 'mancala', 'backgammon', 'chess', 'wondertrail')
+		`)
+	case "dice":
+		rows, err = s.db.QueryContext(ctx, `
+			SELECT u.id, u.nickname, u.preset_avatar_id, u.google_avatar_url, u.avatar_source, u.accent,
+			       s.games_played, s.games_won, s.games_tied, s.highlights_json, s.updated_at
+			FROM card_game_stats s
+			JOIN users u ON u.id = s.user_id
+			WHERE u.status = 'approved'
+			  AND s.game_id IN ('yacht', 'farkle')
 		`)
 	default:
 		rows, err = s.db.QueryContext(ctx, `
@@ -346,7 +370,13 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 			entry.UpdatedAt = updatedAt
 		}
 		for k, v := range decodeHighlights(hlRaw) {
-			entry.Highlights[k] += v
+			if maxHighlightKeys[k] {
+				if v > entry.Highlights[k] {
+					entry.Highlights[k] = v
+				}
+			} else {
+				entry.Highlights[k] += v
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {

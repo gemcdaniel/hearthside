@@ -20,6 +20,7 @@ import cribbageCoverUrl from '../../../../assets/covers/cribbage-cover.webp';
 import crownsCoverUrl from '../../../../assets/games/crowns-cover.webp';
 import dailyBannerUrl from '../../../../assets/games/daily-banner.webp';
 import euchreCoverUrl from '../../../../assets/covers/euchre-cover.webp';
+import farkleCoverUrl from '../../../../assets/covers/farkle-cover.webp';
 import ginRummyCoverUrl from '../../../../assets/covers/gin-rummy-cover.webp';
 import goFishCoverUrl from '../../../../assets/covers/go-fish-cover.webp';
 import heartsCoverUrl from '../../../../assets/covers/hearts-cover.webp';
@@ -34,6 +35,7 @@ import sudokuCoverUrl from '../../../../assets/games/sudoku-cover.webp';
 import wonderTrailCoverUrl from '../../../../assets/covers/wonder-trail-cover.webp';
 import wordsearchCoverUrl from '../../../../assets/games/wordsearch-cover.webp';
 import wordtilesCoverUrl from '../../../../assets/games/wordtiles-cover.webp';
+import yachtCoverUrl from '../../../../assets/covers/yacht-cover.webp';
 
 export const HEARTHSIDE_MARK_URL = hearthsideMarkUrl;
 export const DAILY_BANNER_URL = dailyBannerUrl;
@@ -62,6 +64,8 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   backgammon: backgammonCoverUrl,
   chess: chessCoverUrl,
   wondertrail: wonderTrailCoverUrl,
+  yacht: yachtCoverUrl,
+  farkle: farkleCoverUrl,
 };
 
 export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {

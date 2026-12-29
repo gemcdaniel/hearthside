@@ -16,7 +16,9 @@ export type CardGameStatsId =
   | 'mancala'
   | 'backgammon'
   | 'chess'
-  | 'wondertrail';
+  | 'wondertrail'
+  | 'yacht'
+  | 'farkle';
 
 export interface PendingCardStatRecord {
   readonly matchId: string;

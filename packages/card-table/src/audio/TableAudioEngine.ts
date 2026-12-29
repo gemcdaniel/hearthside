@@ -736,6 +736,58 @@ export class TableAudioEngine {
     });
   }
 
+  public playDiceHold(): void {
+    // Crisp wooden/ivory click when locking or releasing a die.
+    this.playNoiseBurst(0, 0.015, 1950, 0.2);
+    this.playTone(620, 0, 0.04, 'triangle', 0.18);
+  }
+
+  public playScoreBank(): void {
+    // Warm parlor tally chime when committing a scorecard category or banking Farkle points.
+    this.playTone(523.25, 0, 0.14, 'sine', 0.15);
+    this.playTone(659.25, 0.06, 0.18, 'sine', 0.16);
+    this.playTone(783.99, 0.12, 0.24, 'triangle', 0.14);
+  }
+
+  public playFarkleBust(): void {
+    // Playful low wood-thud/slide sound on a Farkle bust.
+    if (!this.canPlaySfx() || !this.ctx) {
+      return;
+    }
+    const start = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(195, start);
+    if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+      osc.frequency.exponentialRampToValueAtTime(78, start + 0.24);
+    }
+    const peak = Math.max(0.0001, this.config.sfxVolume * 0.25);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.3);
+    this.playNoiseBurst(0.02, 0.11, 360, 0.22);
+  }
+
+  public playYachtFanfare(): void {
+    // Celebratory flourish on Five of a Kind (Yacht) or Hot Dice.
+    const notes = [
+      { hz: 523.25, offset: 0, dur: 0.14 },
+      { hz: 659.25, offset: 0.07, dur: 0.14 },
+      { hz: 783.99, offset: 0.14, dur: 0.16 },
+      { hz: 1046.5, offset: 0.22, dur: 0.42 },
+      { hz: 1318.5, offset: 0.28, dur: 0.38 },
+    ];
+    notes.forEach((n) => {
+      this.playTone(n.hz, n.offset, n.dur, 'sine', 0.16);
+      this.playTone(n.hz, n.offset, n.dur, 'triangle', 0.09);
+    });
+  }
+
   public reopen(): void {
     if (!this.disposed) {
       return;

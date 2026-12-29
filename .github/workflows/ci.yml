@@ -57,10 +57,10 @@ jobs:
           go-version-file: go.work
 
       - name: Go vet
-        run: go vet ./engine/board/... ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go vet ./engine/board/... ./engine/cards/... ./engine/dice/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Go test
-        run: go test -race ./engine/board/... ./engine/cards/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
+        run: go test -race ./engine/board/... ./engine/cards/... ./engine/dice/... ./engine/crazyeights/... ./engine/euchre/... ./engine/ginrummy/... ./engine/gofish/... ./engine/hearts/... ./engine/spades/... ./engine/sudoku/... ./engine/wordtiles/... ./engine/wordsearch/... ./engine/lettergrid/... ./engine/nonograms/... ./engine/clearings/... ./engine/crowns/... ./services/api/...
 
       - name: Verify Sudoku engine WASM build
         working-directory: engine/sudoku
@@ -92,6 +92,10 @@ jobs:
 
       - name: Verify Cards engine WASM build
         working-directory: engine/cards
+        run: GOOS=js GOARCH=wasm go build ./...
+
+      - name: Verify Dice engine WASM build
+        working-directory: engine/dice
         run: GOOS=js GOARCH=wasm go build ./...
 
       - name: Verify Crazy Eights engine WASM build
@@ -181,6 +185,13 @@ jobs:
         with:
           version: v2.15.0
           working-directory: engine/cards
+          args: --config ../../.golangci.yml
+
+      - name: Lint engine/dice
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: engine/dice
           args: --config ../../.golangci.yml
 
       - name: Lint engine/crazyeights

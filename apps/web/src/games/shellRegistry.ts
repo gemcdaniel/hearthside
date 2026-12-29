@@ -231,6 +231,24 @@ import {
   recomputeWonderTrailStatsFromRecords,
   wonderTrailPlugin,
 } from '@hearthside/game-wondertrail';
+import {
+  YACHT_STATS_SCHEMA_VERSION,
+  YachtGame,
+  formatYachtSlotLabel,
+  normalizeYachtStats,
+  parseYachtLaunchMode,
+  recomputeYachtStatsFromRecords,
+  yachtPlugin,
+} from '@hearthside/game-yacht';
+import {
+  FARKLE_STATS_SCHEMA_VERSION,
+  FarkleGame,
+  farklePlugin,
+  formatFarkleSlotLabel,
+  normalizeFarkleStats,
+  parseFarkleLaunchMode,
+  recomputeFarkleStatsFromRecords,
+} from '@hearthside/game-farkle';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -914,6 +932,56 @@ shellGameRegistry.register({
     stats: recomputeWonderTrailStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeWonderTrailStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: yachtPlugin.metadata,
+  schemaVersion: yachtPlugin.schemaVersion,
+  Component: YachtGame,
+  resolveSlot: (modeId) => parseYachtLaunchMode(modeId).slot,
+  formatSlotLabel: formatYachtSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Round ${filledCount}/13${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') return null;
+    try {
+      return yachtPlugin.extractSaveSummary(yachtPlugin.deserializeState(payload));
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: YACHT_STATS_SCHEMA_VERSION,
+    stats: recomputeYachtStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeYachtStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: farklePlugin.metadata,
+  schemaVersion: farklePlugin.schemaVersion,
+  Component: FarkleGame,
+  resolveSlot: (modeId) => parseFarkleLaunchMode(modeId).slot,
+  formatSlotLabel: formatFarkleSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Turn ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') return null;
+    try {
+      return farklePlugin.extractSaveSummary(farklePlugin.deserializeState(payload));
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: FARKLE_STATS_SCHEMA_VERSION,
+    stats: recomputeFarkleStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeFarkleStats(legacyBaseline) : undefined,
     ),
   }),
 });

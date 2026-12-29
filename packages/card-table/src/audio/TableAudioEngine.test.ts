@@ -230,4 +230,30 @@ describe('TableAudioEngine', () => {
 
     engine.dispose();
   });
+
+  it('plays Yacht and Farkle dice foley SFX and respects mute', async () => {
+    const fakeCtx = makeFakeAudioContext();
+    const engine = new TableAudioEngine({
+      createAudioContext: () => fakeCtx as unknown as AudioContext,
+      initialConfig: { sfxEnabled: true, sfxVolume: 0.7, musicEnabled: false },
+    });
+
+    await engine.unlock();
+    const before = fakeCtx.createOscillator.mock.calls.length;
+    engine.playDiceHold();
+    engine.playScoreBank();
+    engine.playFarkleBust();
+    engine.playYachtFanfare();
+    expect(fakeCtx.createOscillator.mock.calls.length).toBeGreaterThan(before + 10);
+
+    engine.updateConfig({ sfxEnabled: false });
+    const muted = fakeCtx.createOscillator.mock.calls.length;
+    engine.playDiceHold();
+    engine.playScoreBank();
+    engine.playFarkleBust();
+    engine.playYachtFanfare();
+    expect(fakeCtx.createOscillator.mock.calls.length).toBe(muted);
+
+    engine.dispose();
+  });
 });

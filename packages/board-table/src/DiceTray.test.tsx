@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { DiceTray } from './DiceTray';
 
 describe('DiceTray', () => {
@@ -34,5 +34,32 @@ describe('DiceTray', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent('Rolled double 4s');
+  });
+
+  it('supports interactive hold rail and selectable dice toggling', () => {
+    const onToggleDie = vi.fn();
+    render(
+      <DiceTray
+        variant="tabletop"
+        interactive
+        heldRail
+        railLabel="Held"
+        dice={[
+          { value: 6, held: true },
+          { value: 2, selectable: false },
+          { value: 1, selectable: true },
+        ]}
+        onToggleDie={onToggleDie}
+      />,
+    );
+
+    expect(screen.getByTestId('dice-held-rail')).toBeInTheDocument();
+    const heldBtn = screen.getByRole('button', { name: /Die 1, 6, held/i });
+    const mutedBtn = screen.getByRole('button', { name: /Die 2, 2, not scoring/i });
+    const activeBtn = screen.getByRole('button', { name: /Die 3, 1, active/i });
+    expect(heldBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(mutedBtn).toBeDisabled();
+    fireEvent.click(activeBtn);
+    expect(onToggleDie).toHaveBeenCalledWith(2);
   });
 });

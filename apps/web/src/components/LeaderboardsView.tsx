@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyLeaderboard, getPuzzleLeaderboard, isNavigatorOnline } from '../api/client';
 import { BoardLeaderboardSection } from './BoardLeaderboardSection';
 import { CardLeaderboardSection } from './CardLeaderboardSection';
+import { DiceLeaderboardSection } from './DiceLeaderboardSection';
 import { FamilyDailyCard } from './FamilyDailyCard';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -149,7 +150,7 @@ export function LeaderboardsView({
   refreshVersion = 0,
   onOpenAccountSettings,
 }: LeaderboardsViewProps) {
-  const [lbCategory, setLbCategory] = useState<'puzzles' | 'cards' | 'board'>('puzzles');
+  const [lbCategory, setLbCategory] = useState<'puzzles' | 'cards' | 'board' | 'dice'>('puzzles');
   const [gameId, setGameId] = useState<
     'sudoku' | 'wordtiles' | 'wordsearch' | 'lettergrid' | 'nonograms' | 'clearings' | 'crowns'
   >(normalizeLeaderboardGameId(initialTarget.gameId));
@@ -310,21 +311,23 @@ export function LeaderboardsView({
               ? 'Family Card Room Standings'
               : lbCategory === 'board'
                 ? 'Family Board Game Standings'
-                : gameId === 'wordtiles'
-                  ? `Daily Wordtiles · ${dailyDate}`
-                  : gameId === 'wordsearch'
-                    ? `Daily Word Search · ${dailyDate}`
-                    : gameId === 'lettergrid'
-                      ? `Daily Lettergrid · ${dailyDate}`
-                      : gameId === 'nonograms'
-                        ? `Daily Nonograms · ${dailyDate}`
-                        : gameId === 'clearings'
-                          ? `Daily Clearings · ${dailyDate}`
-                          : gameId === 'crowns'
-                            ? `Daily Crowns · ${dailyDate}`
-                            : modeKind === 'puzzle'
-                              ? puzzleLabel
-                              : `Daily Sudoku · ${dailyDate}`}
+                : lbCategory === 'dice'
+                  ? 'Family Dice Night Standings'
+                  : gameId === 'wordtiles'
+                    ? `Daily Wordtiles · ${dailyDate}`
+                    : gameId === 'wordsearch'
+                      ? `Daily Word Search · ${dailyDate}`
+                      : gameId === 'lettergrid'
+                        ? `Daily Lettergrid · ${dailyDate}`
+                        : gameId === 'nonograms'
+                          ? `Daily Nonograms · ${dailyDate}`
+                          : gameId === 'clearings'
+                            ? `Daily Clearings · ${dailyDate}`
+                            : gameId === 'crowns'
+                              ? `Daily Crowns · ${dailyDate}`
+                              : modeKind === 'puzzle'
+                                ? puzzleLabel
+                                : `Daily Sudoku · ${dailyDate}`}
           </p>
         </div>
 
@@ -355,6 +358,15 @@ export function LeaderboardsView({
             onClick={() => setLbCategory('board')}
           >
             Board Games
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={lbCategory === 'dice'}
+            className={`hs-btn hs-scroll-tab ${lbCategory === 'dice' ? 'hs-btn-primary' : 'hs-btn-secondary'}`}
+            onClick={() => setLbCategory('dice')}
+          >
+            Dice Games
           </button>
         </div>
 
@@ -445,6 +457,12 @@ export function LeaderboardsView({
         />
       ) : lbCategory === 'board' ? (
         <BoardLeaderboardSection
+          signedIn={signedIn}
+          activeRemoteProfileId={activeRemoteProfileId}
+          refreshVersion={refreshVersion}
+        />
+      ) : lbCategory === 'dice' ? (
+        <DiceLeaderboardSection
           signedIn={signedIn}
           activeRemoteProfileId={activeRemoteProfileId}
           refreshVersion={refreshVersion}

@@ -117,7 +117,7 @@ export function TableSetup({
                   aria-pressed={opponentCount === n}
                   onClick={() => handleSelectCount(n)}
                 >
-                  {n} CPU ({n + 1}P)
+                  {n === 0 ? 'Solo (1P)' : `${n} CPU (${n + 1}P)`}
                 </button>
               ))}
             </div>
@@ -142,83 +142,85 @@ export function TableSetup({
         </div>
       </div>
 
-      <div className="hs-ct-setup-group">
-        <div className="hs-ct-setup-slots-row">
-          <span className="hs-ct-setup-label">Choose Cast</span>
-          <button
-            type="button"
-            className="hs-ct-link-btn"
-            onClick={() => setOpponents(Array.from({ length: maxOpponents }, () => 'random'))}
+      {opponentCount > 0 ? (
+        <div className="hs-ct-setup-group">
+          <div className="hs-ct-setup-slots-row">
+            <span className="hs-ct-setup-label">Choose Cast</span>
+            <button
+              type="button"
+              className="hs-ct-link-btn"
+              onClick={() => setOpponents(Array.from({ length: maxOpponents }, () => 'random'))}
+            >
+              Randomize All
+            </button>
+          </div>
+
+          <div className="hs-ct-setup-pills" role="tablist" aria-label="Opponent seat">
+            {Array.from({ length: opponentCount }, (_, idx) => {
+              const pick = opponents[idx] ?? 'random';
+              const pickLabel =
+                pick === 'random'
+                  ? 'Random'
+                  : (CPU_CHARACTERS.find((c) => c.id === pick)?.name ?? 'Random');
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  role="tab"
+                  className="hs-ct-pill-btn"
+                  aria-selected={activeSlot === idx}
+                  onClick={() => setActiveSlot(idx)}
+                >
+                  Seat {idx + 1}: {pickLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className="hs-ct-cast-grid"
+            role="group"
+            aria-label={`Seat ${activeSlot + 1} character`}
           >
-            Randomize All
-          </button>
-        </div>
+            <button
+              type="button"
+              className="hs-ct-cast-option"
+              aria-pressed={(opponents[activeSlot] ?? 'random') === 'random'}
+              onClick={() => handlePickCharacter('random')}
+            >
+              <span className="hs-ct-cast-random-badge" aria-hidden="true">
+                ?
+              </span>
+              <span className="hs-ct-cast-name">Random</span>
+              <span className="hs-ct-cast-style">Surprise opponent</span>
+            </button>
 
-        <div className="hs-ct-setup-pills" role="tablist" aria-label="Opponent seat">
-          {Array.from({ length: opponentCount }, (_, idx) => {
-            const pick = opponents[idx] ?? 'random';
-            const pickLabel =
-              pick === 'random'
-                ? 'Random'
-                : (CPU_CHARACTERS.find((c) => c.id === pick)?.name ?? 'Random');
-            return (
-              <button
-                key={idx}
-                type="button"
-                role="tab"
-                className="hs-ct-pill-btn"
-                aria-selected={activeSlot === idx}
-                onClick={() => setActiveSlot(idx)}
-              >
-                Seat {idx + 1}: {pickLabel}
-              </button>
-            );
-          })}
+            {CPU_CHARACTERS.map((char) => {
+              const selected = (opponents[activeSlot] ?? 'random') === char.id;
+              return (
+                <button
+                  key={char.id}
+                  type="button"
+                  className="hs-ct-cast-option"
+                  aria-pressed={selected}
+                  onClick={() => handlePickCharacter(char.id)}
+                >
+                  <span
+                    className="hs-ct-cast-thumb"
+                    aria-hidden="true"
+                    style={{
+                      backgroundImage: `url(${char.spriteUrl})`,
+                      backgroundPosition: `${EXPRESSION_FRAME_INDEX.idle * 25}% 100%`,
+                    }}
+                  />
+                  <span className="hs-ct-cast-name">{char.name}</span>
+                  <span className="hs-ct-cast-style">{char.playstyleLabel}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-
-        <div
-          className="hs-ct-cast-grid"
-          role="group"
-          aria-label={`Seat ${activeSlot + 1} character`}
-        >
-          <button
-            type="button"
-            className="hs-ct-cast-option"
-            aria-pressed={(opponents[activeSlot] ?? 'random') === 'random'}
-            onClick={() => handlePickCharacter('random')}
-          >
-            <span className="hs-ct-cast-random-badge" aria-hidden="true">
-              ?
-            </span>
-            <span className="hs-ct-cast-name">Random</span>
-            <span className="hs-ct-cast-style">Surprise opponent</span>
-          </button>
-
-          {CPU_CHARACTERS.map((char) => {
-            const selected = (opponents[activeSlot] ?? 'random') === char.id;
-            return (
-              <button
-                key={char.id}
-                type="button"
-                className="hs-ct-cast-option"
-                aria-pressed={selected}
-                onClick={() => handlePickCharacter(char.id)}
-              >
-                <span
-                  className="hs-ct-cast-thumb"
-                  aria-hidden="true"
-                  style={{
-                    backgroundImage: `url(${char.spriteUrl})`,
-                    backgroundPosition: `${EXPRESSION_FRAME_INDEX.idle * 25}% 100%`,
-                  }}
-                />
-                <span className="hs-ct-cast-name">{char.name}</span>
-                <span className="hs-ct-cast-style">{char.playstyleLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      ) : null}
 
       {rulesSlot ? <div className="hs-ct-setup-rules">{rulesSlot}</div> : null}
 

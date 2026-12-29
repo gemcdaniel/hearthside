@@ -32,6 +32,10 @@ export interface UseTableAudioResult {
   readonly playTrailShortcut: () => void;
   readonly playTrailSticky: () => void;
   readonly playTrailFanfare: () => void;
+  readonly playDiceHold: () => void;
+  readonly playScoreBank: () => void;
+  readonly playFarkleBust: () => void;
+  readonly playYachtFanfare: () => void;
 }
 
 export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
@@ -98,6 +102,10 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playTrailShortcut: () => engine.playTrailShortcut(),
       playTrailSticky: () => engine.playTrailSticky(),
       playTrailFanfare: () => engine.playTrailFanfare(),
+      playDiceHold: () => engine.playDiceHold(),
+      playScoreBank: () => engine.playScoreBank(),
+      playFarkleBust: () => engine.playFarkleBust(),
+      playYachtFanfare: () => engine.playYachtFanfare(),
     }),
     [engine, activeMotif],
   );

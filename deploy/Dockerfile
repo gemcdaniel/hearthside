@@ -5,6 +5,7 @@ WORKDIR /app
 
 COPY engine/board ./engine/board
 COPY engine/cards ./engine/cards
+COPY engine/dice ./engine/dice
 COPY engine/clearings ./engine/clearings
 COPY engine/crazyeights ./engine/crazyeights
 COPY engine/crowns ./engine/crowns
@@ -39,6 +40,7 @@ COPY games/crazyeights/package.json ./games/crazyeights/
 COPY games/cribbage/package.json ./games/cribbage/
 COPY games/crowns/package.json ./games/crowns/
 COPY games/euchre/package.json ./games/euchre/
+COPY games/farkle/package.json ./games/farkle/
 COPY games/backgammon/package.json ./games/backgammon/
 COPY games/ginrummy/package.json ./games/ginrummy/
 COPY games/gofish/package.json ./games/gofish/
@@ -54,6 +56,7 @@ COPY games/sudoku/package.json ./games/sudoku/
 COPY games/wondertrail/package.json ./games/wondertrail/
 COPY games/wordsearch/package.json ./games/wordsearch/
 COPY games/wordtiles/package.json ./games/wordtiles/
+COPY games/yacht/package.json ./games/yacht/
 
 RUN bun install --frozen-lockfile
 
@@ -83,6 +86,7 @@ WORKDIR /src
 COPY go.work ./
 COPY engine/board/ ./engine/board/
 COPY engine/cards/ ./engine/cards/
+COPY engine/dice/ ./engine/dice/
 COPY engine/clearings/ ./engine/clearings/
 COPY engine/crazyeights/ ./engine/crazyeights/
 COPY engine/crowns/ ./engine/crowns/

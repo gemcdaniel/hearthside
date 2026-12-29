@@ -7,6 +7,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/gemcdaniel/hearthside/engine/board v0.0.0
 	github.com/gemcdaniel/hearthside/engine/cards v0.0.0
+	github.com/gemcdaniel/hearthside/engine/dice v0.0.0
 	github.com/gemcdaniel/hearthside/engine/crazyeights v0.0.0
 	github.com/gemcdaniel/hearthside/engine/euchre v0.0.0
 	github.com/gemcdaniel/hearthside/engine/ginrummy v0.0.0
@@ -39,6 +40,8 @@ require (
 replace github.com/gemcdaniel/hearthside/engine/board => ../../engine/board
 
 replace github.com/gemcdaniel/hearthside/engine/cards => ../../engine/cards
+
+replace github.com/gemcdaniel/hearthside/engine/dice => ../../engine/dice
 
 replace github.com/gemcdaniel/hearthside/engine/crazyeights => ../../engine/crazyeights
 
