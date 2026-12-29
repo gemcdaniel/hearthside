@@ -247,6 +247,55 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
     [audio, getClient, persistLocal, services],
   );
 
+  const hasRestoredRef = useRef(false);
+
+  // Restore saved solo or pass_and_play Dominoes match on mount / Resume launch (P0-3).
+  useEffect(() => {
+    if (hasRestoredRef.current) return;
+    hasRestoredRef.current = true;
+    if (launch.mode === 'online' || launch.roomCode) return;
+    let active = true;
+    const slot = launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo';
+    void services.storage
+      .loadSave<string>(slot)
+      .then(async (env) => {
+        if (!active || !env || typeof env.payload !== 'string') return;
+        let parsed: DominoSaveState | null;
+        try {
+          parsed = JSON.parse(env.payload) as DominoSaveState | null;
+        } catch {
+          await services.storage.deleteSave(slot).catch(() => {});
+          return;
+        }
+        const st = parsed?.state;
+        if (
+          !parsed ||
+          !st ||
+          st.phase === 'finished' ||
+          !Array.isArray(st.seats) ||
+          !Array.isArray(st.hands) ||
+          !Array.isArray(st.scores)
+        ) {
+          await services.storage.deleteSave(slot).catch(() => {});
+          return;
+        }
+        if (parsed.options) {
+          updateRules({
+            mode: parsed.options.mode,
+            targetScore: parsed.options.targetScore,
+          });
+        }
+        const isPnp = parsed.mode === 'pass_and_play';
+        setCurtainOpen(isPnp && st.phase === 'playing');
+        setMode(isPnp ? 'pass_and_play' : 'solo');
+        await syncSnapshot(st, isPnp, undefined, false);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [launch.mode, launch.roomCode, services.storage, syncSnapshot, updateRules]);
+
   const startSolo = useCallback(
     async (cfg: TableSetupConfig) => {
       if (busy) return;
@@ -492,6 +541,9 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
   ]);
 
   if (mode === 'setup') {
+    const hasResume = Boolean(gameState && snapshot && gameState.phase !== 'finished');
+    const resumeSlot =
+      gameState && gameState.seats.every((s) => s.kind === 'human') ? 'pass_and_play' : 'solo';
     return (
       <BoardTableSetup
         testId="dominoes-setup"
@@ -502,6 +554,20 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
         defaultDifficulty={preset.difficulty}
         initialOpponents={preset.opponents}
         initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+        savedMatch={
+          hasResume && gameState
+            ? {
+                modeLabel: resumeSlot === 'pass_and_play' ? 'Pass & Play' : 'Solo vs. CPU',
+                progressLabel: `Round ${gameState.roundNumber} · ${gameState.scores.join('–')}`,
+                onResume: () => setMode(resumeSlot),
+                onDiscard: () => {
+                  setGameState(null);
+                  setSnapshot(null);
+                  void services.storage.deleteSave(resumeSlot).catch(() => {});
+                },
+              }
+            : null
+        }
         passAndPlay={{
           minPlayers: 2,
           maxPlayers: 4,

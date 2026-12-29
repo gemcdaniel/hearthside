@@ -598,6 +598,19 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
           initialOpponents={preset.opponents}
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
+          savedMatch={
+            gameState && gameState.phase !== 'finished'
+              ? {
+                  modeLabel: 'Solo vs. CPU',
+                  progressLabel: `Hand ${gameState.handNumber ?? 1}`,
+                  onResume: () => setMode('solo'),
+                  onDiscard: () => {
+                    setGameState(null);
+                    void services.storage.deleteSave('solo').catch(() => {});
+                  },
+                }
+              : null
+          }
           rulesSlot={
             <div className="hs-ct-setup-group">
               <span className="hs-ct-setup-label">Match Length</span>

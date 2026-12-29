@@ -882,3 +882,40 @@
     gap: 10px;
   }
 }
+
+.hs-bt-resume-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: var(--hs-radius-md);
+  border: 1px solid color-mix(in srgb, var(--hs-accent) 45%, var(--hs-border));
+  background-color: color-mix(in srgb, var(--hs-accent) 10%, var(--hs-surface));
+  color: var(--hs-text);
+}
+
+.hs-bt-resume-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hs-bt-resume-title {
+  font-size: var(--hs-text-sm);
+  font-weight: 800;
+  color: var(--hs-text);
+}
+
+.hs-bt-resume-desc {
+  font-size: var(--hs-text-xs);
+  color: var(--hs-text-muted);
+}
+
+.hs-bt-resume-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

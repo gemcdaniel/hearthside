@@ -130,6 +130,9 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
 
   const clientRef = useRef<FarkleWasmClient | null>(null);
   const gameStateRef = useRef<FarkleGameState | null>(null);
+  const mountedRef = useRef(true);
+  const cpuInFlightRef = useRef(false);
+  const matchRunIdRef = useRef(0);
   const startTimeRef = useRef<number>(Date.now());
   const banterSeqRef = useRef<number>(1);
   const recordedRef = useRef<string | null>(null);
@@ -166,7 +169,10 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      matchRunIdRef.current += 1;
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       clientRef.current?.dispose();
       clientRef.current = null;
@@ -332,6 +338,8 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         const res = await ensureClient().newGame(seed, seats, options);
         const snap = await ensureClient().snapshotForSeat(res.state, 0);
         recordedRef.current = null;
+        matchRunIdRef.current += 1;
+        cpuInFlightRef.current = false;
         startTimeRef.current = Date.now();
         setLocalMode('solo');
         setGameState(res.state);
@@ -371,6 +379,8 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         const res = await ensureClient().newGame(seed, seats, options);
         const snap = await ensureClient().snapshotForSeat(res.state, 0);
         recordedRef.current = null;
+        matchRunIdRef.current += 1;
+        cpuInFlightRef.current = false;
         startTimeRef.current = Date.now();
         setLocalMode('pass_and_play');
         setGameState(res.state);
@@ -431,13 +441,17 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
 
   useEffect(() => {
     const st = cpuRef.current.gameState;
-    if (screen !== 'play' || localMode !== 'solo' || !st || st.phase !== 'playing' || busy) return;
+    if (screen !== 'play' || localMode !== 'solo' || !st || st.phase !== 'playing') return;
+    if (cpuInFlightRef.current) return;
     const seat = st.seats[st.turn];
     if (!seat || seat.kind !== 'cpu') return;
-    let cancelled = false;
     const delay = fastBots ? 45 : Math.min(620, Math.max(260, cpuRef.current.getCpuTurnDelayMs()));
     const tid = window.setTimeout(() => {
       void (async () => {
+        if (!mountedRef.current || cpuInFlightRef.current) return;
+        const runId = matchRunIdRef.current;
+        cpuInFlightRef.current = true;
+        setBusy(true);
         try {
           if (!fastBots) {
             await Promise.race([
@@ -445,12 +459,11 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
               new Promise<void>((r) => window.setTimeout(r, 1200)),
             ]);
           }
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
           const live = gameStateRef.current;
           if (!live || live.phase !== 'playing') return;
           const s = live.seats[live.turn];
           if (!s || s.kind !== 'cpu') return;
-          setBusy(true);
           const rt = cpuRef.current;
           const act = await rt
             .ensureClient()
@@ -460,29 +473,33 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
               (s.characterId ?? 'captain_sal') as CharacterId,
               (s.difficulty ?? 'medium') as CpuDifficulty,
             );
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
           if (act.type === 'roll') rt.audio.playDiceRoll();
           const res = await rt.ensureClient().applyAction(live, live.turn, act);
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
           const snap = await rt.ensureClient().snapshotForSeat(res.state, 0);
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
+          cpuInFlightRef.current = false;
+          setBusy(false);
           rt.applyLocalResult(res.state, snap, live.turn, res.events, act.type);
         } catch (err) {
-          if (!cancelled) setErrorMsg(err instanceof Error ? err.message : 'CPU error.');
+          if (mountedRef.current && matchRunIdRef.current === runId) {
+            setErrorMsg(err instanceof Error ? err.message : 'CPU error.');
+          }
         } finally {
-          if (!cancelled) setBusy(false);
+          cpuInFlightRef.current = false;
+          if (mountedRef.current) setBusy(false);
         }
       })();
     }, delay);
     return () => {
-      cancelled = true;
       window.clearTimeout(tid);
     };
   }, [
-    busy,
     fastBots,
     gameState?.moveCount,
     gameState?.selectedMask,
+    gameState?.turnBank,
     gameState?.phase,
     gameState?.turn,
     localMode,
@@ -694,6 +711,26 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         maxOpponents={3}
         defaultOpponentCount={1}
         initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+        savedMatch={
+          gameState && snapshot && gameState.phase !== 'finished'
+            ? {
+                modeLabel: localMode === 'pass_and_play' ? 'Pass & Play' : 'Solo vs. CPU',
+                progressLabel: `Turn ${gameState.moveCount} · ${gameState.scores.join('–')}`,
+                onResume: () => {
+                  matchRunIdRef.current += 1;
+                  cpuInFlightRef.current = false;
+                  setScreen('play');
+                },
+                onDiscard: () => {
+                  matchRunIdRef.current += 1;
+                  cpuInFlightRef.current = false;
+                  setGameState(null);
+                  setSnapshot(null);
+                  void services.storage.deleteSave(localMode).catch(() => {});
+                },
+              }
+            : null
+        }
         passAndPlay={{
           minPlayers: 2,
           maxPlayers: 4,

@@ -76,4 +76,36 @@ describe('BoardTableSetup', () => {
       { name: 'Sam', pawnId: 'gingerbread' },
     ]);
   });
+
+  it('renders savedMatch resume banner and invokes Resume Match / Discard callbacks', () => {
+    const onResume = vi.fn();
+    const onDiscard = vi.fn();
+    render(
+      <BoardTableSetup
+        testId="resume-setup"
+        title="Dominoes"
+        defaultDifficulty="easy"
+        initialOpponents={['pip']}
+        savedMatch={{
+          modeLabel: 'Solo vs. CPU',
+          progressLabel: 'Round 2 · 15–20',
+          onResume,
+          onDiscard,
+        }}
+        onExit={vi.fn()}
+        onStartSolo={vi.fn()}
+        onOpenOnline={vi.fn()}
+      />,
+    );
+
+    const banner = screen.getByTestId('setup-resume-banner');
+    expect(banner).toBeInTheDocument();
+    expect(banner).toHaveTextContent('Solo vs. CPU · Round 2 · 15–20');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume Match' }));
+    expect(onResume).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+  });
 });

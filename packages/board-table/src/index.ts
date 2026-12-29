@@ -30,6 +30,7 @@ export {
   type CpuDifficulty,
   type HowToPlayContent,
   type OpponentSlotSelection,
+  type SavedMatchBannerInfo,
   type TableAudioQuickControls,
   type TableSetupConfig,
 } from '@hearthside/card-table';

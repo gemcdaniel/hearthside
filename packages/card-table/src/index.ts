@@ -111,7 +111,7 @@ export {
   type JokerCardProps,
   type PlayingCardProps,
 } from './PlayingCard';
-export { TableSetup, type TableSetupProps } from './TableSetup';
+export { TableSetup, type SavedMatchBannerInfo, type TableSetupProps } from './TableSetup';
 export { useTablePreset, type TablePresetData, type UseTablePresetResult } from './useTablePreset';
 export {
   CARD_DECK_OPTIONS,

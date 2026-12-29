@@ -155,4 +155,119 @@ describe('DominoesGame', () => {
       });
     });
   });
+
+  it('restores saved solo Dominoes match, deletes corrupted saves, and shows Resume banner on setup', async () => {
+    const savedState: DominoGameState = {
+      seed: 99,
+      options: { mode: 'draw', targetScore: 100 },
+      seats: [
+        { index: 0, kind: 'human', displayName: 'Alice' },
+        { index: 1, kind: 'cpu', displayName: 'Pip', characterId: 'pip', difficulty: 'easy' },
+      ],
+      phase: 'playing',
+      roundNumber: 2,
+      turn: 0,
+      openingSeat: 0,
+      hands: [[{ id: '3-6', low: 3, high: 6 }], [{ id: '1-4', low: 1, high: 4 }]],
+      boneyard: [],
+      chain: [
+        {
+          tile: { id: '6-6', low: 6, high: 6 },
+          leftPip: 6,
+          rightPip: 6,
+          isDouble: true,
+          exposedValue: 12,
+          playedBy: 1,
+        },
+      ],
+      leftEnd: 6,
+      rightEnd: 6,
+      consecutivePasses: 0,
+      scores: [15, 20],
+      roundPoints: 0,
+      roundWinner: -1,
+      roundTied: false,
+      winnerSeat: -1,
+      isTie: false,
+      moveCount: 3,
+      highlights: [{}, {}],
+    };
+
+    const savedSnap: DominoSeatSnapshot = {
+      ...savedState,
+      viewerSeat: 0,
+      myHand: [{ id: '3-6', low: 3, high: 6 }],
+      handCounts: [1, 1],
+      boneyardCount: 0,
+      openEndSum: 12,
+      legalPlays: [{ tileId: '3-6', ends: ['left', 'right'] }],
+      canDraw: false,
+      canPass: false,
+      revealedHands: [],
+    };
+
+    const services = makeServices();
+    vi.mocked(services.storage.loadSave).mockResolvedValue({
+      schemaVersion: 1,
+      profileId: 'p1',
+      gameId: 'dominoes',
+      slot: 'solo',
+      updatedAt: '2026-12-29T12:00:00Z',
+      payload: JSON.stringify({
+        mode: 'solo',
+        state: savedState,
+        options: savedState.options,
+        elapsedMs: 1200,
+      }),
+    });
+
+    const mockClient: DominoesWasmClient = {
+      newGame: vi.fn(),
+      applyAction: vi.fn(),
+      computeBotAction: vi.fn(),
+      snapshotForSeat: vi.fn().mockResolvedValue(savedSnap),
+      dispose: vi.fn(),
+    };
+
+    const { unmount } = render(
+      <DominoesGame services={services} initialMode="solo" wasmClientFactory={() => mockClient} />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('domino-chain-stage')).toBeInTheDocument();
+      expect(screen.getByTestId('domino-tile-3-6')).toBeInTheDocument();
+    });
+
+    // Going back to Setup should show the Resume Match banner.
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('setup-resume-banner')).toBeInTheDocument();
+      expect(screen.getByTestId('setup-resume-banner')).toHaveTextContent('Round 2 · 15–20');
+    });
+    unmount();
+
+    // Corrupted JSON save should be deleted cleanly and remain on Setup.
+    const corruptServices = makeServices();
+    vi.mocked(corruptServices.storage.loadSave).mockResolvedValue({
+      schemaVersion: 1,
+      profileId: 'p1',
+      gameId: 'dominoes',
+      slot: 'solo',
+      updatedAt: '2026-12-29T12:00:00Z',
+      payload: '{not-valid-json',
+    });
+
+    render(
+      <DominoesGame
+        services={corruptServices}
+        initialMode="solo"
+        wasmClientFactory={() => mockClient}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(corruptServices.storage.deleteSave).toHaveBeenCalledWith('solo');
+    });
+    expect(screen.getByTestId('dominoes-setup')).toBeInTheDocument();
+  });
 });

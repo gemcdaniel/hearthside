@@ -525,6 +525,26 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
         defaultDifficulty={preset.difficulty}
         initialOpponents={preset.opponents}
         initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+        savedMatch={
+          gameState && snapshot && gameState.phase !== 'finished'
+            ? {
+                modeLabel: gameState.seats.every((s) => s.kind === 'human')
+                  ? 'Pass & Play'
+                  : 'Solo vs. CPU',
+                progressLabel: `Move ${gameState.moveCount}`,
+                onResume: () =>
+                  setMode(
+                    gameState.seats.every((s) => s.kind === 'human') ? 'pass_and_play' : 'solo',
+                  ),
+                onDiscard: () => {
+                  setGameState(null);
+                  setSnapshot(null);
+                  setHistory([]);
+                  void services.storage.deleteSave('solo').catch(() => {});
+                },
+              }
+            : null
+        }
         passAndPlay={{
           minPlayers: 2,
           maxPlayers: 2,

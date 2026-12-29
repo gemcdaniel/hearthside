@@ -13,6 +13,7 @@ import {
   deleteSave,
   ensureInitialized,
   exportAllData,
+  flushPendingSaves,
   getProfile,
   getProfileSettings,
   getProfileSyncState,
@@ -32,6 +33,7 @@ import {
   putSyncConflict,
   resetHearthsideDbForTests,
   saveProfileSettings,
+  subscribeSaveChanges,
   syncRemoteProfilesToLocal,
   unlinkLocalProfile,
   updateProfile,
@@ -715,5 +717,41 @@ describe('hearthsideDb storage layer', () => {
       accentColor: 'amber',
       friendsVisible: true,
     });
+  });
+
+  it('tracks in-flight save mutations via flushPendingSaves and notifies subscribeSaveChanges', async () => {
+    const init = await ensureInitialized();
+    const p1 = init.activeProfile;
+    const storage = createGameStorageService(p1.id, 'dominoes');
+
+    let notified = 0;
+    const unsubscribe = subscribeSaveChanges(() => {
+      notified += 1;
+    });
+
+    const savePromise = storage.saveGame({
+      schemaVersion: 1,
+      profileId: p1.id,
+      gameId: 'dominoes',
+      slot: 'solo',
+      updatedAt: '2026-12-29T12:00:00.000Z',
+      payload: JSON.stringify({ phase: 'playing', seed: 42 }),
+    });
+
+    await flushPendingSaves();
+    await savePromise;
+
+    const loaded = await storage.loadSave<string>('solo');
+    expect(loaded?.payload).toBe(JSON.stringify({ phase: 'playing', seed: 42 }));
+    expect(notified).toBeGreaterThanOrEqual(1);
+
+    const deletePromise = storage.deleteSave('solo');
+    await flushPendingSaves();
+    await deletePromise;
+
+    expect((await storage.loadSave<string>('solo')) ?? null).toBeNull();
+    expect(notified).toBeGreaterThanOrEqual(2);
+
+    unsubscribe();
   });
 });

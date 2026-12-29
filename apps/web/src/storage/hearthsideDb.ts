@@ -1883,16 +1883,64 @@ export async function deletePendingLeaderboardSubmission(
   });
 }
 
+const pendingSaveOps = new Set<Promise<unknown>>();
+const saveChangeListeners = new Set<(profileId: string, gameId: string, slot: string) => void>();
+
+function trackSaveMutation<T>(
+  profileId: string,
+  gameId: string,
+  slot: string,
+  op: Promise<T>,
+): Promise<T> {
+  pendingSaveOps.add(op);
+  void op
+    .then(() => {
+      for (const listener of saveChangeListeners) {
+        try {
+          listener(profileId, gameId, slot);
+        } catch {
+          // Listener errors must never disrupt persistence.
+        }
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      pendingSaveOps.delete(op);
+    });
+  return op;
+}
+
+export async function flushPendingSaves(): Promise<void> {
+  while (pendingSaveOps.size > 0) {
+    await Promise.allSettled([...pendingSaveOps]);
+  }
+}
+
+export function subscribeSaveChanges(
+  listener: (profileId: string, gameId: string, slot: string) => void,
+): () => void {
+  saveChangeListeners.add(listener);
+  return () => {
+    saveChangeListeners.delete(listener);
+  };
+}
+
 export function createGameStorageService(profileId: string, gameId: string): GameStorageService {
   return {
     loadSave: <TPayload = unknown>(slot: string) => getSave<TPayload>(profileId, gameId, slot),
     saveGame: <TPayload = unknown>(envelope: SaveEnvelope<TPayload>) =>
-      putSave({
-        ...envelope,
+      trackSaveMutation(
         profileId,
         gameId,
-      }),
-    deleteSave: (slot: string) => deleteSave(profileId, gameId, slot),
+        envelope.slot,
+        putSave({
+          ...envelope,
+          profileId,
+          gameId,
+        }),
+      ),
+    deleteSave: (slot: string) =>
+      trackSaveMutation(profileId, gameId, slot, deleteSave(profileId, gameId, slot)),
     listSaves: () => listSavesForProfileGame(profileId, gameId),
     loadStats: <TStats = unknown>() => getStats<TStats>(profileId, gameId),
     saveStats: <TStats = unknown>(record: GameStatsRecord<TStats>) =>

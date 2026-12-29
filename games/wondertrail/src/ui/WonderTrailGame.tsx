@@ -172,6 +172,9 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
 
   const clientRef = useRef<TrailWasmClient | null>(null);
   const gameStateRef = useRef<TrailGameState | null>(null);
+  const mountedRef = useRef(true);
+  const cpuInFlightRef = useRef(false);
+  const matchRunIdRef = useRef(0);
   const startTimeRef = useRef<number>(Date.now());
   const banterSeqRef = useRef<number>(1);
   const recordedMatchRef = useRef<string | null>(null);
@@ -209,7 +212,10 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      matchRunIdRef.current += 1;
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
@@ -401,6 +407,9 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         const res = await client.newGame(seed, seats, nextOpts);
         const snap = await client.snapshotForSeat(res.state, 0);
         recordedMatchRef.current = null;
+        matchRunIdRef.current += 1;
+        cpuInFlightRef.current = false;
+        setAnimating(false);
         startTimeRef.current = Date.now();
         setLocalMode('solo');
         setGameState(res.state);
@@ -447,6 +456,9 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         const res = await client.newGame(seed, seats, nextOpts);
         const snap = await client.snapshotForSeat(res.state, 0);
         recordedMatchRef.current = null;
+        matchRunIdRef.current += 1;
+        cpuInFlightRef.current = false;
+        setAnimating(false);
         startTimeRef.current = Date.now();
         setLocalMode('pass_and_play');
         setGameState(res.state);
@@ -511,24 +523,36 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
     audio,
   };
 
+  // Failsafe so zero-hop / skipped-sticky turns can never leave `animating` stuck true.
+  useEffect(() => {
+    if (!animating) return;
+    const failsafe = window.setTimeout(() => {
+      if (mountedRef.current) setAnimating(false);
+    }, 2500);
+    return () => window.clearTimeout(failsafe);
+  }, [animating]);
+
   useEffect(() => {
     const st = cpuRef.current.gameState;
     if (screen !== 'play' || localMode !== 'solo' || !st || st.phase !== 'playing') {
       return;
     }
-    if (busy || animating) {
+    if (animating || cpuInFlightRef.current) {
       return;
     }
     const activeSeat = st.seats[st.turn];
     if (!activeSeat || activeSeat.kind !== 'cpu') {
       return;
     }
-    let cancelled = false;
     const delayMs = fastBots
       ? 50
       : Math.min(900, Math.max(350, cpuRef.current.getCpuTurnDelayMs()));
     const tid = window.setTimeout(() => {
       void (async () => {
+        if (!mountedRef.current || cpuInFlightRef.current) return;
+        const runId = matchRunIdRef.current;
+        cpuInFlightRef.current = true;
+        setBusy(true);
         try {
           if (!fastBots) {
             await Promise.race([
@@ -536,12 +560,11 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
               new Promise<void>((resolve) => window.setTimeout(resolve, 1600)),
             ]);
           }
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
           const live = gameStateRef.current;
           if (!live || live.phase !== 'playing') return;
           const seat = live.seats[live.turn];
           if (!seat || seat.kind !== 'cpu') return;
-          setBusy(true);
           const rt = cpuRef.current;
           const act = await rt
             .ensureClient()
@@ -551,34 +574,35 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
               (seat.characterId ?? 'pip') as CharacterId,
               (seat.difficulty ?? 'easy') as CpuDifficulty,
             );
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
           const res = await rt.ensureClient().applyAction(live, live.turn, act);
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
           const snap = await rt.ensureClient().snapshotForSeat(res.state, 0);
-          if (cancelled) return;
+          if (!mountedRef.current || matchRunIdRef.current !== runId) return;
+          cpuInFlightRef.current = false;
+          setBusy(false);
           rt.audio.playCardDraw();
           if (!fastBots) {
             setAnimating(true);
           }
           rt.handleMoveApplied(res.state, snap, live.turn, res.events);
         } catch (err) {
-          if (!cancelled) {
+          if (mountedRef.current && matchRunIdRef.current === runId) {
             setErrorMsg(err instanceof Error ? err.message : 'CPU turn failed.');
           }
         } finally {
-          if (!cancelled) {
+          cpuInFlightRef.current = false;
+          if (mountedRef.current) {
             setBusy(false);
           }
         }
       })();
     }, delayMs);
     return () => {
-      cancelled = true;
       window.clearTimeout(tid);
     };
   }, [
     animating,
-    busy,
     fastBots,
     gameState?.moveCount,
     gameState?.phase,
@@ -818,6 +842,28 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         maxOpponents={3}
         defaultOpponentCount={2}
         initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+        savedMatch={
+          gameState && snapshot && gameState.phase !== 'finished'
+            ? {
+                modeLabel: localMode === 'pass_and_play' ? 'Pass & Play' : 'Solo vs. CPU',
+                progressLabel: `Turn ${gameState.moveCount}`,
+                onResume: () => {
+                  matchRunIdRef.current += 1;
+                  cpuInFlightRef.current = false;
+                  setAnimating(false);
+                  setScreen('play');
+                },
+                onDiscard: () => {
+                  matchRunIdRef.current += 1;
+                  cpuInFlightRef.current = false;
+                  setAnimating(false);
+                  setGameState(null);
+                  setSnapshot(null);
+                  void services.storage.deleteSave(localMode).catch(() => {});
+                },
+              }
+            : null
+        }
         passAndPlay={{
           minPlayers: 2,
           maxPlayers: 4,

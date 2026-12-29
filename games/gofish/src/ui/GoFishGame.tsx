@@ -586,6 +586,19 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
           initialOpponents={preset.opponents}
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
+          savedMatch={
+            soloState && soloState.status !== 'finished'
+              ? {
+                  modeLabel: 'Solo vs. CPU',
+                  progressLabel: `Turn ${soloState.turnCount ?? 0}`,
+                  onResume: () => setViewMode('solo'),
+                  onDiscard: () => {
+                    setSoloState(null);
+                    void services.storage.deleteSave('solo').catch(() => {});
+                  },
+                }
+              : null
+          }
           rulesSlot={
             <>
               <label className="hs-ct-rule-toggle">

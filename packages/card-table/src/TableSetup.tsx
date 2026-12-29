@@ -3,6 +3,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CPU_CHARACTERS, EXPRESSION_FRAME_INDEX } from './characters';
 import type { CpuDifficulty, OpponentSlotSelection, TableSetupConfig } from './types';
 
+export interface SavedMatchBannerInfo {
+  readonly modeLabel: string;
+  readonly progressLabel?: string;
+  readonly onResume: () => void;
+  readonly onDiscard: () => void;
+}
+
 export interface TableSetupProps {
   readonly title: string;
   readonly minOpponents?: number;
@@ -12,6 +19,7 @@ export interface TableSetupProps {
   readonly initialOpponents?: readonly OpponentSlotSelection[];
   readonly resetKey?: number;
   readonly rulesSlot?: ReactNode;
+  readonly savedMatch?: SavedMatchBannerInfo | null;
   readonly onResetDefaults?: () => void;
   readonly asModal?: boolean;
   readonly confirmLabel?: string;
@@ -34,6 +42,7 @@ export function TableSetup({
   initialOpponents,
   resetKey = 0,
   rulesSlot,
+  savedMatch,
   onResetDefaults,
   asModal = false,
   confirmLabel = 'Start Game',
@@ -103,6 +112,39 @@ export function TableSetup({
           </button>
         ) : null}
       </div>
+
+      {savedMatch ? (
+        <div
+          className="hs-ct-resume-banner"
+          role="region"
+          aria-label="In-progress match"
+          data-testid="setup-resume-banner"
+        >
+          <div className="hs-ct-resume-meta">
+            <strong className="hs-ct-resume-title">In-Progress Match</strong>
+            <span className="hs-ct-resume-desc">
+              {savedMatch.modeLabel}
+              {savedMatch.progressLabel ? ` · ${savedMatch.progressLabel}` : ''}
+            </span>
+          </div>
+          <div className="hs-ct-resume-actions">
+            <button
+              type="button"
+              className="hs-ct-pill-btn hs-ct-resume-discard"
+              onClick={savedMatch.onDiscard}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="hs-ct-start-btn hs-ct-resume-cta"
+              onClick={savedMatch.onResume}
+            >
+              Resume Match
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className={countOptions.length > 1 ? 'hs-ct-setup-top-row' : undefined}>
         {countOptions.length > 1 ? (

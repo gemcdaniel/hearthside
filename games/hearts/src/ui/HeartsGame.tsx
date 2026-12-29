@@ -664,6 +664,20 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
           initialOpponents={preset.opponents}
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
+          savedMatch={
+            soloState && soloState.phase !== 'finished'
+              ? {
+                  modeLabel: 'Solo vs. CPU',
+                  progressLabel: `Hand ${soloState.handNumber ?? 1}`,
+                  onResume: () => setViewMode('solo'),
+                  onDiscard: () => {
+                    setSoloState(null);
+                    setSelectedPassCodes([]);
+                    void services.storage.deleteSave('solo').catch(() => {});
+                  },
+                }
+              : null
+          }
           rulesSlot={
             <>
               <label className="hs-ct-rule-toggle">

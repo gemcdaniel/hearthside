@@ -4,6 +4,7 @@ import {
   type CpuDifficulty,
   type HowToPlayContent,
   type OpponentSlotSelection,
+  type SavedMatchBannerInfo,
   type TableSetupConfig,
 } from '@hearthside/card-table';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -47,6 +48,7 @@ export interface BoardTableSetupProps {
   readonly onResetDefaults?: () => void;
   readonly rulesSlot?: ReactNode;
   readonly passAndPlayRulesSlot?: ReactNode;
+  readonly savedMatch?: SavedMatchBannerInfo | null;
   readonly howToPlay?: HowToPlayContent;
   readonly errorMsg?: string | null;
   readonly busy?: boolean;
@@ -82,6 +84,7 @@ export function BoardTableSetup({
   onResetDefaults,
   rulesSlot,
   passAndPlayRulesSlot,
+  savedMatch,
   howToPlay,
   errorMsg,
   busy = false,
@@ -166,6 +169,35 @@ export function BoardTableSetup({
         <p className="hs-bt-error" role="alert">
           {errorMsg}
         </p>
+      ) : null}
+
+      {savedMatch ? (
+        <div
+          className="hs-bt-resume-banner"
+          role="region"
+          aria-label="In-progress match"
+          data-testid="setup-resume-banner"
+        >
+          <div className="hs-bt-resume-meta">
+            <strong className="hs-bt-resume-title">In-Progress Match</strong>
+            <span className="hs-bt-resume-desc">
+              {savedMatch.modeLabel}
+              {savedMatch.progressLabel ? ` · ${savedMatch.progressLabel}` : ''}
+            </span>
+          </div>
+          <div className="hs-bt-resume-actions">
+            <button type="button" className="hs-bt-btn" onClick={savedMatch.onDiscard}>
+              Discard
+            </button>
+            <button
+              type="button"
+              className="hs-bt-btn hs-bt-btn-primary"
+              onClick={savedMatch.onResume}
+            >
+              Resume Match
+            </button>
+          </div>
+        </div>
       ) : null}
 
       {showModeTabs ? (

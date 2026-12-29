@@ -564,6 +564,19 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
           initialOpponents={preset.opponents}
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
+          savedMatch={
+            soloState && soloState.phase !== 'finished'
+              ? {
+                  modeLabel: 'Solo vs. CPU',
+                  progressLabel: `Hand ${soloState.handNumber ?? 1}`,
+                  onResume: () => setViewMode('solo'),
+                  onDiscard: () => {
+                    setSoloState(null);
+                    void services.storage.deleteSave('solo').catch(() => {});
+                  },
+                }
+              : null
+          }
           rulesSlot={
             <div className="hs-ct-setup-group">
               <span className="hs-ct-setup-label">Variant</span>

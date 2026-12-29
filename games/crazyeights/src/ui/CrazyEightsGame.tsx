@@ -642,6 +642,19 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
           initialOpponents={preset.opponents}
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
+          savedMatch={
+            soloState && soloState.status !== 'finished'
+              ? {
+                  modeLabel: 'Solo vs. CPU',
+                  progressLabel: `Turn ${soloState.turnCount ?? 0}`,
+                  onResume: () => setViewMode('solo'),
+                  onDiscard: () => {
+                    setSoloState(null);
+                    void services.storage.deleteSave('solo').catch(() => {});
+                  },
+                }
+              : null
+          }
           rulesSlot={
             <div className="hs-ct-setup-group">
               <span className="hs-ct-setup-label">Match Length</span>

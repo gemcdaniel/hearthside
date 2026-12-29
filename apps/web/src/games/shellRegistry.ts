@@ -295,6 +295,32 @@ export interface ShellGameEntry extends GamePluginDescriptor {
   ) => { readonly schemaVersion: number; readonly stats: unknown };
 }
 
+function summarizeTableGameProgress(
+  rawStats: unknown,
+  _savedSlots: Readonly<Record<string, SaveSlotSummary>>,
+  todayDate: string,
+): GamePlayerSummary {
+  const rec =
+    typeof rawStats === 'object' && rawStats !== null ? (rawStats as Record<string, unknown>) : {};
+  const gamesStarted =
+    typeof rec['gamesPlayed'] === 'number'
+      ? rec['gamesPlayed']
+      : typeof rec['gamesStarted'] === 'number'
+        ? rec['gamesStarted']
+        : 0;
+  const gamesWon = typeof rec['gamesWon'] === 'number' ? rec['gamesWon'] : 0;
+  return {
+    gamesStarted,
+    gamesWon,
+    winRatePercent: gamesStarted > 0 ? Math.round((gamesWon / gamesStarted) * 100) : 0,
+    currentDailyStreak: 0,
+    bestDailyStreak: 0,
+    bestTimes: [],
+    dailyDate: todayDate,
+    dailyTiers: [],
+  };
+}
+
 export const shellGameRegistry = createGameRegistry<ShellGameEntry>();
 
 shellGameRegistry.register({
@@ -525,6 +551,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: CRAZYEIGHTS_STATS_SCHEMA_VERSION,
     stats: recomputeCrazyEightsStatsFromRecords(
@@ -553,6 +580,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: GOFISH_STATS_SCHEMA_VERSION,
     stats: recomputeGoFishStatsFromRecords(
@@ -581,6 +609,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: HEARTS_STATS_SCHEMA_VERSION,
     stats: recomputeHeartsStatsFromRecords(
@@ -609,6 +638,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: EUCHRE_STATS_SCHEMA_VERSION,
     stats: recomputeEuchreStatsFromRecords(
@@ -637,6 +667,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: SPADES_STATS_SCHEMA_VERSION,
     stats: recomputeSpadesStatsFromRecords(
@@ -665,6 +696,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: GINRUMMY_STATS_SCHEMA_VERSION,
     stats: recomputeGinRummyStatsFromRecords(
@@ -693,6 +725,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: CRIBBAGE_STATS_SCHEMA_VERSION,
     stats: recomputeCribbageStatsFromRecords(
@@ -721,6 +754,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: RUMMY500_STATS_SCHEMA_VERSION,
     stats: recomputeRummy500StatsFromRecords(
@@ -749,6 +783,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: CONNECTFOUR_STATS_SCHEMA_VERSION,
     stats: recomputeConnectFourStatsFromRecords(
@@ -777,6 +812,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: CHECKERS_STATS_SCHEMA_VERSION,
     stats: recomputeCheckersStatsFromRecords(
@@ -805,6 +841,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: REVERSI_STATS_SCHEMA_VERSION,
     stats: recomputeReversiStatsFromRecords(
@@ -833,6 +870,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: MANCALA_STATS_SCHEMA_VERSION,
     stats: recomputeMancalaStatsFromRecords(
@@ -861,6 +899,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: BACKGAMMON_STATS_SCHEMA_VERSION,
     stats: recomputeBackgammonStatsFromRecords(
@@ -889,6 +928,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: CHESS_STATS_SCHEMA_VERSION,
     stats: recomputeChessStatsFromRecords(
@@ -946,6 +986,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: WONDERTRAIL_STATS_SCHEMA_VERSION,
     stats: recomputeWonderTrailStatsFromRecords(
@@ -971,6 +1012,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: YACHT_STATS_SCHEMA_VERSION,
     stats: recomputeYachtStatsFromRecords(
@@ -996,6 +1038,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: FARKLE_STATS_SCHEMA_VERSION,
     stats: recomputeFarkleStatsFromRecords(
@@ -1021,6 +1064,7 @@ shellGameRegistry.register({
       return null;
     }
   },
+  summarizePlayerProgress: summarizeTableGameProgress,
   recomputeStats: (records, legacyBaseline) => ({
     schemaVersion: DOMINOES_STATS_SCHEMA_VERSION,
     stats: recomputeDominoesStatsFromRecords(

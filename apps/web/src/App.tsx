@@ -61,6 +61,7 @@ import {
   clearCachedMe,
   createGameStorageService,
   ensureUserProfile,
+  flushPendingSaves,
   isDeviceLocalSlot,
   isGuestModeEnabled,
   listSavesForProfileGame,
@@ -71,6 +72,7 @@ import {
   saveCachedMe,
   saveProfileSettings,
   setGuestModeEnabled,
+  subscribeSaveChanges,
 } from './storage/hearthsideDb';
 import { loadInitialThemePreference, saveThemePreference } from './storage/themeStorage';
 import { prefetchDailyAndBank } from './sync/puzzleSync';
@@ -218,10 +220,12 @@ export function App() {
   const isApproved = authGate === 'approved' && remoteUser !== null;
 
   const games = shellGameRegistry.listMetadata();
+  const activeCategory =
+    activeLaunch !== null
+      ? shellGameRegistry.get(activeLaunch.gameId)?.metadata.category
+      : undefined;
   const isTabletopGameActive =
-    activeLaunch !== null &&
-    (shellGameRegistry.get(activeLaunch.gameId)?.metadata.category === 'card' ||
-      shellGameRegistry.get(activeLaunch.gameId)?.metadata.category === 'board');
+    activeCategory === 'card' || activeCategory === 'board' || activeCategory === 'dice';
   useEffect(() => {
     syncAudioFromSettings(settings, isTabletopGameActive);
   }, [settings, isTabletopGameActive]);
@@ -298,8 +302,17 @@ export function App() {
       );
       setRecentSaves(
         activeCandidates.map((picked) => {
-          const summary = picked.envelope.summary;
+          const pluginEntry = shellGameRegistry.get(picked.envelope.gameId);
+          const summary =
+            picked.envelope.summary ?? pluginEntry?.extractSaveSummary?.(picked.envelope.payload);
           const gameSummary = summaryMap[picked.envelope.gameId];
+          const summaryProgressLabel =
+            summary && 'progressLabel' in summary ? summary.progressLabel : undefined;
+          const progressLabel =
+            summaryProgressLabel ??
+            (summary?.filledCells !== undefined
+              ? pluginEntry?.formatProgressLabel?.(summary.filledCells, Boolean(summary.completed))
+              : undefined);
           return {
             gameId: picked.envelope.gameId,
             gameName: picked.gameName,
@@ -308,7 +321,7 @@ export function App() {
             elapsedMs: summary?.elapsedMs ?? 0,
             filledCells: summary?.filledCells,
             totalCells: gameSummary?.totalCells,
-            progressLabel: summary?.progressLabel,
+            progressLabel,
             updatedAt: picked.envelope.updatedAt,
           };
         }),
@@ -859,12 +872,20 @@ export function App() {
     setActiveLaunch({ gameId, modeId });
   }
 
+  useEffect(() => {
+    return subscribeSaveChanges((profileId) => {
+      if (activeLaunchRef.current === null && profileId === activeProfile.id) {
+        void refreshProfileProgress(activeProfile.id);
+      }
+    });
+  }, [activeProfile.id, refreshProfileProgress]);
+
   function handleExitToLibrary() {
     setPendingCloudUpdate(null);
     setActiveLaunch(null);
-    void refreshProfileProgress(activeProfile.id);
+    void flushPendingSaves().then(() => refreshProfileProgress(activeProfile.id));
     if (isApproved) {
-      void syncManager.syncNow(activeProfile.id);
+      void flushPendingSaves().then(() => syncManager.syncNow(activeProfile.id));
     }
   }
 
@@ -876,9 +897,16 @@ export function App() {
     if (destination === 'play' && pendingRoomCode === null) {
       setPendingRoomError(null);
     }
+    const wasInGame = activeLaunch !== null;
     setActiveTab(destination);
     setActiveLaunch(null);
     setPendingCloudUpdate(null);
+    if (wasInGame || destination === 'play') {
+      void flushPendingSaves().then(() => refreshProfileProgress(activeProfile.id));
+      if (wasInGame && isApproved) {
+        void flushPendingSaves().then(() => syncManager.syncNow(activeProfile.id));
+      }
+    }
   }
 
   async function finishConflictResolution(conflict: SaveSyncConflict, choice: 'local' | 'cloud') {
