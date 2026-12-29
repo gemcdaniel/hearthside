@@ -13,6 +13,7 @@ import {
   type CharacterId,
   type HowToPlayContent,
   type OpponentSlotSelection,
+  type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -157,7 +158,7 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
   const options: MancalaOptions = preset.rules;
 
   const [mode, setMode] = useState<
-    'setup' | 'solo' | 'online_entry' | 'online_lobby' | 'online_playing'
+    'setup' | 'solo' | 'pass_and_play' | 'online_entry' | 'online_lobby' | 'online_playing'
   >(() =>
     launch.roomCode && !isGuest
       ? 'online_lobby'
@@ -280,26 +281,33 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
   );
 
   const syncSnapshot = useCallback(
-    async (st: MancalaGameState, hist: readonly MancalaGameState[], persist = true) => {
-      const snap = await getClient().snapshotForSeat(st, 0);
+    async (
+      st: MancalaGameState,
+      hist: readonly MancalaGameState[],
+      persist = true,
+      pnp = false,
+    ) => {
+      const snap = await getClient().snapshotForSeat(st, pnp ? st.turn : 0);
       setGameState(st);
       setHistory(hist);
       setSnapshot(snap);
       if (st.phase === 'finished' && recordedMatchRef.current !== `mc-${st.seed}`) {
         recordedMatchRef.current = `mc-${st.seed}`;
         audio.playChime();
-        recordSoloCardMatch(services, {
-          matchId: `mancala-solo-${st.seed}`,
-          gameId: 'mancala',
-          won: !st.isTie && st.winnerSeat === 0,
-          tied: Boolean(st.isTie),
-          highlights: {
-            extraTurns: st.extraTurns[0] ?? 0,
-            captures: st.captures[0] ?? 0,
-          },
-        });
+        if (!pnp) {
+          recordSoloCardMatch(services, {
+            matchId: `mancala-solo-${st.seed}`,
+            gameId: 'mancala',
+            won: !st.isTie && st.winnerSeat === 0,
+            tied: Boolean(st.isTie),
+            highlights: {
+              extraTurns: st.extraTurns[0] ?? 0,
+              captures: st.captures[0] ?? 0,
+            },
+          });
+        }
       }
-      if (persist) {
+      if (persist && !pnp) {
         await persistSolo(st, hist);
       }
     },
@@ -307,7 +315,7 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
   );
 
   useEffect(() => {
-    if (launch.mode === 'online' || launch.roomCode) return;
+    if (launch.mode === 'online' || launch.mode === 'pass_and_play' || launch.roomCode) return;
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -373,28 +381,81 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
     ],
   );
 
+  const startPassAndPlay = useCallback(
+    async (players: readonly PassAndPlayPlayerConfig[]) => {
+      if (busy) return;
+      setBusy(true);
+      setErrorMsg(null);
+      recordedMatchRef.current = null;
+      await audio.unlock();
+      const firstIdx = players[1]?.pawnId === 'south' ? 1 : 0;
+      const secondIdx = firstIdx === 0 ? 1 : 0;
+      const seats: MancalaSeat[] = [
+        {
+          index: 0,
+          kind: 'human',
+          displayName: players[firstIdx]?.name || 'Player 1',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+        {
+          index: 1,
+          kind: 'human',
+          displayName: players[secondIdx]?.name || 'Player 2',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+      ];
+      try {
+        const seed = Math.floor(Math.random() * 1_000_000) + 1;
+        const res = await getClient().newGame(seed, seats, options);
+        setMode('pass_and_play');
+        await syncSnapshot(res.state, [], false, true);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to start Pass & Play.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [audio, busy, getClient, options, services.activeProfile, syncSnapshot],
+  );
+
   const sowSolo = useCallback(
     async (pit: number) => {
-      if (!gameState || gameState.phase !== 'playing' || gameState.turn !== 0) return;
+      const pnp = mode === 'pass_and_play';
+      if (!gameState || gameState.phase !== 'playing') return;
+      if (!pnp && gameState.turn !== 0) return;
+      const actor = pnp ? gameState.turn : 0;
       setErrorMsg(null);
       try {
-        const res = await getClient().applyAction(gameState, 0, { type: 'sow', pit });
+        const res = await getClient().applyAction(gameState, actor, { type: 'sow', pit });
         animateSowing(res.state.lastSowingSteps);
         if (fastBots) audio.playStoneDrop();
-        emitBanterEvents(res.state, res.events);
-        await syncSnapshot(res.state, [...history, gameState]);
+        if (!pnp) emitBanterEvents(res.state, res.events);
+        await syncSnapshot(res.state, [...history, gameState], !pnp, pnp);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Invalid pit.');
       }
     },
-    [animateSowing, audio, emitBanterEvents, fastBots, gameState, getClient, history, syncSnapshot],
+    [
+      animateSowing,
+      audio,
+      emitBanterEvents,
+      fastBots,
+      gameState,
+      getClient,
+      history,
+      mode,
+      syncSnapshot,
+    ],
   );
 
   const handleUndo = useCallback(async () => {
     if (history.length === 0) return;
     const prev = history[history.length - 1]!;
-    await syncSnapshot(prev, history.slice(0, -1));
-  }, [history, syncSnapshot]);
+    const pnp = mode === 'pass_and_play';
+    await syncSnapshot(prev, history.slice(0, -1), !pnp, pnp);
+  }, [history, mode, syncSnapshot]);
 
   const mcCpuRef = useRef({
     gameState,
@@ -579,6 +640,20 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
           title="Mancala"
           defaultDifficulty={preset.difficulty}
           initialOpponents={preset.opponents}
+          initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+          passAndPlay={{
+            minPlayers: 2,
+            maxPlayers: 2,
+            defaultPlayerCount: 2,
+            defaultFirstPlayerName: services.activeProfile.name || 'Player 1',
+            uniquePawns: true,
+            pawnOptions: [
+              { id: 'south', label: 'South (1st)' },
+              { id: 'north', label: 'North (2nd)' },
+            ],
+            confirmLabel: 'Start Pass & Play',
+            onStartPassAndPlay: (players) => void startPassAndPlay(players),
+          }}
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
           howToPlay={howToPlay}
@@ -734,13 +809,16 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
     );
   }
 
-  const viewerSeat = activeSnap.viewerSeat;
+  const isPassAndPlay = mode === 'pass_and_play';
+  const viewerSeat = isPassAndPlay ? 0 : activeSnap.viewerSeat;
   const oppSeatIdx = 1 - viewerSeat;
   const oppSeat = activeSnap.seats[oppSeatIdx] ?? activeSnap.seats[1]!;
-  const isMyTurn = activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
+  const isMyTurn = isPassAndPlay
+    ? activeSnap.phase === 'playing'
+    : activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
   const legalSet = new Set(activeSnap.legalPits ?? []);
 
-  // Always orient viewer's 6 pits along the bottom (left->right) and viewer's store on the right.
+  // Always orient Seat 0 (or viewer) along the bottom (left->right) with their store on the right.
   const myStoreIdx = viewerSeat === 0 ? 6 : 13;
   const oppStoreIdx = viewerSeat === 0 ? 13 : 6;
   const myPitIndices = viewerSeat === 0 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12];
@@ -752,18 +830,27 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
     (activeSnap.lastExtraTurn && activeSnap.turn === viewerSeat) ||
     (activeSnap.lastCapturedCount > 0 && activeSnap.lastCapturePit >= 0 && !isMyTurn);
 
+  const activeName = activeSnap.seats[activeSnap.turn]?.displayName ?? 'Player';
+  const winnerName =
+    activeSnap.winnerSeat >= 0
+      ? (activeSnap.seats[activeSnap.winnerSeat]?.displayName ?? 'Player')
+      : 'Player';
   const turnLabel =
     activeSnap.phase === 'finished'
       ? activeSnap.isTie
         ? 'Tie!'
-        : activeSnap.winnerSeat === viewerSeat
-          ? 'You Win!'
-          : `${oppSeat.displayName} Wins`
-      : isMyTurn
-        ? activeSnap.lastExtraTurn
-          ? 'Extra Turn!'
-          : 'Your Turn'
-        : `${oppSeat.displayName}…`;
+        : isPassAndPlay
+          ? `${winnerName} Wins!`
+          : activeSnap.winnerSeat === viewerSeat
+            ? 'You Win!'
+            : `${oppSeat.displayName} Wins`
+      : isPassAndPlay
+        ? `${activeName}${activeSnap.lastExtraTurn ? ' Extra Turn!' : "'s Turn"} (${activeSnap.turn === 0 ? 'South' : 'North'})`
+        : isMyTurn
+          ? activeSnap.lastExtraTurn
+            ? 'Extra Turn!'
+            : 'Your Turn'
+          : `${oppSeat.displayName}…`;
 
   return (
     <BoardTableShell
@@ -850,14 +937,24 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
             <div className="hs-mc-row">
               {oppPitIndices.map((pitIdx) => {
                 const count = activeSnap.pits[pitIdx] ?? 0;
+                const canSowTop =
+                  isPassAndPlay &&
+                  activeSnap.phase === 'playing' &&
+                  legalSet.has(pitIdx) &&
+                  count > 0;
                 return (
                   <button
                     key={pitIdx}
                     type="button"
-                    className={`hs-mc-pit${activeSowPit === pitIdx ? ' hs-mc-pit-active-sow' : ''}`}
-                    disabled
+                    className={`hs-mc-pit${canSowTop ? ' hs-mc-pit-legal' : ''}${activeSowPit === pitIdx ? ' hs-mc-pit-active-sow' : ''}`}
+                    disabled={!canSowTop}
                     data-pit={pitIdx}
-                    aria-label={`Opponent pit, ${count} stones`}
+                    data-legal={canSowTop ? 'true' : undefined}
+                    aria-label={`${isPassAndPlay ? oppSeat.displayName : 'Opponent'} pit, ${count} stones${canSowTop ? ', click to sow' : ''}`}
+                    onClick={() => {
+                      if (!canSowTop) return;
+                      void sowSolo(pitIdx);
+                    }}
                   >
                     <div className="hs-mc-gem-cluster">{renderGems(count, pitIdx)}</div>
                     <span

@@ -1,0 +1,276 @@
+/* Dominoes — Hearthside semantic tokens only, zero hardcoded hex colors. */
+
+.hs-dom-wrap {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 6px 10px 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.hs-dom-scoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+}
+
+.hs-dom-score-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--hs-radius-pill);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface);
+  color: var(--hs-text);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-dom-score-chip[data-active='true'] {
+  border-color: var(--hs-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hs-accent) 40%, transparent);
+}
+
+.hs-dom-chain-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--hs-radius-lg);
+  border: 2px solid var(--hs-bt-rail-border, var(--hs-border));
+  background-color: var(--hs-bt-felt-bg, var(--hs-ct-felt-bg));
+  background-image: radial-gradient(
+    ellipse at 50% 45%,
+    color-mix(in srgb, var(--hs-bt-felt-surface, var(--hs-ct-felt-surface)) 55%, transparent),
+    transparent 76%
+  );
+  box-shadow: inset 0 2px 10px
+    color-mix(in srgb, var(--hs-shadow-color, var(--hs-text)) 22%, transparent);
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.hs-dom-empty-prompt {
+  text-align: center;
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  color: var(--hs-text);
+  padding: 12px 18px;
+  border-radius: var(--hs-radius-pill);
+  background-color: color-mix(in srgb, var(--hs-surface) 92%, transparent);
+  border: 1px solid var(--hs-border);
+}
+
+.hs-dom-chain-svg-wrap {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hs-dom-chain-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.hs-dom-placed-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hs-dom-chain-hud {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hs-dom-end-picker {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 10;
+}
+
+.hs-dom-end-btn {
+  box-shadow: var(--hs-shadow-popover);
+}
+
+.hs-dom-end-beacon {
+  fill: color-mix(in srgb, var(--hs-accent) 32%, transparent);
+  stroke: var(--hs-accent);
+  stroke-width: 3;
+}
+
+/* Heirloom Ivory SVG tokens */
+.hs-dom-tile-bevel {
+  fill: color-mix(in srgb, var(--hs-text) 28%, var(--hs-border));
+}
+
+.hs-dom-tile-face {
+  fill: var(--hs-surface-elevated);
+  stroke: var(--hs-border);
+  stroke-width: 1.5;
+}
+
+.hs-dom-tile-rim {
+  stroke: color-mix(in srgb, var(--hs-surface-highlight, var(--hs-surface)) 80%, transparent);
+  stroke-width: 1;
+}
+
+.hs-dom-tile-divider {
+  stroke: color-mix(in srgb, var(--hs-text) 35%, transparent);
+  stroke-width: 1.5;
+}
+
+.hs-dom-tile-rivet {
+  fill: var(--hs-accent);
+}
+
+.hs-dom-pip {
+  fill: var(--hs-text);
+}
+
+.hs-dom-tile-glow .hs-dom-tile-face {
+  stroke: var(--hs-accent);
+  stroke-width: 2.5;
+}
+
+/* Wooden bottom rack */
+.hs-dom-rack-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--hs-radius-lg);
+  border: 2px solid var(--hs-bt-rail-border, var(--hs-border));
+  background-color: var(--hs-bt-rail-bg, var(--hs-surface));
+  box-shadow: inset 0 2px 6px color-mix(in srgb, var(--hs-text) 16%, transparent);
+  box-sizing: border-box;
+  min-height: 92px;
+}
+
+.hs-dom-rack-tiles {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px;
+}
+
+.hs-dom-rack-btn {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 76px;
+  padding: 2px;
+  border-radius: var(--hs-radius-md);
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms ease;
+}
+
+.hs-dom-rack-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hs-dom-rack-btn[data-playable='true'] {
+  border-color: color-mix(in srgb, var(--hs-accent) 65%, transparent);
+}
+
+.hs-dom-rack-btn[data-playable='true']:hover {
+  transform: translateY(-4px);
+}
+
+.hs-dom-rack-btn[aria-pressed='true'] {
+  border-color: var(--hs-accent);
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hs-accent) 45%, transparent);
+}
+
+.hs-dom-rack-btn:focus-visible {
+  outline: 3px solid var(--hs-focus-ring);
+  outline-offset: 2px;
+}
+
+.hs-dom-rack-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hs-dom-rack-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.hs-dom-curtain-placeholder {
+  flex: 1 1 0;
+  text-align: center;
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  color: var(--hs-text);
+  background-color: var(--hs-surface);
+  border: 1px solid var(--hs-border);
+  padding: 6px 14px;
+  border-radius: var(--hs-radius-pill);
+}
+
+@media (max-width: 639px) {
+  .hs-dom-rack-bar {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 118px;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .hs-dom-rack-btn {
+    width: 38px;
+    height: 68px;
+  }
+
+  .hs-dom-rack-actions {
+    flex-direction: row;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-dom-rack-btn {
+    transition: none;
+  }
+}

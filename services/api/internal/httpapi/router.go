@@ -185,6 +185,11 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("GET /api/v1/solitaire/stats", requireApproved(store, solitaireStatsHandler(cardStatsStore, deps.Now, logger)))
 	mux.Handle("GET /api/v1/leaderboards/solitaire/daily", requireApproved(store, solitaireDailyLeaderboardHandler(cardStatsStore, deps.Now, logger)))
 
+	// Approved-user FreeCell stats & Daily FreeCell leaderboard (Phase 39).
+	mux.Handle("POST /api/v1/freecell/record", requireApproved(store, recordFreeCellHandler(cardStatsStore, logger)))
+	mux.Handle("GET /api/v1/freecell/stats", requireApproved(store, freeCellStatsHandler(cardStatsStore, deps.Now, logger)))
+	mux.Handle("GET /api/v1/leaderboards/freecell/daily", requireApproved(store, freeCellDailyLeaderboardHandler(cardStatsStore, deps.Now, logger)))
+
 	// Strict /api boundary so unmatched API paths never fall through to SPA index.html.
 	mux.HandleFunc("/api", apiNotFoundHandler)
 	mux.HandleFunc("/api/", apiNotFoundHandler)

@@ -36,6 +36,8 @@ export interface UseTableAudioResult {
   readonly playScoreBank: () => void;
   readonly playFarkleBust: () => void;
   readonly playYachtFanfare: () => void;
+  readonly playDominoClack: () => void;
+  readonly playDominoDraw: () => void;
 }
 
 export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
@@ -106,6 +108,8 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playScoreBank: () => engine.playScoreBank(),
       playFarkleBust: () => engine.playFarkleBust(),
       playYachtFanfare: () => engine.playYachtFanfare(),
+      playDominoClack: () => engine.playDominoClack(),
+      playDominoDraw: () => engine.playDominoDraw(),
     }),
     [engine, activeMotif],
   );

@@ -12,6 +12,7 @@ import {
   useTablePreset,
   type BanterMessage,
   type HowToPlayContent,
+  type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -118,7 +119,7 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
   const options: CheckersOptions = preset.rules;
 
   const [mode, setMode] = useState<
-    'setup' | 'solo' | 'online_entry' | 'online_lobby' | 'online_playing'
+    'setup' | 'solo' | 'pass_and_play' | 'online_entry' | 'online_lobby' | 'online_playing'
   >(() =>
     launch.roomCode && !isGuest
       ? 'online_lobby'
@@ -214,8 +215,13 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
   );
 
   const syncSnapshot = useCallback(
-    async (st: CheckersGameState, hist: readonly CheckersGameState[], persist = true) => {
-      const snap = await getClient().snapshotForSeat(st, 0);
+    async (
+      st: CheckersGameState,
+      hist: readonly CheckersGameState[],
+      persist = true,
+      pnp = false,
+    ) => {
+      const snap = await getClient().snapshotForSeat(st, pnp ? st.turn : 0);
       setGameState(st);
       setHistory(hist);
       setSnapshot(snap);
@@ -223,18 +229,20 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
       if (st.phase === 'finished' && recordedMatchRef.current !== `ck-${st.seed}`) {
         recordedMatchRef.current = `ck-${st.seed}`;
         audio.playChime();
-        recordSoloCardMatch(services, {
-          matchId: `checkers-solo-${st.seed}`,
-          gameId: 'checkers',
-          won: !st.isTie && st.winnerSeat === 0,
-          tied: Boolean(st.isTie),
-          highlights: {
-            kingsCrowned: st.kingsCrowned[0] ?? 0,
-            multiJumps: st.multiJumps[0] ?? 0,
-          },
-        });
+        if (!pnp) {
+          recordSoloCardMatch(services, {
+            matchId: `checkers-solo-${st.seed}`,
+            gameId: 'checkers',
+            won: !st.isTie && st.winnerSeat === 0,
+            tied: Boolean(st.isTie),
+            highlights: {
+              kingsCrowned: st.kingsCrowned[0] ?? 0,
+              multiJumps: st.multiJumps[0] ?? 0,
+            },
+          });
+        }
       }
-      if (persist) {
+      if (persist && !pnp) {
         await persistSolo(st, hist);
       }
     },
@@ -242,7 +250,7 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
   );
 
   useEffect(() => {
-    if (launch.mode === 'online' || launch.roomCode) return;
+    if (launch.mode === 'online' || launch.mode === 'pass_and_play' || launch.roomCode) return;
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -308,28 +316,74 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
     ],
   );
 
+  const startPassAndPlay = useCallback(
+    async (players: readonly PassAndPlayPlayerConfig[]) => {
+      if (busy) return;
+      setBusy(true);
+      setErrorMsg(null);
+      recordedMatchRef.current = null;
+      await audio.unlock();
+      const firstIdx = players[1]?.pawnId === 'red' ? 1 : 0;
+      const secondIdx = firstIdx === 0 ? 1 : 0;
+      const seats: CheckersSeat[] = [
+        {
+          index: 0,
+          kind: 'human',
+          displayName: players[firstIdx]?.name || 'Player 1',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+        {
+          index: 1,
+          kind: 'human',
+          displayName: players[secondIdx]?.name || 'Player 2',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+      ];
+      try {
+        const seed = Math.floor(Math.random() * 1_000_000) + 1;
+        const res = await getClient().newGame(seed, seats, options);
+        setMode('pass_and_play');
+        await syncSnapshot(res.state, [], false, true);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to start Pass & Play.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [audio, busy, getClient, options, services.activeProfile, syncSnapshot],
+  );
+
   const playMoveSolo = useCallback(
     async (mv: CheckersMove) => {
-      if (!gameState || gameState.phase !== 'playing' || gameState.turn !== 0) return;
+      const pnp = mode === 'pass_and_play';
+      if (!gameState || gameState.phase !== 'playing') return;
+      if (!pnp && gameState.turn !== 0) return;
+      const actor = pnp ? gameState.turn : 0;
       setErrorMsg(null);
       try {
-        const res = await getClient().applyAction(gameState, 0, { type: 'move', path: mv.path });
+        const res = await getClient().applyAction(gameState, actor, {
+          type: 'move',
+          path: mv.path,
+        });
         if (mv.promotes) audio.playKingCrown();
         else audio.playPieceSlide();
-        emitBanterEvents(res.state, res.events);
-        await syncSnapshot(res.state, [...history, gameState]);
+        if (!pnp) emitBanterEvents(res.state, res.events);
+        await syncSnapshot(res.state, [...history, gameState], !pnp, pnp);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Illegal move.');
       }
     },
-    [audio, emitBanterEvents, gameState, getClient, history, syncSnapshot],
+    [audio, emitBanterEvents, gameState, getClient, history, mode, syncSnapshot],
   );
 
   const handleUndo = useCallback(async () => {
     if (history.length === 0) return;
     const prev = history[history.length - 1]!;
-    await syncSnapshot(prev, history.slice(0, -1));
-  }, [history, syncSnapshot]);
+    const pnp = mode === 'pass_and_play';
+    await syncSnapshot(prev, history.slice(0, -1), !pnp, pnp);
+  }, [history, mode, syncSnapshot]);
 
   useEffect(() => {
     if (mode !== 'solo' || !gameState || gameState.phase !== 'playing') return;
@@ -493,6 +547,20 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
         title="Checkers"
         defaultDifficulty={preset.difficulty}
         initialOpponents={preset.opponents}
+        initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+        passAndPlay={{
+          minPlayers: 2,
+          maxPlayers: 2,
+          defaultPlayerCount: 2,
+          defaultFirstPlayerName: services.activeProfile.name || 'Player 1',
+          uniquePawns: true,
+          pawnOptions: [
+            { id: 'red', label: 'Red (1st)' },
+            { id: 'dark', label: 'Dark (2nd)' },
+          ],
+          confirmLabel: 'Start Pass & Play',
+          onStartPassAndPlay: (players) => void startPassAndPlay(players),
+        }}
         resetKey={resetKey}
         onResetDefaults={resetToDefaults}
         howToPlay={howToPlay}
@@ -641,9 +709,12 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
     );
   }
 
+  const isPassAndPlay = mode === 'pass_and_play';
   const viewerSeat = activeSnap.viewerSeat;
   const oppSeat = activeSnap.seats.find((s) => s.index !== viewerSeat) ?? activeSnap.seats[1]!;
-  const isMyTurn = activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
+  const isMyTurn = isPassAndPlay
+    ? activeSnap.phase === 'playing'
+    : activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
   const legalMoves = activeSnap.legalMoves ?? [];
 
   const movableOrigins = new Set(legalMoves.map((m) => cellKey(m.path[0]!)));
@@ -687,18 +758,27 @@ export function CheckersGame({ services, initialMode, wasmClientFactory }: Check
     }
   };
 
+  const activeName = activeSnap.seats[activeSnap.turn]?.displayName ?? 'Player';
+  const winnerName =
+    activeSnap.winnerSeat >= 0
+      ? (activeSnap.seats[activeSnap.winnerSeat]?.displayName ?? 'Player')
+      : 'Player';
   const turnLabel =
     activeSnap.phase === 'finished'
       ? activeSnap.isTie
         ? 'Draw!'
-        : activeSnap.winnerSeat === viewerSeat
-          ? 'You Win!'
-          : `${oppSeat.displayName} Wins`
-      : isMyTurn
-        ? activeSnap.mustJump
-          ? 'Jump!'
-          : 'Your Turn'
-        : `${oppSeat.displayName}…`;
+        : isPassAndPlay
+          ? `${winnerName} Wins!`
+          : activeSnap.winnerSeat === viewerSeat
+            ? 'You Win!'
+            : `${oppSeat.displayName} Wins`
+      : isPassAndPlay
+        ? `${activeName}'s Turn (${activeSnap.turn === 0 ? 'Red' : 'Dark'}${activeSnap.mustJump ? ' · Jump!' : ''})`
+        : isMyTurn
+          ? activeSnap.mustJump
+            ? 'Jump!'
+            : 'Your Turn'
+          : `${oppSeat.displayName}…`;
 
   const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const oppRoomSeat = isOnline ? cardRoom.room?.seats[oppSeat.index] : undefined;

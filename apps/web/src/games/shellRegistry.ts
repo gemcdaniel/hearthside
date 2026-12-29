@@ -249,6 +249,25 @@ import {
   parseFarkleLaunchMode,
   recomputeFarkleStatsFromRecords,
 } from '@hearthside/game-farkle';
+import {
+  DOMINOES_STATS_SCHEMA_VERSION,
+  DominoesGame,
+  dominoesPlugin,
+  formatDominoesSlotLabel,
+  normalizeDominoesStats,
+  parseDominoesLaunchMode,
+  recomputeDominoesStatsFromRecords,
+} from '@hearthside/game-dominoes';
+import {
+  FREECELL_STATS_SCHEMA_VERSION,
+  FreeCellGame,
+  formatFreeCellSlotLabel,
+  freecellPlugin,
+  normalizeFreeCellStats,
+  parseFreeCellLaunchMode,
+  recomputeFreeCellStatsFromRecords,
+  summarizeFreeCellPlayerProgress,
+} from '@hearthside/game-freecell';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -982,6 +1001,57 @@ shellGameRegistry.register({
     stats: recomputeFarkleStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeFarkleStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: dominoesPlugin.metadata,
+  schemaVersion: dominoesPlugin.schemaVersion,
+  Component: DominoesGame,
+  resolveSlot: (modeId) => parseDominoesLaunchMode(modeId).slot,
+  formatSlotLabel: formatDominoesSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Move ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') return null;
+    try {
+      return dominoesPlugin.extractSaveSummary(dominoesPlugin.deserializeState(payload));
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: DOMINOES_STATS_SCHEMA_VERSION,
+    stats: recomputeDominoesStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeDominoesStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: freecellPlugin.metadata,
+  schemaVersion: freecellPlugin.schemaVersion,
+  Component: FreeCellGame,
+  resolveSlot: (modeId) => parseFreeCellLaunchMode(modeId).slot,
+  formatSlotLabel: formatFreeCellSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `${filledCount} moves${completed ? ' (Solved)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') return null;
+    try {
+      return freecellPlugin.extractSaveSummary(freecellPlugin.deserializeState(payload));
+    } catch {
+      return null;
+    }
+  },
+  summarizePlayerProgress: summarizeFreeCellPlayerProgress,
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: FREECELL_STATS_SCHEMA_VERSION,
+    stats: recomputeFreeCellStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeFreeCellStats(legacyBaseline) : undefined,
     ),
   }),
 });

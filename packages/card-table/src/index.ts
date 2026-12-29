@@ -41,6 +41,12 @@ export {
   recordSoloSolitaireRun,
   type PendingSolitaireRecord,
 } from './solitaireStatsQueue';
+export {
+  clearPendingFreeCellRuns,
+  flushPendingFreeCellRuns,
+  recordSoloFreeCellRun,
+  type PendingFreeCellRecord,
+} from './freecellStatsQueue';
 export { createOfflineBanter } from './offlineBanter';
 export { BanterBubble, DEFAULT_BANTER_DURATION_MS, type BanterBubbleProps } from './BanterBubble';
 export { CardTableLobby, formatCardRoomCode, type CardTableLobbyProps } from './CardTableLobby';

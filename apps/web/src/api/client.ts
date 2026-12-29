@@ -752,6 +752,49 @@ export async function getSolitaireDailyLeaderboard(
   return requestJson(`/api/v1/leaderboards/solitaire/daily${qs ? `?${qs}` : ''}`);
 }
 
+export interface FreeCellDailyEntry {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly avatarId?: string;
+  readonly avatarUrl?: string;
+  readonly accentColor?: string;
+  readonly dailyDate: string;
+  readonly dealSeed?: string;
+  readonly moves: number;
+  readonly elapsedMs: number;
+  readonly completedAt: string;
+}
+
+export async function getFreeCellDailyLeaderboard(
+  date?: string,
+): Promise<
+  ApiResult<{ readonly dailyDate: string; readonly entries: readonly FreeCellDailyEntry[] }>
+> {
+  const params = new URLSearchParams();
+  if (date) params.set('date', date);
+  const qs = params.toString();
+  return requestJson(`/api/v1/leaderboards/freecell/daily${qs ? `?${qs}` : ''}`);
+}
+
+export async function getFreeCellStats(date?: string): Promise<
+  ApiResult<{
+    readonly userId: string;
+    readonly gamesPlayed: number;
+    readonly wins: number;
+    readonly bestTimeMs?: number;
+    readonly fewestMoves?: number;
+    readonly dailyStreak: number;
+    readonly bestDailyStreak: number;
+    readonly lastDailyDate?: string;
+    readonly dailySolved: boolean;
+  }>
+> {
+  const params = new URLSearchParams();
+  if (date) params.set('date', date);
+  const qs = params.toString();
+  return requestJson(`/api/v1/freecell/stats${qs ? `?${qs}` : ''}`);
+}
+
 export const defaultSyncApiClient: SyncApiClient = {
   pullSync,
   pushSaveSlot,

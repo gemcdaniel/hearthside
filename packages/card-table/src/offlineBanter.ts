@@ -48,6 +48,11 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   farkle_hot_dice: 'celebrating',
   farkle_big_bank: 'happy',
   farkle_bust: 'shocked',
+  domino_double_play: 'happy',
+  domino_all_fives: 'celebrating',
+  domino_draw_forced: 'shocked',
+  domino_blocked: 'shocked',
+  domino_round_win: 'celebrating',
 };
 
 const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
@@ -89,6 +94,11 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   farkle_hot_dice: 'big_play',
   farkle_big_bank: 'big_play',
   farkle_bust: 'got_blocked',
+  domino_double_play: 'big_play',
+  domino_all_fives: 'big_play',
+  domino_draw_forced: 'bad_draw',
+  domino_blocked: 'got_blocked',
+  domino_round_win: 'win_round',
 };
 
 /**

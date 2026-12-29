@@ -10,6 +10,7 @@ export type CardGameStatsId =
   | 'cribbage'
   | 'rummy500'
   | 'solitaire'
+  | 'freecell'
   | 'connectfour'
   | 'checkers'
   | 'reversi'
@@ -17,6 +18,7 @@ export type CardGameStatsId =
   | 'backgammon'
   | 'chess'
   | 'wondertrail'
+  | 'dominoes'
   | 'yacht'
   | 'farkle';
 

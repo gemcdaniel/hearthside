@@ -21,6 +21,7 @@ GINRUMMY_DIR="$REPO_ROOT/engine/ginrummy"
 CRIBBAGE_DIR="$REPO_ROOT/engine/cards/cribbage"
 RUMMY500_DIR="$REPO_ROOT/engine/cards/rummy500"
 SOLITAIRE_DIR="$REPO_ROOT/engine/cards/solitaire"
+FREECELL_DIR="$REPO_ROOT/engine/cards/freecell"
 CONNECTFOUR_DIR="$REPO_ROOT/engine/board/connectfour"
 CHECKERS_DIR="$REPO_ROOT/engine/board/checkers"
 REVERSI_DIR="$REPO_ROOT/engine/board/reversi"
@@ -28,6 +29,7 @@ MANCALA_DIR="$REPO_ROOT/engine/board/mancala"
 BACKGAMMON_DIR="$REPO_ROOT/engine/board/backgammon"
 CHESS_DIR="$REPO_ROOT/engine/board/chess"
 TRAIL_DIR="$REPO_ROOT/engine/board/trail"
+DOMINOES_DIR="$REPO_ROOT/engine/board/dominoes"
 YACHT_DIR="$REPO_ROOT/engine/dice/yacht"
 FARKLE_DIR="$REPO_ROOT/engine/dice/farkle"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
@@ -137,6 +139,11 @@ echo "Building Standard Go WASM (Solitaire)..."
   cd "$CARDS_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/solitaire-go.wasm" ./solitaire/cmd/wasm
 )
+echo "Building Standard Go WASM (FreeCell)..."
+(
+  cd "$CARDS_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/freecell-go.wasm" ./freecell/cmd/wasm
+)
 echo "Building Standard Go WASM (Connect Four)..."
 (
   cd "$BOARD_DIR"
@@ -171,6 +178,11 @@ echo "Building Standard Go WASM (Wonder Trail)..."
 (
   cd "$BOARD_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/trail-go.wasm" ./trail/cmd/wasm
+)
+echo "Building Standard Go WASM (Dominoes)..."
+(
+  cd "$BOARD_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/dominoes-go.wasm" ./dominoes/cmd/wasm
 )
 echo "Building Standard Go WASM (Yacht Dice)..."
 (
@@ -218,6 +230,8 @@ RUMMY500_WASM_BYTES=$(byte_size "$OUT_DIR/rummy500-go.wasm")
 RUMMY500_WASM_GZIP=$(gzip_size "$OUT_DIR/rummy500-go.wasm")
 SOLITAIRE_WASM_BYTES=$(byte_size "$OUT_DIR/solitaire-go.wasm")
 SOLITAIRE_WASM_GZIP=$(gzip_size "$OUT_DIR/solitaire-go.wasm")
+FREECELL_WASM_BYTES=$(byte_size "$OUT_DIR/freecell-go.wasm")
+FREECELL_WASM_GZIP=$(gzip_size "$OUT_DIR/freecell-go.wasm")
 CONNECTFOUR_WASM_BYTES=$(byte_size "$OUT_DIR/connectfour-go.wasm")
 CONNECTFOUR_WASM_GZIP=$(gzip_size "$OUT_DIR/connectfour-go.wasm")
 CHECKERS_WASM_BYTES=$(byte_size "$OUT_DIR/checkers-go.wasm")
@@ -232,6 +246,8 @@ CHESS_WASM_BYTES=$(byte_size "$OUT_DIR/chess-go.wasm")
 CHESS_WASM_GZIP=$(gzip_size "$OUT_DIR/chess-go.wasm")
 TRAIL_WASM_BYTES=$(byte_size "$OUT_DIR/trail-go.wasm")
 TRAIL_WASM_GZIP=$(gzip_size "$OUT_DIR/trail-go.wasm")
+DOMINOES_WASM_BYTES=$(byte_size "$OUT_DIR/dominoes-go.wasm")
+DOMINOES_WASM_GZIP=$(gzip_size "$OUT_DIR/dominoes-go.wasm")
 YACHT_WASM_BYTES=$(byte_size "$OUT_DIR/yacht-go.wasm")
 YACHT_WASM_GZIP=$(gzip_size "$OUT_DIR/yacht-go.wasm")
 FARKLE_WASM_BYTES=$(byte_size "$OUT_DIR/farkle-go.wasm")
@@ -307,6 +323,10 @@ SOLITAIRE_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$SOLITAIRE_
 if [ -z "$SOLITAIRE_VERSION" ]; then
   SOLITAIRE_VERSION="unknown"
 fi
+FREECELL_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$FREECELL_DIR/engine.go" | head -n 1)
+if [ -z "$FREECELL_VERSION" ]; then
+  FREECELL_VERSION="unknown"
+fi
 CONNECTFOUR_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CONNECTFOUR_DIR/engine.go" | head -n 1)
 if [ -z "$CONNECTFOUR_VERSION" ]; then
   CONNECTFOUR_VERSION="unknown"
@@ -334,6 +354,10 @@ fi
 TRAIL_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$TRAIL_DIR/engine.go" | head -n 1)
 if [ -z "$TRAIL_VERSION" ]; then
   TRAIL_VERSION="unknown"
+fi
+DOMINOES_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$DOMINOES_DIR/engine.go" | head -n 1)
+if [ -z "$DOMINOES_VERSION" ]; then
+  DOMINOES_VERSION="unknown"
 fi
 YACHT_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$YACHT_DIR/engine.go" | head -n 1)
 if [ -z "$YACHT_VERSION" ]; then
@@ -519,6 +543,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "wasmRawBytes": %s,\n' "$SOLITAIRE_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$SOLITAIRE_WASM_GZIP"
   printf '  },\n'
+  printf '  "freecell": {\n'
+  printf '    "engineVersion": "%s",\n' "$FREECELL_VERSION"
+  printf '    "wasmUrl": "/wasm/freecell-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$FREECELL_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$FREECELL_WASM_GZIP"
+  printf '  },\n'
   printf '  "connectfour": {\n'
   printf '    "engineVersion": "%s",\n' "$CONNECTFOUR_VERSION"
   printf '    "wasmUrl": "/wasm/connectfour-go.wasm",\n'
@@ -567,6 +598,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$TRAIL_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$TRAIL_WASM_GZIP"
+  printf '  },\n'
+  printf '  "dominoes": {\n'
+  printf '    "engineVersion": "%s",\n' "$DOMINOES_VERSION"
+  printf '    "wasmUrl": "/wasm/dominoes-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$DOMINOES_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$DOMINOES_WASM_GZIP"
   printf '  },\n'
   printf '  "yacht": {\n'
   printf '    "engineVersion": "%s",\n' "$YACHT_VERSION"
@@ -620,6 +658,8 @@ printf "  Rummy500 Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$RUMMY500_WASM_BYTES" "$RUMMY500_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Solitaire Go:  wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$SOLITAIRE_WASM_BYTES" "$SOLITAIRE_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  FreeCell Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$FREECELL_WASM_BYTES" "$FREECELL_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  ConnectFour Go:wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$CONNECTFOUR_WASM_BYTES" "$CONNECTFOUR_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Checkers Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
@@ -634,6 +674,8 @@ printf "  Chess Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$CHESS_WASM_BYTES" "$CHESS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Trail Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$TRAIL_WASM_BYTES" "$TRAIL_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Dominoes Go:   wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$DOMINOES_WASM_BYTES" "$DOMINOES_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Yacht Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$YACHT_WASM_BYTES" "$YACHT_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Farkle Go:     wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \

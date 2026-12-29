@@ -227,6 +227,22 @@
       "termsUrl": "https://policies.google.com/terms"
     },
     {
+      "path": "assets/covers/dominoes-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Dominoes board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/freecell-cover.webp",
+      "source": "Matte Ceramic & Painted Wood FreeCell Solitaire cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
       "path": "assets/covers/backgammon-cover.webp",
       "source": "Matte Ceramic & Painted Wood Backgammon board game cover illustration (960x720 WebP)",
       "license": "Proprietary (internal household project)",

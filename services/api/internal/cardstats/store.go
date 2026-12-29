@@ -33,6 +33,7 @@ var validGames = map[string]bool{
 	"cribbage":    true,
 	"rummy500":    true,
 	"solitaire":   true,
+	"freecell":    true,
 	"connectfour": true,
 	"checkers":    true,
 	"reversi":     true,
@@ -40,6 +41,7 @@ var validGames = map[string]bool{
 	"backgammon":  true,
 	"chess":       true,
 	"wondertrail": true,
+	"dominoes":    true,
 	"yacht":       true,
 	"farkle":      true,
 }
@@ -54,6 +56,7 @@ var gameHighlightLimits = map[string]map[string]int{
 	"cribbage":    {"skunks": 5, "doubleSkunks": 5},
 	"rummy500":    {"rummyBonuses": 20, "bigMelds": 50},
 	"solitaire":   {"dailyWins": 1, "vegasWins": 1, "autoCompletes": 1},
+	"freecell":    {"dailyWins": 1, "autoCompletes": 1},
 	"connectfour": {"fourInARowWins": 1},
 	"checkers":    {"kingsCrowned": 12, "multiJumps": 12},
 	"reversi":     {"cornersTaken": 4, "bigFlips": 20},
@@ -61,6 +64,7 @@ var gameHighlightLimits = map[string]map[string]int{
 	"backgammon":  {"gammons": 10, "backgammons": 10, "barHits": 50},
 	"chess":       {"checkmates": 1, "promotions": 8, "castles": 1, "queenCaptures": 2},
 	"wondertrail": {"shortcutsTaken": 20, "landmarksHit": 20, "stickyEscapes": 20},
+	"dominoes":    {"allFivesScored": 200, "doublesPlayed": 50, "blockedWins": 20},
 	"yacht":       {"highScore": 1575, "yachts": 13, "upperBonuses": 1},
 	"farkle":      {"bestTurnBank": 25000, "hotDice": 50},
 }
@@ -304,7 +308,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
-			  AND s.game_id IN ('crazyeights', 'gofish', 'hearts', 'euchre', 'spades', 'ginrummy', 'cribbage', 'rummy500', 'solitaire')
+			  AND s.game_id IN ('crazyeights', 'gofish', 'hearts', 'euchre', 'spades', 'ginrummy', 'cribbage', 'rummy500', 'solitaire', 'freecell')
 		`)
 	case "board":
 		rows, err = s.db.QueryContext(ctx, `
@@ -313,7 +317,7 @@ func (s *Store) Leaderboard(ctx context.Context, gameID string) ([]UserStats, er
 			FROM card_game_stats s
 			JOIN users u ON u.id = s.user_id
 			WHERE u.status = 'approved'
-			  AND s.game_id IN ('connectfour', 'checkers', 'reversi', 'mancala', 'backgammon', 'chess', 'wondertrail')
+			  AND s.game_id IN ('connectfour', 'checkers', 'reversi', 'mancala', 'backgammon', 'chess', 'wondertrail', 'dominoes')
 		`)
 	case "dice":
 		rows, err = s.db.QueryContext(ctx, `

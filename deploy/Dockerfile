@@ -51,6 +51,8 @@ COPY games/nonograms/package.json ./games/nonograms/
 COPY games/reversi/package.json ./games/reversi/
 COPY games/rummy500/package.json ./games/rummy500/
 COPY games/solitaire/package.json ./games/solitaire/
+COPY games/freecell/package.json ./games/freecell/
+COPY games/dominoes/package.json ./games/dominoes/
 COPY games/spades/package.json ./games/spades/
 COPY games/sudoku/package.json ./games/sudoku/
 COPY games/wondertrail/package.json ./games/wondertrail/

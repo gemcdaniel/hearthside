@@ -19,6 +19,7 @@ export const CHESS_METADATA: GameMetadata = {
   engineVersion: '0.1.0-v3.2',
   supportedModes: [
     { id: 'solo', label: 'Solo vs. CPU', description: 'Offline standard Chess match vs. CPU' },
+    { id: 'pass_and_play', label: 'Pass & Play', description: 'Play 2 players on one device' },
     { id: 'online', label: 'Host / Join Table', description: 'Play 1v1 online with family' },
   ],
 };
@@ -30,11 +31,16 @@ export function parseChessLaunchMode(modeId?: string): ChessLaunchMode {
   if (modeId === 'online') {
     return { mode: 'online', slot: 'online' };
   }
+  if (modeId === 'pass_and_play') {
+    return { mode: 'pass_and_play', slot: 'pass_and_play' };
+  }
   return { mode: 'solo', slot: 'solo' };
 }
 
 export function formatChessSlotLabel(slot: string): string {
-  return slot === 'online' ? 'Online Table' : 'Solo vs. CPU';
+  if (slot === 'online') return 'Online Table';
+  if (slot === 'pass_and_play') return 'Pass & Play';
+  return 'Solo vs. CPU';
 }
 
 export function normalizeChessStats(raw: unknown): ChessStats {

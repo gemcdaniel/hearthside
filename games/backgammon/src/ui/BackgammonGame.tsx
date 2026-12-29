@@ -15,6 +15,7 @@ import {
   type DieState,
   type HowToPlayContent,
   type OpponentSlotSelection,
+  type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -152,7 +153,7 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
   const options: BackgammonOptions = preset.rules;
 
   const [mode, setMode] = useState<
-    'setup' | 'solo' | 'online_entry' | 'online_lobby' | 'online_playing'
+    'setup' | 'solo' | 'pass_and_play' | 'online_entry' | 'online_lobby' | 'online_playing'
   >(() =>
     launch.roomCode && !isGuest
       ? 'online_lobby'
@@ -249,8 +250,8 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
   }, [audio, fastBots]);
 
   const syncSnapshot = useCallback(
-    async (st: BackgammonGameState, persist = true) => {
-      const snap = await getClient().snapshotForSeat(st, 0);
+    async (st: BackgammonGameState, persist = true, pnp = false) => {
+      const snap = await getClient().snapshotForSeat(st, pnp ? st.turn : 0);
       setGameState(st);
       setSnapshot(snap);
       setSelectedFrom(null);
@@ -262,18 +263,20 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
       if (st.phase === 'finished' && recordedMatchRef.current !== `bg-${st.seed}`) {
         recordedMatchRef.current = `bg-${st.seed}`;
         audio.playChime();
-        recordSoloCardMatch(services, {
-          matchId: `backgammon-solo-${st.seed}`,
-          gameId: 'backgammon',
-          won: st.winnerSeat === 0,
-          highlights: {
-            gammons: st.gammons[0] ?? 0,
-            backgammons: st.backgammons[0] ?? 0,
-            barHits: st.barHits[0] ?? 0,
-          },
-        });
+        if (!pnp) {
+          recordSoloCardMatch(services, {
+            matchId: `backgammon-solo-${st.seed}`,
+            gameId: 'backgammon',
+            won: st.winnerSeat === 0,
+            highlights: {
+              gammons: st.gammons[0] ?? 0,
+              backgammons: st.backgammons[0] ?? 0,
+              barHits: st.barHits[0] ?? 0,
+            },
+          });
+        }
       }
-      if (persist) {
+      if (persist && !pnp) {
         await persistSolo(st);
       }
     },
@@ -281,7 +284,7 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
   );
 
   useEffect(() => {
-    if (launch.mode === 'online' || launch.roomCode) return;
+    if (launch.mode === 'online' || launch.mode === 'pass_and_play' || launch.roomCode) return;
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -346,20 +349,64 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
     ],
   );
 
+  const startPassAndPlay = useCallback(
+    async (players: readonly PassAndPlayPlayerConfig[]) => {
+      if (busy) return;
+      setBusy(true);
+      setErrorMsg(null);
+      recordedMatchRef.current = null;
+      prevRollSeqRef.current = 0;
+      await audio.unlock();
+      const firstIdx = players[1]?.pawnId === 'white' ? 1 : 0;
+      const secondIdx = firstIdx === 0 ? 1 : 0;
+      const seats: BackgammonSeat[] = [
+        {
+          index: 0,
+          kind: 'human',
+          displayName: players[firstIdx]?.name || 'Player 1',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+        {
+          index: 1,
+          kind: 'human',
+          displayName: players[secondIdx]?.name || 'Player 2',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+      ];
+      try {
+        const seed = Math.floor(Math.random() * 1_000_000) + 1;
+        const res = await getClient().newGame(seed, seats, options);
+        setMode('pass_and_play');
+        prevRollSeqRef.current = res.state.rollSeq;
+        triggerRollAnim();
+        await syncSnapshot(res.state, false, true);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to start Pass & Play.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [audio, busy, getClient, options, services.activeProfile, syncSnapshot, triggerRollAnim],
+  );
+
   const applySoloAction = useCallback(
     async (action: BackgammonAction) => {
       if (!gameState) return;
+      const pnp = mode === 'pass_and_play';
+      const actor = pnp ? gameState.turn : 0;
       setErrorMsg(null);
       try {
-        const res = await getClient().applyAction(gameState, 0, action);
+        const res = await getClient().applyAction(gameState, actor, action);
         if (action.type === 'move') audio.playCheckerSlide();
-        emitBanterEvents(res.state, res.events);
-        await syncSnapshot(res.state);
+        if (!pnp) emitBanterEvents(res.state, res.events);
+        await syncSnapshot(res.state, !pnp, pnp);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Invalid move.');
       }
     },
-    [audio, emitBanterEvents, gameState, getClient, syncSnapshot],
+    [audio, emitBanterEvents, gameState, getClient, mode, syncSnapshot],
   );
 
   const bgCpuRef = useRef({
@@ -570,6 +617,20 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
           title="Backgammon"
           defaultDifficulty={preset.difficulty}
           initialOpponents={preset.opponents}
+          initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+          passAndPlay={{
+            minPlayers: 2,
+            maxPlayers: 2,
+            defaultPlayerCount: 2,
+            defaultFirstPlayerName: services.activeProfile.name || 'Player 1',
+            uniquePawns: true,
+            pawnOptions: [
+              { id: 'white', label: 'Ivory (1st)' },
+              { id: 'brown', label: 'Walnut (2nd)' },
+            ],
+            confirmLabel: 'Start Pass & Play',
+            onStartPassAndPlay: (players) => void startPassAndPlay(players),
+          }}
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
           howToPlay={howToPlay}
@@ -732,10 +793,11 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
     );
   }
 
+  const isPassAndPlay = mode === 'pass_and_play';
   const viewerSeat = activeSnap.viewerSeat;
   const oppSeatIdx = 1 - viewerSeat;
   const oppSeat = activeSnap.seats[oppSeatIdx] ?? activeSnap.seats[1]!;
-  const isMyTurn = activeSnap.turn === viewerSeat;
+  const isMyTurn = isPassAndPlay ? true : activeSnap.turn === viewerSeat;
   const legalSteps = isMyTurn && activeSnap.phase === 'moving' ? (activeSnap.legalSteps ?? []) : [];
 
   const legalSources = new Set(legalSteps.map((s) => s.from));
@@ -813,22 +875,35 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
     );
   };
 
+  const activeName = activeSnap.seats[activeSnap.turn]?.displayName ?? 'Player';
+  const winnerName =
+    activeSnap.winnerSeat >= 0
+      ? (activeSnap.seats[activeSnap.winnerSeat]?.displayName ?? 'Player')
+      : 'Player';
   const turnLabel =
     activeSnap.phase === 'finished'
-      ? activeSnap.winnerSeat === viewerSeat
-        ? 'You Win!'
-        : `${oppSeat.displayName} Wins`
+      ? isPassAndPlay
+        ? `${winnerName} Wins!`
+        : activeSnap.winnerSeat === viewerSeat
+          ? 'You Win!'
+          : `${oppSeat.displayName} Wins`
       : activeSnap.phase === 'game_over'
         ? `Game ${activeSnap.gameNumber} Over`
         : activeSnap.phase === 'cube_response'
-          ? isMyTurn
-            ? 'Double Offered!'
-            : 'Awaiting Double…'
-          : isMyTurn
+          ? isPassAndPlay
+            ? `${activeName}: Double?`
+            : isMyTurn
+              ? 'Double Offered!'
+              : 'Awaiting Double…'
+          : isPassAndPlay
             ? activeSnap.phase === 'rolling'
-              ? 'Roll Dice'
-              : 'Your Move'
-            : `${oppSeat.displayName}…`;
+              ? `${activeName} — Roll Dice`
+              : `${activeName}'s Move`
+            : isMyTurn
+              ? activeSnap.phase === 'rolling'
+                ? 'Roll Dice'
+                : 'Your Move'
+              : `${oppSeat.displayName}…`;
 
   return (
     <BoardTableShell

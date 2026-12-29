@@ -92,7 +92,7 @@ export interface ChessSaveState {
 }
 
 export interface ChessLaunchMode {
-  readonly mode: 'solo' | 'online';
-  readonly slot: 'solo' | 'online';
+  readonly mode: 'solo' | 'pass_and_play' | 'online';
+  readonly slot: 'solo' | 'pass_and_play' | 'online';
   readonly roomCode?: string;
 }

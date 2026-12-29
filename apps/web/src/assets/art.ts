@@ -19,8 +19,10 @@ import crazyEightsCoverUrl from '../../../../assets/covers/crazy-eights-cover.we
 import cribbageCoverUrl from '../../../../assets/covers/cribbage-cover.webp';
 import crownsCoverUrl from '../../../../assets/games/crowns-cover.webp';
 import dailyBannerUrl from '../../../../assets/games/daily-banner.webp';
+import dominoesCoverUrl from '../../../../assets/covers/dominoes-cover.webp';
 import euchreCoverUrl from '../../../../assets/covers/euchre-cover.webp';
 import farkleCoverUrl from '../../../../assets/covers/farkle-cover.webp';
+import freecellCoverUrl from '../../../../assets/covers/freecell-cover.webp';
 import ginRummyCoverUrl from '../../../../assets/covers/gin-rummy-cover.webp';
 import goFishCoverUrl from '../../../../assets/covers/go-fish-cover.webp';
 import heartsCoverUrl from '../../../../assets/covers/hearts-cover.webp';
@@ -66,6 +68,8 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   wondertrail: wonderTrailCoverUrl,
   yacht: yachtCoverUrl,
   farkle: farkleCoverUrl,
+  dominoes: dominoesCoverUrl,
+  freecell: freecellCoverUrl,
 };
 
 export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {

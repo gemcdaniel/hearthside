@@ -788,6 +788,36 @@ export class TableAudioEngine {
     });
   }
 
+  public playDominoClack(): void {
+    // Crisp dry ivory/bone click on domino placement.
+    if (!this.canPlaySfx() || !this.ctx) {
+      return;
+    }
+    const start = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1420, start);
+    if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+      osc.frequency.exponentialRampToValueAtTime(420, start + 0.038);
+    }
+    const peak = Math.max(0.0001, this.config.sfxVolume * 0.24);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.055);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.065);
+    this.playNoiseBurst(0, 0.032, 2900, 0.18);
+  }
+
+  public playDominoDraw(): void {
+    // Soft tile slide/shuffle when drawing from the boneyard.
+    this.playNoiseBurst(0, 0.09, 1350, 0.14);
+    this.playTone(620, 0.025, 0.05, 'triangle', 0.05);
+  }
+
   public reopen(): void {
     if (!this.disposed) {
       return;

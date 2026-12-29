@@ -13,6 +13,7 @@ import {
   type CharacterId,
   type HowToPlayContent,
   type OpponentSlotSelection,
+  type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -142,7 +143,7 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
   const options: ChessOptions = preset.rules;
 
   const [mode, setMode] = useState<
-    'setup' | 'solo' | 'online_entry' | 'online_lobby' | 'online_playing'
+    'setup' | 'solo' | 'pass_and_play' | 'online_entry' | 'online_lobby' | 'online_playing'
   >(() =>
     launch.roomCode && !isGuest
       ? 'online_lobby'
@@ -157,6 +158,7 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
   const [selectedSq, setSelectedSq] = useState<number | null>(null);
   const [dragFromSq, setDragFromSq] = useState<number | null>(null);
   const [pendingPromo, setPendingPromo] = useState<{ from: number; to: number } | null>(null);
+  const [flipBetweenTurns, setFlipBetweenTurns] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState(launch.roomCode ?? '');
   const [onlineCode, setOnlineCode] = useState<string | null>(
@@ -252,8 +254,8 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
   );
 
   const syncSnapshot = useCallback(
-    async (st: ChessGameState, hist: readonly ChessGameState[], persist = true) => {
-      const snap = await getClient().snapshotForSeat(st, 0);
+    async (st: ChessGameState, hist: readonly ChessGameState[], persist = true, pnp = false) => {
+      const snap = await getClient().snapshotForSeat(st, pnp ? st.turn : 0);
       setGameState(st);
       setHistory(hist);
       setSnapshot(snap);
@@ -262,20 +264,22 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
       if (st.phase === 'finished' && recordedMatchRef.current !== `ch-${st.seed}`) {
         recordedMatchRef.current = `ch-${st.seed}`;
         audio.playChime();
-        recordSoloCardMatch(services, {
-          matchId: `chess-solo-${st.seed}`,
-          gameId: 'chess',
-          won: !st.isTie && st.winnerSeat === 0,
-          tied: Boolean(st.isTie),
-          highlights: {
-            ...(st.winnerSeat === 0 && st.checkmates[0] ? { checkmates: 1 } : {}),
-            ...(st.promotions[0] ? { promotions: st.promotions[0] } : {}),
-            ...(st.castles[0] ? { castles: 1 } : {}),
-            ...(st.queenCaptures[0] ? { queenCaptures: st.queenCaptures[0] } : {}),
-          },
-        });
+        if (!pnp) {
+          recordSoloCardMatch(services, {
+            matchId: `chess-solo-${st.seed}`,
+            gameId: 'chess',
+            won: !st.isTie && st.winnerSeat === 0,
+            tied: Boolean(st.isTie),
+            highlights: {
+              ...(st.winnerSeat === 0 && st.checkmates[0] ? { checkmates: 1 } : {}),
+              ...(st.promotions[0] ? { promotions: st.promotions[0] } : {}),
+              ...(st.castles[0] ? { castles: 1 } : {}),
+              ...(st.queenCaptures[0] ? { queenCaptures: st.queenCaptures[0] } : {}),
+            },
+          });
+        }
       }
-      if (persist) {
+      if (persist && !pnp) {
         await persistSolo(st, hist);
       }
     },
@@ -283,7 +287,7 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
   );
 
   useEffect(() => {
-    if (launch.mode === 'online' || launch.roomCode) return;
+    if (launch.mode === 'online' || launch.mode === 'pass_and_play' || launch.roomCode) return;
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -343,26 +347,77 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
     ],
   );
 
+  const startPassAndPlay = useCallback(
+    async (players: readonly PassAndPlayPlayerConfig[]) => {
+      if (busy) return;
+      setBusy(true);
+      setErrorMsg(null);
+      recordedMatchRef.current = null;
+      await audio.unlock();
+      const firstIdx = players[1]?.pawnId === 'white' ? 1 : 0;
+      const secondIdx = firstIdx === 0 ? 1 : 0;
+      const seats: ChessSeat[] = [
+        {
+          index: 0,
+          kind: 'human',
+          displayName: players[firstIdx]?.name || 'Player 1',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+        {
+          index: 1,
+          kind: 'human',
+          displayName: players[secondIdx]?.name || 'Player 2',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+      ];
+      try {
+        const seed = Math.floor(Math.random() * 1_000_000) + 1;
+        const res = await getClient().newGame(seed, seats, { ...options, playAs: 'white' });
+        setMode('pass_and_play');
+        await syncSnapshot(res.state, [], false, true);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to start Pass & Play.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [audio, busy, getClient, options, services.activeProfile, syncSnapshot],
+  );
+
   const applySoloAction = useCallback(
     async (action: ChessAction, isCapture = false) => {
       if (!gameState) return;
+      const pnp = mode === 'pass_and_play';
+      const actor = pnp ? gameState.turn : 0;
       setErrorMsg(null);
       try {
-        const res = await getClient().applyAction(gameState, 0, action);
+        const res = await getClient().applyAction(gameState, actor, action);
         if (action.type === 'move') {
           playMoveFoley(res.state, isCapture);
         }
-        emitBanterEvents(res.state, res.events);
-        await syncSnapshot(res.state, action.type === 'move' ? [...history, gameState] : history);
+        if (!pnp) emitBanterEvents(res.state, res.events);
+        await syncSnapshot(
+          res.state,
+          action.type === 'move' ? [...history, gameState] : history,
+          !pnp,
+          pnp,
+        );
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Invalid move.');
       }
     },
-    [emitBanterEvents, gameState, getClient, history, playMoveFoley, syncSnapshot],
+    [emitBanterEvents, gameState, getClient, history, mode, playMoveFoley, syncSnapshot],
   );
 
   const handleUndo = useCallback(async () => {
     if (history.length === 0) return;
+    if (mode === 'pass_and_play') {
+      const target = history[history.length - 1]!;
+      await syncSnapshot(target, history.slice(0, -1), false, true);
+      return;
+    }
     // Roll back to the most recent state where it is seat 0's turn (full player+CPU ply pair).
     let targetIdx = history.length - 1;
     while (targetIdx > 0 && history[targetIdx]?.turn !== 0) {
@@ -370,7 +425,7 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
     }
     const target = history[targetIdx]!;
     await syncSnapshot(target, history.slice(0, targetIdx));
-  }, [history, syncSnapshot]);
+  }, [history, mode, syncSnapshot]);
 
   const cpuRuntimeRef = useRef({
     gameState,
@@ -573,6 +628,35 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
           title="Chess"
           defaultDifficulty={preset.difficulty}
           initialOpponents={preset.opponents}
+          initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+          passAndPlay={{
+            minPlayers: 2,
+            maxPlayers: 2,
+            defaultPlayerCount: 2,
+            defaultFirstPlayerName: services.activeProfile.name || 'Player 1',
+            uniquePawns: true,
+            pawnOptions: [
+              { id: 'white', label: 'White (1st)' },
+              { id: 'black', label: 'Black (2nd)' },
+            ],
+            confirmLabel: 'Start Pass & Play',
+            onStartPassAndPlay: (players) => void startPassAndPlay(players),
+          }}
+          passAndPlayRulesSlot={
+            <div className="hs-ct-setup-group">
+              <span className="hs-ct-setup-label">Board Orientation</span>
+              <div className="hs-ct-setup-pills">
+                <button
+                  type="button"
+                  className="hs-ct-pill-btn"
+                  aria-pressed={flipBetweenTurns}
+                  onClick={() => setFlipBetweenTurns((v) => !v)}
+                >
+                  Flip Board Between Turns: {flipBetweenTurns ? 'On' : 'Off'}
+                </button>
+              </div>
+            </div>
+          }
           resetKey={resetKey}
           onResetDefaults={resetToDefaults}
           howToPlay={howToPlay}
@@ -727,12 +811,17 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
     );
   }
 
+  const isPassAndPlay = mode === 'pass_and_play';
   const viewerSeat = activeSnap.viewerSeat;
   const oppSeatIdx = 1 - viewerSeat;
   const oppSeat = activeSnap.seats[oppSeatIdx] ?? activeSnap.seats[1]!;
   const viewerIsWhite = activeSnap.whiteSeat === viewerSeat;
-  const flipBoard = !viewerIsWhite;
-  const isMyTurn = activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
+  const flipBoard = isPassAndPlay
+    ? flipBetweenTurns && activeSnap.turn !== activeSnap.whiteSeat
+    : !viewerIsWhite;
+  const isMyTurn = isPassAndPlay
+    ? activeSnap.phase === 'playing'
+    : activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
   const legalMoves = isMyTurn ? (activeSnap.legalMoves ?? []) : [];
   const board = activeSnap.board ?? [];
 
@@ -785,18 +874,28 @@ export function ChessGame({ services, initialMode, wasmClientFactory }: ChessGam
     : (activeSnap.capturedByWhite ?? []);
   const myAdv = viewerIsWhite ? activeSnap.materialAdvantage : -activeSnap.materialAdvantage;
 
+  const activeName = activeSnap.seats[activeSnap.turn]?.displayName ?? 'Player';
+  const winnerName =
+    activeSnap.winnerSeat >= 0
+      ? (activeSnap.seats[activeSnap.winnerSeat]?.displayName ?? 'Player')
+      : 'Player';
+  const activeColorLabel = activeSnap.turn === activeSnap.whiteSeat ? 'White' : 'Black';
   const turnLabel =
     activeSnap.phase === 'finished'
       ? activeSnap.isTie
         ? 'Draw'
-        : activeSnap.winnerSeat === viewerSeat
-          ? 'You Win!'
-          : `${oppSeat.displayName} Wins`
-      : isMyTurn
-        ? activeSnap.inCheck
-          ? 'In Check!'
-          : 'Your Move'
-        : `${oppSeat.displayName}…`;
+        : isPassAndPlay
+          ? `${winnerName} Wins!`
+          : activeSnap.winnerSeat === viewerSeat
+            ? 'You Win!'
+            : `${oppSeat.displayName} Wins`
+      : isPassAndPlay
+        ? `${activeName}'s Move (${activeColorLabel}${activeSnap.inCheck ? ' · Check!' : ''})`
+        : isMyTurn
+          ? activeSnap.inCheck
+            ? 'In Check!'
+            : 'Your Move'
+          : `${oppSeat.displayName}…`;
 
   return (
     <BoardTableShell

@@ -19,6 +19,7 @@ export const CONNECTFOUR_METADATA: GameMetadata = {
   engineVersion: '0.1.0-v3.1',
   supportedModes: [
     { id: 'solo', label: 'Solo vs. CPU', description: 'Offline 1v1 match against a CPU' },
+    { id: 'pass_and_play', label: 'Pass & Play', description: 'Play 2 players on one device' },
     { id: 'online', label: 'Host / Join Table', description: 'Play 1v1 online with family' },
   ],
 };
@@ -30,11 +31,16 @@ export function parseConnectFourLaunchMode(modeId?: string): ConnectFourLaunchMo
   if (modeId === 'online') {
     return { mode: 'online', slot: 'online' };
   }
+  if (modeId === 'pass_and_play') {
+    return { mode: 'pass_and_play', slot: 'pass_and_play' };
+  }
   return { mode: 'solo', slot: 'solo' };
 }
 
 export function formatConnectFourSlotLabel(slot: string): string {
-  return slot === 'online' ? 'Online Table' : 'Solo vs. CPU';
+  if (slot === 'online') return 'Online Table';
+  if (slot === 'pass_and_play') return 'Pass & Play';
+  return 'Solo vs. CPU';
 }
 
 export function normalizeConnectFourStats(raw: unknown): ConnectFourStats {

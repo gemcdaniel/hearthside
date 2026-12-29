@@ -149,6 +149,8 @@ const FEATURED_GAME_META: readonly {
   readonly ctaLabel: string;
 }[] = [
   { id: 'solitaire', badge: 'New · Daily Deal', ctaLabel: 'Play Solitaire' },
+  { id: 'freecell', badge: 'New · Daily Deal', ctaLabel: 'Play FreeCell' },
+  { id: 'dominoes', badge: 'New · 2–4 Players', ctaLabel: 'Play Dominoes' },
   { id: 'yacht', badge: 'New · 1–4 Players', ctaLabel: 'Play Yacht Dice' },
   { id: 'farkle', badge: 'New · Push Luck', ctaLabel: 'Play Farkle' },
   { id: 'wondertrail', badge: 'New · 2–4 Players', ctaLabel: 'Play Wonder Trail' },
@@ -189,7 +191,7 @@ export function PlayView({
 
   const dailyGroups: DailyGameGroup[] = [
     ...puzzleGames,
-    ...cardGames.filter((g) => g.id === 'solitaire'),
+    ...cardGames.filter((g) => g.id === 'solitaire' || g.id === 'freecell'),
   ]
     .map((game) => {
       const summary = playerSummaryByGame[game.id];

@@ -12,6 +12,7 @@ import {
   useTablePreset,
   type BanterMessage,
   type HowToPlayContent,
+  type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
 import type { ShellServices } from '@hearthside/game-core';
@@ -105,7 +106,7 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
   const options: ReversiOptions = preset.rules;
 
   const [mode, setMode] = useState<
-    'setup' | 'solo' | 'online_entry' | 'online_lobby' | 'online_playing'
+    'setup' | 'solo' | 'pass_and_play' | 'online_entry' | 'online_lobby' | 'online_playing'
   >(() =>
     launch.roomCode && !isGuest
       ? 'online_lobby'
@@ -200,26 +201,33 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
   );
 
   const syncSnapshot = useCallback(
-    async (st: ReversiGameState, hist: readonly ReversiGameState[], persist = true) => {
-      const snap = await getClient().snapshotForSeat(st, 0);
+    async (
+      st: ReversiGameState,
+      hist: readonly ReversiGameState[],
+      persist = true,
+      pnp = false,
+    ) => {
+      const snap = await getClient().snapshotForSeat(st, pnp ? st.turn : 0);
       setGameState(st);
       setHistory(hist);
       setSnapshot(snap);
       if (st.phase === 'finished' && recordedMatchRef.current !== `rv-${st.seed}`) {
         recordedMatchRef.current = `rv-${st.seed}`;
         audio.playChime();
-        recordSoloCardMatch(services, {
-          matchId: `reversi-solo-${st.seed}`,
-          gameId: 'reversi',
-          won: !st.isTie && st.winnerSeat === 0,
-          tied: Boolean(st.isTie),
-          highlights: {
-            cornersTaken: st.cornersTaken[0] ?? 0,
-            bigFlips: st.bigFlips[0] ?? 0,
-          },
-        });
+        if (!pnp) {
+          recordSoloCardMatch(services, {
+            matchId: `reversi-solo-${st.seed}`,
+            gameId: 'reversi',
+            won: !st.isTie && st.winnerSeat === 0,
+            tied: Boolean(st.isTie),
+            highlights: {
+              cornersTaken: st.cornersTaken[0] ?? 0,
+              bigFlips: st.bigFlips[0] ?? 0,
+            },
+          });
+        }
       }
-      if (persist) {
+      if (persist && !pnp) {
         await persistSolo(st, hist);
       }
     },
@@ -227,7 +235,7 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
   );
 
   useEffect(() => {
-    if (launch.mode === 'online' || launch.roomCode) return;
+    if (launch.mode === 'online' || launch.mode === 'pass_and_play' || launch.roomCode) return;
     let active = true;
     void services.storage
       .loadSave<string>('solo')
@@ -293,27 +301,70 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
     ],
   );
 
+  const startPassAndPlay = useCallback(
+    async (players: readonly PassAndPlayPlayerConfig[]) => {
+      if (busy) return;
+      setBusy(true);
+      setErrorMsg(null);
+      recordedMatchRef.current = null;
+      await audio.unlock();
+      const firstIdx = players[1]?.pawnId === 'dark' ? 1 : 0;
+      const secondIdx = firstIdx === 0 ? 1 : 0;
+      const seats: ReversiSeat[] = [
+        {
+          index: 0,
+          kind: 'human',
+          displayName: players[firstIdx]?.name || 'Player 1',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+        {
+          index: 1,
+          kind: 'human',
+          displayName: players[secondIdx]?.name || 'Player 2',
+          avatarId: services.activeProfile.avatarId,
+          accentColor: services.activeProfile.accentColor,
+        },
+      ];
+      try {
+        const seed = Math.floor(Math.random() * 1_000_000) + 1;
+        const res = await getClient().newGame(seed, seats, options);
+        setMode('pass_and_play');
+        await syncSnapshot(res.state, [], false, true);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to start Pass & Play.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [audio, busy, getClient, options, services.activeProfile, syncSnapshot],
+  );
+
   const placeSolo = useCallback(
     async (row: number, col: number) => {
-      if (!gameState || gameState.phase !== 'playing' || gameState.turn !== 0) return;
+      const pnp = mode === 'pass_and_play';
+      if (!gameState || gameState.phase !== 'playing') return;
+      if (!pnp && gameState.turn !== 0) return;
+      const actor = pnp ? gameState.turn : 0;
       setErrorMsg(null);
       try {
-        const res = await getClient().applyAction(gameState, 0, { type: 'place', row, col });
+        const res = await getClient().applyAction(gameState, actor, { type: 'place', row, col });
         audio.playTileFlip();
-        emitBanterEvents(res.state, res.events);
-        await syncSnapshot(res.state, [...history, gameState]);
+        if (!pnp) emitBanterEvents(res.state, res.events);
+        await syncSnapshot(res.state, [...history, gameState], !pnp, pnp);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Invalid move.');
       }
     },
-    [audio, emitBanterEvents, gameState, getClient, history, syncSnapshot],
+    [audio, emitBanterEvents, gameState, getClient, history, mode, syncSnapshot],
   );
 
   const handleUndo = useCallback(async () => {
     if (history.length === 0) return;
     const prev = history[history.length - 1]!;
-    await syncSnapshot(prev, history.slice(0, -1));
-  }, [history, syncSnapshot]);
+    const pnp = mode === 'pass_and_play';
+    await syncSnapshot(prev, history.slice(0, -1), !pnp, pnp);
+  }, [history, mode, syncSnapshot]);
 
   useEffect(() => {
     if (mode !== 'solo' || !gameState || gameState.phase !== 'playing') return;
@@ -473,6 +524,20 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
         title="Reversi"
         defaultDifficulty={preset.difficulty}
         initialOpponents={preset.opponents}
+        initialMode={launch.mode === 'pass_and_play' ? 'pass_and_play' : 'solo'}
+        passAndPlay={{
+          minPlayers: 2,
+          maxPlayers: 2,
+          defaultPlayerCount: 2,
+          defaultFirstPlayerName: services.activeProfile.name || 'Player 1',
+          uniquePawns: true,
+          pawnOptions: [
+            { id: 'dark', label: 'Dark (1st)' },
+            { id: 'light', label: 'Light (2nd)' },
+          ],
+          confirmLabel: 'Start Pass & Play',
+          onStartPassAndPlay: (players) => void startPassAndPlay(players),
+        }}
         resetKey={resetKey}
         onResetDefaults={resetToDefaults}
         howToPlay={howToPlay}
@@ -632,9 +697,12 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
     );
   }
 
+  const isPassAndPlay = mode === 'pass_and_play';
   const viewerSeat = activeSnap.viewerSeat;
   const oppSeat = activeSnap.seats.find((s) => s.index !== viewerSeat) ?? activeSnap.seats[1]!;
-  const isMyTurn = activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
+  const isMyTurn = isPassAndPlay
+    ? activeSnap.phase === 'playing'
+    : activeSnap.phase === 'playing' && activeSnap.turn === viewerSeat;
   const legalSet = new Set((activeSnap.legalMoves ?? []).map((m) => `${m.row},${m.col}`));
   const flipDelayMap = new Map<string, number>();
   (activeSnap.lastFlipped ?? []).forEach((cell, idx) => {
@@ -647,18 +715,27 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
   const darkPct = (darkCount / totalDiscs) * 100;
   const lightPct = (lightCount / totalDiscs) * 100;
 
+  const activeName = activeSnap.seats[activeSnap.turn]?.displayName ?? 'Player';
+  const winnerName =
+    activeSnap.winnerSeat >= 0
+      ? (activeSnap.seats[activeSnap.winnerSeat]?.displayName ?? 'Player')
+      : 'Player';
   const turnLabel =
     activeSnap.phase === 'finished'
       ? activeSnap.isTie
         ? 'Tie!'
-        : activeSnap.winnerSeat === viewerSeat
-          ? 'You Win!'
-          : `${oppSeat.displayName} Wins`
-      : isMyTurn
-        ? activeSnap.lastTurnPassed
-          ? 'Go Again!'
-          : 'Your Turn'
-        : `${oppSeat.displayName}…`;
+        : isPassAndPlay
+          ? `${winnerName} Wins!`
+          : activeSnap.winnerSeat === viewerSeat
+            ? 'You Win!'
+            : `${oppSeat.displayName} Wins`
+      : isPassAndPlay
+        ? `${activeName}'s Turn (${activeSnap.turn === 0 ? 'Dark' : 'Light'})`
+        : isMyTurn
+          ? activeSnap.lastTurnPassed
+            ? 'Go Again!'
+            : 'Your Turn'
+          : `${oppSeat.displayName}…`;
 
   return (
     <BoardTableShell

@@ -27,6 +27,7 @@ export interface PassAndPlaySetupConfig {
   readonly defaultPlayerCount: number;
   readonly defaultFirstPlayerName?: string;
   readonly pawnOptions?: readonly PassAndPlayPawnOption[];
+  readonly uniquePawns?: boolean;
   readonly renderPawnPreview?: (pawnId: string) => ReactNode;
   readonly confirmLabel?: string;
   readonly onStartPassAndPlay: (players: readonly PassAndPlayPlayerConfig[]) => void;
@@ -45,6 +46,7 @@ export interface BoardTableSetupProps {
   readonly resetKey?: number;
   readonly onResetDefaults?: () => void;
   readonly rulesSlot?: ReactNode;
+  readonly passAndPlayRulesSlot?: ReactNode;
   readonly howToPlay?: HowToPlayContent;
   readonly errorMsg?: string | null;
   readonly busy?: boolean;
@@ -79,6 +81,7 @@ export function BoardTableSetup({
   resetKey,
   onResetDefaults,
   rulesSlot,
+  passAndPlayRulesSlot,
   howToPlay,
   errorMsg,
   busy = false,
@@ -267,11 +270,22 @@ export function BoardTableSetup({
                             aria-pressed={selected}
                             title={pawn.label}
                             onClick={() => {
-                              setPnpPlayers((prev) =>
-                                prev.map((curr, i) =>
-                                  i === idx ? { ...curr, pawnId: pawn.id } : curr,
-                                ),
-                              );
+                              setPnpPlayers((prev) => {
+                                const prevPawn = prev[idx]?.pawnId;
+                                return prev.map((curr, i) => {
+                                  if (i === idx) {
+                                    return { ...curr, pawnId: pawn.id };
+                                  }
+                                  if (
+                                    passAndPlay.uniquePawns &&
+                                    curr.pawnId === pawn.id &&
+                                    prevPawn
+                                  ) {
+                                    return { ...curr, pawnId: prevPawn };
+                                  }
+                                  return curr;
+                                });
+                              });
                             }}
                           >
                             {passAndPlay.renderPawnPreview
@@ -288,6 +302,9 @@ export function BoardTableSetup({
           </div>
 
           {rulesSlot ? <div className="hs-bt-pnp-rules">{rulesSlot}</div> : null}
+          {passAndPlayRulesSlot ? (
+            <div className="hs-bt-pnp-rules">{passAndPlayRulesSlot}</div>
+          ) : null}
 
           <div className="hs-bt-pnp-actions">
             <button

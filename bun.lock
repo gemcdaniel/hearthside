@@ -47,8 +47,10 @@
         "@hearthside/game-crazyeights": "workspace:*",
         "@hearthside/game-cribbage": "workspace:*",
         "@hearthside/game-crowns": "workspace:*",
+        "@hearthside/game-dominoes": "workspace:*",
         "@hearthside/game-euchre": "workspace:*",
         "@hearthside/game-farkle": "workspace:*",
+        "@hearthside/game-freecell": "workspace:*",
         "@hearthside/game-ginrummy": "workspace:*",
         "@hearthside/game-gofish": "workspace:*",
         "@hearthside/game-hearts": "workspace:*",
@@ -176,6 +178,20 @@
         "react-dom": "^19.3.1",
       },
     },
+    "games/dominoes": {
+      "name": "@hearthside/game-dominoes",
+      "version": "3.3.0",
+      "dependencies": {
+        "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
     "games/euchre": {
       "name": "@hearthside/game-euchre",
       "version": "3.2.0",
@@ -194,6 +210,19 @@
       "version": "3.3.0",
       "dependencies": {
         "@hearthside/board-table": "workspace:*",
+        "@hearthside/card-table": "workspace:*",
+        "@hearthside/game-core": "workspace:*",
+        "@hearthside/ui": "workspace:*",
+      },
+      "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+    },
+    "games/freecell": {
+      "name": "@hearthside/game-freecell",
+      "version": "3.3.0",
+      "dependencies": {
         "@hearthside/card-table": "workspace:*",
         "@hearthside/game-core": "workspace:*",
         "@hearthside/ui": "workspace:*",
@@ -663,9 +692,13 @@
 
     "@hearthside/game-crowns": ["@hearthside/game-crowns@workspace:games/crowns"],
 
+    "@hearthside/game-dominoes": ["@hearthside/game-dominoes@workspace:games/dominoes"],
+
     "@hearthside/game-euchre": ["@hearthside/game-euchre@workspace:games/euchre"],
 
     "@hearthside/game-farkle": ["@hearthside/game-farkle@workspace:games/farkle"],
+
+    "@hearthside/game-freecell": ["@hearthside/game-freecell@workspace:games/freecell"],
 
     "@hearthside/game-ginrummy": ["@hearthside/game-ginrummy@workspace:games/ginrummy"],
 

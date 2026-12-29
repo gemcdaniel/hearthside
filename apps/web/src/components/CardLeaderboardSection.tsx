@@ -2,9 +2,11 @@ import { isAvatarId, isProfileAccentId } from '@hearthside/game-core';
 import { useCallback, useEffect, useState } from 'react';
 import {
   getCardLeaderboard,
+  getFreeCellDailyLeaderboard,
   getSolitaireDailyLeaderboard,
   isNavigatorOnline,
   type CardLeaderboardEntry,
+  type FreeCellDailyEntry,
   type SolitaireDailyEntry,
 } from '../api/client';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -26,6 +28,7 @@ const CARD_FILTERS = [
   { id: 'cribbage', label: 'Cribbage' },
   { id: 'rummy500', label: 'Rummy 500' },
   { id: 'solitaire', label: 'Solitaire' },
+  { id: 'freecell', label: 'FreeCell' },
 ] as const;
 
 const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
@@ -54,6 +57,7 @@ export function CardLeaderboardSection({
   const [filterGameId, setFilterGameId] = useState<string>('all');
   const [entries, setEntries] = useState<readonly CardLeaderboardEntry[]>([]);
   const [dailyEntries, setDailyEntries] = useState<readonly SolitaireDailyEntry[]>([]);
+  const [fcDailyEntries, setFcDailyEntries] = useState<readonly FreeCellDailyEntry[]>([]);
   const [dailyDate, setDailyDate] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,8 +82,17 @@ export function CardLeaderboardSection({
         setDailyDate(dRes.data.dailyDate);
         setDailyEntries(dRes.data.entries);
       }
+      setFcDailyEntries([]);
+    } else if (filterGameId === 'freecell') {
+      const dRes = await getFreeCellDailyLeaderboard();
+      if (dRes.status === 'ok') {
+        setDailyDate(dRes.data.dailyDate);
+        setFcDailyEntries(dRes.data.entries);
+      }
+      setDailyEntries([]);
     } else {
       setDailyEntries([]);
+      setFcDailyEntries([]);
     }
     setLoading(false);
   }, [signedIn, filterGameId]);
@@ -200,6 +213,44 @@ export function CardLeaderboardSection({
                   <div className="hs-card-lb-metrics">
                     <span className="hs-tabular hs-card-lb-primary">{de.score} pts</span>
                     <span className="hs-tabular hs-card-lb-secondary">{timeStr}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
+      {filterGameId === 'freecell' && fcDailyEntries.length > 0 ? (
+        <div className="hs-sol-daily-lb" aria-label="Daily FreeCell Deal Standings">
+          <h3 className="hs-card-title">Daily FreeCell · {dailyDate}</h3>
+          <ol className="hs-lb-list">
+            {fcDailyEntries.map((de, idx) => {
+              const sec = Math.max(0, Math.floor(de.elapsedMs / 1000));
+              const timeStr = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+              return (
+                <li
+                  key={de.userId}
+                  className="hs-lb-row"
+                  data-me={de.userId === activeRemoteProfileId ? 'true' : undefined}
+                >
+                  <span className="hs-lb-rank" data-top={idx < 3 ? String(idx + 1) : 'other'}>
+                    #{idx + 1}
+                  </span>
+                  <ProfileAvatar
+                    avatarId={isAvatarId(de.avatarId) ? de.avatarId : 'fox'}
+                    avatarUrl={de.avatarUrl}
+                    accentColor={isProfileAccentId(de.accentColor) ? de.accentColor : 'terracotta'}
+                    name={de.displayName}
+                    size="sm"
+                  />
+                  <div className="hs-lb-player-meta">
+                    <span className="hs-lb-player-name">{de.displayName}</span>
+                    <span className="hs-badge">
+                      <span className="hs-tabular">{de.moves} moves</span>
+                    </span>
+                  </div>
+                  <div className="hs-card-lb-metrics">
+                    <span className="hs-tabular hs-card-lb-primary">{timeStr}</span>
                   </div>
                 </li>
               );

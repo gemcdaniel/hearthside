@@ -2,6 +2,7 @@ import {
   clearPendingCardStats,
   clearPendingSolitaireRuns,
   flushPendingCardStats,
+  flushPendingFreeCellRuns,
   flushPendingSolitaireRuns,
 } from '@hearthside/card-table';
 import {
@@ -393,6 +394,7 @@ export function App() {
       if (triggerSync) {
         void flushPendingCardStats(profile.id);
         void flushPendingSolitaireRuns(profile.id);
+        void flushPendingFreeCellRuns(profile.id);
       }
       setRemoteUser(user);
       setAuthGate('approved');
@@ -496,6 +498,7 @@ export function App() {
         void syncManager.syncNow(remoteUser.id);
         void flushPendingCardStats(remoteUser.id);
         void flushPendingSolitaireRuns(remoteUser.id);
+        void flushPendingFreeCellRuns(remoteUser.id);
       }
     };
     const handleOffline = () => {

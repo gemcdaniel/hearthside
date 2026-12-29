@@ -43,18 +43,24 @@ const (
 	EventFarkleHotDice    BanterEvent = "farkle_hot_dice"
 	EventFarkleBigBank    BanterEvent = "farkle_big_bank"
 	EventFarkleBust       BanterEvent = "farkle_bust"
+	// Contextual Phase 39 Dominoes events mapped cleanly to voice-backed canonical events.
+	EventDominoDoublePlay BanterEvent = "domino_double_play"
+	EventDominoAllFives   BanterEvent = "domino_all_fives"
+	EventDominoDrawForced BanterEvent = "domino_draw_forced"
+	EventDominoBlocked    BanterEvent = "domino_blocked"
+	EventDominoRoundWin   BanterEvent = "domino_round_win"
 )
 
 // ResolveCanonicalEvent maps contextual game events to the canonical voice-backed event pool.
 func ResolveCanonicalEvent(event BanterEvent) BanterEvent {
 	switch event {
-	case EventCribSkunk, EventRummyOut, EventFourInARow, EventYachtFiveOfAKind:
+	case EventCribSkunk, EventRummyOut, EventFourInARow, EventYachtFiveOfAKind, EventDominoRoundWin:
 		return EventWinRound
-	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip, EventTrailDoubleCard, EventTrailShortcut, EventTrailLandmarkForward, EventTrailCloseFinish, EventYachtUpperBonus, EventFarkleHotDice, EventFarkleBigBank:
+	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip, EventTrailDoubleCard, EventTrailShortcut, EventTrailLandmarkForward, EventTrailCloseFinish, EventYachtUpperBonus, EventFarkleHotDice, EventFarkleBigBank, EventDominoDoublePlay, EventDominoAllFives:
 		return EventBigPlay
-	case EventZeroHand, EventTrailLandmarkBack, EventYachtScratch:
+	case EventZeroHand, EventTrailLandmarkBack, EventYachtScratch, EventDominoDrawForced:
 		return EventBadDraw
-	case EventNearWinBlock, EventForcedPass, EventTrailSticky, EventFarkleBust:
+	case EventNearWinBlock, EventForcedPass, EventTrailSticky, EventFarkleBust, EventDominoBlocked:
 		return EventGotBlocked
 	default:
 		return event
