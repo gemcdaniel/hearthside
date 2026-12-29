@@ -20,6 +20,7 @@ export interface GameMetadata {
   readonly description: string;
   readonly category: GameCategory;
   readonly icon: string;
+  readonly playerBadge?: string;
   readonly supportedModes: readonly GameModeDescriptor[];
   readonly supportsOffline: boolean;
   readonly engineVersion?: string;

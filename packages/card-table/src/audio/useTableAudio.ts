@@ -28,6 +28,10 @@ export interface UseTableAudioResult {
   readonly playChessMove: () => void;
   readonly playChessCapture: () => void;
   readonly playChessCheck: () => void;
+  readonly playTrailHop: (stepIndex?: number) => void;
+  readonly playTrailShortcut: () => void;
+  readonly playTrailSticky: () => void;
+  readonly playTrailFanfare: () => void;
 }
 
 export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioResult {
@@ -90,6 +94,10 @@ export function useTableAudio(config: Partial<TableAudioConfig>): UseTableAudioR
       playChessMove: () => engine.playChessMove(),
       playChessCapture: () => engine.playChessCapture(),
       playChessCheck: () => engine.playChessCheck(),
+      playTrailHop: (stepIndex?: number) => engine.playTrailHop(stepIndex),
+      playTrailShortcut: () => engine.playTrailShortcut(),
+      playTrailSticky: () => engine.playTrailSticky(),
+      playTrailFanfare: () => engine.playTrailFanfare(),
     }),
     [engine, activeMotif],
   );

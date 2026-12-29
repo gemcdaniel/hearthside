@@ -30,6 +30,7 @@
     "@hearthside/game-solitaire": "workspace:*",
     "@hearthside/game-spades": "workspace:*",
     "@hearthside/game-sudoku": "workspace:*",
+    "@hearthside/game-wondertrail": "workspace:*",
     "@hearthside/game-wordsearch": "workspace:*",
     "@hearthside/game-wordtiles": "workspace:*",
     "@hearthside/ui": "workspace:*",

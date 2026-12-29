@@ -677,6 +677,65 @@ export class TableAudioEngine {
     this.playTone(920, 0.03, 0.032, 'sine', 0.12);
   }
 
+  public playTrailHop(stepIndex = 0): void {
+    // Cheerful ascending wooden/marimba hop tap for Wonder Trail stepping stones.
+    const semitones = Math.min(Math.max(0, stepIndex), 10);
+    const freq = 392 * Math.pow(2, semitones / 12);
+    this.playNoiseBurst(0, 0.016, 1450, 0.16);
+    this.playTone(freq, 0, 0.09, 'triangle', 0.2);
+    this.playTone(freq * 2, 0.005, 0.055, 'sine', 0.08);
+  }
+
+  public playTrailShortcut(): void {
+    // Bright celebratory chime arpeggio for Wonder Trail shortcuts & bridges.
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((hz, idx) => {
+      this.playTone(hz, idx * 0.065, 0.22, 'sine', 0.16 - idx * 0.015);
+      this.playTone(hz * 1.5, idx * 0.065 + 0.01, 0.14, 'triangle', 0.05);
+    });
+  }
+
+  public playTrailSticky(): void {
+    // Playful soft comedic boing/squish for Wonder Trail sticky spaces.
+    if (!this.canPlaySfx() || !this.ctx) {
+      return;
+    }
+    const start = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(240, start);
+    if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+      osc.frequency.exponentialRampToValueAtTime(115, start + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(165, start + 0.22);
+    }
+    const peak = Math.max(0.0001, this.config.sfxVolume * 0.22);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.26);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.28);
+    this.playNoiseBurst(0, 0.07, 420, 0.18);
+  }
+
+  public playTrailFanfare(): void {
+    // Warm victory flourish for reaching the Finish castle/keep/station.
+    const chord = [
+      { hz: 523.25, offset: 0, dur: 0.2 },
+      { hz: 659.25, offset: 0.09, dur: 0.22 },
+      { hz: 783.99, offset: 0.18, dur: 0.26 },
+      { hz: 1046.5, offset: 0.28, dur: 0.45 },
+      { hz: 783.99, offset: 0.28, dur: 0.42 },
+      { hz: 659.25, offset: 0.28, dur: 0.42 },
+    ];
+    chord.forEach((n) => {
+      this.playTone(n.hz, n.offset, n.dur, 'triangle', 0.14);
+      this.playTone(n.hz, n.offset, n.dur, 'sine', 0.11);
+    });
+  }
+
   public reopen(): void {
     if (!this.disposed) {
       return;

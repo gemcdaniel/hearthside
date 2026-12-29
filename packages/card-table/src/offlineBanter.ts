@@ -36,6 +36,12 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   chess_promotion: 'celebrating',
   chess_checkmate: 'celebrating',
   chess_stalemate: 'shocked',
+  trail_double_card: 'happy',
+  trail_shortcut: 'celebrating',
+  trail_sticky: 'shocked',
+  trail_landmark_forward: 'celebrating',
+  trail_landmark_back: 'shocked',
+  trail_close_finish: 'happy',
 };
 
 const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
@@ -65,6 +71,12 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   chess_promotion: 'big_play',
   chess_checkmate: 'win_round',
   chess_stalemate: 'got_blocked',
+  trail_double_card: 'big_play',
+  trail_shortcut: 'big_play',
+  trail_sticky: 'got_blocked',
+  trail_landmark_forward: 'big_play',
+  trail_landmark_back: 'bad_draw',
+  trail_close_finish: 'big_play',
 };
 
 /**

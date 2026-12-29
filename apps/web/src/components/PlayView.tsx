@@ -148,6 +148,7 @@ const FEATURED_GAME_META: readonly {
   readonly ctaLabel: string;
 }[] = [
   { id: 'solitaire', badge: 'New · Daily Deal', ctaLabel: 'Play Solitaire' },
+  { id: 'wondertrail', badge: 'New · 2–4 Players', ctaLabel: 'Play Wonder Trail' },
   { id: 'chess', badge: 'New · Staunton 8×8', ctaLabel: 'Play Chess' },
   { id: 'mancala', badge: 'New · Kalah', ctaLabel: 'Play Mancala' },
   { id: 'backgammon', badge: 'New · Dice Classic', ctaLabel: 'Play Backgammon' },
@@ -812,6 +813,9 @@ export function PlayView({
                     <div className="hs-boutique-game-body">
                       <div className="hs-game-card-badges">
                         <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.playerBadge ? (
+                          <span className="hs-badge">{game.playerBadge}</span>
+                        ) : null}
                         {game.category === 'card' &&
                         !game.supportedModes.some((m) => m.id === 'online') ? (
                           <span className="hs-badge">Solo</span>
@@ -889,6 +893,9 @@ export function PlayView({
                     <div className="hs-boutique-game-body">
                       <div className="hs-game-card-badges">
                         <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.playerBadge ? (
+                          <span className="hs-badge">{game.playerBadge}</span>
+                        ) : null}
                         {game.category === 'card' &&
                         !game.supportedModes.some((m) => m.id === 'online') ? (
                           <span className="hs-badge">Solo</span>
@@ -966,6 +973,9 @@ export function PlayView({
                     <div className="hs-boutique-game-body">
                       <div className="hs-game-card-badges">
                         <h3 className="hs-game-card-title">{game.name}</h3>
+                        {game.playerBadge ? (
+                          <span className="hs-badge">{game.playerBadge}</span>
+                        ) : null}
                         {game.category === 'card' &&
                         !game.supportedModes.some((m) => m.id === 'online') ? (
                           <span className="hs-badge">Solo</span>

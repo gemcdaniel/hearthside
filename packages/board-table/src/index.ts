@@ -1,9 +1,17 @@
-export { BoardTableSetup, type BoardTableSetupProps } from './BoardTableSetup';
+export {
+  BoardTableSetup,
+  type BoardPlayMode,
+  type BoardTableSetupProps,
+  type PassAndPlayPawnOption,
+  type PassAndPlayPlayerConfig,
+  type PassAndPlaySetupConfig,
+} from './BoardTableSetup';
 export {
   BoardTableShell,
   type BoardOpponentInfo,
   type BoardTableShellProps,
 } from './BoardTableShell';
+export { PassAndPlayCurtain, type PassAndPlayCurtainProps } from './PassAndPlayCurtain';
 export { DiceTray, type DiceTrayProps, type DieState } from './DiceTray';
 export {
   CardTableLobby,

@@ -1,0 +1,80 @@
+import { createDefaultProfileSettings, type ShellServices } from '@hearthside/game-core';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { computePawnClusterOffsets, getBoardPathPoints } from './boardGeometry';
+import { WonderTrailGame } from './WonderTrailGame';
+
+function makeServices(isGuest = false): ShellServices {
+  return {
+    activeProfile: {
+      id: isGuest ? 'guest' : 'u-1',
+      name: 'Maya',
+      avatarId: 'fox',
+      accentColor: 'terracotta',
+      isChild: false,
+      createdAt: '2026-12-29T00:00:00Z',
+      isGuest,
+    },
+    settings: createDefaultProfileSettings(),
+    storage: {
+      loadSave: vi.fn().mockResolvedValue(null),
+      saveGame: vi.fn().mockResolvedValue(undefined),
+      deleteSave: vi.fn().mockResolvedValue(undefined),
+      listSaves: vi.fn().mockResolvedValue([]),
+      loadStats: vi.fn().mockResolvedValue(null),
+      saveStats: vi.fn().mockResolvedValue(undefined),
+      recordCompletedPuzzle: vi.fn().mockResolvedValue(undefined),
+      listCompletedPuzzles: vi.fn().mockResolvedValue([]),
+      loadCachedPuzzle: vi.fn().mockResolvedValue(null),
+      saveCachedPuzzle: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ShellServices['storage'],
+    audio: {
+      playCue: vi.fn(),
+      setEnabled: vi.fn(),
+      isEnabled: () => true,
+    } as unknown as ShellServices['audio'],
+    onExitToLibrary: vi.fn(),
+  };
+}
+
+describe('boardGeometry', () => {
+  it('generates 68 distinct stepping-stone coordinates', () => {
+    const pts = getBoardPathPoints();
+    expect(pts).toHaveLength(68);
+    expect(pts[0]).not.toEqual(pts[67]);
+  });
+
+  it('computes non-overlapping cluster offsets for 2, 3, and 4 pawns', () => {
+    for (const count of [2, 3, 4]) {
+      const seen = new Set<string>();
+      for (let i = 0; i < count; i++) {
+        const pt = computePawnClusterOffsets(count, i);
+        seen.add(`${pt.x},${pt.y}`);
+      }
+      expect(seen.size).toBe(count);
+    }
+    expect(computePawnClusterOffsets(1, 0)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('WonderTrailGame setup', () => {
+  it('switches board themes and updates Pass & Play themed pawns', () => {
+    render(<WonderTrailGame services={makeServices(false)} />);
+    expect(screen.getByTestId('wondertrail-setup')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Pass & Play' }));
+    expect(screen.getByRole('button', { name: 'Gingerbread for Seat 1' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enchanted Woodland' }));
+    expect(screen.getByRole('button', { name: 'Fox for Seat 1' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Starlight Spaceway' }));
+    expect(screen.getByRole('button', { name: 'Rocket for Seat 1' })).toBeInTheDocument();
+  });
+
+  it('hides Online Family Tables tab in guest mode', () => {
+    render(<WonderTrailGame services={makeServices(true)} />);
+    expect(screen.queryByRole('tab', { name: 'Online Family Tables' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Pass & Play' })).toBeInTheDocument();
+  });
+});

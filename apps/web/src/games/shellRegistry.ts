@@ -222,6 +222,15 @@ import {
   solitairePlugin,
   summarizeSolitairePlayerProgress,
 } from '@hearthside/game-solitaire';
+import {
+  WONDERTRAIL_STATS_SCHEMA_VERSION,
+  WonderTrailGame,
+  formatWonderTrailSlotLabel,
+  normalizeWonderTrailStats,
+  parseWonderTrailLaunchMode,
+  recomputeWonderTrailStatsFromRecords,
+  wonderTrailPlugin,
+} from '@hearthside/game-wondertrail';
 import type { ComponentType } from 'react';
 
 export interface GameMountProps {
@@ -877,6 +886,34 @@ shellGameRegistry.register({
     stats: recomputeSolitaireStatsFromRecords(
       records,
       legacyBaseline !== undefined ? normalizeSolitaireStats(legacyBaseline) : undefined,
+    ),
+  }),
+});
+
+shellGameRegistry.register({
+  metadata: wonderTrailPlugin.metadata,
+  schemaVersion: wonderTrailPlugin.schemaVersion,
+  Component: WonderTrailGame,
+  resolveSlot: (modeId) => parseWonderTrailLaunchMode(modeId).slot,
+  formatSlotLabel: formatWonderTrailSlotLabel,
+  formatProgressLabel: (filledCount, completed) =>
+    `Turn ${filledCount}${completed ? ' (Finished)' : ''}`,
+  extractSaveSummary: (payload) => {
+    if (typeof payload !== 'string') {
+      return null;
+    }
+    try {
+      const state = wonderTrailPlugin.deserializeState(payload);
+      return wonderTrailPlugin.extractSaveSummary(state);
+    } catch {
+      return null;
+    }
+  },
+  recomputeStats: (records, legacyBaseline) => ({
+    schemaVersion: WONDERTRAIL_STATS_SCHEMA_VERSION,
+    stats: recomputeWonderTrailStatsFromRecords(
+      records,
+      legacyBaseline !== undefined ? normalizeWonderTrailStats(legacyBaseline) : undefined,
     ),
   }),
 });

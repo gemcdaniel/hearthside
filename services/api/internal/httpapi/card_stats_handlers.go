@@ -94,36 +94,39 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 		return
 	}
 	var sum struct {
-		WinnerSeat    int   `json:"winnerSeat"`
-		WinnerSeats   []int `json:"winnerSeats"`
-		WinnerTeam    int   `json:"winnerTeam"`
-		WinnerLane    *int  `json:"winnerLane"`
-		Skunks        []int `json:"skunks"`
-		DoubleSkunk   []int `json:"doubleSkunks"`
-		RummyBonus    []int `json:"rummyBonuses"`
-		BigMelds      []int `json:"bigMelds"`
-		IsTie         bool  `json:"isTie"`
-		TargetScore   int   `json:"targetScore"`
-		MoonShots     []int `json:"moonShots"`
-		Euchres       []int `json:"euchres"`
-		LoneMarches   []int `json:"loneMarches"`
-		NilsMade      []int `json:"nilsMade"`
-		Gins          []int `json:"gins"`
-		Undercuts     []int `json:"undercuts"`
-		KingsCrowned  []int `json:"kingsCrowned"`
-		MultiJumps    []int `json:"multiJumps"`
-		CornersTaken  []int `json:"cornersTaken"`
-		BigFlips      []int `json:"bigFlips"`
-		ExtraTurns    []int `json:"extraTurns"`
-		Captures      []int `json:"captures"`
-		Gammons       []int `json:"gammons"`
-		Backgammons   []int `json:"backgammons"`
-		BarHits       []int `json:"barHits"`
-		Checkmates    []int `json:"checkmates"`
-		Promotions    []int `json:"promotions"`
-		Castles       []int `json:"castles"`
-		QueenCaptures []int `json:"queenCaptures"`
-		Seats         []struct {
+		WinnerSeat     int   `json:"winnerSeat"`
+		WinnerSeats    []int `json:"winnerSeats"`
+		WinnerTeam     int   `json:"winnerTeam"`
+		WinnerLane     *int  `json:"winnerLane"`
+		Skunks         []int `json:"skunks"`
+		DoubleSkunk    []int `json:"doubleSkunks"`
+		RummyBonus     []int `json:"rummyBonuses"`
+		BigMelds       []int `json:"bigMelds"`
+		IsTie          bool  `json:"isTie"`
+		TargetScore    int   `json:"targetScore"`
+		MoonShots      []int `json:"moonShots"`
+		Euchres        []int `json:"euchres"`
+		LoneMarches    []int `json:"loneMarches"`
+		NilsMade       []int `json:"nilsMade"`
+		Gins           []int `json:"gins"`
+		Undercuts      []int `json:"undercuts"`
+		KingsCrowned   []int `json:"kingsCrowned"`
+		MultiJumps     []int `json:"multiJumps"`
+		CornersTaken   []int `json:"cornersTaken"`
+		BigFlips       []int `json:"bigFlips"`
+		ExtraTurns     []int `json:"extraTurns"`
+		Captures       []int `json:"captures"`
+		Gammons        []int `json:"gammons"`
+		Backgammons    []int `json:"backgammons"`
+		BarHits        []int `json:"barHits"`
+		Checkmates     []int `json:"checkmates"`
+		Promotions     []int `json:"promotions"`
+		Castles        []int `json:"castles"`
+		QueenCaptures  []int `json:"queenCaptures"`
+		ShortcutsTaken []int `json:"shortcutsTaken"`
+		LandmarksHit   []int `json:"landmarksHit"`
+		StickyEscapes  []int `json:"stickyEscapes"`
+		Seats          []struct {
 			Index int   `json:"index"`
 			Books []int `json:"books"`
 		} `json:"seats"`
@@ -261,6 +264,16 @@ func recordOnlineCardMatch(store *cardstats.Store, logger *slog.Logger, ev cardr
 			}
 			if s.Index >= 0 && s.Index < len(sum.QueenCaptures) && sum.QueenCaptures[s.Index] > 0 {
 				highlights["queenCaptures"] = sum.QueenCaptures[s.Index]
+			}
+		case "wondertrail":
+			if s.Index >= 0 && s.Index < len(sum.ShortcutsTaken) && sum.ShortcutsTaken[s.Index] > 0 {
+				highlights["shortcutsTaken"] = sum.ShortcutsTaken[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.LandmarksHit) && sum.LandmarksHit[s.Index] > 0 {
+				highlights["landmarksHit"] = sum.LandmarksHit[s.Index]
+			}
+			if s.Index >= 0 && s.Index < len(sum.StickyEscapes) && sum.StickyEscapes[s.Index] > 0 {
+				highlights["stickyEscapes"] = sum.StickyEscapes[s.Index]
 			}
 		}
 		matchID := ev.MatchID + ":" + s.UserID

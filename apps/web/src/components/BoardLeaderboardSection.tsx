@@ -17,6 +17,7 @@ const BOARD_FILTERS = [
   { id: 'mancala', label: 'Mancala' },
   { id: 'backgammon', label: 'Backgammon' },
   { id: 'chess', label: 'Chess' },
+  { id: 'wondertrail', label: 'Wonder Trail' },
 ] as const;
 
 const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
@@ -34,6 +35,9 @@ const HIGHLIGHT_LABELS: Readonly<Record<string, string>> = {
   promotions: 'Promotions',
   castles: 'Castles',
   queenCaptures: 'Queens',
+  shortcutsTaken: 'Shortcuts',
+  landmarksHit: 'Landmarks',
+  stickyEscapes: 'Escapes',
 };
 
 export function BoardLeaderboardSection({
@@ -96,8 +100,8 @@ export function BoardLeaderboardSection({
         </p>
       ) : entries.length === 0 ? (
         <p className="hs-lb-empty">
-          No board game matches recorded yet. Finish a match of Connect Four, Checkers, or Reversi
-          to appear here!
+          No board game matches recorded yet. Finish a match of Wonder Trail, Connect Four,
+          Checkers, Reversi, Mancala, Backgammon, or Chess to appear here!
         </p>
       ) : (
         <ol className="hs-lb-list" aria-label="Board game standings">

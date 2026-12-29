@@ -1306,3 +1306,148 @@
   --hs-gem-5-mid: #9652d6;
   --hs-gem-5-lo: #451c6e;
 }
+
+/* Wonder Trail stepping-stone palette (color + shape accessibility, WCAG AA) */
+:root {
+  --hs-wt-red: #d64550;
+  --hs-wt-red-rim: #8f222c;
+  --hs-wt-red-ink: #ffffff;
+  --hs-wt-orange: #e07a22;
+  --hs-wt-orange-rim: #94460d;
+  --hs-wt-orange-ink: #2b1400;
+  --hs-wt-yellow: #f0c23c;
+  --hs-wt-yellow-rim: #a67e0e;
+  --hs-wt-yellow-ink: #2f2200;
+  --hs-wt-green: #2f9c67;
+  --hs-wt-green-rim: #19613e;
+  --hs-wt-green-ink: #ffffff;
+  --hs-wt-blue: #3478c6;
+  --hs-wt-blue-rim: #1b497d;
+  --hs-wt-blue-ink: #ffffff;
+  --hs-wt-purple: #8458b3;
+  --hs-wt-purple-rim: #4e2f73;
+  --hs-wt-purple-ink: #ffffff;
+
+  --hs-wt-start-bg: #f6efe3;
+  --hs-wt-start-rim: #8c7050;
+  --hs-wt-start-ink: #3c2c1b;
+  --hs-wt-landmark-bg: #fff8e6;
+  --hs-wt-landmark-rim: #b8821d;
+  --hs-wt-landmark-ink: #472e00;
+  --hs-wt-finish-bg: #fff3c4;
+  --hs-wt-finish-rim: #a66c0a;
+  --hs-wt-stone-shadow: rgba(24, 14, 8, 0.28);
+  --hs-wt-pawn-shadow: rgba(16, 10, 6, 0.34);
+  --hs-wt-path-bed: rgba(255, 248, 236, 0.56);
+  --hs-wt-card-bg: #fffaf0;
+  --hs-wt-card-back-a: #7a4c32;
+  --hs-wt-card-back-b: #b9774d;
+  --hs-wt-card-ink: #2d1e12;
+  --hs-wt-pill-ink: #ffffff;
+}
+
+/* Wonder Trail scenic theme: Candy Kingdom */
+[data-wt-theme='candy_kingdom'] {
+  --hs-wt-sky-a: #fde7ef;
+  --hs-wt-sky-b: #f7c7da;
+  --hs-wt-hill-a: #f9b8cf;
+  --hs-wt-hill-b: #e7f0c3;
+  --hs-wt-ground: #e2c9df;
+  --hs-wt-path-bed: rgba(255, 246, 240, 0.72);
+  --hs-wt-shortcut: #f28430;
+  --hs-wt-shortcut-glow: rgba(255, 198, 92, 0.55);
+  --hs-wt-sticky: #523020;
+  --hs-wt-sticky-ring: #c68652;
+  --hs-wt-castle-a: #f48bb3;
+  --hs-wt-castle-b: #fff4ea;
+  --hs-wt-castle-trim: #b73b6e;
+  --hs-wt-decor-a: #67b26f;
+  --hs-wt-decor-b: #ee6f8f;
+  --hs-wt-decor-c: #f7b32b;
+  --hs-wt-label-bg: rgba(255, 250, 245, 0.92);
+  --hs-wt-label-ink: #471d32;
+  --hs-wt-card-back-a: #b83b6e;
+  --hs-wt-card-back-b: #f08ab3;
+  --hs-wt-pawn-a: #b5652a;
+  --hs-wt-pawn-b: #e65b8c;
+  --hs-wt-pawn-c: #45a86b;
+  --hs-wt-pawn-d: #d63d4a;
+}
+
+[data-mode='dark'] [data-wt-theme='candy_kingdom'] {
+  --hs-wt-sky-a: #442334;
+  --hs-wt-sky-b: #2e1726;
+  --hs-wt-hill-a: #592e46;
+  --hs-wt-hill-b: #384635;
+  --hs-wt-ground: #311d2d;
+  --hs-wt-path-bed: rgba(255, 232, 240, 0.16);
+  --hs-wt-label-bg: rgba(42, 20, 34, 0.92);
+  --hs-wt-label-ink: #fdebf3;
+}
+
+/* Wonder Trail scenic theme: Enchanted Woodland */
+[data-wt-theme='enchanted_woodland'] {
+  --hs-wt-sky-a: #dcecd7;
+  --hs-wt-sky-b: #b9dbb3;
+  --hs-wt-hill-a: #8ab886;
+  --hs-wt-hill-b: #6d9a69;
+  --hs-wt-ground: #9ec08d;
+  --hs-wt-path-bed: rgba(246, 238, 214, 0.7);
+  --hs-wt-shortcut: #c99220;
+  --hs-wt-shortcut-glow: rgba(246, 216, 102, 0.56);
+  --hs-wt-sticky: #5f432c;
+  --hs-wt-sticky-ring: #9e754c;
+  --hs-wt-castle-a: #9e6b3d;
+  --hs-wt-castle-b: #4e8c4c;
+  --hs-wt-castle-trim: #5c3a1d;
+  --hs-wt-decor-a: #3f7644;
+  --hs-wt-decor-b: #d15b47;
+  --hs-wt-decor-c: #d9a03b;
+  --hs-wt-label-bg: rgba(248, 250, 240, 0.92);
+  --hs-wt-label-ink: #1f3b22;
+  --hs-wt-card-back-a: #2f613b;
+  --hs-wt-card-back-b: #6aa164;
+  --hs-wt-pawn-a: #d96b2b;
+  --hs-wt-pawn-b: #7b6656;
+  --hs-wt-pawn-c: #6b4328;
+  --hs-wt-pawn-d: #8b7355;
+}
+
+[data-mode='dark'] [data-wt-theme='enchanted_woodland'] {
+  --hs-wt-sky-a: #1d3020;
+  --hs-wt-sky-b: #132116;
+  --hs-wt-hill-a: #244028;
+  --hs-wt-hill-b: #1c311f;
+  --hs-wt-ground: #18291b;
+  --hs-wt-path-bed: rgba(226, 236, 214, 0.16);
+  --hs-wt-label-bg: rgba(22, 38, 24, 0.92);
+  --hs-wt-label-ink: #e8f5e6;
+}
+
+/* Wonder Trail scenic theme: Starlight Spaceway */
+[data-wt-theme='starlight_spaceway'] {
+  --hs-wt-sky-a: #1e2749;
+  --hs-wt-sky-b: #121730;
+  --hs-wt-hill-a: #303969;
+  --hs-wt-hill-b: #242b52;
+  --hs-wt-ground: #171e3a;
+  --hs-wt-path-bed: rgba(224, 232, 255, 0.18);
+  --hs-wt-shortcut: #3ad1c9;
+  --hs-wt-shortcut-glow: rgba(74, 235, 224, 0.45);
+  --hs-wt-sticky: #4c3b6b;
+  --hs-wt-sticky-ring: #9582c4;
+  --hs-wt-castle-a: #e8ecf8;
+  --hs-wt-castle-b: #4e9ad9;
+  --hs-wt-castle-trim: #f2be42;
+  --hs-wt-decor-a: #f7dc7c;
+  --hs-wt-decor-b: #63c5e6;
+  --hs-wt-decor-c: #b993e8;
+  --hs-wt-label-bg: rgba(20, 26, 52, 0.92);
+  --hs-wt-label-ink: #edf1ff;
+  --hs-wt-card-back-a: #28356b;
+  --hs-wt-card-back-b: #5370bd;
+  --hs-wt-pawn-a: #e2534d;
+  --hs-wt-pawn-b: #eef2fa;
+  --hs-wt-pawn-c: #58c97a;
+  --hs-wt-pawn-d: #e8b84b;
+}

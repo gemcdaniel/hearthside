@@ -51,6 +51,7 @@ COPY games/rummy500/package.json ./games/rummy500/
 COPY games/solitaire/package.json ./games/solitaire/
 COPY games/spades/package.json ./games/spades/
 COPY games/sudoku/package.json ./games/sudoku/
+COPY games/wondertrail/package.json ./games/wondertrail/
 COPY games/wordsearch/package.json ./games/wordsearch/
 COPY games/wordtiles/package.json ./games/wordtiles/
 

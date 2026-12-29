@@ -31,6 +31,7 @@ import rummy500CoverUrl from '../../../../assets/covers/rummy-500-cover.webp';
 import solitaireCoverUrl from '../../../../assets/covers/solitaire-cover.webp';
 import spadesCoverUrl from '../../../../assets/covers/spades-cover.webp';
 import sudokuCoverUrl from '../../../../assets/games/sudoku-cover.webp';
+import wonderTrailCoverUrl from '../../../../assets/covers/wonder-trail-cover.webp';
 import wordsearchCoverUrl from '../../../../assets/games/wordsearch-cover.webp';
 import wordtilesCoverUrl from '../../../../assets/games/wordtiles-cover.webp';
 
@@ -60,6 +61,7 @@ export const GAME_COVER_ART_URLS: Readonly<Record<string, string>> = {
   mancala: mancalaCoverUrl,
   backgammon: backgammonCoverUrl,
   chess: chessCoverUrl,
+  wondertrail: wonderTrailCoverUrl,
 };
 
 export const CHARACTER_AVATAR_URLS: Readonly<Record<CharacterAvatarId, string>> = {

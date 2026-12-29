@@ -203,4 +203,31 @@ describe('TableAudioEngine', () => {
 
     engine.dispose();
   });
+
+  it('plays Wonder Trail foley SFX when unlocked and respects mute', async () => {
+    const fakeCtx = makeFakeAudioContext();
+    const engine = new TableAudioEngine({
+      createAudioContext: () => fakeCtx as unknown as AudioContext,
+      initialConfig: { sfxEnabled: true, sfxVolume: 0.7, musicEnabled: false },
+    });
+
+    await engine.unlock();
+    const before = fakeCtx.createOscillator.mock.calls.length;
+    engine.playTrailHop(0);
+    engine.playTrailHop(3);
+    engine.playTrailShortcut();
+    engine.playTrailSticky();
+    engine.playTrailFanfare();
+    expect(fakeCtx.createOscillator.mock.calls.length).toBeGreaterThan(before + 10);
+
+    engine.updateConfig({ sfxEnabled: false });
+    const mutedCount = fakeCtx.createOscillator.mock.calls.length;
+    engine.playTrailHop(1);
+    engine.playTrailShortcut();
+    engine.playTrailSticky();
+    engine.playTrailFanfare();
+    expect(fakeCtx.createOscillator.mock.calls.length).toBe(mutedCount);
+
+    engine.dispose();
+  });
 });

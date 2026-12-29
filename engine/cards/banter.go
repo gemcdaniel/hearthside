@@ -29,6 +29,13 @@ const (
 	EventReversiCorner  BanterEvent = "reversi_corner"
 	EventReversiBigFlip BanterEvent = "reversi_big_flip"
 	EventForcedPass     BanterEvent = "forced_pass"
+	// Contextual Phase 37 Wonder Trail events mapped cleanly to voice-backed canonical events.
+	EventTrailDoubleCard      BanterEvent = "trail_double_card"
+	EventTrailShortcut        BanterEvent = "trail_shortcut"
+	EventTrailSticky          BanterEvent = "trail_sticky"
+	EventTrailLandmarkForward BanterEvent = "trail_landmark_forward"
+	EventTrailLandmarkBack    BanterEvent = "trail_landmark_back"
+	EventTrailCloseFinish     BanterEvent = "trail_close_finish"
 )
 
 // ResolveCanonicalEvent maps contextual game events to the canonical voice-backed event pool.
@@ -36,11 +43,11 @@ func ResolveCanonicalEvent(event BanterEvent) BanterEvent {
 	switch event {
 	case EventCribSkunk, EventRummyOut, EventFourInARow:
 		return EventWinRound
-	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip:
+	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip, EventTrailDoubleCard, EventTrailShortcut, EventTrailLandmarkForward, EventTrailCloseFinish:
 		return EventBigPlay
-	case EventZeroHand:
+	case EventZeroHand, EventTrailLandmarkBack:
 		return EventBadDraw
-	case EventNearWinBlock, EventForcedPass:
+	case EventNearWinBlock, EventForcedPass, EventTrailSticky:
 		return EventGotBlocked
 	default:
 		return event

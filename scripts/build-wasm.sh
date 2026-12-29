@@ -26,6 +26,7 @@ REVERSI_DIR="$REPO_ROOT/engine/board/reversi"
 MANCALA_DIR="$REPO_ROOT/engine/board/mancala"
 BACKGAMMON_DIR="$REPO_ROOT/engine/board/backgammon"
 CHESS_DIR="$REPO_ROOT/engine/board/chess"
+TRAIL_DIR="$REPO_ROOT/engine/board/trail"
 OUT_DIR="$REPO_ROOT/apps/web/public/wasm"
 
 mkdir -p "$OUT_DIR"
@@ -163,6 +164,11 @@ echo "Building Standard Go WASM (Chess)..."
   cd "$BOARD_DIR"
   GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/chess-go.wasm" ./chess/cmd/wasm
 )
+echo "Building Standard Go WASM (Wonder Trail)..."
+(
+  cd "$BOARD_DIR"
+  GOWORK=off GOOS=js GOARCH=wasm go build -ldflags="-s -w" -trimpath -o "$OUT_DIR/trail-go.wasm" ./trail/cmd/wasm
+)
 cp "$GO_WASM_EXEC" "$OUT_DIR/wasm_exec-go.js"
 
 GO_WASM_BYTES=$(byte_size "$OUT_DIR/sudoku-go.wasm")
@@ -211,6 +217,8 @@ BACKGAMMON_WASM_BYTES=$(byte_size "$OUT_DIR/backgammon-go.wasm")
 BACKGAMMON_WASM_GZIP=$(gzip_size "$OUT_DIR/backgammon-go.wasm")
 CHESS_WASM_BYTES=$(byte_size "$OUT_DIR/chess-go.wasm")
 CHESS_WASM_GZIP=$(gzip_size "$OUT_DIR/chess-go.wasm")
+TRAIL_WASM_BYTES=$(byte_size "$OUT_DIR/trail-go.wasm")
+TRAIL_WASM_GZIP=$(gzip_size "$OUT_DIR/trail-go.wasm")
 GO_GLUE_BYTES=$(byte_size "$OUT_DIR/wasm_exec-go.js")
 GO_GLUE_GZIP=$(gzip_size "$OUT_DIR/wasm_exec-go.js")
 GO_VERSION=$(go version | sed 's/"/\\"/g')
@@ -305,6 +313,10 @@ fi
 CHESS_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$CHESS_DIR/engine.go" | head -n 1)
 if [ -z "$CHESS_VERSION" ]; then
   CHESS_VERSION="unknown"
+fi
+TRAIL_VERSION=$(sed -n 's/^const EngineVersion = "\(.*\)"/\1/p' "$TRAIL_DIR/engine.go" | head -n 1)
+if [ -z "$TRAIL_VERSION" ]; then
+  TRAIL_VERSION="unknown"
 fi
 
 HAS_TINYGO=0
@@ -523,6 +535,13 @@ GENERATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
   printf '    "wasmRawBytes": %s,\n' "$CHESS_WASM_BYTES"
   printf '    "wasmGzipBytes": %s\n' "$CHESS_WASM_GZIP"
+  printf '  },\n'
+  printf '  "trail": {\n'
+  printf '    "engineVersion": "%s",\n' "$TRAIL_VERSION"
+  printf '    "wasmUrl": "/wasm/trail-go.wasm",\n'
+  printf '    "glueUrl": "/wasm/wasm_exec-go.js",\n'
+  printf '    "wasmRawBytes": %s,\n' "$TRAIL_WASM_BYTES"
+  printf '    "wasmGzipBytes": %s\n' "$TRAIL_WASM_GZIP"
   printf '  }\n'
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
@@ -574,6 +593,8 @@ printf "  Backgammon Go: wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gz
   "$BACKGAMMON_WASM_BYTES" "$BACKGAMMON_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 printf "  Chess Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
   "$CHESS_WASM_BYTES" "$CHESS_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
+printf "  Trail Go:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
+  "$TRAIL_WASM_BYTES" "$TRAIL_WASM_GZIP" "$GO_GLUE_BYTES" "$GO_GLUE_GZIP"
 if [ "$HAS_TINYGO" -eq 1 ]; then
   printf "  TinyGo:      wasm raw=%s B, wasm gzip-9=%s B, glue raw=%s B, glue gzip-9=%s B\n" \
     "$TINYGO_WASM_BYTES" "$TINYGO_WASM_GZIP" "$TINYGO_GLUE_BYTES" "$TINYGO_GLUE_GZIP"
