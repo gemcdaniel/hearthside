@@ -18,6 +18,14 @@
   box-sizing: border-box;
 }
 
+@media (min-width: 768px) {
+  .hs-gf-screen {
+    max-width: 960px;
+    padding: 10px 16px;
+    gap: 8px;
+  }
+}
+
 .hs-gf-topbar {
   display: flex;
   align-items: center;

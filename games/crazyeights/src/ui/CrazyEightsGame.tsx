@@ -601,32 +601,6 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
           <span />
         </div>
 
-        <div className="hs-ce-draw-rule-bar" role="group" aria-label="Draw rule">
-          <span className="hs-ce-pile-label">Draw Rule</span>
-          <div className="hs-ce-header-meta">
-            <button
-              type="button"
-              className={
-                drawRule === 'draw_one_then_pass' ? 'hs-ce-btn-primary' : 'hs-ce-btn-secondary'
-              }
-              aria-pressed={drawRule === 'draw_one_then_pass'}
-              onClick={() => setDrawRule('draw_one_then_pass')}
-            >
-              Draw 1 &amp; Pass
-            </button>
-            <button
-              type="button"
-              className={
-                drawRule === 'draw_until_playable' ? 'hs-ce-btn-primary' : 'hs-ce-btn-secondary'
-              }
-              aria-pressed={drawRule === 'draw_until_playable'}
-              onClick={() => setDrawRule('draw_until_playable')}
-            >
-              Draw Until Playable
-            </button>
-          </div>
-        </div>
-
         {errorMsg ? (
           <p className="hs-ce-error" role="alert">
             {errorMsg}
@@ -656,20 +630,43 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
               : null
           }
           rulesSlot={
-            <div className="hs-ct-setup-group">
-              <span className="hs-ct-setup-label">Match Length</span>
-              <div className="hs-ct-setup-pills" role="group" aria-label="Target score">
-                {CE_TARGET_OPTIONS.map((val) => (
+            <div className="hs-ct-rules-row">
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Draw Rule</span>
+                <div className="hs-ct-setup-pills" role="group" aria-label="Draw rule">
                   <button
-                    key={val}
                     type="button"
                     className="hs-ct-pill-btn"
-                    aria-pressed={targetScore === val}
-                    onClick={() => setTargetScore(val)}
+                    aria-pressed={drawRule === 'draw_one_then_pass'}
+                    onClick={() => setDrawRule('draw_one_then_pass')}
                   >
-                    {val === 0 ? 'Single Hand' : `First to ${val}`}
+                    Draw 1 &amp; Pass
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={drawRule === 'draw_until_playable'}
+                    onClick={() => setDrawRule('draw_until_playable')}
+                  >
+                    Draw Until Playable
+                  </button>
+                </div>
+              </div>
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Match Length</span>
+                <div className="hs-ct-setup-pills" role="group" aria-label="Target score">
+                  {CE_TARGET_OPTIONS.map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className="hs-ct-pill-btn"
+                      aria-pressed={targetScore === val}
+                      onClick={() => setTargetScore(val)}
+                    >
+                      {val === 0 ? 'Single Hand' : `First to ${val}`}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           }

@@ -36,6 +36,10 @@ describe('BoardTableShell', () => {
 
     expect(screen.getByRole('region', { name: 'Test board table' })).toBeInTheDocument();
     expect(screen.getByText('Zorp')).toBeInTheDocument();
+    expect(screen.getByText('Medium')).toBeInTheDocument();
+    expect(screen.getByText('Gold')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Zorp/i })).toHaveAttribute('data-character-id', 'zorp');
+    expect(document.querySelector('.hs-bt-opponent-bar .hs-ct-seat')).toBeNull();
     expect(screen.getByTestId('board-child')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));

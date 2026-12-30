@@ -37,11 +37,11 @@ export interface WonderTrailBoardProps {
 
 function ScenicBackdrop({ theme }: { readonly theme: TrailTheme }) {
   return (
-    <g className="hs-wt-scenery" aria-hidden="true">
+    <g className="hs-tr-scenery" aria-hidden="true">
       <defs>
         <linearGradient id={`wt-sky-${theme}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--hs-wt-sky-a)" />
-          <stop offset="100%" stopColor="var(--hs-wt-sky-b)" />
+          <stop offset="0%" stopColor="var(--hs-tr-sky-a)" />
+          <stop offset="100%" stopColor="var(--hs-tr-sky-b)" />
         </linearGradient>
       </defs>
       <rect
@@ -53,31 +53,31 @@ function ScenicBackdrop({ theme }: { readonly theme: TrailTheme }) {
       />
       <path
         d="M0 165 Q240 110 520 155 T1000 130 L1000 580 L0 580 Z"
-        fill="var(--hs-wt-hill-a)"
+        fill="var(--hs-tr-hill-a)"
         opacity="0.72"
       />
       <path
         d="M0 320 Q290 260 560 320 T1000 285 L1000 580 L0 580 Z"
-        fill="var(--hs-wt-hill-b)"
+        fill="var(--hs-tr-hill-b)"
         opacity="0.78"
       />
       <path
         d="M0 445 Q260 400 540 455 T1000 420 L1000 580 L0 580 Z"
-        fill="var(--hs-wt-ground)"
+        fill="var(--hs-tr-ground)"
         opacity="0.55"
       />
 
       {theme === 'candy_kingdom' ? (
         <g opacity="0.88">
-          <circle cx="58" cy="68" r="22" fill="var(--hs-wt-decor-b)" />
-          <circle cx="58" cy="68" r="10" fill="var(--hs-wt-card-bg)" opacity="0.65" />
-          <rect x="55" y="90" width="6" height="32" rx="3" fill="var(--hs-wt-card-bg)" />
-          <circle cx="944" cy="180" r="19" fill="var(--hs-wt-decor-c)" />
-          <rect x="941" y="199" width="6" height="28" rx="3" fill="var(--hs-wt-card-bg)" />
-          <circle cx="48" cy="245" r="14" fill="var(--hs-wt-decor-a)" />
-          <circle cx="948" cy="355" r="15" fill="var(--hs-wt-decor-b)" />
-          <circle cx="510" cy="46" r="11" fill="var(--hs-wt-card-bg)" opacity="0.75" />
-          <circle cx="526" cy="48" r="8" fill="var(--hs-wt-card-bg)" opacity="0.75" />
+          <circle cx="58" cy="68" r="22" fill="var(--hs-tr-decor-b)" />
+          <circle cx="58" cy="68" r="10" fill="var(--hs-tr-card-bg)" opacity="0.65" />
+          <rect x="55" y="90" width="6" height="32" rx="3" fill="var(--hs-tr-card-bg)" />
+          <circle cx="944" cy="180" r="19" fill="var(--hs-tr-decor-c)" />
+          <rect x="941" y="199" width="6" height="28" rx="3" fill="var(--hs-tr-card-bg)" />
+          <circle cx="48" cy="245" r="14" fill="var(--hs-tr-decor-a)" />
+          <circle cx="948" cy="355" r="15" fill="var(--hs-tr-decor-b)" />
+          <circle cx="510" cy="46" r="11" fill="var(--hs-tr-card-bg)" opacity="0.75" />
+          <circle cx="526" cy="48" r="8" fill="var(--hs-tr-card-bg)" opacity="0.75" />
         </g>
       ) : theme === 'enchanted_woodland' ? (
         <g opacity="0.88">
@@ -89,14 +89,14 @@ function ScenicBackdrop({ theme }: { readonly theme: TrailTheme }) {
             [70, 442],
           ].map(([cx, cy], idx) => (
             <g key={idx} transform={`translate(${cx}, ${cy})`}>
-              <rect x="-4" y="8" width="8" height="20" rx="2" fill="var(--hs-wt-sticky)" />
-              <polygon points="0,-24 -18,12 18,12" fill="var(--hs-wt-decor-a)" />
-              <polygon points="0,-32 -12,-4 12,-4" fill="var(--hs-wt-hill-b)" />
+              <rect x="-4" y="8" width="8" height="20" rx="2" fill="var(--hs-tr-sticky)" />
+              <polygon points="0,-24 -18,12 18,12" fill="var(--hs-tr-decor-a)" />
+              <polygon points="0,-32 -12,-4 12,-4" fill="var(--hs-tr-hill-b)" />
             </g>
           ))}
           <g transform="translate(520, 46)">
-            <rect x="-4" y="4" width="8" height="10" rx="2" fill="var(--hs-wt-card-bg)" />
-            <path d="M-12 5 C-12 -10 12 -10 12 5 Z" fill="var(--hs-wt-decor-b)" />
+            <rect x="-4" y="4" width="8" height="10" rx="2" fill="var(--hs-tr-card-bg)" />
+            <path d="M-12 5 C-12 -10 12 -10 12 5 Z" fill="var(--hs-tr-decor-b)" />
           </g>
         </g>
       ) : (
@@ -114,10 +114,10 @@ function ScenicBackdrop({ theme }: { readonly theme: TrailTheme }) {
             [46, 392, 2.1],
             [948, 396, 3.0],
           ].map(([cx, cy, r], idx) => (
-            <circle key={idx} cx={cx} cy={cy} r={r} fill="var(--hs-wt-decor-a)" />
+            <circle key={idx} cx={cx} cy={cy} r={r} fill="var(--hs-tr-decor-a)" />
           ))}
-          <circle cx="942" cy="180" r="20" fill="var(--hs-wt-decor-c)" opacity="0.45" />
-          <circle cx="52" cy="70" r="18" fill="var(--hs-wt-decor-b)" opacity="0.42" />
+          <circle cx="942" cy="180" r="20" fill="var(--hs-tr-decor-c)" opacity="0.45" />
+          <circle cx="52" cy="70" r="18" fill="var(--hs-tr-decor-b)" opacity="0.42" />
         </g>
       )}
     </g>
@@ -254,11 +254,11 @@ export function WonderTrailBoard({
   }, [displayPositions, seatPawns, board.pawns, seatNames, stickyTrapped, hoppingSeat]);
 
   return (
-    <div className="hs-wt-board-wrap" data-wt-theme={board.theme} data-testid="wondertrail-board">
+    <div className="hs-tr-board-wrap" data-wt-theme={board.theme} data-testid="wondertrail-board">
       <svg
         viewBox={`0 0 ${BOARD_VIEWBOX_W} ${BOARD_VIEWBOX_H}`}
         preserveAspectRatio="xMidYMid meet"
-        className="hs-wt-board-svg"
+        className="hs-tr-board-svg"
         role="img"
         aria-label={`${board.name} trail board with ${board.tiles.length} spaces`}
       >
@@ -268,7 +268,7 @@ export function WonderTrailBoard({
         <path
           d={trailBedPath}
           fill="none"
-          stroke="var(--hs-wt-path-bed)"
+          stroke="var(--hs-tr-path-bed)"
           strokeWidth="52"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -278,18 +278,18 @@ export function WonderTrailBoard({
         {board.shortcuts.map((sc) => {
           const { d, mid } = buildShortcutCurvePath(sc.from, sc.to);
           return (
-            <g key={`${sc.from}-${sc.to}`} className="hs-wt-shortcut-group">
+            <g key={`${sc.from}-${sc.to}`} className="hs-tr-shortcut-group">
               <path
                 d={d}
                 fill="none"
-                stroke="var(--hs-wt-shortcut-glow)"
+                stroke="var(--hs-tr-shortcut-glow)"
                 strokeWidth="15"
                 strokeLinecap="round"
               />
               <path
                 d={d}
                 fill="none"
-                stroke="var(--hs-wt-shortcut)"
+                stroke="var(--hs-tr-shortcut)"
                 strokeWidth="5.5"
                 strokeDasharray="10 7"
                 strokeLinecap="round"
@@ -301,8 +301,8 @@ export function WonderTrailBoard({
                   width="108"
                   height="22"
                   rx="11"
-                  fill="var(--hs-wt-label-bg)"
-                  stroke="var(--hs-wt-shortcut)"
+                  fill="var(--hs-tr-label-bg)"
+                  stroke="var(--hs-tr-shortcut)"
                   strokeWidth="1.8"
                 />
                 <text
@@ -310,7 +310,7 @@ export function WonderTrailBoard({
                   y="4"
                   fontSize="10.5"
                   fontWeight="800"
-                  fill="var(--hs-wt-label-ink)"
+                  fill="var(--hs-tr-label-ink)"
                 >
                   {sc.name}
                 </text>
@@ -321,13 +321,13 @@ export function WonderTrailBoard({
 
         {/* Start pad (-1) */}
         <g transform={`translate(${START_PAD_POINT.x}, ${START_PAD_POINT.y})`}>
-          <circle cx="0" cy="3" r="24" fill="var(--hs-wt-stone-shadow)" />
+          <circle cx="0" cy="3" r="24" fill="var(--hs-tr-stone-shadow)" />
           <circle
             cx="0"
             cy="0"
             r="24"
-            fill="var(--hs-wt-start-bg)"
-            stroke="var(--hs-wt-start-rim)"
+            fill="var(--hs-tr-start-bg)"
+            stroke="var(--hs-tr-start-rim)"
             strokeWidth="3.2"
           />
           <text
@@ -335,7 +335,7 @@ export function WonderTrailBoard({
             y="4"
             fontSize="10.5"
             fontWeight="800"
-            fill="var(--hs-wt-start-ink)"
+            fill="var(--hs-tr-start-ink)"
           >
             START
           </text>
@@ -354,13 +354,13 @@ export function WonderTrailBoard({
                 transform={`translate(${pt.x}, ${pt.y})`}
                 data-tile-index={tile.index}
               >
-                <circle cx="0" cy="4" r="30" fill="var(--hs-wt-stone-shadow)" />
+                <circle cx="0" cy="4" r="30" fill="var(--hs-tr-stone-shadow)" />
                 <circle
                   cx="0"
                   cy="0"
                   r="30"
-                  fill="var(--hs-wt-finish-bg)"
-                  stroke="var(--hs-wt-finish-rim)"
+                  fill="var(--hs-tr-finish-bg)"
+                  stroke="var(--hs-tr-finish-rim)"
                   strokeWidth="3.5"
                 />
                 <FinishLandmarkArtwork theme={board.theme} />
@@ -371,8 +371,8 @@ export function WonderTrailBoard({
                     width="108"
                     height="19"
                     rx="9"
-                    fill="var(--hs-wt-label-bg)"
-                    stroke="var(--hs-wt-finish-rim)"
+                    fill="var(--hs-tr-label-bg)"
+                    stroke="var(--hs-tr-finish-rim)"
                     strokeWidth="1.5"
                   />
                   <text
@@ -380,7 +380,7 @@ export function WonderTrailBoard({
                     y="3.5"
                     fontSize="9.8"
                     fontWeight="800"
-                    fill="var(--hs-wt-label-ink)"
+                    fill="var(--hs-tr-label-ink)"
                   >
                     {board.finishName}
                   </text>
@@ -396,16 +396,16 @@ export function WonderTrailBoard({
                 transform={`translate(${pt.x}, ${pt.y})`}
                 data-tile-index={tile.index}
               >
-                <circle cx="0" cy="3" r="21" fill="var(--hs-wt-stone-shadow)" />
+                <circle cx="0" cy="3" r="21" fill="var(--hs-tr-stone-shadow)" />
                 <circle
                   cx="0"
                   cy="0"
                   r="21"
-                  fill="var(--hs-wt-landmark-bg)"
-                  stroke="var(--hs-wt-landmark-rim)"
+                  fill="var(--hs-tr-landmark-bg)"
+                  stroke="var(--hs-tr-landmark-rim)"
                   strokeWidth="3.2"
                 />
-                <TrailShapeGlyph shape="star" color="var(--hs-wt-landmark-rim)" size={15} />
+                <TrailShapeGlyph shape="star" color="var(--hs-tr-landmark-rim)" size={15} />
                 <g transform="translate(0, -28)">
                   <rect
                     x="-48"
@@ -413,8 +413,8 @@ export function WonderTrailBoard({
                     width="96"
                     height="17"
                     rx="8"
-                    fill="var(--hs-wt-label-bg)"
-                    stroke="var(--hs-wt-landmark-rim)"
+                    fill="var(--hs-tr-label-bg)"
+                    stroke="var(--hs-tr-landmark-rim)"
                     strokeWidth="1.4"
                   />
                   <text
@@ -422,7 +422,7 @@ export function WonderTrailBoard({
                     y="3"
                     fontSize="8.8"
                     fontWeight="800"
-                    fill="var(--hs-wt-label-ink)"
+                    fill="var(--hs-tr-label-ink)"
                   >
                     {tile.label}
                   </text>
@@ -442,7 +442,7 @@ export function WonderTrailBoard({
               transform={`translate(${pt.x}, ${pt.y})`}
               data-tile-index={tile.index}
             >
-              <circle cx="0" cy="2.6" r="15.5" fill="var(--hs-wt-stone-shadow)" />
+              <circle cx="0" cy="2.6" r="15.5" fill="var(--hs-tr-stone-shadow)" />
               <circle
                 cx="0"
                 cy="0"
@@ -450,9 +450,9 @@ export function WonderTrailBoard({
                 fill={getTileFillVar(color)}
                 stroke={
                   isShortcutEntrance
-                    ? 'var(--hs-wt-shortcut)'
+                    ? 'var(--hs-tr-shortcut)'
                     : isSticky
-                      ? 'var(--hs-wt-sticky-ring)'
+                      ? 'var(--hs-tr-sticky-ring)'
                       : getTileRimVar(color)
                 }
                 strokeWidth={isShortcutEntrance || isSticky ? 3.4 : 2.3}
@@ -464,7 +464,7 @@ export function WonderTrailBoard({
                   cy="0"
                   r="19.5"
                   fill="none"
-                  stroke="var(--hs-wt-sticky)"
+                  stroke="var(--hs-tr-sticky)"
                   strokeWidth="3"
                   strokeDasharray="4 3"
                 />
@@ -478,14 +478,14 @@ export function WonderTrailBoard({
           <g
             key={pawn.seatIdx}
             role="img"
-            className={`hs-wt-pawn${pawn.hopping ? ' hs-wt-pawn-hopping' : ''}`}
+            className={`hs-tr-pawn${pawn.hopping ? ' hs-tr-pawn-hopping' : ''}`}
             style={{ transform: `translate(${pawn.x}px, ${pawn.y - 12}px)` }}
             data-testid={`trail-pawn-${pawn.seatIdx}`}
             data-pawn-id={pawn.pawnId}
             aria-label={`${pawn.name} pawn at ${displayPositions[pawn.seatIdx] === -1 ? 'Start' : `tile ${displayPositions[pawn.seatIdx]}`}`}
           >
-            <ellipse cx="0" cy="14" rx="11" ry="4.5" fill="var(--hs-wt-pawn-shadow)" />
-            <g className="hs-wt-pawn-bob">
+            <ellipse cx="0" cy="14" rx="11" ry="4.5" fill="var(--hs-tr-pawn-shadow)" />
+            <g className="hs-tr-pawn-bob">
               <TrailPawnArtwork pawnId={pawn.pawnId} />
             </g>
             {pawn.trapped ? (
@@ -493,8 +493,8 @@ export function WonderTrailBoard({
                 cx="11"
                 cy="-10"
                 r="6"
-                fill="var(--hs-wt-sticky)"
-                stroke="var(--hs-wt-card-bg)"
+                fill="var(--hs-tr-sticky)"
+                stroke="var(--hs-tr-card-bg)"
                 strokeWidth="1.5"
               />
             ) : null}

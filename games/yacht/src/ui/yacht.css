@@ -287,8 +287,8 @@
 }
 
 .hs-yd-cell-scratch {
-  border-color: var(--hs-danger, var(--hs-accent));
-  background-color: color-mix(in srgb, var(--hs-danger, var(--hs-accent)) 22%, var(--hs-surface));
+  border-color: var(--hs-danger);
+  background-color: color-mix(in srgb, var(--hs-danger) 22%, var(--hs-surface));
 }
 
 .hs-yd-rules-row {

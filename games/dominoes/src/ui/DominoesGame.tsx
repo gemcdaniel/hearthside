@@ -589,40 +589,44 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
           setMode('online_entry');
         }}
         rulesSlot={
-          <div className="hs-ct-setup-group">
-            <span className="hs-ct-setup-label">Variant</span>
-            <div className="hs-ct-setup-pills">
-              {(
-                [
-                  { id: 'draw', label: 'Draw' },
-                  { id: 'block', label: 'Block' },
-                  { id: 'all_fives', label: 'All Fives' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className="hs-ct-pill-btn"
-                  aria-pressed={options.mode === m.id}
-                  onClick={() => updateRules({ mode: m.id })}
-                >
-                  {m.label}
-                </button>
-              ))}
+          <div className="hs-ct-rules-row">
+            <div className="hs-ct-setup-group">
+              <span className="hs-ct-setup-label">Variant</span>
+              <div className="hs-ct-setup-pills">
+                {(
+                  [
+                    { id: 'draw', label: 'Draw' },
+                    { id: 'block', label: 'Block' },
+                    { id: 'all_fives', label: 'All Fives' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={options.mode === m.id}
+                    onClick={() => updateRules({ mode: m.id })}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <span className="hs-ct-setup-label">Target Score</span>
-            <div className="hs-ct-setup-pills">
-              {([0, 100, 150] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className="hs-ct-pill-btn"
-                  aria-pressed={options.targetScore === t}
-                  onClick={() => updateRules({ targetScore: t })}
-                >
-                  {t === 0 ? 'Single Round' : `${t} pts`}
-                </button>
-              ))}
+            <div className="hs-ct-setup-group">
+              <span className="hs-ct-setup-label">Target Score</span>
+              <div className="hs-ct-setup-pills">
+                {([0, 100, 150] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={options.targetScore === t}
+                    onClick={() => updateRules({ targetScore: t })}
+                  >
+                    {t === 0 ? 'Single Round' : `${t} pts`}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         }

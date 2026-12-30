@@ -25,44 +25,44 @@ export function TrailCardDeck({
   onDraw,
 }: TrailCardDeckProps) {
   return (
-    <div className="hs-wt-deck-panel">
+    <div className="hs-tr-deck-panel">
       <button
         type="button"
-        className={`hs-wt-draw-btn${canDraw && !busy ? ' hs-wt-draw-ready' : ''}`}
+        className={`hs-tr-draw-btn${canDraw && !busy ? ' hs-tr-draw-ready' : ''}`}
         disabled={!canDraw || busy}
         onClick={onDraw}
         data-testid="trail-draw-btn"
         title={drawLabel}
       >
-        <div className="hs-wt-deck-stack" aria-hidden="true">
-          <div className="hs-wt-card-back hs-wt-card-back-under" />
-          <div className="hs-wt-card-back">
-            <span className="hs-wt-card-back-emblem">★</span>
-            <span className="hs-wt-card-back-count">{deckCount}</span>
+        <div className="hs-tr-deck-stack" aria-hidden="true">
+          <div className="hs-tr-card-back hs-tr-card-back-under" />
+          <div className="hs-tr-card-back">
+            <span className="hs-tr-card-back-emblem">★</span>
+            <span className="hs-tr-card-back-count">{deckCount}</span>
           </div>
         </div>
-        <span className="hs-wt-draw-caption">{canDraw ? 'Tap to Draw' : 'Waiting…'}</span>
+        <span className="hs-tr-draw-caption">{canDraw ? 'Tap to Draw' : 'Waiting…'}</span>
       </button>
 
-      <div className="hs-wt-reveal-slot" aria-live="polite">
+      <div className="hs-tr-reveal-slot" aria-live="polite">
         {lastCard ? (
           <div
             key={cardKey}
-            className={`hs-wt-drawn-card hs-wt-drawn-card-${lastCard.kind}`}
+            className={`hs-tr-drawn-card hs-tr-drawn-card-${lastCard.kind}`}
             data-testid="trail-drawn-card"
           >
             {lastCard.kind === 'landmark' ? (
-              <div className="hs-wt-landmark-card-inner">
-                <svg viewBox="-20 -20 40 40" className="hs-wt-card-star" aria-hidden="true">
-                  <TrailShapeGlyph shape="star" color="var(--hs-wt-landmark-rim)" size={26} />
+              <div className="hs-tr-landmark-card-inner">
+                <svg viewBox="-20 -20 40 40" className="hs-tr-card-star" aria-hidden="true">
+                  <TrailShapeGlyph shape="star" color="var(--hs-tr-landmark-rim)" size={26} />
                 </svg>
-                <span className="hs-wt-landmark-card-title">{lastCard.landmarkName}</span>
-                <span className="hs-wt-card-tag">Landmark</span>
+                <span className="hs-tr-landmark-card-title">{lastCard.landmarkName}</span>
+                <span className="hs-tr-card-tag">Landmark</span>
               </div>
             ) : (
-              <div className="hs-wt-color-card-inner">
-                <div className="hs-wt-swatch-row">
-                  <svg viewBox="-22 -22 44 44" className="hs-wt-swatch-svg" aria-hidden="true">
+              <div className="hs-tr-color-card-inner">
+                <div className="hs-tr-swatch-row">
+                  <svg viewBox="-22 -22 44 44" className="hs-tr-swatch-svg" aria-hidden="true">
                     <rect
                       x="-20"
                       y="-20"
@@ -80,7 +80,7 @@ export function TrailCardDeck({
                     />
                   </svg>
                   {lastCard.kind === 'double' ? (
-                    <svg viewBox="-22 -22 44 44" className="hs-wt-swatch-svg" aria-hidden="true">
+                    <svg viewBox="-22 -22 44 44" className="hs-tr-swatch-svg" aria-hidden="true">
                       <rect
                         x="-20"
                         y="-20"
@@ -99,7 +99,7 @@ export function TrailCardDeck({
                     </svg>
                   ) : null}
                 </div>
-                <span className="hs-wt-card-tag">
+                <span className="hs-tr-card-tag">
                   {lastCard.kind === 'double' ? '2× ' : '1× '}
                   {(lastCard.color ?? '').toUpperCase()}
                 </span>
@@ -107,8 +107,8 @@ export function TrailCardDeck({
             )}
           </div>
         ) : (
-          <div className="hs-wt-drawn-card hs-wt-drawn-empty" aria-hidden="true">
-            <span className="hs-wt-card-tag">Card</span>
+          <div className="hs-tr-drawn-card hs-tr-drawn-empty" aria-hidden="true">
+            <span className="hs-tr-card-tag">Card</span>
           </div>
         )}
       </div>

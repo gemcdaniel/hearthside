@@ -612,31 +612,35 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
               : null
           }
           rulesSlot={
-            <div className="hs-ct-setup-group">
-              <span className="hs-ct-setup-label">Match Length</span>
-              <div className="hs-ct-setup-pills">
-                {([61, 121] as CribbageTargetScore[]).map((pts) => (
+            <div className="hs-ct-rules-row">
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Match Length</span>
+                <div className="hs-ct-setup-pills">
+                  {([61, 121] as CribbageTargetScore[]).map((pts) => (
+                    <button
+                      key={pts}
+                      type="button"
+                      className="hs-ct-pill-btn"
+                      aria-pressed={options.targetScore === pts}
+                      onClick={() => updateRules({ targetScore: pts })}
+                    >
+                      {pts} pts{pts === 61 ? ' (Short)' : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Muggins</span>
+                <div className="hs-ct-setup-pills">
                   <button
-                    key={pts}
                     type="button"
                     className="hs-ct-pill-btn"
-                    aria-pressed={options.targetScore === pts}
-                    onClick={() => updateRules({ targetScore: pts })}
+                    aria-pressed={options.muggins}
+                    onClick={() => updateRules({ muggins: !options.muggins })}
                   >
-                    {pts} pts{pts === 61 ? ' (Short)' : ''}
+                    {options.muggins ? 'On (Manual)' : 'Off (Auto)'}
                   </button>
-                ))}
-              </div>
-              <span className="hs-ct-setup-label">Muggins</span>
-              <div className="hs-ct-setup-pills">
-                <button
-                  type="button"
-                  className="hs-ct-pill-btn"
-                  aria-pressed={options.muggins}
-                  onClick={() => updateRules({ muggins: !options.muggins })}
-                >
-                  {options.muggins ? 'On (Manual)' : 'Off (Auto)'}
-                </button>
+                </div>
               </div>
             </div>
           }

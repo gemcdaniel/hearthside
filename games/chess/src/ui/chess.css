@@ -1,16 +1,20 @@
 /* Chess inlaid maple & walnut board — Warm Hearthside semantic tokens only. */
 
 .hs-ch-wrap {
+  flex: 1 1 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
+  gap: 4px;
   padding: 2px;
   box-sizing: border-box;
+  --ch-board-size: min(calc(100cqi - 4px), calc(100cqh - 62px), 520px);
 }
 
 .hs-ch-captured-bar {
@@ -20,7 +24,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  width: min(100%, calc(100dvh - 260px), 520px);
+  width: var(--ch-board-size);
   padding: 0 2px;
   box-sizing: border-box;
   overflow: hidden;
@@ -55,8 +59,10 @@
 
 .hs-ch-frame {
   position: relative;
-  width: min(100%, calc(100dvh - 255px), 520px);
+  width: var(--ch-board-size);
+  height: var(--ch-board-size);
   aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
   padding: clamp(6px, 1.5vw, 12px);
   border-radius: calc(var(--hs-radius-lg) + 2px);
   background: linear-gradient(

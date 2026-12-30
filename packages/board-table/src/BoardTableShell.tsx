@@ -1,17 +1,23 @@
 import {
   BanterBubble,
-  CharacterPortrait,
+  EXPRESSION_FRAME_INDEX,
+  getCharacterById,
   HowToPlayDrawer,
   type BanterMessage,
   type CharacterId,
-  type CpuDifficulty,
   type Expression,
   type HowToPlayContent,
-  type SeatDisplayInfo,
   type TableAudioQuickControls,
 } from '@hearthside/card-table';
+import { Avatar } from '@hearthside/ui';
 import { useState, type ReactNode } from 'react';
 import './board-table.css';
+
+const DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
 
 export interface BoardOpponentInfo {
   readonly seatIndex: number;
@@ -156,52 +162,77 @@ export function BoardTableShell({
         aria-label={`Opponent: ${opponent.displayName}`}
         data-active={opponent.isActiveTurn ? 'true' : 'false'}
       >
-        <div className="hs-bt-opponent-id">
-          {opponent.characterId ? (
-            <CharacterPortrait
-              seat={
-                {
-                  seatIndex: opponent.seatIndex,
-                  kind: opponent.kind,
-                  displayName: opponent.displayName,
-                  cardCount: 0,
-                  isActiveTurn: opponent.isActiveTurn,
-                  expression:
-                    showBanter && activeBanter
-                      ? activeBanter.expression
-                      : (opponent.expression ?? 'idle'),
-                  characterId: opponent.characterId,
-                  difficulty: opponent.difficulty as CpuDifficulty | undefined,
-                  connected: opponent.connected,
-                } satisfies SeatDisplayInfo
-              }
-              size="sm"
-              isSpeaking={isSpeaking}
-            />
-          ) : (
-            <div className="hs-bt-opponent-meta">
-              <span className="hs-bt-opponent-name">{opponent.displayName}</span>
-              <span className="hs-bt-opponent-sub">
-                {opponent.statusLabel ??
-                  (opponent.kind === 'cpu' ? (opponent.difficulty ?? 'CPU') : 'Family')}
-                {opponent.connected === false ? ' · Disconnected' : ''}
-              </span>
-            </div>
-          )}
-        </div>
+        {(() => {
+          const cpuMeta =
+            opponent.kind === 'cpu' && opponent.characterId
+              ? getCharacterById(opponent.characterId)
+              : null;
+          const expression =
+            showBanter && activeBanter
+              ? activeBanter.expression
+              : (opponent.expression ?? (opponent.isActiveTurn ? 'thinking' : 'idle'));
+          const frameIndex = EXPRESSION_FRAME_INDEX[expression];
+          const diffLabel =
+            opponent.kind === 'cpu'
+              ? ((opponent.difficulty ? DIFFICULTY_LABELS[opponent.difficulty] : undefined) ??
+                'CPU')
+              : opponent.connected === false
+                ? 'Disconnected'
+                : 'Family';
+          const centerStatus =
+            opponent.statusLabel ??
+            (opponent.isActiveTurn && opponent.kind === 'cpu' ? 'Thinking…' : null);
 
-        <div className="hs-bt-header-right">
-          {opponent.scoreLabel ? <span className="hs-bt-pill">{opponent.scoreLabel}</span> : null}
-          {opponent.canHostTakeover && onHostTakeoverSeat ? (
-            <button
-              type="button"
-              className="hs-bt-btn"
-              onClick={() => onHostTakeoverSeat(opponent.seatIndex)}
-            >
-              Use CPU
-            </button>
-          ) : null}
-        </div>
+          return (
+            <>
+              <div className="hs-bt-opponent-id">
+                {cpuMeta ? (
+                  <div className="hs-bt-opponent-avatar">
+                    <div
+                      className="hs-bt-opponent-sprite"
+                      role="img"
+                      aria-label={`${opponent.displayName} (${expression})`}
+                      data-character-id={cpuMeta.id}
+                      data-expression={expression}
+                      data-speaking={isSpeaking ? 'true' : undefined}
+                      style={{
+                        backgroundImage: `url(${cpuMeta.spriteUrl})`,
+                        backgroundPosition: `${frameIndex * 25}% 8%`,
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <Avatar name={opponent.displayName} size="sm" />
+                )}
+                <div className="hs-bt-opponent-meta">
+                  <span className="hs-bt-opponent-name">{opponent.displayName}</span>
+                  <span className="hs-bt-opponent-diff">{diffLabel}</span>
+                </div>
+              </div>
+
+              <div className="hs-bt-opponent-center">
+                {centerStatus ? (
+                  <span className="hs-bt-opponent-status">{centerStatus}</span>
+                ) : null}
+              </div>
+
+              <div className="hs-bt-opponent-right">
+                {opponent.scoreLabel ? (
+                  <span className="hs-bt-pill">{opponent.scoreLabel}</span>
+                ) : null}
+                {opponent.canHostTakeover && onHostTakeoverSeat ? (
+                  <button
+                    type="button"
+                    className="hs-bt-btn"
+                    onClick={() => onHostTakeoverSeat(opponent.seatIndex)}
+                  >
+                    Use CPU
+                  </button>
+                ) : null}
+              </div>
+            </>
+          );
+        })()}
 
         {showBanter && activeBanter ? (
           <div className="hs-bt-banter-wrap" data-testid="banter-overlay">

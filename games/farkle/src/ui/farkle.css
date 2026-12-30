@@ -141,7 +141,7 @@
 }
 
 .hs-fk-toast-bust {
-  border-color: var(--hs-danger, var(--hs-accent));
+  border-color: var(--hs-danger);
 }
 
 .hs-fk-quick-ref {
@@ -234,6 +234,16 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .hs-fk-rules {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
 }
 
 .hs-fk-pill-row {

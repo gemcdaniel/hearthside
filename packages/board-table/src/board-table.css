@@ -141,16 +141,19 @@
 
 .hs-bt-opponent-bar {
   flex: 0 0 auto;
+  height: 54px;
   min-height: 54px;
+  max-height: 60px;
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: var(--hs-radius-lg);
-  background-color: color-mix(in srgb, var(--hs-surface) 92%, transparent);
-  border: 1px solid var(--hs-border);
+  background-color: color-mix(in srgb, var(--hs-surface) 84%, var(--hs-bt-table-bg));
+  backdrop-filter: blur(6px);
+  border: 1px solid color-mix(in srgb, var(--hs-bt-frame-bevel) 42%, var(--hs-border));
   box-shadow: var(--hs-shadow-card);
   max-width: 680px;
   width: 100%;
@@ -166,15 +169,49 @@
 .hs-bt-opponent-id {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
+}
+
+.hs-bt-opponent-avatar {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: var(--hs-radius-md);
+  overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--hs-bt-frame-bevel) 55%, var(--hs-border));
+  background-color: var(--hs-surface-elevated);
+}
+
+.hs-bt-opponent-sprite {
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: 500% auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-bt-opponent-sprite[data-speaking='true'] {
+    animation: hs-bt-speaking 0.42s ease-in-out infinite alternate;
+    transform-origin: center bottom;
+  }
+}
+
+@keyframes hs-bt-speaking {
+  from {
+    transform: scale(1) translateY(0);
+  }
+  to {
+    transform: scale(1.06) translateY(-1px);
+  }
 }
 
 .hs-bt-opponent-meta {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  flex-wrap: nowrap;
   min-width: 0;
-  gap: 1px;
+  gap: 6px;
 }
 
 .hs-bt-opponent-name {
@@ -186,11 +223,38 @@
   text-overflow: ellipsis;
 }
 
-.hs-bt-opponent-sub {
-  font-size: 0.72rem;
-  font-weight: 600;
+.hs-bt-opponent-diff {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface-elevated);
+  color: var(--hs-text-muted);
+  border: 1px solid var(--hs-border);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hs-bt-opponent-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.hs-bt-opponent-status {
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
   color: var(--hs-text-muted);
   white-space: nowrap;
+}
+
+.hs-bt-opponent-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .hs-bt-banter-wrap {
@@ -249,9 +313,10 @@
 }
 
 .hs-bt-stage {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   min-width: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -376,7 +441,7 @@
   margin: 0;
   padding: 6px 12px;
   border-radius: var(--hs-radius-md);
-  border: 1px solid var(--hs-error, var(--hs-accent));
+  border: 1px solid var(--hs-danger);
   background-color: var(--hs-surface);
   color: var(--hs-text);
   font-size: var(--hs-text-xs);
@@ -867,17 +932,17 @@
 
 /* Compact desktop setup layout so 1280x800 setup screens fit without scrolling */
 @media (min-width: 1024px) {
-  .hs-bt-setup-screen-wide {
+  .hs-bt-setup-screen {
     gap: 8px;
     padding: 8px 14px 10px;
   }
 
-  .hs-bt-setup-screen-wide .hs-ct-setup-card {
+  .hs-bt-setup-screen .hs-ct-setup-card {
     padding: 12px 14px;
     gap: 8px;
   }
 
-  .hs-bt-setup-screen-wide .hs-bt-pnp-card {
+  .hs-bt-setup-screen .hs-bt-pnp-card {
     padding: 12px 14px;
     gap: 10px;
   }

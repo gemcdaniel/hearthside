@@ -1236,6 +1236,41 @@ button.hs-ct-card:focus-visible {
   gap: var(--hs-space-2);
 }
 
+.hs-ct-rules-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 20px;
+}
+
+@media (min-width: 768px) {
+  .hs-ct-cast-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .hs-ct-cast-option {
+    padding: 6px 4px;
+  }
+
+  .hs-ct-cast-thumb,
+  .hs-ct-cast-random-badge {
+    width: 38px;
+    height: 38px;
+  }
+
+  .hs-ct-cast-style {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hs-ct-setup-card {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+}
+
 .hs-ct-cast-option {
   display: flex;
   flex-direction: column;
@@ -1285,7 +1320,19 @@ button.hs-ct-card:focus-visible {
 
 .hs-ct-setup-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hs-border);
+  position: sticky;
+  bottom: 0;
+  background-color: var(--hs-surface);
+  z-index: 2;
+}
+
+.hs-ct-setup-actions .hs-ct-start-btn {
+  margin-left: auto;
 }
 
 .hs-ct-start-btn {

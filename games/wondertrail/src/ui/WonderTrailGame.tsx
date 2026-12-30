@@ -679,15 +679,15 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
 
   const themeMeta = getThemeMeta(options.theme);
   const rulesSlot = (
-    <div className="hs-wt-rules-grid">
-      <div className="hs-wt-rule-group hs-wt-rule-themes">
-        <span className="hs-wt-rule-label">Board Theme</span>
-        <div className="hs-wt-theme-pills" role="group" aria-label="Board Theme">
+    <div className="hs-tr-rules-grid">
+      <div className="hs-tr-rule-group hs-tr-rule-themes">
+        <span className="hs-tr-rule-label">Board Theme</span>
+        <div className="hs-tr-theme-pills" role="group" aria-label="Board Theme">
           {TRAIL_THEMES.map((t) => (
             <button
               key={t.id}
               type="button"
-              className={`hs-bt-btn hs-wt-theme-btn${options.theme === t.id ? ' hs-bt-btn-primary' : ''}`}
+              className={`hs-bt-btn hs-tr-theme-btn${options.theme === t.id ? ' hs-bt-btn-primary' : ''}`}
               aria-pressed={options.theme === t.id}
               onClick={() => setOptions((prev) => ({ ...prev, theme: t.id }))}
             >
@@ -697,12 +697,12 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         </div>
       </div>
 
-      <div className="hs-wt-rule-group">
-        <span className="hs-wt-rule-label">House Rules</span>
-        <div className="hs-wt-toggle-row">
+      <div className="hs-tr-rule-group">
+        <span className="hs-tr-rule-label">House Rules</span>
+        <div className="hs-tr-toggle-row">
           <button
             type="button"
-            className={`hs-bt-btn hs-wt-toggle-btn${options.forwardOnlyLandmarks ? ' hs-bt-btn-primary' : ''}`}
+            className={`hs-bt-btn hs-tr-toggle-btn${options.forwardOnlyLandmarks ? ' hs-bt-btn-primary' : ''}`}
             aria-pressed={options.forwardOnlyLandmarks}
             onClick={() =>
               setOptions((prev) => ({ ...prev, forwardOnlyLandmarks: !prev.forwardOnlyLandmarks }))
@@ -712,7 +712,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           </button>
           <button
             type="button"
-            className={`hs-bt-btn hs-wt-toggle-btn${options.stickySpaces ? ' hs-bt-btn-primary' : ''}`}
+            className={`hs-bt-btn hs-tr-toggle-btn${options.stickySpaces ? ' hs-bt-btn-primary' : ''}`}
             aria-pressed={options.stickySpaces}
             onClick={() => setOptions((prev) => ({ ...prev, stickySpaces: !prev.stickySpaces }))}
           >
@@ -720,7 +720,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           </button>
           <button
             type="button"
-            className={`hs-bt-btn hs-wt-toggle-btn${options.exactFinish ? ' hs-bt-btn-primary' : ''}`}
+            className={`hs-bt-btn hs-tr-toggle-btn${options.exactFinish ? ' hs-bt-btn-primary' : ''}`}
             aria-pressed={options.exactFinish}
             onClick={() => setOptions((prev) => ({ ...prev, exactFinish: !prev.exactFinish }))}
           >
@@ -756,7 +756,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         ) : null}
         <div className="hs-bt-online-bar-col">
           <strong className="hs-bt-online-label">Host a 2–4 Player Table</strong>
-          <div className="hs-wt-theme-pills">
+          <div className="hs-tr-theme-pills">
             {[2, 3, 4].map((n) => (
               <button
                 key={n}
@@ -781,7 +781,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         </div>
         <div className="hs-bt-online-bar-col">
           <strong className="hs-bt-online-label">Join with Room Code</strong>
-          <div className="hs-wt-theme-pills">
+          <div className="hs-tr-theme-pills">
             <input
               type="text"
               value={joinCode}
@@ -927,12 +927,12 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
 
   return (
     <section
-      className="hs-wt-shell"
+      className="hs-tr-shell"
       data-wt-theme={activeSnap.board.theme}
       aria-label="Wonder Trail table"
     >
-      <header className="hs-wt-header">
-        <div className="hs-wt-header-left">
+      <header className="hs-tr-header">
+        <div className="hs-tr-header-left">
           <button
             type="button"
             className="hs-bt-btn"
@@ -946,10 +946,10 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           >
             Setup
           </button>
-          <h1 className="hs-wt-title">{activeSnap.board.name}</h1>
+          <h1 className="hs-tr-title">{activeSnap.board.name}</h1>
         </div>
 
-        <div className="hs-wt-header-right">
+        <div className="hs-tr-header-right">
           <span className="hs-bt-pill hs-bt-pill-accent" data-testid="trail-turn-pill">
             {activeSnap.phase === 'finished' ? `${winnerName} wins!` : `${activeName}'s Turn`}
           </span>
@@ -1001,8 +1001,8 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         </div>
       </header>
 
-      <div className="hs-wt-roster-wrap">
-        <div className="hs-wt-roster" role="list" aria-label="Players">
+      <div className="hs-tr-roster-wrap">
+        <div className="hs-tr-roster" role="list" aria-label="Players">
           {activeSnap.seats.map((seat, idx) => {
             const isActive = activeSnap.phase === 'playing' && activeSnap.turn === idx;
             const pos = activeSnap.positions[idx] ?? -1;
@@ -1027,7 +1027,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
               <div
                 key={idx}
                 role="listitem"
-                className={`hs-wt-player-chip${isActive ? ' hs-wt-player-active' : ''}`}
+                className={`hs-tr-player-chip${isActive ? ' hs-tr-player-active' : ''}`}
                 data-active={isActive ? 'true' : 'false'}
                 data-testid={`trail-seat-${idx}`}
               >
@@ -1039,9 +1039,9 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
                   />
                 ) : null}
                 <TrailPawnBadge pawnId={activeSnap.seatPawns[idx] ?? 'gingerbread'} size={26} />
-                <div className="hs-wt-chip-meta">
-                  <span className="hs-wt-chip-name">{seat.displayName}</span>
-                  <span className="hs-wt-chip-pos">
+                <div className="hs-tr-chip-meta">
+                  <span className="hs-tr-chip-name">{seat.displayName}</span>
+                  <span className="hs-tr-chip-pos">
                     {trapped
                       ? 'Sticky! (Skip)'
                       : pos < 0
@@ -1055,7 +1055,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         </div>
 
         {showBanter && activeBanter ? (
-          <div className="hs-wt-banter-overlay" data-testid="trail-banter-overlay">
+          <div className="hs-tr-banter-overlay" data-testid="trail-banter-overlay">
             <BanterBubble
               message={activeBanter}
               isVoicePlaying={banterQueue.isVoicePlaying}
@@ -1067,9 +1067,9 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         ) : null}
       </div>
 
-      <div className="hs-wt-stage">
+      <div className="hs-tr-stage">
         {!isOnline && localMode === 'pass_and_play' && activeSnap.phase === 'playing' ? (
-          <div className="hs-wt-handoff-banner" role="status" data-testid="trail-handoff-banner">
+          <div className="hs-tr-handoff-banner" role="status" data-testid="trail-handoff-banner">
             <TrailPawnBadge
               pawnId={activeSnap.seatPawns[activeSnap.turn] ?? 'gingerbread'}
               size={22}
@@ -1079,7 +1079,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         ) : null}
 
         {statusToast ? (
-          <p className="hs-wt-toast" role="status" data-testid="trail-status-toast">
+          <p className="hs-tr-toast" role="status" data-testid="trail-status-toast">
             {statusToast}
           </p>
         ) : null}
@@ -1122,21 +1122,21 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
 
       {activeSnap.phase === 'finished' ? (
         <div
-          className="hs-wt-victory-backdrop"
+          className="hs-tr-victory-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label="Wonder Trail finished"
         >
-          <div className="hs-wt-victory-card">
+          <div className="hs-tr-victory-card">
             <TrailPawnBadge
               pawnId={activeSnap.seatPawns[activeSnap.winnerSeat] ?? 'gingerbread'}
               size={58}
             />
-            <h2 className="hs-wt-victory-title">{winnerName} Wins!</h2>
-            <p className="hs-wt-victory-sub">
+            <h2 className="hs-tr-victory-title">{winnerName} Wins!</h2>
+            <p className="hs-tr-victory-sub">
               First to {activeSnap.board.finishName} in {activeSnap.moveCount} turns
             </p>
-            <div className="hs-wt-victory-actions">
+            <div className="hs-tr-victory-actions">
               <button
                 type="button"
                 className="hs-bt-btn hs-bt-btn-primary"

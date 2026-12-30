@@ -627,50 +627,6 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
           <span />
         </div>
 
-        <div className="hs-eu-option-bar" role="group" aria-label="Match length">
-          <span className="hs-eu-label">Target Score</span>
-          <div className="hs-eu-header-meta">
-            <button
-              type="button"
-              className={targetScore === 5 ? 'hs-eu-btn-primary' : 'hs-eu-btn-secondary'}
-              aria-pressed={targetScore === 5}
-              onClick={() => setTargetScore(5)}
-            >
-              5 pts
-            </button>
-            <button
-              type="button"
-              className={targetScore === 10 ? 'hs-eu-btn-primary' : 'hs-eu-btn-secondary'}
-              aria-pressed={targetScore === 10}
-              onClick={() => setTargetScore(10)}
-            >
-              10 pts
-            </button>
-          </div>
-        </div>
-
-        <div className="hs-eu-option-bar" role="group" aria-label="Stick the Dealer">
-          <span className="hs-eu-label">Stick the Dealer</span>
-          <div className="hs-eu-header-meta">
-            <button
-              type="button"
-              className={stickTheDealer ? 'hs-eu-btn-primary' : 'hs-eu-btn-secondary'}
-              aria-pressed={stickTheDealer}
-              onClick={() => setStickTheDealer(true)}
-            >
-              On
-            </button>
-            <button
-              type="button"
-              className={!stickTheDealer ? 'hs-eu-btn-primary' : 'hs-eu-btn-secondary'}
-              aria-pressed={!stickTheDealer}
-              onClick={() => setStickTheDealer(false)}
-            >
-              Off
-            </button>
-          </div>
-        </div>
-
         {errorMsg ? (
           <p className="hs-eu-error" role="alert">
             {errorMsg}
@@ -700,14 +656,58 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
               : null
           }
           rulesSlot={
-            <label className="hs-ct-rule-toggle">
-              <input
-                type="checkbox"
-                checked={farmersHand}
-                onChange={(e) => updateRules({ farmersHand: e.target.checked })}
-              />
-              <span>Farmer&apos;s Hand Redeal</span>
-            </label>
+            <div className="hs-ct-rules-row">
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Target Score</span>
+                <div className="hs-ct-setup-pills" role="group" aria-label="Match length">
+                  <button
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={targetScore === 5}
+                    onClick={() => setTargetScore(5)}
+                  >
+                    5 pts
+                  </button>
+                  <button
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={targetScore === 10}
+                    onClick={() => setTargetScore(10)}
+                  >
+                    10 pts
+                  </button>
+                </div>
+              </div>
+              <div className="hs-ct-setup-group">
+                <span className="hs-ct-setup-label">Stick the Dealer</span>
+                <div className="hs-ct-setup-pills" role="group" aria-label="Stick the Dealer">
+                  <button
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={stickTheDealer}
+                    onClick={() => setStickTheDealer(true)}
+                  >
+                    On
+                  </button>
+                  <button
+                    type="button"
+                    className="hs-ct-pill-btn"
+                    aria-pressed={!stickTheDealer}
+                    onClick={() => setStickTheDealer(false)}
+                  >
+                    Off
+                  </button>
+                </div>
+              </div>
+              <label className="hs-ct-rule-toggle">
+                <input
+                  type="checkbox"
+                  checked={farmersHand}
+                  onChange={(e) => updateRules({ farmersHand: e.target.checked })}
+                />
+                <span>Farmer&apos;s Hand Redeal</span>
+              </label>
+            </div>
           }
           confirmLabel={busy ? 'Starting...' : 'Deal Cards'}
           onStart={(cfg) => void handleStartSolo(cfg)}
