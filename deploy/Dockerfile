@@ -67,6 +67,7 @@ COPY games ./games
 COPY apps/web ./apps/web
 COPY assets/audio ./assets/audio
 COPY assets/avatars ./assets/avatars
+COPY assets/boards ./assets/boards
 COPY assets/branding ./assets/branding
 COPY assets/characters ./assets/characters
 COPY assets/covers ./assets/covers

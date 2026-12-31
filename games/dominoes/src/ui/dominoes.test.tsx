@@ -42,23 +42,86 @@ function makeServices(): ShellServices {
 }
 
 describe('computeSnakeChainLayout', () => {
-  it('wraps long chains cleanly and orients doubles perpendicularly', () => {
-    const chain: PlacedDominoTile[] = Array.from({ length: 12 }, (_, i) => ({
-      tile: { id: `${i % 7}-${i % 7}`, low: i % 7, high: i % 7 },
+  const makeChain = (len: number, doublesAt: ReadonlySet<number> = new Set()): PlacedDominoTile[] =>
+    Array.from({ length: len }, (_, i) => ({
+      tile: { id: `${i % 7}-${(i + (doublesAt.has(i) ? 0 : 1)) % 7}`, low: i % 7, high: i % 7 },
       leftPip: i % 7,
-      rightPip: i % 7,
-      isDouble: i === 2,
+      rightPip: doublesAt.has(i) ? i % 7 : (i + 1) % 7,
+      isDouble: doublesAt.has(i),
       exposedValue: i % 7,
       playedBy: i % 2,
     }));
-    const layout = computeSnakeChainLayout(chain);
-    expect(layout.nodes).toHaveLength(12);
-    expect(layout.nodes[2]?.orientation).toBe('vertical');
-    expect(layout.nodes[0]?.orientation).toBe('horizontal');
-    // Wraps to at least 2 distinct rows (distinct Y centers).
-    const distinctRows = new Set(layout.nodes.map((n) => Math.round(n.y + n.h / 2)));
-    expect(distinctRows.size).toBeGreaterThanOrEqual(2);
-    expect(layout.width).toBeGreaterThan(220);
+
+  const rectsOverlap = (
+    a: { x: number; y: number; w: number; h: number },
+    b: { x: number; y: number; w: number; h: number },
+  ) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  const circleHitsRect = (
+    cx: number,
+    cy: number,
+    r: number,
+    rect: { x: number; y: number; w: number; h: number },
+  ) => {
+    const nx = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const ny = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - nx;
+    const dy = cy - ny;
+    return dx * dx + dy * dy < r * r;
+  };
+
+  it('winds continuously with 90-degree turns, perpendicular doubles, zero overlap, and unclipped end markers', () => {
+    const doubles = new Set([2, 6, 10, 14, 19]);
+    for (let len = 1; len <= 22; len++) {
+      const layout = computeSnakeChainLayout(makeChain(len, doubles));
+      expect(layout.nodes).toHaveLength(len);
+
+      // Pairwise tile non-overlap + edge-to-edge winding adjacency.
+      for (let i = 0; i < layout.nodes.length; i++) {
+        const a = layout.nodes[i]!;
+        for (let j = i + 1; j < layout.nodes.length; j++) {
+          const b = layout.nodes[j]!;
+          expect(rectsOverlap(a, b), `len=${len} overlap between ${i} and ${j}`).toBe(false);
+        }
+        if (i > 0) {
+          const prev = layout.nodes[i - 1]!;
+          const gapX = Math.max(0, a.x - (prev.x + prev.w), prev.x - (a.x + a.w));
+          const gapY = Math.max(0, a.y - (prev.y + prev.h), prev.y - (a.y + a.h));
+          expect(gapX, `len=${len} gapX between ${i - 1} and ${i}`).toBeLessThanOrEqual(5);
+          expect(gapY, `len=${len} gapY between ${i - 1} and ${i}`).toBeLessThanOrEqual(5);
+        }
+      }
+
+      // End markers stay strictly inside viewBox and never overlap any placed tile.
+      for (const [name, anchor] of [
+        ['left', layout.leftAnchor],
+        ['right', layout.rightAnchor],
+      ] as const) {
+        expect(anchor.x, `len=${len} ${name}.x min`).toBeGreaterThanOrEqual(16);
+        expect(anchor.x, `len=${len} ${name}.x max`).toBeLessThanOrEqual(layout.width - 16);
+        expect(anchor.y, `len=${len} ${name}.y min`).toBeGreaterThanOrEqual(16);
+        expect(anchor.y, `len=${len} ${name}.y max`).toBeLessThanOrEqual(layout.height - 16);
+        for (let i = 0; i < layout.nodes.length; i++) {
+          expect(
+            circleHitsRect(anchor.x, anchor.y, 16, layout.nodes[i]!),
+            `len=${len} ${name} marker hits tile ${i}`,
+          ).toBe(false);
+        }
+      }
+    }
+
+    const longLayout = computeSnakeChainLayout(makeChain(14, doubles));
+    expect(longLayout.nodes[2]?.orientation).toBe('vertical');
+    expect(longLayout.nodes[0]?.orientation).toBe('horizontal');
+    expect(longLayout.nodes.some((n) => n.isCorner)).toBe(true);
+    expect(longLayout.nodes.some((n) => n.dir === -1)).toBe(true);
+  });
+
+  it('keeps stable viewBox scale for early chains so tiles do not shrink', () => {
+    const l1 = computeSnakeChainLayout(makeChain(1));
+    const l5 = computeSnakeChainLayout(makeChain(5));
+    expect(l1.width).toBe(l5.width);
+    expect(l1.height).toBe(l5.height);
   });
 });
 

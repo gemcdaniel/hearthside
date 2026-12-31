@@ -129,10 +129,53 @@
   box-shadow: var(--hs-shadow-popover);
 }
 
+.hs-dom-chain-picking {
+  padding-bottom: 60px;
+}
+
+.hs-dom-end-marker {
+  cursor: pointer;
+}
+
+.hs-dom-end-marker:focus-visible {
+  outline: none;
+}
+
+.hs-dom-end-marker:focus-visible .hs-dom-end-beacon,
+.hs-dom-end-marker:hover .hs-dom-end-beacon {
+  stroke: var(--hs-bt-brass-hi);
+  stroke-width: 3.5;
+}
+
 .hs-dom-end-beacon {
-  fill: color-mix(in srgb, var(--hs-accent) 32%, transparent);
-  stroke: var(--hs-accent);
-  stroke-width: 3;
+  fill: var(--hs-accent);
+  stroke: var(--hs-accent-contrast);
+  stroke-width: 2.5;
+}
+
+.hs-dom-end-label {
+  fill: var(--hs-accent-contrast);
+  font-family: var(--hs-font-sans);
+  font-size: 13px;
+  font-weight: 800;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-dom-end-beacon {
+    animation: hs-dom-beacon-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes hs-dom-beacon-pulse {
+  0%,
+  100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* Heirloom Ivory SVG tokens */
