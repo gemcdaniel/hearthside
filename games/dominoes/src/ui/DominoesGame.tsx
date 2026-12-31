@@ -49,7 +49,7 @@ type DominoRules = {
 const DOM_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['random'] as const,
+  opponents: ['random', 'random', 'random'] as const,
   rules: {
     mode: 'draw' as DominoMode,
     targetScore: 100 as DominoTargetScore,
@@ -334,13 +334,14 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
         setCurtainOpen(false);
         setMode('solo');
         await syncSnapshot(st, false);
+        emitBanter(st, ['game_start']);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Unable to start Dominoes.');
       } finally {
         setBusy(false);
       }
     },
-    [audio, busy, getClient, options, savePreset, services.activeProfile, syncSnapshot],
+    [audio, busy, emitBanter, getClient, options, savePreset, services.activeProfile, syncSnapshot],
   );
 
   const startPassAndPlay = useCallback(

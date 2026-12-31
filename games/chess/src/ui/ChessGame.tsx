@@ -53,7 +53,7 @@ type ChessRules = {
 const CH_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['nana_ruth'] as const,
+  opponents: ['random'] as const,
   rules: {
     playAs: 'white' as ChessPlayAs,
     moveHints: true as boolean,

@@ -824,7 +824,7 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         testId="yacht-setup"
         title="Yacht Dice"
         defaultDifficulty="medium"
-        initialOpponents={['nana_ruth', 'leo', 'zorp']}
+        initialOpponents={['random', 'random', 'random']}
         minOpponents={0}
         maxOpponents={3}
         defaultOpponentCount={1}

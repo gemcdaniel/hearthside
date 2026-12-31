@@ -46,7 +46,12 @@ import { attachAudioUnlockListeners, audioService } from './audio/audioService';
 import { GameHost } from './components/GameHost';
 import { H2HLobbyView } from './components/H2HLobbyView';
 import { LeaderboardsView } from './components/LeaderboardsView';
-import { PlayView, type RecentSaveCardInfo, type SavedSlotsByGame } from './components/PlayView';
+import {
+  PlayView,
+  type LibraryCategoryId,
+  type RecentSaveCardInfo,
+  type SavedSlotsByGame,
+} from './components/PlayView';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SettingsView } from './components/SettingsView';
 import { ShellHeader } from './components/ShellHeader';
@@ -210,6 +215,7 @@ export function App() {
     readonly deleted?: boolean;
   } | null>(null);
   const [gameReloadNonce, setGameReloadNonce] = useState(0);
+  const [libraryCategory, setLibraryCategory] = useState<LibraryCategoryId>('cards');
 
   const conflictButtonRef = useRef<HTMLButtonElement>(null);
   const activeProfileIdRef = useRef<string>(activeProfile.id);
@@ -1047,6 +1053,8 @@ export function App() {
             recentSaves={recentSaves}
             playerSummaryByGame={playerSummaryByGame}
             todayDateYYYYMMDD={todayDateYYYYMMDD}
+            libraryCategory={libraryCategory}
+            onSelectLibraryCategory={setLibraryCategory}
             headToHead={
               isGuest
                 ? undefined

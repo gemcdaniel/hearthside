@@ -69,6 +69,8 @@ export interface PlayViewProps {
   readonly recentSaves: readonly RecentSaveCardInfo[];
   readonly playerSummaryByGame: Readonly<Record<string, GamePlayerSummary>>;
   readonly todayDateYYYYMMDD: string;
+  readonly libraryCategory?: LibraryCategoryId;
+  readonly onSelectLibraryCategory?: (category: LibraryCategoryId) => void;
   readonly headToHead?: PlayHeadToHeadProps;
   readonly familyChallenges?: PlayFamilyChallengesProps;
   readonly onDiscardSave?: (gameId: string, slot: string) => void;
@@ -132,7 +134,7 @@ interface DailyGameGroup {
   readonly currentStreak: number;
 }
 
-type LibraryCategoryId = 'cards' | 'board' | 'dice' | 'words' | 'logic' | 'all';
+export type LibraryCategoryId = 'cards' | 'board' | 'dice' | 'words' | 'logic' | 'all';
 
 const LIBRARY_CATEGORIES: readonly { readonly id: LibraryCategoryId; readonly label: string }[] = [
   { id: 'cards', label: 'Card Games' },
@@ -179,6 +181,8 @@ export function PlayView({
   recentSaves,
   playerSummaryByGame,
   todayDateYYYYMMDD,
+  libraryCategory: controlledLibraryCategory,
+  onSelectLibraryCategory,
   headToHead,
   familyChallenges,
   onDiscardSave,
@@ -232,7 +236,19 @@ export function PlayView({
   const [hostWordtilesMode, setHostWordtilesMode] = useState<RoomWordtilesMode>('5-letter');
   const [hostHardMode, setHostHardMode] = useState(false);
   const [hostWordsearchTheme, setHostWordsearchTheme] = useState('');
-  const [libraryCategory, setLibraryCategory] = useState<LibraryCategoryId>('cards');
+  const [internalLibraryCategory, setInternalLibraryCategory] =
+    useState<LibraryCategoryId>('cards');
+  const libraryCategory = controlledLibraryCategory ?? internalLibraryCategory;
+  const setLibraryCategory = useCallback(
+    (category: LibraryCategoryId) => {
+      if (onSelectLibraryCategory) {
+        onSelectLibraryCategory(category);
+      } else {
+        setInternalLibraryCategory(category);
+      }
+    },
+    [onSelectLibraryCategory],
+  );
   const [h2hBusy, setH2hBusy] = useState(false);
   const [h2hError, setH2hError] = useState<string | null>(null);
   const featuredTrackRef = useRef<HTMLDivElement | null>(null);

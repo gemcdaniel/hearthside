@@ -50,7 +50,7 @@ type BackgammonRules = {
 const BG_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['leo'] as const,
+  opponents: ['random'] as const,
   rules: {
     matchTarget: 1 as 1 | 3 | 5,
     doublingCube: false as boolean,

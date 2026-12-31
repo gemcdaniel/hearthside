@@ -379,4 +379,34 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     expect(within(fiveLetterBtn).queryByText(/Resume/)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Continue Playing' })).not.toBeInTheDocument();
   });
+
+  it('preserves the selected game category filter when returning home from a game', async () => {
+    setGuestModeEnabled(true);
+    render(<App />);
+    await screen.findByText('Welcome, Guest');
+
+    const tabs = () => screen.getByRole('tablist', { name: 'Game categories' });
+    fireEvent.click(within(tabs()).getByRole('tab', { name: 'Board Games' }));
+    expect(within(tabs()).getByRole('tab', { name: 'Board Games' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    const boardRegion = screen.getByRole('region', { name: 'Board Games' });
+    const checkersCard = boardRegion.querySelector('article');
+    expect(checkersCard).not.toBeNull();
+    fireEvent.click(within(checkersCard as HTMLElement).getAllByRole('button')[0]!);
+
+    const homeButton = await screen.findByRole('button', { name: /Hearthside home/i });
+    fireEvent.click(homeButton);
+
+    expect(within(tabs()).getByRole('tab', { name: 'Board Games' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(within(tabs()).getByRole('tab', { name: 'Card Games' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+  });
 });

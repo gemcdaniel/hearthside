@@ -946,7 +946,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         testId="wondertrail-setup"
         title="Wonder Trail"
         defaultDifficulty="easy"
-        initialOpponents={['pip', 'barnaby', 'zorp']}
+        initialOpponents={['random', 'random', 'random']}
         minOpponents={1}
         maxOpponents={3}
         defaultOpponentCount={2}

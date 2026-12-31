@@ -816,7 +816,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         testId="farkle-setup"
         title="Farkle"
         defaultDifficulty="medium"
-        initialOpponents={['captain_sal', 'pip', 'barnaby']}
+        initialOpponents={['random', 'random', 'random']}
         minOpponents={1}
         maxOpponents={3}
         defaultOpponentCount={1}

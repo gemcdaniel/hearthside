@@ -43,7 +43,7 @@ type MancalaRules = {
 const MC_DEFAULT_PRESET = {
   opponentCount: 1,
   difficulty: 'medium' as const,
-  opponents: ['barnaby'] as const,
+  opponents: ['random'] as const,
   rules: {
     stonesPerPit: 4 as 3 | 4,
     captureRule: true as boolean,

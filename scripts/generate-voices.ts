@@ -351,6 +351,9 @@ async function main(): Promise<void> {
   let skipped = 0;
   let failed = 0;
 
+  const manifestAssetPath = resolve('assets/manifest.json');
+  const newlyGeneratedPaths: string[] = [];
+
   async function worker(): Promise<void> {
     while (true) {
       const idx = nextIndex;
@@ -375,6 +378,7 @@ async function main(): Promise<void> {
         const audio = await synthesizeClip(entry, auth);
         mkdirSync(dirname(absPath), { recursive: true });
         writeFileSync(absPath, audio);
+        newlyGeneratedPaths.push(relPath);
         generated += 1;
         console.log(`[${idx + 1}/${total}] Generated ${relPath} (${audio.byteLength} B)`);
       } catch (err) {
@@ -387,6 +391,41 @@ async function main(): Promise<void> {
 
   const workerCount = Math.min(MAX_CONCURRENCY, total);
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  if (newlyGeneratedPaths.length > 0 && existsSync(manifestAssetPath)) {
+    const assetManifest = JSON.parse(readFileSync(manifestAssetPath, 'utf8')) as {
+      version: number;
+      assets: Array<{
+        path: string;
+        source: string;
+        license: string;
+        attribution: string;
+        tool: string;
+        termsUrl: string;
+      }>;
+    };
+    const seen = new Set(assetManifest.assets.map((a) => a.path));
+    let added = 0;
+    for (const relPath of newlyGeneratedPaths) {
+      if (seen.has(relPath)) continue;
+      seen.add(relPath);
+      assetManifest.assets.push({
+        path: relPath,
+        source:
+          'Generated via Google Cloud Text-to-Speech API (Chirp 3: HD, OGG_OPUS) from Hearthside banter manifest',
+        license: 'Project-owned generated audio (Google Cloud TTS Terms of Service)',
+        attribution: 'Hearthside / Google Cloud Text-to-Speech',
+        tool: 'scripts/generate-voices.ts (Google Cloud TTS Chirp 3: HD)',
+        termsUrl: 'https://cloud.google.com/terms/service-terms',
+      });
+      added += 1;
+    }
+    if (added > 0) {
+      assetManifest.assets.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+      writeFileSync(manifestAssetPath, `${JSON.stringify(assetManifest, null, 2)}\n`);
+      console.log(`Updated assets/manifest.json with ${added} new voice clip entries.`);
+    }
+  }
 
   console.log(`Done: ${generated} generated, ${skipped} skipped, ${failed} failed.`);
   if (failed > 0) {
