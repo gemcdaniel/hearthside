@@ -21,12 +21,17 @@ func testSeats(n int) []cards.Seat {
 }
 
 func TestAllBoardDefinitionsValid(t *testing.T) {
+	expectedLen := map[BoardTheme]int{
+		ThemeCandyKingdom:      55,
+		ThemeEnchantedWoodland: 55,
+		ThemeStarlightSpaceway: 80,
+	}
 	for _, theme := range AllThemes() {
 		board := GetBoardDef(theme)
-		if len(board.Tiles) != BoardTileCount {
-			t.Fatalf("%s: expected %d tiles, got %d", theme, BoardTileCount, len(board.Tiles))
+		if len(board.Tiles) != expectedLen[theme] {
+			t.Fatalf("%s: expected %d tiles, got %d", theme, expectedLen[theme], len(board.Tiles))
 		}
-		if board.FinishIndex != FinishTileIndex {
+		if board.FinishIndex != len(board.Tiles)-1 {
 			t.Fatalf("%s: bad finishIndex %d", theme, board.FinishIndex)
 		}
 		if len(board.Pawns) != 4 {
@@ -44,7 +49,10 @@ func TestAllBoardDefinitionsValid(t *testing.T) {
 
 		colorCounts := map[TileColor]int{}
 		for _, tile := range board.Tiles {
-			if tile.Kind == "color" {
+			if tile.Kind == "color" || tile.Kind == "landmark" {
+				if tile.Color == "" {
+					t.Fatalf("%s tile %d (%s): missing painted color", theme, tile.Index, tile.Kind)
+				}
 				colorCounts[tile.Color]++
 				if tile.Shape != ShapeForColor(tile.Color) {
 					t.Fatalf("%s tile %d: shape %q mismatch for color %q", theme, tile.Index, tile.Shape, tile.Color)
@@ -114,8 +122,8 @@ func TestSingleAndDoubleColorMovementAndShortcut(t *testing.T) {
 		t.Fatalf("expected pos 0 & hopPath [0], got pos=%d hop=%v", st.Positions[0], st.LastMove.HopPath)
 	}
 
-	// Force a double purple card from start for seat 1 (tile 5 is purple shortcut entrance -> 21).
-	st.Deck = []Card{{ID: "test-2", Kind: CardKindSingle, Color: ColorPurple, Shape: ShapeClover}}
+	// Force a single green card from start for seat 1 (tile 5 is green shortcut entrance -> 21).
+	st.Deck = []Card{{ID: "test-2", Kind: CardKindSingle, Color: ColorGreen, Shape: ShapeTriangle}}
 	st, events, err := ApplyAction(st, 1, Action{Type: ActionDrawCard})
 	if err != nil {
 		t.Fatalf("shortcut move: %v", err)
@@ -191,8 +199,8 @@ func TestForwardOnlyLandmarksOnAndOff(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplyAction send-back: %v", err)
 	}
-	if stOff.Positions[0] != 11 || !stOff.LastMove.LandmarkJumped || stOff.LastMove.LandmarkDirection != "backward" {
-		t.Fatalf("expected jump back to 11, got pos=%d move=%+v", stOff.Positions[0], stOff.LastMove)
+	if stOff.Positions[0] != 2 || !stOff.LastMove.LandmarkJumped || stOff.LastMove.LandmarkDirection != "backward" {
+		t.Fatalf("expected jump back to 2, got pos=%d move=%+v", stOff.Positions[0], stOff.LastMove)
 	}
 	hasBack := false
 	for _, ev := range events {
@@ -371,5 +379,45 @@ func TestFullFourPlayerDeterministicMatchAndSyncSeat(t *testing.T) {
 	}
 	if st.Phase != PhaseFinished || st.WinnerSeat < 0 || st.WinnerSeat >= 4 {
 		t.Fatalf("expected match finish in 200 moves, got phase=%s winner=%d positions=%v", st.Phase, st.WinnerSeat, st.Positions)
+	}
+}
+
+func TestClassicStickyMode(t *testing.T) {
+	board := GetBoardDef(ThemeCandyKingdom)
+	stickyIdx := board.StickySpaces[0]
+	stickyColor := board.Tiles[stickyIdx].Color
+	otherColor := ColorRed
+	if stickyColor == ColorRed {
+		otherColor = ColorBlue
+	}
+
+	opts := DefaultOptions()
+	opts.StickyMode = "classic"
+	st, err := NewGame(19, testSeats(2), opts)
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
+	st.Positions[0] = stickyIdx
+	st.StickyTrapped[0] = true
+
+	// Non-matching color keeps seat 0 trapped at stickyIdx.
+	st.Deck = []Card{{ID: "c-1", Kind: CardKindSingle, Color: otherColor, Shape: ShapeForColor(otherColor)}}
+	st, _, err = ApplyAction(st, 0, Action{Type: ActionDrawCard})
+	if err != nil {
+		t.Fatalf("classic stuck: %v", err)
+	}
+	if !st.StickyTrapped[0] || st.Positions[0] != stickyIdx || !st.LastMove.SkippedStickyTurn || st.Turn != 1 {
+		t.Fatalf("expected stay trapped, got pos=%d trapped=%v turn=%d move=%+v", st.Positions[0], st.StickyTrapped[0], st.Turn, st.LastMove)
+	}
+
+	// Matching color escapes and advances forward!
+	st.Turn = 0
+	st.Deck = []Card{{ID: "c-2", Kind: CardKindSingle, Color: stickyColor, Shape: ShapeForColor(stickyColor)}}
+	st, _, err = ApplyAction(st, 0, Action{Type: ActionDrawCard})
+	if err != nil {
+		t.Fatalf("classic escape: %v", err)
+	}
+	if st.StickyTrapped[0] || st.Positions[0] <= stickyIdx || st.StickyEscapes[0] != 1 {
+		t.Fatalf("expected escape forward, got pos=%d trapped=%v escapes=%d", st.Positions[0], st.StickyTrapped[0], st.StickyEscapes[0])
 	}
 }

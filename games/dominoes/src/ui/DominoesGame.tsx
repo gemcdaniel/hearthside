@@ -800,7 +800,10 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
           characterId: oppSeat.characterId,
           difficulty: oppSeat.difficulty,
           isActiveTurn: activeSnap.phase === 'playing' && activeSnap.turn === oppSeat.index,
-          scoreLabel: `${activeSnap.handCounts[oppSeat.index] ?? 0} tiles · ${activeSnap.scores[oppSeat.index] ?? 0} pts`,
+          scoreLabel:
+            activeSnap.seats.length === 2
+              ? `${activeSnap.handCounts[oppSeat.index] ?? 0} tiles · ${activeSnap.scores[oppSeat.index] ?? 0} pts`
+              : `Round ${activeSnap.roundNumber}`,
         }}
         activeBanter={banterQueue.activeBanter}
         speakingSeatIndex={banterQueue.speakingSeatIndex}
@@ -828,28 +831,31 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
         playerStatus={
           <span className="hs-bt-pill">
             {activeSnap.seats[viewerSeat]?.displayName ?? 'You'}:{' '}
-            {activeSnap.scores[viewerSeat] ?? 0} pts
+            {activeSnap.scores[viewerSeat] ?? 0} pts · {activeSnap.handCounts[viewerSeat] ?? 0}{' '}
+            tiles · R{activeSnap.roundNumber}
           </span>
         }
       >
-        <div className="hs-dom-wrap">
-          <div className="hs-dom-scoreboard" role="group" aria-label="Scores">
-            {activeSnap.seats.map((seat) => (
-              <span
-                key={seat.index}
-                className="hs-dom-score-chip"
-                data-active={
-                  activeSnap.phase === 'playing' && activeSnap.turn === seat.index
-                    ? 'true'
-                    : undefined
-                }
-              >
-                <span>{seat.displayName}</span>
-                <span>{activeSnap.scores[seat.index] ?? 0} pts</span>
-                <span>({activeSnap.handCounts[seat.index] ?? 0})</span>
-              </span>
-            ))}
-          </div>
+        <div className={`hs-dom-wrap${activeSnap.seats.length === 2 ? ' hs-dom-wrap-2p' : ''}`}>
+          {activeSnap.seats.length > 2 ? (
+            <div className="hs-dom-scoreboard" role="group" aria-label="Scores">
+              {activeSnap.seats.map((seat) => (
+                <span
+                  key={seat.index}
+                  className="hs-dom-score-chip"
+                  data-active={
+                    activeSnap.phase === 'playing' && activeSnap.turn === seat.index
+                      ? 'true'
+                      : undefined
+                  }
+                >
+                  <span>{seat.displayName}</span>
+                  <span>{activeSnap.scores[seat.index] ?? 0} pts</span>
+                  <span>({activeSnap.handCounts[seat.index] ?? 0})</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           <DominoChain
             chain={activeSnap.chain ?? []}

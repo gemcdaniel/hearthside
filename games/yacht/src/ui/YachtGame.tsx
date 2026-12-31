@@ -17,9 +17,9 @@ import {
   type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
-import { BanterBubble, CharacterPortrait, type SeatDisplayInfo } from '@hearthside/card-table';
+import { BanterBubble, EXPRESSION_FRAME_INDEX } from '@hearthside/card-table';
 import type { ShellServices } from '@hearthside/game-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { parseYachtLaunchMode } from '../metadata';
 import {
   DEFAULT_YACHT_OPTIONS,
@@ -786,25 +786,25 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
 
   function renderSectionRows(cats: readonly YachtCategoryMeta[]) {
     if (!activeSnap) return null;
+    const seatColsStyle = { '--yd-seats': activeSnap.seats.length } as CSSProperties;
     return cats.map((cat) => {
       const committed = activeCard?.entries[cat.id];
       const open = committed === undefined;
       const preview = open && canScore ? (activeSnap.previewScores[cat.id] ?? 0) : null;
       const isConfirming = confirmScratch === cat.id && preview === 0;
       return (
-        <div key={cat.id} className="hs-yd-row" data-category={cat.id}>
+        <div key={cat.id} className="hs-yd-grid-row" style={seatColsStyle} data-category={cat.id}>
           <span className="hs-yd-cat-name">{cat.shortLabel}</span>
-          <div className="hs-yd-scores-row">
-            {activeSnap.seats.map((_, sIdx) => {
-              const sc = activeSnap.scorecards[sIdx];
-              const val = sc?.entries[cat.id];
-              const isActiveCol = sIdx === activeSnap.turn;
-              if (isActiveCol && open && canScore) {
-                return (
+          {activeSnap.seats.map((_, sIdx) => {
+            const sc = activeSnap.scorecards[sIdx];
+            const val = sc?.entries[cat.id];
+            const isActiveCol = sIdx === activeSnap.turn;
+            if (isActiveCol && open && canScore) {
+              return (
+                <div key={sIdx} className="hs-yd-cell-slot">
                   <button
-                    key={sIdx}
                     type="button"
-                    className={`hs-yd-cell-btn${isConfirming ? ' hs-yd-cell-scratch' : ''}`}
+                    className={`hs-yd-cell-btn${preview === 0 ? ' hs-yd-cell-zero' : ''}${isConfirming ? ' hs-yd-cell-scratch' : ''}`}
                     data-testid={`yacht-cat-${cat.id}`}
                     onClick={() => handleCategoryClick(cat)}
                     title={
@@ -815,18 +815,18 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
                   >
                     {isConfirming ? '0?' : (preview ?? 0)}
                   </button>
-                );
-              }
-              return (
-                <span
-                  key={sIdx}
-                  className={`hs-yd-cell-val${val !== undefined ? ' hs-yd-cell-done' : ''}${isActiveCol ? ' hs-yd-cell-active' : ''}`}
-                >
-                  {val !== undefined ? val : '·'}
-                </span>
+                </div>
               );
-            })}
-          </div>
+            }
+            return (
+              <span
+                key={sIdx}
+                className={`hs-yd-cell-val${val !== undefined ? ' hs-yd-cell-done' : ''}${isActiveCol ? ' hs-yd-cell-active' : ''}`}
+              >
+                {val !== undefined ? val : '·'}
+              </span>
+            );
+          })}
         </div>
       );
     });
@@ -931,85 +931,102 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         ) : null}
 
         <div className="hs-yd-tray-col">
-          {activeSnap.seats.some((s) => s.kind === 'cpu' && s.characterId) ? (
-            <div className="hs-yd-cpu-strip">
-              {activeSnap.seats
-                .filter((s) => s.kind === 'cpu' && s.characterId)
-                .map((cpu) => {
-                  const seatInfo: SeatDisplayInfo = {
-                    seatIndex: cpu.index,
-                    kind: 'cpu',
-                    displayName: cpu.displayName,
-                    cardCount: 0,
-                    isActiveTurn: activeSnap.turn === cpu.index && activeSnap.phase === 'playing',
-                    expression:
+          <div className="hs-yd-mat">
+            {activeSnap.seats.some((s) => s.kind === 'cpu' && s.characterId) ? (
+              <div className="hs-yd-cpu-strip">
+                {activeSnap.seats
+                  .filter((s) => s.kind === 'cpu' && s.characterId)
+                  .map((cpu) => {
+                    const cpuMeta = getCharacterById(cpu.characterId!);
+                    const isActive =
+                      activeSnap.turn === cpu.index && activeSnap.phase === 'playing';
+                    const expression =
                       showBanter && activeBanter?.seatIndex === cpu.index
                         ? activeBanter.expression
-                        : 'idle',
-                    characterId: cpu.characterId!,
-                    difficulty: cpu.difficulty,
-                  };
-                  return (
-                    <div key={cpu.index} className="hs-yd-cpu-pill">
-                      <CharacterPortrait
-                        seat={seatInfo}
-                        size="sm"
-                        isSpeaking={banterQueue.speakingSeatIndex === cpu.index}
-                      />
-                    </div>
-                  );
-                })}
-            </div>
-          ) : null}
+                        : isActive
+                          ? 'thinking'
+                          : 'idle';
+                    const frameIndex = EXPRESSION_FRAME_INDEX[expression];
+                    const diffLabel = cpu.difficulty
+                      ? `${cpu.difficulty[0]!.toUpperCase()}${cpu.difficulty.slice(1)}`
+                      : 'CPU';
+                    return (
+                      <div
+                        key={cpu.index}
+                        className={`hs-yd-opponent-pill${isActive ? ' hs-yd-opponent-active' : ''}`}
+                      >
+                        <div className="hs-yd-opp-avatar">
+                          <div
+                            className="hs-yd-opp-sprite"
+                            role="img"
+                            aria-label={`${cpu.displayName} (${expression})`}
+                            data-character-id={cpuMeta.id}
+                            data-expression={expression}
+                            style={{
+                              backgroundImage: `url(${cpuMeta.spriteUrl})`,
+                              backgroundPosition: `${frameIndex * 25}% 8%`,
+                            }}
+                          />
+                        </div>
+                        <div className="hs-yd-opp-meta">
+                          <span className="hs-yd-opp-name">{cpu.displayName}</span>
+                          <span className="hs-yd-opp-diff">{diffLabel}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : null}
 
-          <DiceTray
-            variant="tabletop"
-            interactive
-            heldRail
-            railLabel="Held"
-            rolling={rolling}
-            rollSeq={rollSeq}
-            dice={activeSnap.dice.map((val, idx) => ({
-              value: val,
-              held: Boolean(activeSnap.held[idx]),
-              disabled: !canHold,
-            }))}
-            onToggleDie={(idx) => {
-              if (!canHold) return;
-              if (isOnline) {
-                audio.playDiceHold();
-                cardRoom.sendAction({ type: 'toggle_hold', dieIndex: idx });
-              } else {
-                void sendLocalAction({ type: 'toggle_hold', dieIndex: idx });
-              }
-            }}
-          />
-
-          <div className="hs-yd-roll-bar">
-            <button
-              type="button"
-              className="hs-bt-btn hs-bt-btn-primary hs-yd-roll-btn"
-              disabled={!canRoll}
-              data-testid="yacht-roll-btn"
-              onClick={() => {
+            <DiceTray
+              variant="tabletop"
+              interactive
+              heldRail
+              railLabel="Held"
+              rolling={rolling}
+              rollSeq={rollSeq}
+              dice={activeSnap.dice.map((val, idx) => ({
+                value: val,
+                held: Boolean(activeSnap.held[idx]),
+                disabled: !canHold,
+              }))}
+              onToggleDie={(idx) => {
+                if (!canHold) return;
                 if (isOnline) {
-                  audio.playDiceRoll();
-                  cardRoom.sendAction({ type: 'roll' });
+                  audio.playDiceHold();
+                  cardRoom.sendAction({ type: 'toggle_hold', dieIndex: idx });
                 } else {
-                  void sendLocalAction({ type: 'roll' });
+                  void sendLocalAction({ type: 'toggle_hold', dieIndex: idx });
                 }
               }}
-            >
-              {activeSnap.rollsRemaining > 0
-                ? `Roll ${Math.min(3, rollNumber)} of 3`
-                : 'Pick a Category'}
-            </button>
+            />
+
+            <div className="hs-yd-roll-bar">
+              <button
+                type="button"
+                className="hs-bt-btn hs-bt-btn-primary hs-yd-roll-btn"
+                disabled={!canRoll}
+                data-testid="yacht-roll-btn"
+                onClick={() => {
+                  if (isOnline) {
+                    audio.playDiceRoll();
+                    cardRoom.sendAction({ type: 'roll' });
+                  } else {
+                    void sendLocalAction({ type: 'roll' });
+                  }
+                }}
+              >
+                {activeSnap.rollsRemaining > 0
+                  ? `Roll ${Math.min(3, rollNumber)} of 3`
+                  : 'Pick a Category'}
+              </button>
+            </div>
+            {errorMsg ? (
+              <p className="hs-bt-error" role="alert">
+                {errorMsg}
+              </p>
+            ) : null}
           </div>
-          {errorMsg ? (
-            <p className="hs-bt-error" role="alert">
-              {errorMsg}
-            </p>
-          ) : null}
         </div>
 
         <div
@@ -1018,52 +1035,72 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
           aria-label="Yacht scorecard"
           data-testid="yacht-scorecard"
         >
-          <div className="hs-yd-sc-header">
-            <span className="hs-yd-sc-title">Scorecard</span>
-            <div className="hs-yd-player-hdrs">
-              {activeSnap.seats.map((seat, idx) => (
-                <span
-                  key={idx}
-                  className={`hs-yd-pl-hdr${idx === activeSnap.turn ? ' hs-yd-pl-hdr-active' : ''}`}
-                >
-                  {seat.displayName.slice(0, 6)}
-                </span>
-              ))}
-            </div>
-          </div>
-
           <div className="hs-yd-sc-cols">
             <div className="hs-yd-sc-section">
-              <div className="hs-yd-sec-label">Upper</div>
+              <div
+                className="hs-yd-grid-row hs-yd-grid-head"
+                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+              >
+                <span className="hs-yd-sec-label">Upper</span>
+                {activeSnap.seats.map((seat, idx) => (
+                  <span
+                    key={idx}
+                    className={`hs-yd-pl-hdr${idx === activeSnap.turn ? ' hs-yd-pl-hdr-active' : ''}`}
+                    title={seat.displayName}
+                  >
+                    {seat.displayName.slice(0, 6)}
+                  </span>
+                ))}
+              </div>
               {renderSectionRows(UPPER_CATS)}
-              <div className="hs-yd-row hs-yd-row-sum">
+              <div
+                className="hs-yd-grid-row hs-yd-row-sum"
+                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+              >
                 <span className="hs-yd-cat-name">Bonus ≥63</span>
-                <div className="hs-yd-scores-row">
-                  {activeSnap.scorecards.map((sc, idx) => (
-                    <span key={idx} className="hs-yd-cell-val hs-yd-cell-done">
-                      {sc.upperBonus > 0 ? `+${sc.upperBonus}` : `${sc.upperTotal}/63`}
-                    </span>
-                  ))}
-                </div>
+                {activeSnap.scorecards.map((sc, idx) => (
+                  <span
+                    key={idx}
+                    className="hs-yd-cell-val hs-yd-cell-done"
+                    data-testid={`yacht-bonus-${idx}`}
+                  >
+                    {sc.upperBonus > 0 ? `+${sc.upperBonus}` : `${sc.upperTotal}/63`}
+                  </span>
+                ))}
               </div>
             </div>
 
             <div className="hs-yd-sc-section">
-              <div className="hs-yd-sec-label">Lower</div>
+              <div
+                className="hs-yd-grid-row hs-yd-grid-head"
+                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+              >
+                <span className="hs-yd-sec-label">Lower</span>
+                {activeSnap.seats.map((seat, idx) => (
+                  <span
+                    key={idx}
+                    className={`hs-yd-pl-hdr${idx === activeSnap.turn ? ' hs-yd-pl-hdr-active' : ''}`}
+                    title={seat.displayName}
+                  >
+                    {seat.displayName.slice(0, 6)}
+                  </span>
+                ))}
+              </div>
               {renderSectionRows(LOWER_CATS)}
-              <div className="hs-yd-row hs-yd-row-total">
+              <div
+                className="hs-yd-grid-row hs-yd-row-total"
+                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+              >
                 <span className="hs-yd-cat-name">Total</span>
-                <div className="hs-yd-scores-row">
-                  {activeSnap.scorecards.map((sc, idx) => (
-                    <span
-                      key={idx}
-                      className="hs-yd-cell-val hs-yd-cell-grand"
-                      data-testid={`yacht-total-${idx}`}
-                    >
-                      {sc.grandTotal}
-                    </span>
-                  ))}
-                </div>
+                {activeSnap.scorecards.map((sc, idx) => (
+                  <span
+                    key={idx}
+                    className="hs-yd-cell-val hs-yd-cell-grand"
+                    data-testid={`yacht-total-${idx}`}
+                  >
+                    {sc.grandTotal}
+                  </span>
+                ))}
               </div>
             </div>
           </div>

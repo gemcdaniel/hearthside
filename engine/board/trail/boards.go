@@ -113,9 +113,9 @@ type BoardDef struct {
 }
 
 const (
-	// BoardTileCount is the number of tiles on every built-in Wonder Trail board (0..67).
-	BoardTileCount = 68
-	// FinishTileIndex is the index of the grand Finish tile.
+	// BoardTileCount is the default number of tiles on Candy Kingdom & Enchanted Woodland (0..54).
+	BoardTileCount = 55
+	// FinishTileIndex is the default index of the grand Finish tile on 55-tile boards.
 	FinishTileIndex = BoardTileCount - 1
 )
 
@@ -135,41 +135,68 @@ func ValidTheme(raw BoardTheme) bool {
 }
 
 type boardBlueprint struct {
-	theme       BoardTheme
-	name        string
-	finishName  string
-	colorOffset int
-	shortcuts   []ShortcutDef
-	landmarks   []LandmarkDef
-	sticky      []struct {
+	theme      BoardTheme
+	name       string
+	finishName string
+	tileColors []TileColor
+	shortcuts  []ShortcutDef
+	landmarks  []LandmarkDef
+	sticky     []struct {
 		index int
 		name  string
 	}
 	pawns []PawnDef
 }
 
+var candyWoodlandColors = []TileColor{
+	ColorRed, ColorPurple, ColorYellow, ColorBlue, ColorOrange, ColorGreen,
+	ColorRed, ColorPurple, ColorYellow, ColorGreen, ColorRed, ColorPurple,
+	ColorYellow, ColorBlue, ColorOrange, ColorPurple, ColorOrange, ColorGreen,
+	ColorBlue, ColorPurple, ColorYellow, ColorBlue, ColorOrange, ColorYellow,
+	ColorGreen, ColorRed, ColorPurple, ColorBlue, ColorOrange, ColorYellow,
+	ColorGreen, ColorRed, ColorPurple, ColorYellow, ColorBlue, ColorOrange,
+	ColorGreen, ColorBlue, ColorPurple, ColorRed, ColorGreen, ColorYellow,
+	ColorBlue, ColorRed, ColorGreen, ColorYellow, ColorBlue, ColorPurple,
+	ColorOrange, ColorGreen, ColorOrange, ColorYellow, ColorPurple, ColorRed,
+}
+
+var starlightColors = []TileColor{
+	ColorYellow, ColorRed, ColorPurple, ColorYellow, ColorBlue, ColorOrange, ColorPurple,
+	ColorOrange, ColorGreen, ColorRed, ColorPurple, ColorYellow, ColorBlue, ColorOrange,
+	ColorPurple, ColorBlue, ColorYellow, ColorGreen, ColorRed, ColorPurple, ColorOrange,
+	ColorYellow, ColorOrange, ColorPurple, ColorYellow, ColorGreen, ColorBlue, ColorRed,
+	ColorBlue, ColorYellow, ColorBlue, ColorPurple, ColorRed, ColorGreen, ColorOrange,
+	ColorPurple, ColorBlue, ColorOrange, ColorPurple, ColorYellow, ColorBlue, ColorRed,
+	ColorPurple, ColorGreen, ColorRed, ColorBlue, ColorYellow, ColorPurple, ColorOrange,
+	ColorGreen, ColorYellow, ColorBlue, ColorRed, ColorPurple, ColorOrange, ColorYellow,
+	ColorPurple, ColorRed, ColorBlue, ColorYellow, ColorGreen, ColorRed, ColorOrange,
+	ColorGreen, ColorPurple, ColorGreen, ColorOrange, ColorYellow, ColorPurple, ColorBlue,
+	ColorRed, ColorGreen, ColorYellow, ColorPurple, ColorRed, ColorOrange, ColorBlue,
+	ColorYellow, ColorRed,
+}
+
 var boardBlueprints = map[BoardTheme]boardBlueprint{
 	ThemeCandyKingdom: {
-		theme:       ThemeCandyKingdom,
-		name:        "Candy Kingdom",
-		finishName:  "Candy Castle",
-		colorOffset: 0,
+		theme:      ThemeCandyKingdom,
+		name:       "Candy Kingdom",
+		finishName: "Candy Castle",
+		tileColors: candyWoodlandColors,
 		shortcuts: []ShortcutDef{
 			{From: 5, To: 21, Name: "Rainbow Bridge"},
-			{From: 33, To: 47, Name: "Gumdrop Pass"},
+			{From: 17, To: 20, Name: "Gumdrop Pass"},
 		},
 		landmarks: []LandmarkDef{
-			{ID: "peppermint_woods", Name: "Peppermint Woods", Index: 11},
-			{ID: "gumdrop_hill", Name: "Gumdrop Hill", Index: 25},
-			{ID: "ice_cream_float", Name: "Ice Cream Float", Index: 41},
-			{ID: "lollipop_plaza", Name: "Lollipop Plaza", Index: 55},
+			{ID: "peppermint_woods", Name: "Peppermint Woods", Index: 2},
+			{ID: "lollipop_woods", Name: "Lollipop Woods", Index: 15},
+			{ID: "gumdrop_mountain", Name: "Gumdrop Mountain", Index: 32},
+			{ID: "ice_cream_sea", Name: "Ice Cream Sea", Index: 38},
 		},
 		sticky: []struct {
 			index int
 			name  string
 		}{
-			{index: 29, name: "Chocolate Swamp"},
-			{index: 51, name: "Licorice Patch"},
+			{index: 23, name: "Peanut Brittle Stick"},
+			{index: 48, name: "Molasses Swamp"},
 		},
 		pawns: []PawnDef{
 			{ID: "gingerbread", Label: "Gingerbread"},
@@ -179,26 +206,26 @@ var boardBlueprints = map[BoardTheme]boardBlueprint{
 		},
 	},
 	ThemeEnchantedWoodland: {
-		theme:       ThemeEnchantedWoodland,
-		name:        "Enchanted Woodland",
-		finishName:  "Treehouse Keep",
-		colorOffset: 2,
+		theme:      ThemeEnchantedWoodland,
+		name:       "Enchanted Woodland",
+		finishName: "Treehouse Keep",
+		tileColors: candyWoodlandColors,
 		shortcuts: []ShortcutDef{
-			{From: 7, To: 23, Name: "Fallen Log"},
-			{From: 35, To: 49, Name: "Firefly Stream"},
+			{From: 5, To: 21, Name: "Fallen Log Shortcut"},
+			{From: 17, To: 20, Name: "Firefly Bridge Shortcut"},
 		},
 		landmarks: []LandmarkDef{
-			{ID: "acorn_hollow", Name: "Acorn Hollow", Index: 13},
-			{ID: "mushroom_grove", Name: "Mushroom Grove", Index: 28},
-			{ID: "honey_log", Name: "Honey Log", Index: 43},
-			{ID: "berry_clearing", Name: "Berry Clearing", Index: 57},
+			{ID: "acorn_hollow", Name: "Acorn Hollow", Index: 2},
+			{ID: "mushroom_grove", Name: "Mushroom Grove", Index: 15},
+			{ID: "bramble_woods", Name: "Bramble Woods", Index: 32},
+			{ID: "mossy_marsh", Name: "Mossy Marsh", Index: 45},
 		},
 		sticky: []struct {
 			index int
 			name  string
 		}{
-			{index: 31, name: "Muddy Puddle"},
-			{index: 53, name: "Bramble Patch"},
+			{index: 23, name: "Muddy Puddle"},
+			{index: 48, name: "Mossy Marsh Bog"},
 		},
 		pawns: []PawnDef{
 			{ID: "fox", Label: "Fox"},
@@ -208,26 +235,26 @@ var boardBlueprints = map[BoardTheme]boardBlueprint{
 		},
 	},
 	ThemeStarlightSpaceway: {
-		theme:       ThemeStarlightSpaceway,
-		name:        "Starlight Spaceway",
-		finishName:  "Starlight Station",
-		colorOffset: 4,
+		theme:      ThemeStarlightSpaceway,
+		name:       "Starlight Spaceway",
+		finishName: "Starlight Station",
+		tileColors: starlightColors,
 		shortcuts: []ShortcutDef{
-			{From: 6, To: 22, Name: "Wormhole Jump"},
-			{From: 34, To: 48, Name: "Solar Slingshot"},
+			{From: 6, To: 35, Name: "Wormhole Shortcut"},
+			{From: 12, To: 26, Name: "Solar Slingshot Shortcut"},
 		},
 		landmarks: []LandmarkDef{
-			{ID: "moon_crater", Name: "Moon Crater", Index: 10},
-			{ID: "comet_ridge", Name: "Comet Ridge", Index: 26},
-			{ID: "saturn_rings", Name: "Saturn Rings", Index: 42},
-			{ID: "nebula_cove", Name: "Nebula Cove", Index: 56},
+			{ID: "moon_crater", Name: "Moon Crater", Index: 4},
+			{ID: "comet_ridge", Name: "Comet Ridge", Index: 23},
+			{ID: "cosmic_arc", Name: "Cosmic Arc", Index: 47},
+			{ID: "saturn_rings", Name: "Saturn Rings", Index: 63},
 		},
 		sticky: []struct {
 			index int
 			name  string
 		}{
-			{index: 30, name: "Asteroid Field"},
-			{index: 52, name: "Gravity Well"},
+			{index: 19, name: "Asteroid Field"},
+			{index: 74, name: "Gravity Well"},
 		},
 		pawns: []PawnDef{
 			{ID: "rocket", Label: "Rocket"},
@@ -250,7 +277,9 @@ func AllThemes() []BoardTheme {
 // GetBoardDef returns a fresh copy of the BoardDef for theme.
 func GetBoardDef(theme BoardTheme) BoardDef {
 	bp := boardBlueprints[NormalizeTheme(theme)]
-	tiles := make([]TileDef, BoardTileCount)
+	totalTiles := len(bp.tileColors) + 1
+	finishIdx := totalTiles - 1
+	tiles := make([]TileDef, totalTiles)
 	landmarkByIdx := make(map[int]LandmarkDef, len(bp.landmarks))
 	for _, lm := range bp.landmarks {
 		landmarkByIdx[lm.Index] = lm
@@ -266,9 +295,8 @@ func GetBoardDef(theme BoardTheme) BoardDef {
 		stickyIndices = append(stickyIndices, st.index)
 	}
 
-	colorIdx := bp.colorOffset
-	for i := range BoardTileCount {
-		if i == FinishTileIndex {
+	for i := range totalTiles {
+		if i == finishIdx {
 			tiles[i] = TileDef{
 				Index: i,
 				Kind:  "finish",
@@ -276,22 +304,24 @@ func GetBoardDef(theme BoardTheme) BoardDef {
 			}
 			continue
 		}
+		color := bp.tileColors[i]
+		shape := ShapeForColor(color)
 		if lm, ok := landmarkByIdx[i]; ok {
 			tiles[i] = TileDef{
 				Index:      i,
 				Kind:       "landmark",
+				Color:      color,
+				Shape:      shape,
 				LandmarkID: lm.ID,
 				Label:      lm.Name,
 			}
 			continue
 		}
-		spec := AllColors[colorIdx%len(AllColors)]
-		colorIdx++
 		t := TileDef{
 			Index: i,
 			Kind:  "color",
-			Color: spec.Color,
-			Shape: spec.Shape,
+			Color: color,
+			Shape: shape,
 		}
 		if sc, ok := shortcutByFrom[i]; ok {
 			t.ShortcutTo = sc.To
@@ -303,7 +333,7 @@ func GetBoardDef(theme BoardTheme) BoardDef {
 		tiles[i] = t
 	}
 
-	exactTile := tiles[FinishTileIndex-1]
+	exactTile := tiles[finishIdx-1]
 	shortcuts := make([]ShortcutDef, len(bp.shortcuts))
 	copy(shortcuts, bp.shortcuts)
 	landmarks := make([]LandmarkDef, len(bp.landmarks))
@@ -314,7 +344,7 @@ func GetBoardDef(theme BoardTheme) BoardDef {
 	return BoardDef{
 		Theme:            bp.theme,
 		Name:             bp.name,
-		FinishIndex:      FinishTileIndex,
+		FinishIndex:      finishIdx,
 		FinishName:       bp.finishName,
 		ExactFinishColor: exactTile.Color,
 		ExactFinishShape: exactTile.Shape,

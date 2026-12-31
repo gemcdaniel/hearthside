@@ -17,7 +17,7 @@ import {
   type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
-import { BanterBubble, CharacterPortrait, type SeatDisplayInfo } from '@hearthside/card-table';
+import { BanterBubble, EXPRESSION_FRAME_INDEX } from '@hearthside/card-table';
 import type { ShellServices } from '@hearthside/game-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseFarkleLaunchMode } from '../metadata';
@@ -37,6 +37,64 @@ export interface FarkleGameProps {
   readonly services: ShellServices;
   readonly initialMode?: string;
 }
+
+const MINI_PIPS: Readonly<Record<number, readonly (readonly [number, number])[]>> = {
+  1: [[12, 12]],
+  2: [
+    [7, 7],
+    [17, 17],
+  ],
+  3: [
+    [7, 7],
+    [12, 12],
+    [17, 17],
+  ],
+  4: [
+    [7, 7],
+    [17, 7],
+    [7, 17],
+    [17, 17],
+  ],
+  5: [
+    [7, 7],
+    [17, 7],
+    [12, 12],
+    [7, 17],
+    [17, 17],
+  ],
+  6: [
+    [7, 6],
+    [17, 6],
+    [7, 12],
+    [17, 12],
+    [7, 18],
+    [17, 18],
+  ],
+};
+
+function MiniDieIcon({ value }: { readonly value: number }) {
+  const pips = MINI_PIPS[Math.max(1, Math.min(6, Math.round(value || 1)))] ?? MINI_PIPS[1]!;
+  return (
+    <svg viewBox="0 0 24 24" className="hs-fk-mini-die" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="21" height="21" rx="5" className="hs-fk-mini-die-face" />
+      {pips.map(([cx, cy], idx) => (
+        <circle key={idx} cx={cx} cy={cy} r="2.2" className="hs-fk-mini-die-pip" />
+      ))}
+    </svg>
+  );
+}
+
+const FARKLE_COMBOS: readonly (readonly [string, string])[] = [
+  ['Single 1 / 5', '100 / 50'],
+  ['Three 1s', '1,000'],
+  ['Three 2–6', 'Face × 100'],
+  ['4 of a Kind', '1,000'],
+  ['5 of a Kind', '2,000'],
+  ['6 of a Kind', '3,000'],
+  ['1–6 Straight', '1,500'],
+  ['Three Pairs', '1,500'],
+  ['Two Triplets', '2,500'],
+];
 
 function makeSeed(): number {
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
@@ -825,7 +883,10 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
           <h1 className="hs-fk-title">Farkle</h1>
         </div>
         <div className="hs-fk-header-right">
-          <span className="hs-bt-pill hs-bt-pill-accent" data-testid="farkle-turn-pill">
+          <span
+            className="hs-bt-pill hs-bt-pill-accent hs-fk-turn-pill"
+            data-testid="farkle-turn-pill"
+          >
             {activeSnap.phase === 'finished'
               ? activeSnap.isTie
                 ? 'Tie!'
@@ -836,7 +897,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
           </span>
           <button
             type="button"
-            className="hs-bt-btn"
+            className="hs-bt-btn hs-fk-hdr-btn"
             title="Scoring guide"
             aria-expanded={quickRefOpen}
             onClick={() => setQuickRefOpen((v) => !v)}
@@ -845,7 +906,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
           </button>
           <button
             type="button"
-            className="hs-bt-btn"
+            className="hs-bt-btn hs-fk-hdr-btn"
             aria-label="How to play"
             onClick={() => setHowToOpen(true)}
           >
@@ -854,12 +915,15 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
           <div className="hs-bt-audio-wrap">
             <button
               type="button"
-              className="hs-bt-btn"
+              className="hs-bt-btn hs-fk-hdr-btn"
               aria-label="Audio settings"
               aria-expanded={audioOpen}
               onClick={() => setAudioOpen((v) => !v)}
             >
-              Audio
+              <span className="hs-fk-audio-label">Audio</span>
+              <span className="hs-fk-audio-icon" aria-hidden="true">
+                ♪
+              </span>
             </button>
             {audioOpen ? (
               <div className="hs-bt-audio-popover" role="dialog" aria-label="Table audio">
@@ -894,21 +958,23 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
       <div className="hs-fk-scoreboard" role="list" aria-label="Scores">
         {activeSnap.seats.map((seat, idx) => {
           const active = activeSnap.phase === 'playing' && activeSnap.turn === idx;
-          const seatInfo: SeatDisplayInfo | null =
-            seat.kind === 'cpu' && seat.characterId
-              ? {
-                  seatIndex: idx,
-                  kind: 'cpu',
-                  displayName: seat.displayName,
-                  cardCount: 0,
-                  isActiveTurn: active,
-                  expression:
-                    showBanter && activeBanter?.seatIndex === idx
-                      ? activeBanter.expression
-                      : 'idle',
-                  characterId: seat.characterId,
-                  difficulty: seat.difficulty,
-                }
+          const score = activeSnap.scores[idx] ?? 0;
+          const pct = Math.min(
+            100,
+            Math.round((score / Math.max(1, activeSnap.options.targetScore)) * 100),
+          );
+          const cpuMeta =
+            seat.kind === 'cpu' && seat.characterId ? getCharacterById(seat.characterId) : null;
+          const expression =
+            showBanter && activeBanter?.seatIndex === idx
+              ? activeBanter.expression
+              : active
+                ? 'thinking'
+                : 'idle';
+          const frameIndex = EXPRESSION_FRAME_INDEX[expression];
+          const diffLabel =
+            seat.kind === 'cpu' && seat.difficulty
+              ? `${seat.difficulty[0]!.toUpperCase()}${seat.difficulty.slice(1)}`
               : null;
           return (
             <div
@@ -917,18 +983,33 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
               className={`hs-fk-score-card${active ? ' hs-fk-score-active' : ''}`}
               data-testid={`farkle-seat-${idx}`}
             >
-              {seatInfo ? (
-                <CharacterPortrait
-                  seat={seatInfo}
-                  size="sm"
-                  isSpeaking={banterQueue.speakingSeatIndex === idx}
-                />
+              {cpuMeta ? (
+                <div className="hs-fk-avatar">
+                  <div
+                    className="hs-fk-avatar-sprite"
+                    role="img"
+                    aria-label={`${seat.displayName} (${expression})`}
+                    data-character-id={cpuMeta.id}
+                    data-expression={expression}
+                    data-speaking={banterQueue.speakingSeatIndex === idx ? 'true' : undefined}
+                    style={{
+                      backgroundImage: `url(${cpuMeta.spriteUrl})`,
+                      backgroundPosition: `${frameIndex * 25}% 8%`,
+                    }}
+                  />
+                </div>
               ) : null}
-              <div className="hs-fk-score-meta">
-                <span className="hs-fk-score-name">{seat.displayName}</span>
-                <span className="hs-fk-score-val">
-                  {(activeSnap.scores[idx] ?? 0).toLocaleString()}
-                </span>
+              <div className="hs-fk-score-body">
+                <div className="hs-fk-score-top">
+                  <div className="hs-fk-score-title-row">
+                    <span className="hs-fk-score-name">{seat.displayName}</span>
+                    {diffLabel ? <span className="hs-fk-diff-tag">{diffLabel}</span> : null}
+                  </div>
+                  <span className="hs-fk-score-val">{score.toLocaleString()}</span>
+                </div>
+                <div className="hs-fk-progress-track" aria-hidden="true">
+                  <div className="hs-fk-progress-fill" style={{ width: `${pct}%` }} />
+                </div>
               </div>
             </div>
           );
@@ -949,9 +1030,11 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         {quickRefOpen ? (
           <div className="hs-fk-quick-ref" role="dialog" aria-label="Quick scoring reference">
             <strong>Scoring</strong>
-            <span>1 = 100 · 5 = 50 · 3×1 = 1,000 · 3×N = N×100</span>
-            <span>4-Kind = 1,000 · 5-Kind = 2,000 · 6-Kind = 3,000</span>
-            <span>Straight = 1,500 · 3 Pairs = 1,500 · 2 Triplets = 2,500</span>
+            {FARKLE_COMBOS.map(([label, pts]) => (
+              <span key={label}>
+                {label}: {pts}
+              </span>
+            ))}
           </div>
         ) : null}
 
@@ -962,96 +1045,131 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
               isVoicePlaying={banterQueue.isVoicePlaying}
               overlay
               tail="top"
+              className="hs-fk-banter-bubble"
               onDismiss={() => banterQueue.dismiss(activeBanter.id)}
             />
           </div>
         ) : null}
 
-        <div className="hs-fk-bank-strip" aria-label="Turn bank">
-          <div className="hs-fk-bank-stat">
-            <span className="hs-fk-bank-label">Turn Bank</span>
-            <strong className="hs-fk-bank-val" data-testid="farkle-turn-bank">
-              {bankPreview.toLocaleString()}
-            </strong>
+        <div className="hs-fk-play-grid">
+          <div className="hs-fk-mat">
+            <div className="hs-fk-bank-strip" aria-label="Turn bank">
+              <div className="hs-fk-bank-stat">
+                <span className="hs-fk-bank-label">Turn Bank</span>
+                <strong className="hs-fk-bank-val" data-testid="farkle-turn-bank">
+                  {bankPreview.toLocaleString()}
+                </strong>
+              </div>
+              <div className="hs-fk-bank-stat">
+                <span className="hs-fk-bank-label">Locked</span>
+                <div className="hs-fk-locked-dice" aria-label="Locked dice this turn">
+                  {(activeSnap.lockedDice?.length ?? 0) > 0 ? (
+                    activeSnap.lockedDice.map((val, dIdx) => (
+                      <MiniDieIcon key={`${dIdx}-${val}`} value={val} />
+                    ))
+                  ) : (
+                    <span className="hs-fk-locked-empty">—</span>
+                  )}
+                </div>
+              </div>
+              <div className="hs-fk-bank-stat">
+                <span className="hs-fk-bank-label">Goal</span>
+                <strong className="hs-fk-bank-goal">
+                  {activeSnap.options.targetScore.toLocaleString()}
+                </strong>
+              </div>
+            </div>
+
+            <DiceTray
+              variant="tabletop"
+              interactive
+              rolling={rolling}
+              rollSeq={rollSeq}
+              dice={displayDice}
+              onToggleDie={(idx) => {
+                if (!isHumanTurn || (activeSnap.activeDice?.length ?? 0) === 0) return;
+                if (isOnline) {
+                  audio.playDiceHold();
+                  cardRoom.sendAction({ type: 'toggle_select', dieIndex: idx });
+                } else {
+                  void sendLocalAction({ type: 'toggle_select', dieIndex: idx });
+                }
+              }}
+            />
+
+            <div className="hs-fk-actions">
+              <button
+                type="button"
+                className="hs-bt-btn hs-bt-btn-primary hs-fk-action-btn"
+                disabled={!canRoll}
+                data-testid="farkle-roll-btn"
+                onClick={() => {
+                  if (isOnline) {
+                    audio.playDiceRoll();
+                    cardRoom.sendAction({ type: 'roll' });
+                  } else {
+                    void sendLocalAction({ type: 'roll' });
+                  }
+                }}
+              >
+                {(activeSnap.activeDice?.length ?? 0) === 0
+                  ? 'Roll 6 Dice'
+                  : nextRollCount === 6
+                    ? 'Hot Dice! Roll 6'
+                    : `Roll Remaining (${nextRollCount})`}
+              </button>
+
+              <button
+                type="button"
+                className="hs-bt-btn hs-fk-action-btn hs-fk-bank-btn"
+                disabled={!canBank}
+                data-testid="farkle-bank-btn"
+                onClick={() => {
+                  if (isOnline) {
+                    audio.playScoreBank();
+                    cardRoom.sendAction({ type: 'bank' });
+                  } else {
+                    void sendLocalAction({ type: 'bank' });
+                  }
+                }}
+              >
+                {bankPreview > 0 ? `Bank +${bankPreview.toLocaleString()}` : 'Bank'}
+              </button>
+            </div>
+
+            <p className="hs-fk-bank-hint" role="status" data-testid="farkle-bank-hint">
+              {!isHumanTurn
+                ? `${activeName} is rolling…`
+                : (activeSnap.activeDice?.length ?? 0) === 0
+                  ? 'Roll dice to start your turn.'
+                  : !activeSnap.selectionValid
+                    ? 'Select scoring dice to roll or bank.'
+                    : !canBank &&
+                        (activeSnap.scores[activeSnap.turn] ?? 0) === 0 &&
+                        activeSnap.options.openingThreshold > 0
+                      ? `Need ${activeSnap.options.openingThreshold} pts to open.`
+                      : 'Roll remaining dice or bank your points!'}
+            </p>
+
+            {errorMsg ? (
+              <p className="hs-bt-error" role="alert">
+                {errorMsg}
+              </p>
+            ) : null}
           </div>
-          <div className="hs-fk-bank-stat">
-            <span className="hs-fk-bank-label">Locked</span>
-            <span className="hs-fk-locked-list">
-              {(activeSnap.lockedDice?.length ?? 0) > 0
-                ? activeSnap.lockedDice.join(' · ')
-                : 'None'}
-            </span>
-          </div>
-          <div className="hs-fk-bank-stat">
-            <span className="hs-fk-bank-label">Goal</span>
-            <span className="hs-fk-locked-list">
-              {activeSnap.options.targetScore.toLocaleString()}
-            </span>
-          </div>
+
+          <aside className="hs-fk-combo-rail" aria-label="Scoring combinations">
+            <h2 className="hs-fk-combo-title">Scoring Combos</h2>
+            <ul className="hs-fk-combo-list">
+              {FARKLE_COMBOS.map(([label, pts]) => (
+                <li key={label} className="hs-fk-combo-row">
+                  <span>{label}</span>
+                  <strong>{pts}</strong>
+                </li>
+              ))}
+            </ul>
+          </aside>
         </div>
-
-        <DiceTray
-          variant="tabletop"
-          interactive
-          rolling={rolling}
-          rollSeq={rollSeq}
-          dice={displayDice}
-          onToggleDie={(idx) => {
-            if (!isHumanTurn || (activeSnap.activeDice?.length ?? 0) === 0) return;
-            if (isOnline) {
-              audio.playDiceHold();
-              cardRoom.sendAction({ type: 'toggle_select', dieIndex: idx });
-            } else {
-              void sendLocalAction({ type: 'toggle_select', dieIndex: idx });
-            }
-          }}
-        />
-
-        <div className="hs-fk-actions">
-          <button
-            type="button"
-            className="hs-bt-btn hs-bt-btn-primary hs-fk-action-btn"
-            disabled={!canRoll}
-            data-testid="farkle-roll-btn"
-            onClick={() => {
-              if (isOnline) {
-                audio.playDiceRoll();
-                cardRoom.sendAction({ type: 'roll' });
-              } else {
-                void sendLocalAction({ type: 'roll' });
-              }
-            }}
-          >
-            {(activeSnap.activeDice?.length ?? 0) === 0
-              ? 'Roll 6 Dice'
-              : nextRollCount === 6
-                ? 'Hot Dice! Roll 6'
-                : `Roll Remaining (${nextRollCount})`}
-          </button>
-
-          <button
-            type="button"
-            className="hs-bt-btn hs-fk-action-btn"
-            disabled={!canBank}
-            data-testid="farkle-bank-btn"
-            onClick={() => {
-              if (isOnline) {
-                audio.playScoreBank();
-                cardRoom.sendAction({ type: 'bank' });
-              } else {
-                void sendLocalAction({ type: 'bank' });
-              }
-            }}
-          >
-            {bankPreview > 0 ? `Bank +${bankPreview.toLocaleString()}` : 'Bank'}
-          </button>
-        </div>
-
-        {errorMsg ? (
-          <p className="hs-bt-error" role="alert">
-            {errorMsg}
-          </p>
-        ) : null}
       </div>
 
       {activeSnap.phase === 'finished' ? (

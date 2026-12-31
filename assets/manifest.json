@@ -27,406 +27,6 @@
       "termsUrl": "https://policies.google.com/terms"
     },
     {
-      "path": "assets/audio/voices/manifest.json",
-      "source": "Authoritative 8-character banter voice-clip manifest exported from engine/cards (288 entries, family + adult tiers)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "engine/cards/cmd/export-banter-manifest",
-      "termsUrl": "https://github.com/gemcdaniel/hearthside"
-    },
-    {
-      "path": "assets/branding/hearthside-mark.webp",
-      "source": "Matte Ceramic & Painted Wood Hearthside hearth brand emblem (256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/daily-banner.webp",
-      "source": "Matte Ceramic & Painted Wood Daily Puzzle sun-over-hills hero illustration (1280x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/sudoku-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Sudoku tile box game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/wordtiles-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Wordtiles letter tile game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/wordsearch-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Word Search letter grid game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/lettergrid-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Lettergrid letter-cube board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/nonograms-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Nonograms picture-logic grid game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/clearings-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Clearings no-guess minesweeper meadow tile game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/games/crowns-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Crowns colored-region queen logic game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/crazy-eights-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Crazy Eights card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/euchre-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Euchre card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/cribbage-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Cribbage card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/gin-rummy-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Gin Rummy card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/go-fish-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Go Fish card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/hearts-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Hearts card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/rummy-500-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Rummy 500 card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/spades-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Spades card game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/connect-four-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Connect Four board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/checkers-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Checkers board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/reversi-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Reversi board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/mancala-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Mancala board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/wonder-trail-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Wonder Trail board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/yacht-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Yacht Dice cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/farkle-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Farkle dice game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/dominoes-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Dominoes board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/freecell-cover.webp",
-      "source": "Matte Ceramic & Painted Wood FreeCell Solitaire cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/backgammon-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Backgammon board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/chess-cover.webp",
-      "source": "Matte Ceramic & Painted Wood Chess board game cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/covers/solitaire-cover.webp",
-      "source": "Klondike Solitaire cover illustration (960x720 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/bear.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Bear, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/bunny.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Bunny, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/cat.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Cat, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/fox.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Fox, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/hedgehog.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Hedgehog, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/otter.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Otter, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/owl.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Owl, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/panda.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Panda, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/pup.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Pup, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/avatars/squirrel.webp",
-      "source": "Matte Ceramic & Painted Wood character avatar portrait (Squirrel, 256x256 WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/zorp-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Zorp, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/pip-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Pip, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/aurelia-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Aurelia, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/barnaby-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Barnaby, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/nana-ruth-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Nana Ruth, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/leo-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Leo, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/captain-sal-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Captain Sal, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "assets/characters/maya-sprites.webp",
-      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Maya, 5 expressions, 1600x320 transparent WebP)",
-      "license": "Proprietary (internal household project)",
-      "attribution": "Hearthside project",
-      "tool": "Google Gemini / Imagen (Google AI Pro)",
-      "termsUrl": "https://policies.google.com/terms"
-    },
-    {
-      "path": "node_modules/@fontsource-variable/plus-jakarta-sans",
-      "source": "Fontsource Plus Jakarta Sans Variable (self-hosted .woff2)",
-      "license": "OFL-1.1",
-      "attribution": "Tokotype (Plus Jakarta Sans)",
-      "tool": "Fontsource / npm package",
-      "termsUrl": "https://openfontlicense.org/"
-    },
-    {
-      "path": "node_modules/@fontsource-variable/fraunces",
-      "source": "Fontsource Fraunces Variable (self-hosted .woff2)",
-      "license": "OFL-1.1",
-      "attribution": "Undercase Type (Fraunces)",
-      "tool": "Fontsource / npm package",
-      "termsUrl": "https://openfontlicense.org/"
-    },
-    {
       "path": "assets/audio/voices/aurelia/aurelia_adult_bad_draw_01.ogg",
       "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
       "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
@@ -1579,6 +1179,14 @@
       "termsUrl": "https://cloud.google.com/terms/service-terms"
     },
     {
+      "path": "assets/audio/voices/manifest.json",
+      "source": "Authoritative 8-character banter voice-clip manifest exported from engine/cards (288 entries, family + adult tiers)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "engine/cards/cmd/export-banter-manifest",
+      "termsUrl": "https://github.com/gemcdaniel/hearthside"
+    },
+    {
       "path": "assets/audio/voices/maya/maya_adult_bad_draw_01.ogg",
       "source": "Generated via Google Cloud Text-to-Speech API (Neural2, OGG_OPUS) from Hearthside banter manifest",
       "license": "Project-owned generated audio (Google Cloud TTS Terms of Service)",
@@ -2729,6 +2337,422 @@
       "attribution": "Hearthside / Google Cloud Text-to-Speech",
       "tool": "scripts/generate-voices.ts (Google Cloud TTS Neural2)",
       "termsUrl": "https://cloud.google.com/terms/service-terms"
+    },
+    {
+      "path": "assets/avatars/bear.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Bear, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/bunny.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Bunny, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/cat.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Cat, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/fox.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Fox, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/hedgehog.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Hedgehog, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/otter.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Otter, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/owl.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Owl, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/panda.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Panda, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/pup.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Pup, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/avatars/squirrel.webp",
+      "source": "Matte Ceramic & Painted Wood character avatar portrait (Squirrel, 256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/boards/wondertrail-candy-kingdom.webp",
+      "source": "Wonder Trail Candy Kingdom painted storybook game board (1440x1080 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/boards/wondertrail-enchanted-woodland.webp",
+      "source": "Wonder Trail Enchanted Woodland painted storybook game board (1440x1080 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/boards/wondertrail-starlight-spaceway.webp",
+      "source": "Wonder Trail Starlight Spaceway painted storybook game board (1440x1080 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/branding/hearthside-mark.webp",
+      "source": "Matte Ceramic & Painted Wood Hearthside hearth brand emblem (256x256 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/aurelia-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Aurelia, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/barnaby-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Barnaby, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/captain-sal-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Captain Sal, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/leo-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Leo, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/maya-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Maya, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/nana-ruth-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Nana Ruth, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/pip-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Pip, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/characters/zorp-sprites.webp",
+      "source": "Matte Ceramic & Painted Wood CPU card-table character sprite sheet (Zorp, 5 expressions, 1600x320 transparent WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/backgammon-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Backgammon board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/checkers-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Checkers board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/chess-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Chess board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/connect-four-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Connect Four board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/crazy-eights-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Crazy Eights card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/cribbage-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Cribbage card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/dominoes-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Dominoes board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/euchre-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Euchre card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/farkle-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Farkle dice game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/freecell-cover.webp",
+      "source": "Matte Ceramic & Painted Wood FreeCell Solitaire cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/gin-rummy-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Gin Rummy card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/go-fish-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Go Fish card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/hearts-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Hearts card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/mancala-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Mancala board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/reversi-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Reversi board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/rummy-500-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Rummy 500 card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/solitaire-cover.webp",
+      "source": "Klondike Solitaire cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/spades-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Spades card game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/wonder-trail-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Wonder Trail board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/covers/yacht-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Yacht Dice cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/clearings-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Clearings no-guess minesweeper meadow tile game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/crowns-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Crowns colored-region queen logic game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/daily-banner.webp",
+      "source": "Matte Ceramic & Painted Wood Daily Puzzle sun-over-hills hero illustration (1280x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/lettergrid-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Lettergrid letter-cube board game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/nonograms-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Nonograms picture-logic grid game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/sudoku-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Sudoku tile box game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/wordsearch-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Word Search letter grid game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "assets/games/wordtiles-cover.webp",
+      "source": "Matte Ceramic & Painted Wood Wordtiles letter tile game cover illustration (960x720 WebP)",
+      "license": "Proprietary (internal household project)",
+      "attribution": "Hearthside project",
+      "tool": "Google Gemini / Imagen (Google AI Pro)",
+      "termsUrl": "https://policies.google.com/terms"
+    },
+    {
+      "path": "node_modules/@fontsource-variable/fraunces",
+      "source": "Fontsource Fraunces Variable (self-hosted .woff2)",
+      "license": "OFL-1.1",
+      "attribution": "Undercase Type (Fraunces)",
+      "tool": "Fontsource / npm package",
+      "termsUrl": "https://openfontlicense.org/"
+    },
+    {
+      "path": "node_modules/@fontsource-variable/plus-jakarta-sans",
+      "source": "Fontsource Plus Jakarta Sans Variable (self-hosted .woff2)",
+      "license": "OFL-1.1",
+      "attribution": "Tokotype (Plus Jakarta Sans)",
+      "tool": "Fontsource / npm package",
+      "termsUrl": "https://openfontlicense.org/"
     }
   ]
 }

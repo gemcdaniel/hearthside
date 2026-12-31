@@ -16,7 +16,7 @@ import {
   type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
-import { BanterBubble, CharacterPortrait, type SeatDisplayInfo } from '@hearthside/card-table';
+import { BanterBubble, EXPRESSION_FRAME_INDEX } from '@hearthside/card-table';
 import type { ShellServices } from '@hearthside/game-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseWonderTrailLaunchMode } from '../metadata';
@@ -32,7 +32,7 @@ import {
   type TrailSeatSnapshot,
 } from '../types';
 import { createTrailWasmClient, type TrailWasmClient } from '../wasm/trailWasmClient';
-import { TrailCardDeck } from './TrailCardDeck';
+import { TrailCardDeck, type TrailHistoryEntry } from './TrailCardDeck';
 import { TrailPawnBadge } from './TrailIcons';
 import { WonderTrailBoard } from './WonderTrailBoard';
 import './wondertrail.css';
@@ -102,8 +102,12 @@ function isFastBots(): boolean {
 function buildHowToPlay(options: TrailOptions): HowToPlayContent {
   const theme = getThemeMeta(options.theme);
   const activeHouseRules = [
-    options.forwardOnlyLandmarks ? 'Forward-Only Landmarks: On' : 'Classic Landmarks: On',
-    options.stickySpaces ? 'Sticky Spaces: On' : 'Sticky Spaces: Off',
+    options.forwardOnlyLandmarks
+      ? 'Forward-Only Landmarks: On (skip past landmarks)'
+      : 'Classic Landmarks: On (may jump back)',
+    options.stickySpaces
+      ? `Sticky Spaces: ${options.stickyMode === 'classic' ? 'Classic (draw color to escape)' : 'Skip 1 Turn'}`
+      : 'Sticky Spaces: Off',
     options.exactFinish ? 'Exact Finish: On' : 'Exact Finish: Off',
   ];
   return {
@@ -164,6 +168,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
   const [busy, setBusy] = useState(false);
   const [animating, setAnimating] = useState(false);
   const [moveSeq, setMoveSeq] = useState(0);
+  const [drawHistory, setDrawHistory] = useState<readonly TrailHistoryEntry[]>([]);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [howToOpen, setHowToOpen] = useState(false);
@@ -338,6 +343,14 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
       setMoveSeq((s) => s + 1);
       if (next.lastMove) {
         const names = snap.seats.map((s) => s.displayName);
+        if (next.lastMove.drawnCard) {
+          const entry: TrailHistoryEntry = {
+            card: next.lastMove.drawnCard,
+            actorName: names[next.lastMove.seatIndex] ?? `P${next.lastMove.seatIndex + 1}`,
+            seq: next.moveCount,
+          };
+          setDrawHistory((prev) => [entry, ...prev].slice(0, 3));
+        }
         showToast(buildMoveStatus(next.lastMove, names, snap.board.finishName));
         if (next.lastMove.reachedFinish) {
           audio.playTrailFanfare();
@@ -718,6 +731,21 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           >
             Sticky Spaces: {options.stickySpaces ? 'On' : 'Off'}
           </button>
+          {options.stickySpaces ? (
+            <button
+              type="button"
+              className="hs-bt-btn hs-tr-toggle-btn"
+              aria-pressed={options.stickyMode === 'classic'}
+              onClick={() =>
+                setOptions((prev) => ({
+                  ...prev,
+                  stickyMode: prev.stickyMode === 'classic' ? 'skip_turn' : 'classic',
+                }))
+              }
+            >
+              Sticky Rule: {options.stickyMode === 'classic' ? 'Classic' : 'Skip 1 Turn'}
+            </button>
+          ) : null}
           <button
             type="button"
             className={`hs-bt-btn hs-tr-toggle-btn${options.exactFinish ? ' hs-bt-btn-primary' : ''}`}
@@ -1007,22 +1035,15 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
             const isActive = activeSnap.phase === 'playing' && activeSnap.turn === idx;
             const pos = activeSnap.positions[idx] ?? -1;
             const trapped = Boolean(activeSnap.stickyTrapped[idx]);
-            const seatInfo: SeatDisplayInfo | null =
-              seat.kind === 'cpu' && seat.characterId
-                ? {
-                    seatIndex: idx,
-                    kind: 'cpu',
-                    displayName: seat.displayName,
-                    cardCount: 0,
-                    isActiveTurn: isActive,
-                    expression:
-                      showBanter && activeBanter?.seatIndex === idx
-                        ? activeBanter.expression
-                        : 'idle',
-                    characterId: seat.characterId,
-                    difficulty: seat.difficulty,
-                  }
-                : null;
+            const cpuMeta =
+              seat.kind === 'cpu' && seat.characterId ? getCharacterById(seat.characterId) : null;
+            const expression =
+              showBanter && activeBanter?.seatIndex === idx
+                ? activeBanter.expression
+                : isActive
+                  ? 'thinking'
+                  : 'idle';
+            const frameIndex = EXPRESSION_FRAME_INDEX[expression];
             return (
               <div
                 key={idx}
@@ -1031,19 +1052,27 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
                 data-active={isActive ? 'true' : 'false'}
                 data-testid={`trail-seat-${idx}`}
               >
-                {seatInfo ? (
-                  <CharacterPortrait
-                    seat={seatInfo}
-                    size="sm"
-                    isSpeaking={banterQueue.speakingSeatIndex === idx}
-                  />
+                {cpuMeta ? (
+                  <div className="hs-tr-chip-avatar">
+                    <div
+                      className="hs-tr-chip-sprite"
+                      role="img"
+                      aria-label={`${seat.displayName} (${expression})`}
+                      data-character-id={cpuMeta.id}
+                      data-expression={expression}
+                      style={{
+                        backgroundImage: `url(${cpuMeta.spriteUrl})`,
+                        backgroundPosition: `${frameIndex * 25}% 8%`,
+                      }}
+                    />
+                  </div>
                 ) : null}
-                <TrailPawnBadge pawnId={activeSnap.seatPawns[idx] ?? 'gingerbread'} size={26} />
+                <TrailPawnBadge pawnId={activeSnap.seatPawns[idx] ?? 'gingerbread'} size={24} />
                 <div className="hs-tr-chip-meta">
                   <span className="hs-tr-chip-name">{seat.displayName}</span>
                   <span className="hs-tr-chip-pos">
                     {trapped
-                      ? 'Sticky! (Skip)'
+                      ? 'Sticky!'
                       : pos < 0
                         ? 'Start'
                         : `${pos + 1}/${activeSnap.board.finishIndex + 1}`}
@@ -1087,6 +1116,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         <WonderTrailBoard
           board={activeSnap.board}
           positions={activeSnap.positions}
+          activeSeat={activeSnap.phase === 'playing' ? activeSnap.turn : -1}
           seatPawns={activeSnap.seatPawns}
           seatNames={activeSnap.seats.map((s) => s.displayName)}
           stickyTrapped={activeSnap.stickyTrapped}
@@ -1104,6 +1134,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           deckCount={activeSnap.deckCount}
           lastCard={activeSnap.lastMove?.drawnCard ?? null}
           cardKey={activeSnap.moveCount}
+          drawHistory={drawHistory}
           canDraw={isHumanTurn}
           busy={isOnline ? false : busy || animating}
           drawLabel={

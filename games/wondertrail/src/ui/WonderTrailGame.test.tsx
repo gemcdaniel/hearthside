@@ -38,10 +38,15 @@ function makeServices(isGuest = false): ShellServices {
 }
 
 describe('boardGeometry', () => {
-  it('generates 68 distinct stepping-stone coordinates', () => {
-    const pts = getBoardPathPoints();
-    expect(pts).toHaveLength(68);
-    expect(pts[0]).not.toEqual(pts[67]);
+  it('provides calibrated stepping-stone coordinates per painted board theme', () => {
+    const ck = getBoardPathPoints('candy_kingdom');
+    const ew = getBoardPathPoints('enchanted_woodland');
+    const ss = getBoardPathPoints('starlight_spaceway');
+    expect(ck).toHaveLength(55);
+    expect(ew).toHaveLength(55);
+    expect(ss).toHaveLength(80);
+    expect(ck[0]).not.toEqual(ck[54]);
+    expect(ss[0]).not.toEqual(ss[79]);
   });
 
   it('computes non-overlapping cluster offsets for 2, 3, and 4 pawns', () => {

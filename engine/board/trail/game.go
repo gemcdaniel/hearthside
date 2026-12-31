@@ -46,6 +46,7 @@ type Options struct {
 	Theme                BoardTheme `json:"theme"`
 	ForwardOnlyLandmarks bool       `json:"forwardOnlyLandmarks"`
 	StickySpaces         bool       `json:"stickySpaces"`
+	StickyMode           string     `json:"stickyMode,omitempty"` // "skip_turn" (default) | "classic"
 	ExactFinish          bool       `json:"exactFinish"`
 	SeatPawns            []string   `json:"seatPawns,omitempty"`
 }
@@ -56,6 +57,7 @@ func DefaultOptions() Options {
 		Theme:                ThemeCandyKingdom,
 		ForwardOnlyLandmarks: true,
 		StickySpaces:         true,
+		StickyMode:           "skip_turn",
 		ExactFinish:          false,
 	}
 }
@@ -66,6 +68,7 @@ func (o *Options) UnmarshalJSON(data []byte) error {
 		Theme                *BoardTheme `json:"theme"`
 		ForwardOnlyLandmarks *bool       `json:"forwardOnlyLandmarks"`
 		StickySpaces         *bool       `json:"stickySpaces"`
+		StickyMode           *string     `json:"stickyMode"`
 		ExactFinish          *bool       `json:"exactFinish"`
 		SeatPawns            []string    `json:"seatPawns"`
 	}
@@ -83,6 +86,9 @@ func (o *Options) UnmarshalJSON(data []byte) error {
 	if raw.StickySpaces != nil {
 		def.StickySpaces = *raw.StickySpaces
 	}
+	if raw.StickyMode != nil && *raw.StickyMode == "classic" {
+		def.StickyMode = "classic"
+	}
 	if raw.ExactFinish != nil {
 		def.ExactFinish = *raw.ExactFinish
 	}
@@ -93,9 +99,12 @@ func (o *Options) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Normalize coerces the board theme to a valid built-in board.
+// Normalize coerces the board theme and sticky mode to valid values.
 func (o Options) Normalize() Options {
 	o.Theme = NormalizeTheme(o.Theme)
+	if o.StickyMode != "classic" {
+		o.StickyMode = "skip_turn"
+	}
 	return o
 }
 
@@ -371,8 +380,9 @@ func validateState(s *GameState) error {
 	if s.Turn < 0 || s.Turn >= n {
 		return errors.New("turn out of range")
 	}
+	board := GetBoardDef(s.Theme)
 	for _, pos := range s.Positions {
-		if pos < StartPosition || pos >= BoardTileCount {
+		if pos < StartPosition || pos > board.FinishIndex {
 			return errors.New("pawn position out of bounds")
 		}
 	}
@@ -389,7 +399,8 @@ func findNextColorTile(board BoardDef, from int, color TileColor, count int) (fo
 	partial = -1
 	matches := 0
 	for i := from + 1; i < board.FinishIndex; i++ {
-		if board.Tiles[i].Kind == "color" && board.Tiles[i].Color == color {
+		kind := board.Tiles[i].Kind
+		if (kind == "color" || kind == "landmark") && board.Tiles[i].Color == color {
 			matches++
 			if matches == 1 {
 				partial = i
@@ -478,8 +489,9 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 	board := GetBoardDef(next.Theme)
 	events := make([]cards.BanterEvent, 0, 3)
 
-	// Safety guard if a state entered with the active player still trapped.
-	if next.StickyTrapped[seatIndex] {
+	isClassicSticky := next.Options.StickyMode == "classic"
+	// Handle trapped player according to stickyMode.
+	if next.StickyTrapped[seatIndex] && !isClassicSticky {
 		next.StickyTrapped[seatIndex] = false
 		next.StickyEscapes[seatIndex]++
 		res := &MoveResult{
@@ -499,6 +511,34 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 
 	card, reshuffled := drawCard(next, board)
 	startPos := next.Positions[seatIndex]
+	if isClassicSticky && next.StickyTrapped[seatIndex] {
+		tileColor := ""
+		if startPos >= 0 && startPos < board.FinishIndex {
+			tileColor = string(board.Tiles[startPos].Color)
+		}
+		canEscape := card.Kind == CardKindLandmark || (tileColor != "" && string(card.Color) == tileColor)
+		if !canEscape {
+			next.MoveCount++
+			res := &MoveResult{
+				SeatIndex:          seatIndex,
+				DrawnCard:          card,
+				StartIndex:         startPos,
+				EndIndex:           startPos,
+				HopPath:            []int{},
+				SkippedStickyTurn:  true,
+				SkippedStickySeats: []int{seatIndex},
+				StickyName:         board.Tiles[startPos].StickyName,
+				WinnerSeat:         -1,
+				Reshuffled:         reshuffled,
+			}
+			next.Turn = (seatIndex + 1) % len(next.Seats)
+			next.LastMove = res
+			events = append(events, EventTrailSticky)
+			return next, events, nil
+		}
+		next.StickyTrapped[seatIndex] = false
+		next.StickyEscapes[seatIndex]++
+	}
 	endPos := startPos
 	hopPath := []int{}
 	var scTaken *ShortcutTaken
@@ -617,10 +657,14 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 		if endPos >= board.FinishIndex-6 && endPos > startPos {
 			events = append(events, EventTrailCloseFinish)
 		}
-		skippedAny, skippedSeats := advanceTurnSkippingSticky(next)
-		if skippedAny {
-			res.SkippedStickyTurn = true
-			res.SkippedStickySeats = skippedSeats
+		if isClassicSticky {
+			next.Turn = (seatIndex + 1) % len(next.Seats)
+		} else {
+			skippedAny, skippedSeats := advanceTurnSkippingSticky(next)
+			if skippedAny {
+				res.SkippedStickyTurn = true
+				res.SkippedStickySeats = skippedSeats
+			}
 		}
 	}
 

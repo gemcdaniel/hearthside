@@ -316,6 +316,18 @@
   --hs-ch-black-stroke: #e5d8c0;
   --hs-ch-coord: #f4e2c2;
 
+  /* Parlor Dice Mats & Vintage Scorepad (Warm Hearthside Light) */
+  --hs-fk-felt-bg: #5c1c28;
+  --hs-fk-felt-accent: #7d2939;
+  --hs-fk-felt-rim: #d6b26f;
+  --hs-fk-felt-ink: #fff8eb;
+  --hs-yd-felt-bg: #1f4d36;
+  --hs-yd-felt-accent: #2d6b4c;
+  --hs-yd-felt-ink: #fff8eb;
+  --hs-yd-pad-bg: #fdf8ec;
+  --hs-yd-pad-rule: #d8ccb6;
+  --hs-yd-pad-stripe: #f6efe0;
+
   /* Warm terracotta accent */
   --hs-accent: #b84a27;
   --hs-accent-hover: #96391c;
@@ -701,6 +713,18 @@
   --hs-ch-black-fill: #2b231e;
   --hs-ch-black-stroke: #e5d8c0;
   --hs-ch-coord: #f0ddc0;
+
+  /* Parlor Dice Mats & Vintage Scorepad (Warm Hearthside Dark) */
+  --hs-fk-felt-bg: #45141e;
+  --hs-fk-felt-accent: #631f2d;
+  --hs-fk-felt-rim: #c9a15a;
+  --hs-fk-felt-ink: #fff8eb;
+  --hs-yd-felt-bg: #173a28;
+  --hs-yd-felt-accent: #22543b;
+  --hs-yd-felt-ink: #fff8eb;
+  --hs-yd-pad-bg: #26211c;
+  --hs-yd-pad-rule: #473e36;
+  --hs-yd-pad-stripe: #2d2721;
 
   --hs-accent: #f29d80;
   --hs-accent-hover: #f7b8a2;

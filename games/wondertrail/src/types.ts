@@ -53,6 +53,7 @@ export interface TrailOptions {
   readonly theme: TrailTheme;
   readonly forwardOnlyLandmarks: boolean;
   readonly stickySpaces: boolean;
+  readonly stickyMode?: 'skip_turn' | 'classic';
   readonly exactFinish: boolean;
   readonly seatPawns?: readonly string[];
 }
