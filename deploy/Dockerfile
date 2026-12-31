@@ -21,7 +21,9 @@ COPY engine/wordsearch ./engine/wordsearch
 COPY engine/wordtiles ./engine/wordtiles
 COPY scripts/build-wasm.sh ./scripts/build-wasm.sh
 
-RUN sh ./scripts/build-wasm.sh
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    sh ./scripts/build-wasm.sh
 
 FROM oven/bun:1.4.5-alpine AS web-builder
 WORKDIR /app
@@ -60,7 +62,8 @@ COPY games/wordsearch/package.json ./games/wordsearch/
 COPY games/wordtiles/package.json ./games/wordtiles/
 COPY games/yacht/package.json ./games/yacht/
 
-RUN bun install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
 
 COPY packages ./packages
 COPY games ./games
@@ -109,9 +112,15 @@ RUN mkdir -p /out /data && \
     chown 10001:10001 /data && chmod 0750 /data && \
     printf 'root:x:0:0:root:/root:/sbin/nologin\nhearthside:x:10001:10001:hearthside:/:/sbin/nologin\n' > /out/passwd && \
     printf 'root:x:0:\nhearthside:x:10001:\n' > /out/group
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./services/api/cmd/server
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./services/api/cmd/server
 
 FROM gcr.io/distroless/static-debian12:nonroot
+
+LABEL org.opencontainers.image.title="Hearthside" \
+      org.opencontainers.image.description="Offline-first family game studio PWA and Go/SQLite server" \
+      org.opencontainers.image.licenses="MIT"
 
 COPY --from=api-builder /out/passwd /etc/passwd
 COPY --from=api-builder /out/group /etc/group

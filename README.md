@@ -87,7 +87,8 @@ go test -race ./engine/sudoku/... ./services/api/...
 Self-hosted container configuration lives in [`deploy/`](deploy/):
 
 - [`deploy/Dockerfile`](deploy/Dockerfile) builds Go WASM assets, the Vite PWA (`dist/` + pre-compressed `.gz`), and the `CGO_ENABLED=0` `services/api` binary into a read-only, non-root `distroless` image (`USER hearthside:hearthside`).
-- [`deploy/docker-compose.yml`](deploy/docker-compose.yml) configures the hardened container (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, persistent `/data` SQLite volume, and optional Traefik HTTPS labels). See [`deploy/.env.example`](deploy/.env.example) and [`docs/ops/backup-and-restore.md`](docs/ops/backup-and-restore.md) for environment options and WAL-safe backup/restore procedures.
+- [`.github/workflows/release-containers.yml`](.github/workflows/release-containers.yml) publishes versioned `linux/amd64` release images to `ghcr.io/gemcdaniel/hearthside` on `v*.*.*` tags.
+- [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) deploys pre-built GHCR images (`HEARTHSIDE_VERSION=v3.3.0`), while [`deploy/docker-compose.yml`](deploy/docker-compose.yml) builds locally from source. See [`docs/deployment.md`](docs/deployment.md), [`deploy/.env.example`](deploy/.env.example), and [`docs/ops/backup-and-restore.md`](docs/ops/backup-and-restore.md).
 
 ---
 
