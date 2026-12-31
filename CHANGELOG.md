@@ -2,6 +2,15 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [3.3.2] - 2026-12-31
+
+Patch release adding a zero-restart, SQLite-backed invite-only allowlist for Google Sign-In while keeping offline Guest play open.
+
+### Invite-Only Google Sign-In & Admin UI
+
+- **Zero-Restart Invite-Only Google Sign-In:** Added SQLite-backed `invited_emails` allowlist (`0019_invited_emails.sql`) gated by `HEARTHSIDE_AUTH_INVITE_ONLY` (default `false`) and unified bootstrap admins `HEARTHSIDE_ADMIN_EMAILS` (merged with legacy `HEARTHSIDE_ADMIN_EMAIL`). Guest offline play always remains open; uninvited OAuth logins redirect to `/?auth_error=invite_only` with a friendly dismissible notice banner and zero account or session rows created.
+- **Admin Invite Management API & UI:** Added server-enforced `/api/admin/invites` (`GET`/`POST`/`DELETE`) with immediate session revocation on invite removal (preserving saved game history) and **Settings → Profile & Account → Invite Access Control** (`AdminInviteCard`, visible only to bootstrap admins).
+
 ## [3.3.1] - 2026-12-31
 
 Patch release adding an open-source, runtime-configurable public Privacy Policy page at `/privacy` for Google OAuth verification.
