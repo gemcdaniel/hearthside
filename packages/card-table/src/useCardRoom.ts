@@ -28,6 +28,7 @@ export interface CardRoomSeat {
   readonly expression: Expression;
   readonly isHost?: boolean;
   readonly randomCharacter?: boolean;
+  readonly pawnId?: string;
 }
 
 export interface CardRoomSnapshot<TDriverState = unknown, TSummary = unknown> {
@@ -90,6 +91,7 @@ export interface UseCardRoomResult<TDriverState = unknown, TSummary = unknown> {
     characterId: OpponentSlotSelection,
     difficulty: CpuDifficulty,
   ) => void;
+  readonly selectPawn: (pawnId: string, seatIndex?: number) => void;
   readonly takeoverSeatWithCpu: (seatIndex: number) => Promise<void>;
   readonly startGame: () => void;
   readonly rematch: () => void;
@@ -353,6 +355,17 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
     [sendRaw],
   );
 
+  const selectPawn = useCallback(
+    (pawnId: string, seatIndex?: number) => {
+      sendRaw({
+        type: 'select_pawn',
+        pawnId,
+        ...(seatIndex !== undefined ? { seatIndex } : {}),
+      });
+    },
+    [sendRaw],
+  );
+
   const startGame = useCallback(() => {
     sendRaw({ type: 'start_game' });
   }, [sendRaw]);
@@ -400,6 +413,7 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
     sendAction,
     swapSeat,
     configureCpu,
+    selectPawn,
     takeoverSeatWithCpu,
     startGame,
     rematch,

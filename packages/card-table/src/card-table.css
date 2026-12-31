@@ -1616,6 +1616,74 @@ button.hs-ct-card:focus-visible {
   gap: var(--hs-space-2);
 }
 
+.hs-ct-lobby-pawns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--hs-space-1);
+}
+
+.hs-ct-lobby-pawn-btn {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: var(--hs-radius-md);
+  border: 2px solid var(--hs-border);
+  background-color: var(--hs-surface);
+  color: var(--hs-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hs-ct-lobby-pawn-btn:focus-visible {
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
+}
+
+.hs-ct-lobby-pawn-btn:disabled {
+  opacity: var(--hs-disabled-opacity);
+  cursor: not-allowed;
+}
+
+.hs-ct-lobby-pawn-selected {
+  border-color: var(--hs-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hs-accent) 32%, transparent);
+}
+
+.hs-ct-lobby-pawn-taken:not(.hs-ct-lobby-pawn-selected) {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.hs-ct-lobby-pawn-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  padding: 1px 4px;
+  border-radius: var(--hs-radius-pill);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+  color: var(--hs-text);
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.hs-ct-lobby-pawn-readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  padding: 4px 8px;
+  border-radius: var(--hs-radius-md);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface);
+  width: fit-content;
+}
+
 /* Header Action Buttons (Last Trick, How to Play ?, Audio) */
 .hs-ct-header-actions {
   display: flex;

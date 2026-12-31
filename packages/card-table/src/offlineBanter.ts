@@ -48,6 +48,10 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   trail_landmark_forward: 'celebrating',
   trail_landmark_back: 'shocked',
   trail_close_finish: 'happy',
+  trail_win: 'celebrating',
+  trail_lose: 'idle',
+  board_big_move: 'happy',
+  board_blocked: 'shocked',
   yacht_five_of_a_kind: 'celebrating',
   yacht_upper_bonus: 'celebrating',
   yacht_straight_or_full_house: 'happy',
@@ -63,6 +67,28 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   domino_draw_forced: 'shocked',
   domino_blocked: 'shocked',
   domino_round_win: 'celebrating',
+};
+
+const CONTEXTUAL_EVENT_MAP: Readonly<Record<string, string>> = {
+  four_in_a_row: 'board_big_move',
+  checkers_king: 'board_big_move',
+  multi_jump: 'board_big_move',
+  reversi_corner: 'board_big_move',
+  reversi_big_flip: 'board_big_move',
+  mancala_extra_turn: 'board_big_move',
+  mancala_capture: 'board_big_move',
+  backgammon_doubles: 'board_big_move',
+  backgammon_hit_bar: 'board_big_move',
+  backgammon_gammon: 'board_big_move',
+  chess_check: 'board_big_move',
+  chess_capture_queen: 'board_big_move',
+  chess_castle: 'board_big_move',
+  chess_promotion: 'board_big_move',
+  chess_checkmate: 'board_big_move',
+  near_win_block: 'board_blocked',
+  forced_pass: 'board_blocked',
+  backgammon_blocked: 'board_blocked',
+  chess_stalemate: 'board_blocked',
 };
 
 const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
@@ -92,12 +118,16 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   chess_promotion: 'big_play',
   chess_checkmate: 'win_round',
   chess_stalemate: 'got_blocked',
+  board_big_move: 'big_play',
+  board_blocked: 'got_blocked',
   trail_double_card: 'big_play',
   trail_shortcut: 'big_play',
   trail_sticky: 'got_blocked',
   trail_landmark_forward: 'big_play',
   trail_landmark_back: 'bad_draw',
   trail_close_finish: 'big_play',
+  trail_win: 'win_round',
+  trail_lose: 'lose_round',
   yacht_five_of_a_kind: 'win_round',
   yacht_upper_bonus: 'big_play',
   yacht_straight_or_full_house: 'big_play',
@@ -135,17 +165,19 @@ export function createOfflineBanter(
   allowAdult = false,
   domain: BanterDomain = 'card',
 ): BanterMessage {
+  const contextualEvent = CONTEXTUAL_EVENT_MAP[event] ?? event;
   const canonicalEvent = CANONICAL_EVENT_MAP[event] ?? event;
   const domainMatches = (entry: OfflineBanterLine) =>
     entry.characterId === characterId && matchesDomain(entry, domain);
 
-  // 1. Prefer exact event-specific lines before collapsing through CANONICAL_EVENT_MAP.
+  // 1. Prefer exact contextual event-specific lines before collapsing through CANONICAL_EVENT_MAP.
   const exactFamilyPool = OFFLINE_BANTER_LINES.filter(
-    (entry) => domainMatches(entry) && entry.event === event && entry.tier === 'family',
+    (entry) => domainMatches(entry) && entry.event === contextualEvent && entry.tier === 'family',
   );
   const exactAdultPool = allowAdult
     ? OFFLINE_BANTER_LINES.filter(
-        (entry) => domainMatches(entry) && entry.event === event && entry.tier === 'adult',
+        (entry) =>
+          domainMatches(entry) && entry.event === contextualEvent && entry.tier === 'adult',
       )
     : [];
   const exactPool = exactAdultPool.length > 0 && seq % 3 === 0 ? exactAdultPool : exactFamilyPool;
@@ -189,7 +221,7 @@ export function createOfflineBanter(
     seatIndex,
     characterId,
     expression,
-    ...(picked.hasAudio === false ? {} : { lineId: picked.lineId }),
+    lineId: picked.lineId,
     tier: picked.tier,
     line: picked.text,
     durationMs: picked.durationMs,

@@ -35,7 +35,15 @@ async function attachCspAndErrorTracking(page: Page): Promise<{
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      if (text.includes('502 (Bad Gateway)') && msg.location().url.includes('/api/')) {
+      const locUrl = msg.location().url;
+      if (text.includes('502 (Bad Gateway)') && locUrl.includes('/api/')) {
+        return;
+      }
+      // Phase 46 extended TTS clips are queued for synthesis; graceful cue fallback handles 404.
+      if (
+        text.includes('404 (Not Found)') &&
+        (locUrl.includes('/assets/audio/voices/') || text.includes('/assets/audio/voices/'))
+      ) {
         return;
       }
       consoleErrors.push(text);

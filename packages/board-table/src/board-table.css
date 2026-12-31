@@ -889,6 +889,7 @@
 }
 
 .hs-bt-pnp-pawn-btn {
+  position: relative;
   min-width: 44px;
   min-height: 44px;
   padding: 4px;
@@ -905,6 +906,25 @@
 .hs-bt-pnp-pawn-selected {
   border-color: var(--hs-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--hs-accent) 28%, transparent);
+}
+
+.hs-bt-pnp-pawn-taken:not(.hs-bt-pnp-pawn-selected) {
+  border-style: dashed;
+  opacity: 0.78;
+}
+
+.hs-bt-pnp-pawn-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  padding: 1px 4px;
+  border-radius: var(--hs-radius-pill);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+  color: var(--hs-text);
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
 .hs-bt-pnp-rules {

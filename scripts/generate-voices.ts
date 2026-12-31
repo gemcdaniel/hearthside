@@ -44,12 +44,12 @@ interface CharacterVoiceConfig {
   readonly speakingRate: number;
 }
 
-const CHARACTER_VOICES: Readonly<Record<string, CharacterVoiceConfig>> = {
+export const CHARACTER_VOICES: Readonly<Record<string, CharacterVoiceConfig>> = {
   zorp: { name: 'en-US-Chirp3-HD-Puck', speakingRate: 1.03 },
   pip: { name: 'en-US-Chirp3-HD-Zephyr', speakingRate: 1.05 },
   aurelia: { name: 'en-GB-Chirp3-HD-Aoede', speakingRate: 1.0 },
   barnaby: { name: 'en-GB-Chirp3-HD-Orus', speakingRate: 0.97 },
-  nana_ruth: { name: 'en-US-Chirp3-HD-Leda', speakingRate: 0.94 },
+  nana_ruth: { name: 'en-US-Chirp3-HD-Gacrux', speakingRate: 0.91 },
   leo: { name: 'en-US-Chirp3-HD-Fenrir', speakingRate: 1.02 },
   captain_sal: { name: 'en-AU-Chirp3-HD-Charon', speakingRate: 0.96 },
   maya: { name: 'en-US-Chirp3-HD-Kore', speakingRate: 1.04 },
@@ -138,7 +138,7 @@ function resolveVoiceParams(entry: VoiceManifestEntry): {
   readonly speakingRate: number;
 } {
   const cfg = CHARACTER_VOICES[entry.characterId] ?? DEFAULT_VOICE;
-  const speakingRate = Number(clamp(cfg.speakingRate, 0.94, 1.06).toFixed(2));
+  const speakingRate = Number(clamp(cfg.speakingRate, 0.88, 1.06).toFixed(2));
   return {
     voiceName: cfg.name,
     languageCode: languageCodeFromVoiceName(cfg.name),
@@ -277,6 +277,20 @@ async function main(): Promise<void> {
 
   const manifestPath = resolve('assets/audio/voices/manifest.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as VoiceManifest;
+  const unmappedCharacters = [
+    ...new Set(
+      manifest.entries
+        .map((entry) => entry.characterId)
+        .filter((id) => !Object.prototype.hasOwnProperty.call(CHARACTER_VOICES, id)),
+    ),
+  ];
+  if (unmappedCharacters.length > 0) {
+    console.error(
+      `Error: Manifest contains unmapped characterId(s) missing from CHARACTER_VOICES: ${unmappedCharacters.join(', ')}`,
+    );
+    process.exit(1);
+  }
+
   let selected = manifest.entries.filter((entry) => {
     if (charFilter && entry.characterId !== charFilter) {
       return false;
@@ -295,18 +309,38 @@ async function main(): Promise<void> {
   );
 
   if (dryRun) {
+    let existingCount = 0;
+    let pendingCount = 0;
+    let spokenTransforms = 0;
     for (const entry of selected) {
+      const target = `assets/audio/voices/${entry.characterId}/${entry.lineId}.ogg`;
+      const exists = isNonEmptyFile(resolve(target));
+      if (exists && !force) {
+        existingCount += 1;
+        continue;
+      }
+      pendingCount += 1;
       const params = resolveVoiceParams(entry);
       const spokenText = toSpokenText(entry.text);
-      const target = `assets/audio/voices/${entry.characterId}/${entry.lineId}.ogg`;
-      console.log(
-        `  [${entry.tier}] ${entry.characterId} -> ${params.voiceName} (${params.languageCode}, rate=${params.speakingRate}) -> ${target}`,
-      );
       if (spokenText !== entry.text) {
-        console.log(`    raw:    ${entry.text}`);
-        console.log(`    spoken: ${spokenText}`);
+        spokenTransforms += 1;
+      }
+      if (pendingCount <= 25 || limit !== undefined) {
+        console.log(
+          `  [${entry.tier}] ${entry.characterId} -> ${params.voiceName} (${params.languageCode}, rate=${params.speakingRate}) -> ${target}`,
+        );
+        if (spokenText !== entry.text) {
+          console.log(`    raw:    ${entry.text}`);
+          console.log(`    spoken: ${spokenText}`);
+        }
       }
     }
+    if (pendingCount > 25 && limit === undefined) {
+      console.log(`  ... (${pendingCount - 25} more pending entries omitted)`);
+    }
+    console.log(
+      `Dry-run summary: total=${manifest.entries.length}, selected=${selected.length}, existing_skipped=${existingCount}, new_pending=${pendingCount}, unmapped_characters=${unmappedCharacters.length}, spoken_transforms=${spokenTransforms}`,
+    );
     return;
   }
 

@@ -20,6 +20,7 @@ type BanterCatalogEntry struct {
 	CharacterID CharacterID `json:"characterId"`
 	Event       BanterEvent `json:"event"`
 	Tier        BanterTier  `json:"tier"`
+	Domains     []string    `json:"domains,omitempty"`
 	Text        string      `json:"text"`
 	DurationMs  int         `json:"durationMs"`
 }
@@ -257,17 +258,20 @@ var adultBanterBank = map[CharacterID]map[BanterEvent][]string{
 }
 
 // AllBanterEntries returns every family and adult banter entry with deterministic LineIDs.
+// Original 288 entries are emitted first in their original order, followed by the 600 extended entries.
 func AllBanterEntries() []BanterCatalogEntry {
 	var out []BanterCatalogEntry
 	for _, ch := range Characters() {
 		if evMap, ok := banterBank[ch.ID]; ok {
 			for _, ev := range allBanterEvents {
 				for idx, line := range evMap[ev] {
+					lineID := makeLineID(ch.ID, TierFamily, ev, idx)
 					out = append(out, BanterCatalogEntry{
-						LineID:      makeLineID(ch.ID, TierFamily, ev, idx),
+						LineID:      lineID,
 						CharacterID: ch.ID,
 						Event:       ev,
 						Tier:        TierFamily,
+						Domains:     originalDomainsFor(lineID),
 						Text:        line,
 						DurationMs:  EstimateBanterDurationMs(line),
 					})
@@ -277,11 +281,47 @@ func AllBanterEntries() []BanterCatalogEntry {
 		if evMap, ok := adultBanterBank[ch.ID]; ok {
 			for _, ev := range allBanterEvents {
 				for idx, line := range evMap[ev] {
+					lineID := makeLineID(ch.ID, TierAdult, ev, idx)
+					out = append(out, BanterCatalogEntry{
+						LineID:      lineID,
+						CharacterID: ch.ID,
+						Event:       ev,
+						Tier:        TierAdult,
+						Domains:     originalDomainsFor(lineID),
+						Text:        line,
+						DurationMs:  EstimateBanterDurationMs(line),
+					})
+				}
+			}
+		}
+	}
+	for _, ch := range Characters() {
+		if evMap, ok := extendedBanterBank[ch.ID]; ok {
+			for _, ev := range allExtendedBanterEvents {
+				domains := extendedDomainsFor(ev)
+				for idx, line := range evMap[ev] {
+					out = append(out, BanterCatalogEntry{
+						LineID:      makeLineID(ch.ID, TierFamily, ev, idx),
+						CharacterID: ch.ID,
+						Event:       ev,
+						Tier:        TierFamily,
+						Domains:     domains,
+						Text:        line,
+						DurationMs:  EstimateBanterDurationMs(line),
+					})
+				}
+			}
+		}
+		if evMap, ok := extendedAdultBanterBank[ch.ID]; ok {
+			for _, ev := range allExtendedBanterEvents {
+				domains := extendedDomainsFor(ev)
+				for idx, line := range evMap[ev] {
 					out = append(out, BanterCatalogEntry{
 						LineID:      makeLineID(ch.ID, TierAdult, ev, idx),
 						CharacterID: ch.ID,
 						Event:       ev,
 						Tier:        TierAdult,
+						Domains:     domains,
 						Text:        line,
 						DurationMs:  EstimateBanterDurationMs(line),
 					})

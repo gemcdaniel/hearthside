@@ -49,18 +49,44 @@ const (
 	EventDominoDrawForced BanterEvent = "domino_draw_forced"
 	EventDominoBlocked    BanterEvent = "domino_blocked"
 	EventDominoRoundWin   BanterEvent = "domino_round_win"
+	// Contextual Phase 46 extended events with dedicated voice-backed pools.
+	EventYachtStraightOrFullHouse BanterEvent = "yacht_straight_or_full_house"
+	EventYachtFinalRound          BanterEvent = "yacht_final_round"
+	EventFarkleGreedyRoll         BanterEvent = "farkle_greedy_roll"
+	EventFarkleFinalRound         BanterEvent = "farkle_final_round"
+	EventTrailWin                 BanterEvent = "trail_win"
+	EventTrailLose                BanterEvent = "trail_lose"
+	EventBoardBigMove             BanterEvent = "board_big_move"
+	EventBoardBlocked             BanterEvent = "board_blocked"
 )
+
+// ResolveContextualEvent collapses board sub-events onto their shared extended banter pool.
+func ResolveContextualEvent(event BanterEvent) BanterEvent {
+	switch event {
+	case EventFourInARow, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip,
+		"mancala_extra_turn", "mancala_capture",
+		"backgammon_doubles", "backgammon_hit_bar", "backgammon_gammon",
+		"chess_check", "chess_capture_queen", "chess_castle", "chess_promotion", "chess_checkmate":
+		return EventBoardBigMove
+	case EventNearWinBlock, EventForcedPass, "backgammon_blocked", "chess_stalemate":
+		return EventBoardBlocked
+	default:
+		return event
+	}
+}
 
 // ResolveCanonicalEvent maps contextual game events to the canonical voice-backed event pool.
 func ResolveCanonicalEvent(event BanterEvent) BanterEvent {
 	switch event {
-	case EventCribSkunk, EventRummyOut, EventFourInARow, EventYachtFiveOfAKind, EventDominoRoundWin:
+	case EventCribSkunk, EventRummyOut, EventFourInARow, EventYachtFiveOfAKind, EventDominoRoundWin, EventTrailWin:
 		return EventWinRound
-	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip, EventTrailDoubleCard, EventTrailShortcut, EventTrailLandmarkForward, EventTrailCloseFinish, EventYachtUpperBonus, EventFarkleHotDice, EventFarkleBigBank, EventDominoDoublePlay, EventDominoAllFives:
+	case EventTrailLose:
+		return EventLoseRound
+	case EventPegging31, EventHisHeels, EventBigMeld, EventBuriedPickup, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip, EventTrailDoubleCard, EventTrailShortcut, EventTrailLandmarkForward, EventTrailCloseFinish, EventYachtUpperBonus, EventYachtStraightOrFullHouse, EventYachtFinalRound, EventFarkleHotDice, EventFarkleGreedyRoll, EventFarkleBigBank, EventFarkleFinalRound, EventDominoDoublePlay, EventDominoAllFives, EventBoardBigMove:
 		return EventBigPlay
 	case EventZeroHand, EventTrailLandmarkBack, EventYachtScratch, EventDominoDrawForced:
 		return EventBadDraw
-	case EventNearWinBlock, EventForcedPass, EventTrailSticky, EventFarkleBust, EventDominoBlocked:
+	case EventNearWinBlock, EventForcedPass, EventTrailSticky, EventFarkleBust, EventDominoBlocked, EventBoardBlocked:
 		return EventGotBlocked
 	default:
 		return event
@@ -87,6 +113,18 @@ func AllBanterEvents() []BanterEvent {
 
 // ExpressionForEvent maps a table event to its default reactive CPU expression.
 func ExpressionForEvent(event BanterEvent) Expression {
+	switch event {
+	case EventYachtFinalRound, EventFarkleGreedyRoll, EventFarkleFinalRound:
+		return ExprThinking
+	case EventYachtStraightOrFullHouse, EventBoardBigMove:
+		return ExprHappy
+	case EventBoardBlocked:
+		return ExprShocked
+	case EventTrailWin:
+		return ExprCelebrating
+	case EventTrailLose:
+		return ExprIdle
+	}
 	switch ResolveCanonicalEvent(event) {
 	case EventGameStart:
 		return ExprHappy
@@ -105,6 +143,9 @@ func ExpressionForEvent(event BanterEvent) Expression {
 	case EventHumanHesitating:
 		return ExprThinking
 	default:
+		if ctx := ResolveContextualEvent(event); ctx != event {
+			return ExpressionForEvent(ctx)
+		}
 		return ExprIdle
 	}
 }
@@ -503,32 +544,60 @@ func (b *BanterEngine) AllowAdult() bool {
 // It returns (beat, true) when allowed, or (zero, false) when suppressed by cooldown
 // or the global 1-speaker-per-turn-beat limit.
 func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, event BanterEvent) (BanterBeat, bool) {
-	event = ResolveCanonicalEvent(event)
-	eventsForChar, ok := banterBank[charID]
-	if !ok {
-		return BanterBeat{}, false
-	}
-	familyLines := eventsForChar[event]
-	var candidates []struct {
+	originalEvent := event
+	resolvedEvent := ResolveContextualEvent(event)
+	type candidate struct {
 		lineID string
 		tier   BanterTier
 		text   string
 	}
-	for i, line := range familyLines {
-		candidates = append(candidates, struct {
-			lineID string
-			tier   BanterTier
-			text   string
-		}{lineID: makeLineID(charID, TierFamily, event, i), tier: TierFamily, text: line})
+	var candidates []candidate
+
+	if extEvents, ok := extendedBanterBank[charID]; ok {
+		if familyLines := extEvents[resolvedEvent]; len(familyLines) > 0 {
+			for i, line := range familyLines {
+				candidates = append(candidates, candidate{
+					lineID: makeLineID(charID, TierFamily, resolvedEvent, i),
+					tier:   TierFamily,
+					text:   line,
+				})
+			}
+			if b.allowAdult {
+				if adultMap, hasChar := extendedAdultBanterBank[charID]; hasChar {
+					for i, line := range adultMap[resolvedEvent] {
+						candidates = append(candidates, candidate{
+							lineID: makeLineID(charID, TierAdult, resolvedEvent, i),
+							tier:   TierAdult,
+							text:   line,
+						})
+					}
+				}
+			}
+		}
 	}
-	if b.allowAdult {
-		if adultMap, hasChar := adultBanterBank[charID]; hasChar {
-			for i, line := range adultMap[event] {
-				candidates = append(candidates, struct {
-					lineID string
-					tier   BanterTier
-					text   string
-				}{lineID: makeLineID(charID, TierAdult, event, i), tier: TierAdult, text: line})
+
+	if len(candidates) == 0 {
+		resolvedEvent = ResolveCanonicalEvent(event)
+		eventsForChar, ok := banterBank[charID]
+		if !ok {
+			return BanterBeat{}, false
+		}
+		for i, line := range eventsForChar[resolvedEvent] {
+			candidates = append(candidates, candidate{
+				lineID: makeLineID(charID, TierFamily, resolvedEvent, i),
+				tier:   TierFamily,
+				text:   line,
+			})
+		}
+		if b.allowAdult {
+			if adultMap, hasChar := adultBanterBank[charID]; hasChar {
+				for i, line := range adultMap[resolvedEvent] {
+					candidates = append(candidates, candidate{
+						lineID: makeLineID(charID, TierAdult, resolvedEvent, i),
+						tier:   TierAdult,
+						text:   line,
+					})
+				}
 			}
 		}
 	}
@@ -545,7 +614,7 @@ func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, even
 		return BanterBeat{}, false
 	}
 
-	key := string(charID) + ":" + string(event)
+	key := string(charID) + ":" + string(resolvedEvent)
 	idx := b.rng.Intn(len(candidates))
 	if len(candidates) > 1 {
 		if prevIdx, hadPrev := b.lastLineIdx[key]; hadPrev && idx == prevIdx {
@@ -563,7 +632,7 @@ func (b *BanterEngine) Trigger(turnBeat, seatIndex int, charID CharacterID, even
 		TurnBeat:    turnBeat,
 		SeatIndex:   seatIndex,
 		CharacterID: charID,
-		Expression:  ExpressionForEvent(event),
+		Expression:  ExpressionForEvent(originalEvent),
 		LineID:      picked.lineID,
 		Tier:        picked.tier,
 		Line:        picked.text,

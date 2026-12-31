@@ -543,3 +543,46 @@ func TestAuditEdgeCasesDeckRebuildStickyBoundsAndNilSlices(t *testing.T) {
 		t.Fatalf("Summary(nil) emitted null fields: %s", string(nilSum))
 	}
 }
+
+func TestResolveSeatPawnsAndLegacyHydration(t *testing.T) {
+	if !IsValidPawn(ThemeCandyKingdom, "cupcake") || IsValidPawn(ThemeCandyKingdom, "rocket") {
+		t.Fatalf("IsValidPawn returned unexpected result for candy_kingdom")
+	}
+	if !IsValidPawn(ThemeStarlightSpaceway, "rocket") {
+		t.Fatalf("IsValidPawn returned false for valid starlight pawn")
+	}
+
+	resolved := ResolveSeatPawns(ThemeEnchantedWoodland, 4, []string{"owl", "owl", "invalid", "fox"})
+	want := []string{"owl", "bear", "hedgehog", "fox"}
+	for i := range want {
+		if resolved[i] != want[i] {
+			t.Fatalf("ResolveSeatPawns mismatch at %d: got %v, want %v", i, resolved, want)
+		}
+	}
+
+	st, err := NewGame(123, testSeats(3), Options{Theme: ThemeCandyKingdom})
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
+	// Legacy save with empty SeatPawns.
+	st.SeatPawns = nil
+	snap := SnapshotForSeat(st, 0)
+	if len(snap.SeatPawns) != 3 || snap.SeatPawns[0] != "gingerbread" || snap.SeatPawns[1] != "cupcake" || snap.SeatPawns[2] != "gummy_bear" {
+		t.Fatalf("SnapshotForSeat did not hydrate empty SeatPawns: %v", snap.SeatPawns)
+	}
+	cloned := cloneState(st)
+	if len(cloned.SeatPawns) != 3 || cloned.SeatPawns[0] != "gingerbread" {
+		t.Fatalf("cloneState did not hydrate empty SeatPawns: %v", cloned.SeatPawns)
+	}
+
+	// Duplicate/invalid SeatPawns deduplication.
+	st.SeatPawns = []string{"peppermint", "peppermint", "bogus"}
+	dedupSnap := SnapshotForSeat(st, 0)
+	if dedupSnap.SeatPawns[0] != "peppermint" || dedupSnap.SeatPawns[1] != "gingerbread" || dedupSnap.SeatPawns[2] != "cupcake" {
+		t.Fatalf("SnapshotForSeat did not deduplicate SeatPawns: %v", dedupSnap.SeatPawns)
+	}
+	dedupClone := cloneState(st)
+	if dedupClone.SeatPawns[0] != "peppermint" || dedupClone.SeatPawns[1] != "gingerbread" || dedupClone.SeatPawns[2] != "cupcake" {
+		t.Fatalf("cloneState did not deduplicate SeatPawns: %v", dedupClone.SeatPawns)
+	}
+}

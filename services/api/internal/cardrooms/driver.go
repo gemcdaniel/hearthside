@@ -104,6 +104,7 @@ type SeatSlot struct {
 	Expression      cards.Expression `json:"expression"`
 	IsHost          bool             `json:"isHost,omitempty"`
 	RandomCharacter bool             `json:"randomCharacter,omitempty"`
+	PawnID          string           `json:"pawnId,omitempty"`
 }
 
 // CreateRoomOptions configures a new multiplayer card room.
@@ -185,6 +186,7 @@ type BanterPayload struct {
 const (
 	ClientMsgSwapSeat     = "swap_seat"
 	ClientMsgConfigureCPU = "configure_cpu"
+	ClientMsgSelectPawn   = "select_pawn"
 	ClientMsgStartGame    = "start_game"
 	ClientMsgAction       = "action"
 	ClientMsgRematch      = "rematch"
@@ -199,6 +201,7 @@ type ClientMessage struct {
 	TargetSeat  *int            `json:"targetSeat,omitempty"`
 	CharacterID string          `json:"characterId,omitempty"`
 	Difficulty  string          `json:"difficulty,omitempty"`
+	PawnID      string          `json:"pawnId,omitempty"`
 	Action      json.RawMessage `json:"action,omitempty"`
 }
 

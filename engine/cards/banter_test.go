@@ -1,6 +1,9 @@
 package cards
 
-import "testing"
+import (
+	"regexp"
+	"testing"
+)
 
 func TestBanterBankCompletenessAndExpressions(t *testing.T) {
 	events := AllBanterEvents()
@@ -141,5 +144,139 @@ func TestBanterCatalogUniqueLineIDsAndAdultGate(t *testing.T) {
 	}
 	if !sawAdult {
 		t.Fatal("expected adult-enabled BanterEngine to emit at least one TierAdult line")
+	}
+}
+
+func TestExtendedBanterCatalogIntegrityAndJargonFree(t *testing.T) {
+	if len(allExtendedBanterEvents) != 25 {
+		t.Fatalf("allExtendedBanterEvents len = %d, want 25", len(allExtendedBanterEvents))
+	}
+	chars := Characters()
+	if len(chars) != 8 {
+		t.Fatalf("Characters len = %d, want 8", len(chars))
+	}
+
+	entries := AllBanterEntries()
+	if len(entries) != 888 {
+		t.Fatalf("AllBanterEntries len = %d, want 888", len(entries))
+	}
+
+	validDomains := map[string]bool{
+		"card":  true,
+		"board": true,
+		"dice":  true,
+		"trail": true,
+		"any":   true,
+	}
+	jargonRe := regexp.MustCompile(`(?i)\b(card|cards|deck|shuffle|shuffled|shuffling|hand|deal|dealt|spade|spades|trump|bluff)\b`)
+	awkwardRe := regexp.MustCompile(`(?i)(\b(grr|hmph|pfft|tsk|zzz|bwa-ha)\b|\.\.\.|!!!|\?\?)`)
+
+	seenIDs := make(map[string]bool, len(entries))
+	extSet := make(map[BanterEvent]bool, len(allExtendedBanterEvents))
+	for _, ev := range allExtendedBanterEvents {
+		extSet[ev] = true
+	}
+
+	for _, entry := range entries {
+		if entry.LineID == "" {
+			t.Fatalf("empty LineID in entry: %+v", entry)
+		}
+		if seenIDs[entry.LineID] {
+			t.Fatalf("duplicate LineID %q", entry.LineID)
+		}
+		seenIDs[entry.LineID] = true
+		if len(entry.Domains) == 0 {
+			t.Fatalf("entry %s has empty Domains", entry.LineID)
+		}
+		for _, d := range entry.Domains {
+			if !validDomains[d] {
+				t.Fatalf("entry %s has invalid domain %q", entry.LineID, d)
+			}
+		}
+		if extSet[entry.Event] {
+			if jargonRe.MatchString(entry.Text) {
+				t.Errorf("card jargon in extended entry %s: %q", entry.LineID, entry.Text)
+			}
+			if awkwardRe.MatchString(entry.Text) {
+				t.Errorf("non-TTS-friendly token in extended entry %s: %q", entry.LineID, entry.Text)
+			}
+		}
+	}
+
+	for _, ch := range chars {
+		famMap, ok := extendedBanterBank[ch.ID]
+		if !ok {
+			t.Fatalf("missing extendedBanterBank for %s", ch.ID)
+		}
+		adultMap, ok := extendedAdultBanterBank[ch.ID]
+		if !ok {
+			t.Fatalf("missing extendedAdultBanterBank for %s", ch.ID)
+		}
+		for _, ev := range allExtendedBanterEvents {
+			if len(famMap[ev]) < 2 {
+				t.Errorf("character %s extended event %s has %d family lines, want >= 2", ch.ID, ev, len(famMap[ev]))
+			}
+			if len(adultMap[ev]) < 1 {
+				t.Errorf("character %s extended event %s has %d adult lines, want >= 1", ch.ID, ev, len(adultMap[ev]))
+			}
+			if len(extendedEventDomains[ev]) == 0 {
+				t.Errorf("missing domains for extended event %s", ev)
+			}
+		}
+	}
+}
+
+func TestExtendedBanterContextualRoutingAndAdultGate(t *testing.T) {
+	bigMoves := []BanterEvent{
+		EventFourInARow, EventCheckersKing, EventMultiJump, EventReversiCorner, EventReversiBigFlip,
+		"mancala_extra_turn", "mancala_capture",
+		"backgammon_doubles", "backgammon_hit_bar", "backgammon_gammon",
+		"chess_check", "chess_capture_queen", "chess_castle", "chess_promotion", "chess_checkmate",
+	}
+	for _, ev := range bigMoves {
+		if got := ResolveContextualEvent(ev); got != EventBoardBigMove {
+			t.Errorf("ResolveContextualEvent(%q) = %q, want %q", ev, got, EventBoardBigMove)
+		}
+	}
+	blocked := []BanterEvent{EventNearWinBlock, EventForcedPass, "backgammon_blocked", "chess_stalemate"}
+	for _, ev := range blocked {
+		if got := ResolveContextualEvent(ev); got != EventBoardBlocked {
+			t.Errorf("ResolveContextualEvent(%q) = %q, want %q", ev, got, EventBoardBlocked)
+		}
+	}
+
+	// Family-only engine uses extended pool and never emits TierAdult.
+	family := NewBanterEngine(77, 1)
+	for beat := 1; beat <= 100; beat++ {
+		b, ok := family.Trigger(beat, 0, CharZorp, "chess_checkmate")
+		if !ok {
+			t.Fatalf("expected trigger at beat %d", beat)
+		}
+		if b.Tier != TierFamily {
+			t.Fatalf("family engine emitted adult extended line: %+v", b)
+		}
+		if b.Expression != ExprHappy {
+			t.Fatalf("unexpected expression for chess_checkmate: %s", b.Expression)
+		}
+		if b.LineID != "zorp_board_big_move_01" && b.LineID != "zorp_board_big_move_02" {
+			t.Fatalf("unexpected extended lineId for chess_checkmate: %s", b.LineID)
+		}
+	}
+
+	// Adult-enabled engine can emit TierAdult on extended events.
+	adult := NewBanterEngine(77, 1)
+	adult.SetAllowAdult(true)
+	sawAdult := false
+	for beat := 1; beat <= 100; beat++ {
+		if b, ok := adult.Trigger(beat, 0, CharAurelia, EventYachtFiveOfAKind); ok && b.Tier == TierAdult {
+			sawAdult = true
+			if b.LineID != "aurelia_adult_yacht_five_of_a_kind_01" {
+				t.Fatalf("unexpected adult lineId: %s", b.LineID)
+			}
+			break
+		}
+	}
+	if !sawAdult {
+		t.Fatal("expected adult-enabled engine to emit TierAdult line for extended event")
 	}
 }

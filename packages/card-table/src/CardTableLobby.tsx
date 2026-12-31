@@ -1,14 +1,22 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CharacterPortrait } from './CharacterPortrait';
 import { CPU_CHARACTERS } from './characters';
 import type { CpuDifficulty, OpponentSlotSelection } from './types';
 import type { CardRoomConnectionStatus, CardRoomSnapshot } from './useCardRoom';
+
+export interface CardTableLobbyPawnOption {
+  readonly id: string;
+  readonly label: string;
+}
 
 export interface CardTableLobbyProps {
   readonly title: string;
   readonly room: CardRoomSnapshot | null;
   readonly connectionStatus: CardRoomConnectionStatus;
   readonly isGuest?: boolean;
+  readonly pawnOptions?: readonly CardTableLobbyPawnOption[];
+  readonly renderPawnPreview?: (pawnId: string) => ReactNode;
+  readonly onSelectPawn?: (pawnId: string, seatIndex: number) => void;
   readonly onConfigureCpu?: (
     seatIndex: number,
     characterId: OpponentSlotSelection,
@@ -39,6 +47,9 @@ export function CardTableLobby({
   room,
   connectionStatus,
   isGuest = false,
+  pawnOptions,
+  renderPawnPreview,
+  onSelectPawn,
   onConfigureCpu,
   onSwapSeat,
   onStart,
@@ -166,6 +177,63 @@ export function CardTableLobby({
                   </button>
                 ) : null}
               </div>
+
+              {pawnOptions && pawnOptions.length > 0 ? (
+                (isViewer || (isHost && isCpu)) && onSelectPawn ? (
+                  <div
+                    className="hs-ct-lobby-pawns"
+                    role="group"
+                    aria-label={`Choose piece for Seat ${seat.index + 1}`}
+                  >
+                    {pawnOptions.map((pawn) => {
+                      const selected = seat.pawnId === pawn.id;
+                      const holder = room.seats.find(
+                        (other) => other.index !== seat.index && other.pawnId === pawn.id,
+                      );
+                      const heldByHuman = Boolean(holder && holder.kind === 'human');
+                      const disabled = heldByHuman && !isHost;
+                      const titleText = holder
+                        ? disabled
+                          ? `${pawn.label} (taken by Seat ${holder.index + 1})`
+                          : `${pawn.label} (swap with Seat ${holder.index + 1})`
+                        : pawn.label;
+
+                      return (
+                        <button
+                          key={pawn.id}
+                          type="button"
+                          className={`hs-ct-lobby-pawn-btn${selected ? ' hs-ct-lobby-pawn-selected' : ''}${holder ? ' hs-ct-lobby-pawn-taken' : ''}`}
+                          aria-label={`${pawn.label} for Seat ${seat.index + 1}`}
+                          aria-pressed={selected}
+                          disabled={disabled}
+                          title={titleText}
+                          data-taken-by={holder ? holder.index + 1 : undefined}
+                          onClick={() => onSelectPawn(pawn.id, seat.index)}
+                        >
+                          {renderPawnPreview ? renderPawnPreview(pawn.id) : pawn.label.slice(0, 1)}
+                          {holder ? (
+                            <span className="hs-ct-lobby-pawn-badge" aria-hidden="true">
+                              S{holder.index + 1}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : seat.pawnId ? (
+                  <div
+                    className="hs-ct-lobby-pawn-readonly"
+                    aria-label={`Seat ${seat.index + 1} piece: ${pawnOptions.find((p) => p.id === seat.pawnId)?.label ?? seat.pawnId}`}
+                  >
+                    {renderPawnPreview
+                      ? renderPawnPreview(seat.pawnId)
+                      : (pawnOptions.find((p) => p.id === seat.pawnId)?.label ?? seat.pawnId)}
+                    <span className="hs-ct-lobby-field-label">
+                      {pawnOptions.find((p) => p.id === seat.pawnId)?.label ?? seat.pawnId}
+                    </span>
+                  </div>
+                ) : null
+              ) : null}
 
               {isHost && isCpu && onConfigureCpu ? (
                 <div className="hs-ct-lobby-cpu-controls">

@@ -134,7 +134,7 @@ describe('CharacterVoicePlayer', () => {
     vi.useRealTimers();
   });
 
-  it('never fetches .ogg for hasAudio:false lines and invokes onFallbackVoiceCue with timed active state', async () => {
+  it('returns real manifest-backed lineId for extended dice events and still degrades gracefully when lineId is omitted', async () => {
     vi.useFakeTimers();
     const createAudioElement = vi.fn();
     const onFallbackVoiceCue = vi.fn();
@@ -149,10 +149,12 @@ describe('CharacterVoicePlayer', () => {
     });
 
     const msg = createOfflineBanter(1, 'pip', 'yacht_five_of_a_kind', 0, false, 'dice');
-    expect(msg.lineId).toBeUndefined();
+    expect(msg.lineId).toBe('pip_yacht_five_of_a_kind_01');
+
+    // Graceful fallback cue when a caller has no lineId
     const p = player.playLine({
       characterId: msg.characterId,
-      lineId: msg.lineId,
+      lineId: undefined,
       durationMs: 2400,
     });
 

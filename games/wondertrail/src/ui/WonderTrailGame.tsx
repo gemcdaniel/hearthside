@@ -21,6 +21,13 @@ import type { ShellServices } from '@hearthside/game-core';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { parseWonderTrailLaunchMode } from '../metadata';
 import {
+  hydrateLegacyTrailState,
+  inferThemeFromSeatPawns,
+  loadPreferredPawnSlot,
+  resolveSoloSeatPawns,
+  savePreferredPawnSlot,
+} from '../pawns';
+import {
   DEFAULT_TRAIL_OPTIONS,
   TRAIL_THEMES,
   getThemeMeta,
@@ -149,6 +156,9 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
   } = useCardTableRuntime(services, cardSettings);
 
   const [options, setOptions] = useState<TrailOptions>(DEFAULT_TRAIL_OPTIONS);
+  const [selectedPawnSlot, setSelectedPawnSlot] = useState<number>(() =>
+    loadPreferredPawnSlot(services.activeProfile.id),
+  );
   const [screen, setScreen] = useState<
     'setup' | 'online_entry' | 'online_lobby' | 'online_playing' | 'play'
   >(() =>
@@ -188,6 +198,18 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
   const lastOnlineBanterIdRef = useRef<string | null>(null);
   const seatRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const [banterAnchorEl, setBanterAnchorEl] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setSelectedPawnSlot(loadPreferredPawnSlot(services.activeProfile.id));
+  }, [services.activeProfile.id]);
+
+  const handleSelectPawnSlot = useCallback(
+    (slot: number) => {
+      setSelectedPawnSlot(slot);
+      savePreferredPawnSlot(services.activeProfile.id, slot);
+    },
+    [services.activeProfile.id],
+  );
 
   gameStateRef.current = gameState;
 
@@ -285,12 +307,13 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         if (!parsed || parsed.state.phase === 'finished') {
           return;
         }
+        const hydrated = hydrateLegacyTrailState(parsed.state);
         const client = ensureClient();
-        const snap = await client.snapshotForSeat(parsed.state, 0);
+        const snap = await client.snapshotForSeat(hydrated, 0);
         if (cancelled) return;
         setLocalMode(parsed.mode);
-        setOptions(parsed.state.options);
-        setGameState(parsed.state);
+        setOptions(hydrated.options);
+        setGameState(hydrated);
         setSnapshot(snap);
         startTimeRef.current = Date.now() - (parsed.elapsedMs ?? 0);
         setScreen('play');
@@ -313,7 +336,13 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
       );
       const chosen = cpuSeat ?? state.seats.find((s) => s.kind === 'cpu');
       if (!chosen?.characterId) return;
-      const event = events[0] ?? 'big_play';
+      const rawEvent = events[0] ?? 'big_play';
+      const event =
+        state.phase === 'finished' || rawEvent === 'win_round' || rawEvent === 'lose_round'
+          ? state.winnerSeat === chosen.index
+            ? 'trail_win'
+            : 'trail_lose'
+          : rawEvent;
       if (
         event === 'game_start' ||
         event === 'win_round' ||
@@ -395,7 +424,6 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
       setErrorMsg(null);
       try {
         const client = ensureClient();
-        const themeMeta = getThemeMeta(options.theme);
         const seed = makeSeed();
         const pickedChars = resolveRandomOpponents(config.opponents, config.opponentCount);
         const seats: TrailSeat[] = [
@@ -418,7 +446,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         ];
         const nextOpts: TrailOptions = {
           ...options,
-          seatPawns: themeMeta.pawns.slice(0, seats.length).map((p) => p.id),
+          seatPawns: resolveSoloSeatPawns(options.theme, selectedPawnSlot, seats.length),
         };
         const res = await client.newGame(seed, seats, nextOpts);
         const snap = await client.snapshotForSeat(res.state, 0);
@@ -448,6 +476,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
       ensureClient,
       options,
       persistLocalSave,
+      selectedPawnSlot,
       services.activeProfile.id,
       services.activeProfile.name,
     ],
@@ -669,6 +698,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           seatCount: onlineSeatCount,
           options: {
             ...options,
+            seatPawns: resolveSoloSeatPawns(options.theme, selectedPawnSlot, onlineSeatCount),
             cpuSpeed: cardSettings.cpuSpeed,
             tieSpeedToBanter: cardSettings.tieSpeedToBanter,
             adultBanter: effectiveAdultBanter,
@@ -691,9 +721,37 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
     effectiveAdultBanter,
     onlineSeatCount,
     options,
+    selectedPawnSlot,
   ]);
 
   const themeMeta = getThemeMeta(options.theme);
+  const activePawnSlot = selectedPawnSlot % themeMeta.pawns.length;
+  const pawnPickerSlot = (
+    <div className="hs-tr-pawn-picker" data-testid="wondertrail-pawn-picker">
+      <span className="hs-tr-rule-label">Choose Your Piece</span>
+      <div className="hs-tr-pawn-picker-row" role="group" aria-label="Choose your piece">
+        {themeMeta.pawns.map((pawn, idx) => {
+          const selected = activePawnSlot === idx;
+          return (
+            <button
+              key={pawn.id}
+              type="button"
+              className={`hs-bt-btn hs-tr-pawn-pick-btn${selected ? ' hs-tr-pawn-pick-selected' : ''}`}
+              aria-label={pawn.label}
+              aria-pressed={selected}
+              onClick={() => handleSelectPawnSlot(idx)}
+            >
+              <span className="hs-tr-pawn-pick-badge">
+                <TrailPawnBadge pawnId={pawn.id} size={32} />
+              </span>
+              <span className="hs-tr-pawn-pick-label">{pawn.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   const rulesSlot = (
     <div className="hs-tr-rules-grid">
       <div className="hs-tr-rule-group hs-tr-rule-themes">
@@ -813,6 +871,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
             ))}
           </div>
           {rulesSlot}
+          {pawnPickerSlot}
           <button
             type="button"
             className="hs-bt-btn hs-bt-btn-primary"
@@ -853,6 +912,10 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
   }
 
   if (screen === 'online_lobby') {
+    const lobbyTheme =
+      cardRoom.room?.driverState?.board.theme ??
+      inferThemeFromSeatPawns(cardRoom.room?.seats.map((s) => s.pawnId) ?? [], options.theme);
+    const lobbyThemeMeta = getThemeMeta(lobbyTheme);
     return (
       <div className="hs-bt-setup-screen hs-bt-setup-screen-wide">
         <CardTableLobby
@@ -860,6 +923,9 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           room={cardRoom.room}
           connectionStatus={cardRoom.connectionStatus}
           isGuest={isGuest}
+          pawnOptions={lobbyThemeMeta.pawns}
+          renderPawnPreview={(pawnId) => <TrailPawnBadge pawnId={pawnId} size={30} />}
+          onSelectPawn={(pawnId, seatIndex) => cardRoom.selectPawn(pawnId, seatIndex)}
           onConfigureCpu={cardRoom.configureCpu}
           onSwapSeat={(target) => cardRoom.swapSeat(target)}
           onStart={cardRoom.startGame}
@@ -913,6 +979,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           defaultPlayerCount: 2,
           defaultFirstPlayerName: services.activeProfile.name || 'Player 1',
           pawnOptions: themeMeta.pawns,
+          uniquePawns: true,
           renderPawnPreview: (pawnId) => <TrailPawnBadge pawnId={pawnId} size={30} />,
           confirmLabel: 'Start Trail',
           onStartPassAndPlay: (players) => {
@@ -920,6 +987,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           },
         }}
         rulesSlot={rulesSlot}
+        soloRulesSlot={pawnPickerSlot}
         howToPlay={howToContent}
         errorMsg={errorMsg}
         busy={busy}

@@ -106,3 +106,117 @@ func TestWonderTrailManagerSupportsTwoToFourSeatsAndHostTakeover(t *testing.T) {
 		t.Fatalf("host draw_card: %v", err)
 	}
 }
+
+func readLatestRoomSnapshot(t *testing.T, sub *Subscription) RoomSnapshot {
+	t.Helper()
+	var latest *RoomSnapshot
+	for {
+		select {
+		case raw := <-sub.SendCh:
+			var msg ServerMessage
+			if err := json.Unmarshal(raw, &msg); err != nil {
+				t.Fatalf("unmarshal server msg: %v", err)
+			}
+			if msg.Type == ServerMsgStateSnapshot && msg.Room != nil {
+				latest = msg.Room
+			}
+		default:
+			if latest == nil {
+				t.Fatalf("expected at least one room snapshot in SendCh")
+			}
+			return *latest
+		}
+	}
+}
+
+func TestWonderTrailLobbySelectPawnAndPersistence(t *testing.T) {
+	mgr := NewManager(ManagerOptions{SeedFunc: func() uint64 { return 888 }})
+	defer mgr.Close()
+
+	host := PlayerIdentity{UserID: "wt-p-host", Nickname: "Host"}
+	guest := PlayerIdentity{UserID: "wt-p-guest", Nickname: "Guest"}
+	snap, err := mgr.CreateRoom(host, CreateRoomOptions{
+		GameID:    "wondertrail",
+		SeatCount: 3,
+		Options:   json.RawMessage(`{"theme":"enchanted_woodland","seatPawns":["owl"]}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	wantInitial := []string{"owl", "fox", "bear"}
+	for i, want := range wantInitial {
+		if snap.Seats[i].PawnID != want {
+			t.Fatalf("initial seat %d pawn: got %q, want %q", i, snap.Seats[i].PawnID, want)
+		}
+	}
+
+	subHost, err := mgr.JoinOrReconnect(snap.Code, host)
+	if err != nil {
+		t.Fatalf("host join: %v", err)
+	}
+	defer mgr.Disconnect(snap.Code, host.UserID, subHost.ConnID)
+	subGuest, err := mgr.JoinOrReconnect(snap.Code, guest)
+	if err != nil {
+		t.Fatalf("guest join: %v", err)
+	}
+	defer mgr.Disconnect(snap.Code, guest.UserID, subGuest.ConnID)
+
+	// Guest self-selects a pawn held by CPU seat 2 -> swaps cleanly.
+	if err := mgr.HandleMessage(snap.Code, guest.UserID, subGuest.ConnID, ClientMessage{
+		Type:   ClientMsgSelectPawn,
+		PawnID: "bear",
+	}); err != nil {
+		t.Fatalf("guest select bear (swap with CPU): %v", err)
+	}
+	latest := readLatestRoomSnapshot(t, subHost)
+	if latest.Seats[1].PawnID != "bear" || latest.Seats[2].PawnID != "fox" {
+		t.Fatalf("expected guest=bear cpu=fox after swap, got %+v", latest.Seats)
+	}
+
+	// Non-host guest cannot steal pawn held by human host.
+	if err := mgr.HandleMessage(snap.Code, guest.UserID, subGuest.ConnID, ClientMessage{
+		Type:   ClientMsgSelectPawn,
+		PawnID: "owl",
+	}); err == nil {
+		t.Fatalf("expected error when non-host picks pawn held by another human")
+	}
+
+	// Reject invalid pawn for theme.
+	if err := mgr.HandleMessage(snap.Code, host.UserID, subHost.ConnID, ClientMessage{
+		Type:   ClientMsgSelectPawn,
+		PawnID: "rocket",
+	}); err == nil {
+		t.Fatalf("expected error for invalid pawn for enchanted_woodland")
+	}
+
+	// Host updates CPU seat 2 to hedgehog.
+	cpuSeat := 2
+	if err := mgr.HandleMessage(snap.Code, host.UserID, subHost.ConnID, ClientMessage{
+		Type:      ClientMsgSelectPawn,
+		SeatIndex: &cpuSeat,
+		PawnID:    "hedgehog",
+	}); err != nil {
+		t.Fatalf("host select hedgehog for CPU: %v", err)
+	}
+
+	// Start game and verify driverState.seatPawns persists the exact chosen unique order.
+	if err := mgr.HandleMessage(snap.Code, host.UserID, subHost.ConnID, ClientMessage{Type: ClientMsgStartGame}); err != nil {
+		t.Fatalf("start_game: %v", err)
+	}
+	started := readLatestRoomSnapshot(t, subHost)
+	var ds struct {
+		SeatPawns []string `json:"seatPawns"`
+	}
+	if err := json.Unmarshal(started.DriverState, &ds); err != nil {
+		t.Fatalf("unmarshal driverState: %v", err)
+	}
+	wantFinal := []string{"owl", "bear", "hedgehog"}
+	if len(ds.SeatPawns) != 3 {
+		t.Fatalf("expected 3 seatPawns in driverState, got %v", ds.SeatPawns)
+	}
+	for i, want := range wantFinal {
+		if ds.SeatPawns[i] != want {
+			t.Fatalf("driverState seatPawns[%d]: got %q, want %q", i, ds.SeatPawns[i], want)
+		}
+	}
+}

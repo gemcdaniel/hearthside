@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gemcdaniel/hearthside/engine/board/trail"
 	"github.com/gemcdaniel/hearthside/engine/cards"
 )
 
@@ -336,9 +337,11 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 
 	var optsCopy json.RawMessage
 	var parsedOpts struct {
-		CPUSpeed         string `json:"cpuSpeed"`
-		AdultBanter      bool   `json:"adultBanter"`
-		TieSpeedToBanter *bool  `json:"tieSpeedToBanter"`
+		CPUSpeed         string           `json:"cpuSpeed"`
+		AdultBanter      bool             `json:"adultBanter"`
+		TieSpeedToBanter *bool            `json:"tieSpeedToBanter"`
+		Theme            trail.BoardTheme `json:"theme"`
+		SeatPawns        []string         `json:"seatPawns"`
 	}
 	if len(opts.Options) > 0 {
 		optsCopy = append(json.RawMessage(nil), opts.Options...)
@@ -350,6 +353,14 @@ func (m *Manager) CreateRoom(host PlayerIdentity, opts CreateRoomOptions) (RoomS
 				if scrubbed, marshalErr := json.Marshal(optsMap); marshalErr == nil {
 					optsCopy = scrubbed
 				}
+			}
+		}
+	}
+	if gameID == "wondertrail" {
+		resolvedPawns := trail.ResolveSeatPawns(parsedOpts.Theme, seatCount, parsedOpts.SeatPawns)
+		for i := range seats {
+			if i < len(resolvedPawns) {
+				seats[i].slot.PawnID = resolvedPawns[i]
 			}
 		}
 	}
@@ -469,6 +480,7 @@ func (m *Manager) JoinOrReconnect(rawCode string, player PlayerIdentity) (*Subsc
 		if seatIdx < 0 {
 			return nil, ErrRoomFull
 		}
+		existingPawnID := r.seats[seatIdx].slot.PawnID
 		r.seats[seatIdx].slot = SeatSlot{
 			Index:       seatIdx,
 			Kind:        cards.SeatHuman,
@@ -482,6 +494,7 @@ func (m *Manager) JoinOrReconnect(rawCode string, player PlayerIdentity) (*Subsc
 			Connected:   true,
 			Expression:  cards.ExprIdle,
 			IsHost:      player.UserID == r.hostUserID,
+			PawnID:      existingPawnID,
 		}
 	} else {
 		sr := r.seats[seatIdx]
@@ -549,6 +562,8 @@ func (m *Manager) HandleMessage(rawCode, userID string, connID uint64, cmd Clien
 		return m.handleSwapSeatLocked(r, seatIdx, userID, cmd)
 	case ClientMsgConfigureCPU:
 		return m.handleConfigureCPULocked(r, userID, cmd)
+	case ClientMsgSelectPawn:
+		return m.handleSelectPawnLocked(r, seatIdx, userID, cmd)
 	case ClientMsgStartGame:
 		return m.handleStartGameLocked(r, userID)
 	case ClientMsgAction:
@@ -656,6 +671,78 @@ func (m *Manager) handleConfigureCPULocked(r *room, userID string, cmd ClientMes
 	return nil
 }
 
+func wonderTrailThemeFromOptions(raw json.RawMessage) trail.BoardTheme {
+	var parsed struct {
+		Theme trail.BoardTheme `json:"theme"`
+	}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &parsed)
+	}
+	return trail.NormalizeTheme(parsed.Theme)
+}
+
+func mergeWonderTrailSeatPawns(raw json.RawMessage, seats []*seatRecord) json.RawMessage {
+	seatPawns := make([]string, len(seats))
+	for i, sr := range seats {
+		seatPawns[i] = sr.slot.PawnID
+	}
+	resolved := trail.ResolveSeatPawns(wonderTrailThemeFromOptions(raw), len(seats), seatPawns)
+	for i, sr := range seats {
+		if i < len(resolved) {
+			sr.slot.PawnID = resolved[i]
+		}
+	}
+	optsMap := make(map[string]any)
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &optsMap)
+	}
+	optsMap["seatPawns"] = resolved
+	merged, err := json.Marshal(optsMap)
+	if err != nil {
+		return raw
+	}
+	return merged
+}
+
+func (m *Manager) handleSelectPawnLocked(r *room, callerSeat int, userID string, cmd ClientMessage) error {
+	if r.status != StatusLobby || r.gameID != "wondertrail" {
+		return ErrInvalidState
+	}
+	targetSeat := callerSeat
+	if cmd.SeatIndex != nil && *cmd.SeatIndex != callerSeat {
+		if userID != r.hostUserID {
+			return ErrNotHost
+		}
+		targetSeat = *cmd.SeatIndex
+	}
+	if targetSeat < 0 || targetSeat >= len(r.seats) {
+		return ErrInvalidSeat
+	}
+	theme := wonderTrailThemeFromOptions(r.options)
+	pawnID := strings.TrimSpace(cmd.PawnID)
+	if !trail.IsValidPawn(theme, pawnID) {
+		return fmt.Errorf("%w: invalid pawn for theme", ErrInvalidInput)
+	}
+	prevPawn := r.seats[targetSeat].slot.PawnID
+	if prevPawn == pawnID {
+		return nil
+	}
+	for i, sr := range r.seats {
+		if i == targetSeat || sr.slot.PawnID != pawnID {
+			continue
+		}
+		if sr.slot.Kind == cards.SeatCPU || userID == r.hostUserID {
+			sr.slot.PawnID = prevPawn
+			break
+		}
+		return fmt.Errorf("%w: pawn already selected by another player", ErrInvalidInput)
+	}
+	r.seats[targetSeat].slot.PawnID = pawnID
+	r.lastUpdated = m.now().UTC()
+	r.broadcastSnapshotsLocked()
+	return nil
+}
+
 func (m *Manager) handleStartGameLocked(r *room, userID string) error {
 	if r.status != StatusLobby {
 		return ErrInvalidState
@@ -728,7 +815,11 @@ func (m *Manager) startRoundLocked(r *room) error {
 		}
 	}
 
-	state, err := r.driver.Init(seed, engineSeats, r.options)
+	initOpts := r.options
+	if r.gameID == "wondertrail" {
+		initOpts = mergeWonderTrailSeatPawns(r.options, r.seats)
+	}
+	state, err := r.driver.Init(seed, engineSeats, initOpts)
 	if err != nil {
 		return err
 	}
@@ -1021,6 +1112,7 @@ func (m *Manager) handleLeaveLocked(r *room, seatIdx int) error {
 	}
 	wasHost := sr.slot.UserID == r.hostUserID
 	prevName := sr.slot.DisplayName
+	prevPawnID := sr.slot.PawnID
 	var takeoverNotice string
 	if r.status == StatusPlaying {
 		chosen := pickUnusedCPUCharacterLocked(r)
@@ -1033,12 +1125,15 @@ func (m *Manager) handleLeaveLocked(r *room, seatIdx int) error {
 				Difficulty:  cards.DifficultyMedium,
 				Connected:   true,
 				Expression:  cards.ExprIdle,
+				PawnID:      prevPawnID,
 			},
 		}
 		r.syncSeatToEngineLocked(seatIdx)
 		takeoverNotice = fmt.Sprintf("%s took over for %s.", chosen.Name, prevName)
 	} else {
-		r.seats[seatIdx] = newDefaultCPUSeat(seatIdx)
+		replacement := newDefaultCPUSeat(seatIdx)
+		replacement.slot.PawnID = prevPawnID
+		r.seats[seatIdx] = replacement
 	}
 
 	anyHuman := false
@@ -1164,6 +1259,7 @@ func (m *Manager) takeoverSeatWithCPULocked(r *room, requesterUserID string, sea
 
 	chosen := pickUnusedCPUCharacterLocked(r)
 	prevName := sr.slot.DisplayName
+	prevPawnID := sr.slot.PawnID
 	sr.slot = SeatSlot{
 		Index:       seatIndex,
 		Kind:        cards.SeatCPU,
@@ -1172,6 +1268,7 @@ func (m *Manager) takeoverSeatWithCPULocked(r *room, requesterUserID string, sea
 		Difficulty:  cards.DifficultyMedium,
 		Connected:   true,
 		Expression:  cards.ExprIdle,
+		PawnID:      prevPawnID,
 	}
 	sr.disconnectedAt = nil
 	sr.left = false

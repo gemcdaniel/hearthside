@@ -266,6 +266,20 @@ func shuffleCards(deck []Card, seed uint64) {
 	}
 }
 
+// IsValidPawn reports whether pawnID belongs to the given board theme.
+func IsValidPawn(theme BoardTheme, pawnID string) bool {
+	return isValidPawnForBoard(GetBoardDef(theme), pawnID)
+}
+
+// ResolveSeatPawns returns seatCount unique, theme-valid pawn IDs honoring requested
+// entries first and filling any missing, invalid, or duplicate entries in board order.
+func ResolveSeatPawns(theme BoardTheme, seatCount int, requested []string) []string {
+	if seatCount <= 0 {
+		return []string{}
+	}
+	return assignSeatPawns(GetBoardDef(theme), seatCount, requested)
+}
+
 func assignSeatPawns(board BoardDef, seatCount int, requested []string) []string {
 	out := make([]string, seatCount)
 	used := make(map[string]bool, seatCount)
@@ -338,8 +352,9 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 
 func cloneState(s *GameState) *GameState {
 	cp := *s
+	board := GetBoardDef(s.Theme)
 	cp.Seats = append([]cards.Seat{}, s.Seats...)
-	cp.SeatPawns = append([]string{}, s.SeatPawns...)
+	cp.SeatPawns = assignSeatPawns(board, len(s.Seats), s.SeatPawns)
 	cp.Positions = append([]int{}, s.Positions...)
 	cp.StickyTrapped = append([]bool{}, s.StickyTrapped...)
 	cp.Deck = append([]Card{}, s.Deck...)
@@ -692,8 +707,9 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 			StickyEscapes:  []int{},
 		}
 	}
+	board := GetBoardDef(state.Theme)
 	seats := append([]cards.Seat{}, state.Seats...)
-	pawns := append([]string{}, state.SeatPawns...)
+	pawns := assignSeatPawns(board, len(state.Seats), state.SeatPawns)
 	positions := append([]int{}, state.Positions...)
 	sticky := append([]bool{}, state.StickyTrapped...)
 	scTaken := append([]int{}, state.ShortcutsTaken...)
@@ -711,7 +727,7 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 		lastMove = &lm
 	}
 	return SeatSnapshot{
-		Board:          GetBoardDef(state.Theme),
+		Board:          board,
 		Options:        state.Options,
 		Phase:          state.Phase,
 		Seats:          seats,

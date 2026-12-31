@@ -84,6 +84,58 @@ describe('WonderTrailGame setup', () => {
     expect(screen.queryByRole('tab', { name: 'Online Family Tables' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Pass & Play' })).toBeInTheDocument();
   });
+
+  it('persists Solo piece selection and swaps duplicate Pass & Play pieces uniquely', () => {
+    window.localStorage.clear();
+    render(<WonderTrailGame services={makeServices(false)} />);
+
+    const picker = screen.getByTestId('wondertrail-pawn-picker');
+    expect(picker).toBeInTheDocument();
+    const cupcakeBtn = screen.getByRole('button', { name: 'Cupcake' });
+    fireEvent.click(cupcakeBtn);
+    expect(cupcakeBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(window.localStorage.getItem('hearthside:wondertrail:pawnSlot:u-1')).toBe('1');
+
+    // Theme switch preserves slot index 1 (Owl).
+    fireEvent.click(screen.getByRole('button', { name: 'Enchanted Woodland' }));
+    expect(screen.getByRole('button', { name: 'Owl' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Pass & Play swaps unique pawns instead of duplicating, and preserves slots on theme change.
+    fireEvent.click(screen.getByRole('tab', { name: 'Pass & Play' }));
+    expect(screen.queryByTestId('wondertrail-pawn-picker')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fox for Seat 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Owl for Seat 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    const owlForSeat1 = screen.getByRole('button', { name: 'Owl for Seat 1' });
+    expect(owlForSeat1).toHaveAttribute('data-taken-by', '2');
+    expect(owlForSeat1).toHaveAttribute('title', 'Swap with Seat 2');
+    fireEvent.click(owlForSeat1);
+
+    expect(screen.getByRole('button', { name: 'Owl for Seat 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Fox for Seat 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Starlight Spaceway' }));
+    expect(screen.getByRole('button', { name: 'Astronaut for Seat 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Rocket for Seat 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });
 
 describe('WonderTrailBoard null safety', () => {

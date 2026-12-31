@@ -7,7 +7,7 @@ import {
   type SavedMatchBannerInfo,
   type TableSetupConfig,
 } from '@hearthside/card-table';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './board-table.css';
 
 export type BoardPlayMode = 'solo' | 'pass_and_play' | 'online';
@@ -47,6 +47,7 @@ export interface BoardTableSetupProps {
   readonly resetKey?: number;
   readonly onResetDefaults?: () => void;
   readonly rulesSlot?: ReactNode;
+  readonly soloRulesSlot?: ReactNode;
   readonly passAndPlayRulesSlot?: ReactNode;
   readonly savedMatch?: SavedMatchBannerInfo | null;
   readonly howToPlay?: HowToPlayContent;
@@ -83,6 +84,7 @@ export function BoardTableSetup({
   resetKey,
   onResetDefaults,
   rulesSlot,
+  soloRulesSlot,
   passAndPlayRulesSlot,
   savedMatch,
   howToPlay,
@@ -111,21 +113,40 @@ export function BoardTableSetup({
     buildDefaultPlayers(pnpMax, passAndPlay?.defaultFirstPlayerName, passAndPlay?.pawnOptions),
   );
 
+  const prevPawnOptionsRef = useRef<readonly PassAndPlayPawnOption[] | undefined>(
+    passAndPlay?.pawnOptions,
+  );
   const pawnOptionsKey = passAndPlay?.pawnOptions?.map((p) => p.id).join(',') ?? '';
   useEffect(() => {
     const opts = passAndPlay?.pawnOptions;
     if (!opts || opts.length === 0) {
+      prevPawnOptionsRef.current = opts;
       return;
     }
-    const valid = new Set(opts.map((p) => p.id));
-    setPnpPlayers((prev) =>
-      prev.map((player, idx) => ({
-        ...player,
-        pawnId: valid.has(player.pawnId)
-          ? player.pawnId
-          : (opts[idx % opts.length]?.id ?? player.pawnId),
-      })),
-    );
+    const prevOpts = prevPawnOptionsRef.current;
+    prevPawnOptionsRef.current = opts;
+    setPnpPlayers((prev) => {
+      const used = new Set<string>();
+      const valid = new Set(opts.map((p) => p.id));
+      return prev.map((player, idx) => {
+        if (valid.has(player.pawnId) && (!passAndPlay.uniquePawns || !used.has(player.pawnId))) {
+          used.add(player.pawnId);
+          return player;
+        }
+        const prevSlot = prevOpts ? prevOpts.findIndex((p) => p.id === player.pawnId) : -1;
+        const preferredSlot = prevSlot >= 0 ? prevSlot : idx;
+        const mappedCandidate = opts[preferredSlot % opts.length]?.id;
+        let nextPawnId = mappedCandidate ?? player.pawnId;
+        if (passAndPlay.uniquePawns && used.has(nextPawnId)) {
+          nextPawnId = opts.find((p) => !used.has(p.id))?.id ?? nextPawnId;
+        }
+        used.add(nextPawnId);
+        return {
+          ...player,
+          pawnId: nextPawnId,
+        };
+      });
+    });
   }, [pawnOptionsKey]);
 
   const showModeTabs = Boolean(passAndPlay);
@@ -293,14 +314,25 @@ export function BoardTableSetup({
                     >
                       {passAndPlay.pawnOptions.map((pawn) => {
                         const selected = player.pawnId === pawn.id;
+                        const otherIdx = passAndPlay.uniquePawns
+                          ? pnpPlayers
+                              .slice(0, pnpCount)
+                              .findIndex((other, i) => i !== idx && other.pawnId === pawn.id)
+                          : -1;
+                        const otherSeatNumber = otherIdx >= 0 ? otherIdx + 1 : undefined;
                         return (
                           <button
                             key={pawn.id}
                             type="button"
-                            className={`hs-bt-pnp-pawn-btn${selected ? ' hs-bt-pnp-pawn-selected' : ''}`}
+                            className={`hs-bt-pnp-pawn-btn${selected ? ' hs-bt-pnp-pawn-selected' : ''}${otherSeatNumber !== undefined ? ' hs-bt-pnp-pawn-taken' : ''}`}
                             aria-label={`${pawn.label} for Seat ${idx + 1}`}
                             aria-pressed={selected}
-                            title={pawn.label}
+                            data-taken-by={otherSeatNumber}
+                            title={
+                              otherSeatNumber !== undefined
+                                ? `Swap with Seat ${otherSeatNumber}`
+                                : pawn.label
+                            }
                             onClick={() => {
                               setPnpPlayers((prev) => {
                                 const prevPawn = prev[idx]?.pawnId;
@@ -323,6 +355,11 @@ export function BoardTableSetup({
                             {passAndPlay.renderPawnPreview
                               ? passAndPlay.renderPawnPreview(pawn.id)
                               : pawn.label.slice(0, 1)}
+                            {otherSeatNumber !== undefined ? (
+                              <span className="hs-bt-pnp-pawn-badge" aria-hidden="true">
+                                S{otherSeatNumber}
+                              </span>
+                            ) : null}
                           </button>
                         );
                       })}
@@ -359,7 +396,14 @@ export function BoardTableSetup({
           initialOpponents={initialOpponents}
           resetKey={resetKey}
           onResetDefaults={onResetDefaults}
-          rulesSlot={rulesSlot}
+          rulesSlot={
+            soloRulesSlot || rulesSlot ? (
+              <>
+                {rulesSlot}
+                {soloRulesSlot}
+              </>
+            ) : undefined
+          }
           confirmLabel={busy ? 'Starting…' : confirmLabel}
           onStart={onStartSolo}
         />
