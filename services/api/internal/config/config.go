@@ -58,6 +58,7 @@ type Config struct {
 	DBPath              string
 	WebDir              string
 	PublicBaseURL       string
+	PrivacyContactEmail string
 	CookieSecure        bool
 	LogLevel            slog.Level
 	AdminEmail          string
@@ -128,6 +129,10 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_ADMIN_EMAIL"); ok {
 		cfg.AdminEmail = strings.ToLower(strings.TrimSpace(v))
+	}
+
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_PRIVACY_CONTACT_EMAIL"); ok {
+		cfg.PrivacyContactEmail = strings.TrimSpace(v)
 	}
 
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_BOOTSTRAP_TOKEN"); ok {

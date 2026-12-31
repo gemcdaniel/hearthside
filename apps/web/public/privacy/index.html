@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Privacy Policy for %APP_DISPLAY_NAME% — offline-first family puzzles, card, board, and dice games with optional Google Sign-In."
+    />
+    <title>Privacy Policy — %APP_DISPLAY_NAME%</title>
+    <link rel="stylesheet" href="/privacy/privacy.css" />
+  </head>
+  <body>
+    <div class="pp-shell">
+      <div class="pp-container">
+        <header class="pp-header">
+          <nav aria-label="Breadcrumb">
+            <a class="pp-back-link" href="/">&larr; Back to %APP_DISPLAY_NAME%</a>
+          </nav>
+          <span class="pp-brand">%APP_DISPLAY_NAME%</span>
+        </header>
+
+        <main class="pp-card" aria-labelledby="privacy-policy-title">
+          <h1 id="privacy-policy-title" class="pp-title">%APP_DISPLAY_NAME% Privacy Policy</h1>
+          <p class="pp-meta">
+            Effective Date: December 31, 2026 &middot; Application URL:
+            <a class="pp-link" href="%APP_PUBLIC_URL%">%APP_PUBLIC_URL%</a>
+          </p>
+
+          <section class="pp-section" aria-labelledby="sec-overview">
+            <h2 id="sec-overview">1. Overview</h2>
+            <p>
+              %APP_DISPLAY_NAME% (%APP_PUBLIC_URL%) is an offline-first, kid-safe family collection
+              of puzzles, card games, board games, and dice games. Core gameplay works directly in
+              your browser without requiring an account or network connection.
+            </p>
+            <p>
+              This Privacy Policy explains what information is accessed if you choose to sign in
+              with Google, how that information is used and protected, and how you can revoke access
+              or request deletion of your data.
+            </p>
+          </section>
+
+          <section class="pp-section" aria-labelledby="sec-data">
+            <h2 id="sec-data">2. Information We Access</h2>
+            <p>
+              <strong>Offline Guest Mode:</strong> When you choose &ldquo;Just Play
+              (Offline)&rdquo;, %APP_DISPLAY_NAME% does not collect personal information or send
+              account data to any server. Game saves, settings, and local statistics are stored
+              solely in your browser&rsquo;s local storage (IndexedDB and localStorage) on your
+              device.
+            </p>
+            <p>
+              <strong>Optional Google Sign-In:</strong> If you sign in with Google,
+              %APP_DISPLAY_NAME% requests only standard basic identity scopes (<code>openid</code>,
+              <code>email</code>, <code>profile</code>) to identify your household account:
+            </p>
+            <ul class="pp-list">
+              <li>
+                <strong>openid</strong> &mdash; Your unique Google account identifier (used to
+                recognize your account across sessions).
+              </li>
+              <li>
+                <strong>email</strong> &mdash; Your email address (used for household account
+                approval, sign-in verification, and admin management).
+              </li>
+              <li>
+                <strong>profile</strong> &mdash; Your display name and profile picture URL (shown in
+                the app header, leaderboards, and online family tables).
+              </li>
+            </ul>
+          </section>
+
+          <section class="pp-section" aria-labelledby="sec-use">
+            <h2 id="sec-use">3. How We Use Information</h2>
+            <p>
+              Information associated with a signed-in account is used solely to provide core
+              %APP_DISPLAY_NAME% features:
+            </p>
+            <ul class="pp-list">
+              <li>Authenticating your session and enforcing household account approval.</li>
+              <li>
+                Syncing game saves, daily puzzle progress, preferences, and lifetime statistics
+                across your devices.
+              </li>
+              <li>
+                Displaying approved family members on private leaderboards, daily challenges, and
+                online card/board game tables.
+              </li>
+            </ul>
+          </section>
+
+          <section class="pp-section" aria-labelledby="sec-sharing">
+            <h2 id="sec-sharing">4. No Selling, No Ads &amp; No Third-Party Data Brokers</h2>
+            <p>
+              %APP_DISPLAY_NAME% is built for families and children. We do not sell, rent, or trade
+              your personal information. We do not serve advertisements, embed third-party analytics
+              or behavioral trackers, or share Google user data with data brokers or marketing
+              networks.
+            </p>
+            <p>
+              Google user data is never used to train machine learning models or for targeted
+              advertising.
+            </p>
+          </section>
+
+          <section class="pp-section" aria-labelledby="sec-security">
+            <h2 id="sec-security">5. Security &amp; Data Retention</h2>
+            <p>
+              All communication with %APP_DISPLAY_NAME% servers is encrypted in transit using
+              HTTPS/TLS. Session tokens are stored in HttpOnly cookies protected by CSRF and strict
+              Content Security Policy headers.
+            </p>
+            <p>
+              We retain signed-in account data and synced game progress only while your account
+              remains active on the %APP_DISPLAY_NAME% server. Local Guest data stays on your device
+              until you clear site data or delete saves in Settings.
+            </p>
+          </section>
+
+          <section class="pp-section" aria-labelledby="sec-delete">
+            <h2 id="sec-delete">6. Revoking Google Access &amp; Deleting Your Data</h2>
+            <p>
+              You may revoke %APP_DISPLAY_NAME%&rsquo;s access to your Google account at any time
+              from your Google Account permissions page. Revoking access immediately stops new
+              sign-ins without deleting local saves on your device.
+            </p>
+            <p>
+              To request permanent deletion of your server-side account record, synced saves, and
+              leaderboard entries, contact %PRIVACY_CONTACT_HTML% with the subject
+              &ldquo;%APP_DISPLAY_NAME% Data Deletion Request&rdquo;. Requests are processed
+              promptly.
+            </p>
+            <div class="pp-summary-box">
+              <strong>Google Account Permissions:</strong>
+              <a
+                class="pp-link"
+                href="https://myaccount.google.com/permissions"
+                rel="noopener noreferrer"
+                >https://myaccount.google.com/permissions</a
+              >
+              %PRIVACY_CONTACT_BOX_ROW%
+            </div>
+          </section>
+
+          <section class="pp-section" aria-labelledby="sec-children">
+            <h2 id="sec-children">7. Children&rsquo;s Privacy &amp; Policy Updates</h2>
+            <p>
+              %APP_DISPLAY_NAME% enforces kid-safe defaults: zero public free-text chat, zero ads,
+              zero trackers, and adult banter strictly disabled for child and guest profiles. Child
+              household accounts are created and approved only by a family administrator.
+            </p>
+            <p>
+              We may update this Privacy Policy as %APP_DISPLAY_NAME% evolves. Any updates will be
+              published at
+              <a class="pp-link" href="%APP_PUBLIC_URL%/privacy">%APP_PUBLIC_URL%/privacy</a>
+              with a revised effective date.
+            </p>
+          </section>
+        </main>
+
+        <footer class="pp-footer">
+          <p>
+            &copy; 2026 %APP_DISPLAY_NAME% &middot;
+            <a class="pp-link" href="/">Return to %APP_DISPLAY_NAME%</a>
+          </p>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

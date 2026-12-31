@@ -52,6 +52,7 @@ import {
   type RecentSaveCardInfo,
   type SavedSlotsByGame,
 } from './components/PlayView';
+import { PrivacyView } from './components/PrivacyView';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SettingsView } from './components/SettingsView';
 import { ShellHeader } from './components/ShellHeader';
@@ -945,6 +946,40 @@ export function App() {
 
   const isInGameView = activeLaunch !== null;
   const isInRoomView = roomClientState !== null;
+
+  const isPrivacyPath =
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/privacy' || window.location.pathname === '/privacy/');
+
+  const [viewingPrivacy, setViewingPrivacy] = useState(isPrivacyPath);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const onPopState = () => {
+      setViewingPrivacy(
+        window.location.pathname === '/privacy' || window.location.pathname === '/privacy/',
+      );
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  if (viewingPrivacy) {
+    return (
+      <PrivacyView
+        publicBaseUrl={providers?.publicBaseUrl}
+        privacyContactEmail={providers?.privacyContactEmail}
+        onBack={() => {
+          if (typeof window !== 'undefined') {
+            window.history.pushState({}, '', '/');
+          }
+          setViewingPrivacy(false);
+        }}
+      />
+    );
+  }
 
   if (authGate === 'loading') {
     return <div className="hs-welcome-shell" data-view="loading" aria-busy="true" />;

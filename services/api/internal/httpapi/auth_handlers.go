@@ -76,11 +76,13 @@ func requireAdmin(store *auth.Store, next http.Handler) http.Handler {
 }
 
 type authProvidersResponse struct {
-	OIDCEnabled      bool   `json:"oidcEnabled"`
-	OIDCProviderName string `json:"oidcProviderName"`
+	OIDCEnabled         bool   `json:"oidcEnabled"`
+	OIDCProviderName    string `json:"oidcProviderName"`
+	PublicBaseURL       string `json:"publicBaseUrl,omitempty"`
+	PrivacyContactEmail string `json:"privacyContactEmail,omitempty"`
 }
 
-func providersHandler(oidcClient *auth.OIDCClient, testAuthEnabled bool) http.HandlerFunc {
+func providersHandler(oidcClient *auth.OIDCClient, testAuthEnabled bool, publicBaseURL, privacyContactEmail string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		enabled := oidcClient.Enabled()
 		providerName := oidcClient.ProviderName()
@@ -89,8 +91,10 @@ func providersHandler(oidcClient *auth.OIDCClient, testAuthEnabled bool) http.Ha
 			providerName = "Google"
 		}
 		WriteJSON(w, http.StatusOK, authProvidersResponse{
-			OIDCEnabled:      enabled,
-			OIDCProviderName: providerName,
+			OIDCEnabled:         enabled,
+			OIDCProviderName:    providerName,
+			PublicBaseURL:       strings.TrimRight(strings.TrimSpace(publicBaseURL), "/"),
+			PrivacyContactEmail: strings.TrimSpace(privacyContactEmail),
 		})
 	}
 }

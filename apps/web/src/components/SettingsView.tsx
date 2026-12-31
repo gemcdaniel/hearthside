@@ -874,7 +874,10 @@ export function SettingsView({
                       <h3 className="hs-section-title">Playing as Guest (Offline)</h3>
                       <p className="hs-account-meta">
                         Sign in with {providers?.oidcProviderName || 'Google'} to sync saves, join
-                        the family leaderboard, and race Head-to-Head.
+                        the family leaderboard, and race Head-to-Head.{' '}
+                        <a className="hs-legal-link" href="/privacy">
+                          Privacy Policy
+                        </a>
                       </p>
                     </div>
                     {backendOnline && providers?.oidcEnabled !== false ? (
@@ -998,6 +1001,9 @@ export function SettingsView({
                         {appTitle} v{appVersion}
                       </span>
                       {engineVersion ? <span>Go Engine v{engineVersion}</span> : null}
+                      <a className="hs-legal-link" href="/privacy">
+                        Privacy Policy
+                      </a>
                     </footer>
                   </div>
                 </details>

@@ -4,12 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f8fafc" />
-    <meta name="description" content="Offline-first family puzzle and card games" />
+    <meta
+      name="description"
+      content="Hearthside is an offline-first, kid-safe family collection of puzzles, card games, board games, and dice games with optional Google Sign-In for family sync and leaderboards."
+    />
     <link rel="icon" type="image/webp" href="../../assets/branding/hearthside-mark.webp" />
     <title>%APP_DISPLAY_NAME%</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>%APP_DISPLAY_NAME%</h1>
+        <p>
+          %APP_DISPLAY_NAME% is an offline-first, kid-safe family collection of puzzles, card games,
+          board games, and dice games. Core gameplay runs locally in your browser with optional
+          Google Sign-In for cross-device sync, family leaderboards, and online tables.
+        </p>
+        <p><a href="/privacy">Privacy Policy</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

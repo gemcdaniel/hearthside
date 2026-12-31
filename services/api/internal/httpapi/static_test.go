@@ -243,3 +243,105 @@ func TestAPIOnlyModeWhenWebDirEmpty(t *testing.T) {
 		t.Fatalf("API-only unknown API = %d %q", apiMissRec.Code, apiMissRec.Body.String())
 	}
 }
+
+func TestStaticPrivacyPageDirectServing(t *testing.T) {
+	webDir := setupStaticWebDir(t)
+	privacyHTML := []byte("<!doctype html><html><head><title>Privacy Policy — %APP_DISPLAY_NAME%</title></head><body><h1>%APP_DISPLAY_NAME% Privacy Policy</h1><p>%APP_PUBLIC_URL%</p><p>openid email profile</p><p>%PRIVACY_CONTACT_HTML%</p><div>%PRIVACY_CONTACT_BOX_ROW%</div></body></html>")
+	privacyCSS := []byte(":root { --bg: #f6efe4; }")
+	privacyDir := filepath.Join(webDir, "privacy")
+	if err := os.MkdirAll(privacyDir, 0o750); err != nil {
+		t.Fatalf("mkdir privacy: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(privacyDir, "index.html"), privacyHTML, 0o600); err != nil {
+		t.Fatalf("write privacy/index.html: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(privacyDir, "privacy.css"), privacyCSS, 0o600); err != nil {
+		t.Fatalf("write privacy/privacy.css: %v", err)
+	}
+
+	ctx := context.Background()
+	database, err := db.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+
+	// 1. With configured PublicBaseURL and PrivacyContactEmail (and HTML-escaped safety).
+	configured := NewHandler(Dependencies{
+		DB: database,
+		Config: config.Config{
+			PublicBaseURL:       "https://games.example.com",
+			PrivacyContactEmail: "privacy@example.com",
+			WebDir:              webDir,
+		},
+	})
+	for _, p := range []string{"/privacy", "/privacy/"} {
+		rec := httptest.NewRecorder()
+		configured.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s status = %d, want 200", p, rec.Code)
+		}
+		if loc := rec.Header().Get("Location"); loc != "" {
+			t.Fatalf("GET %s unexpectedly redirected to %q", p, loc)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+			t.Fatalf("GET %s Content-Type = %q, want text/html", p, ct)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"Hearthside Privacy Policy", "https://games.example.com", "privacy@example.com", "mailto:privacy@example.com"} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("GET %s missing %q in body: %s", p, want, body)
+			}
+		}
+		for _, forbidden := range []string{"%APP_DISPLAY_NAME%", "%APP_PUBLIC_URL%", "%PRIVACY_CONTACT_HTML%", "%PRIVACY_CONTACT_BOX_ROW%"} {
+			if strings.Contains(body, forbidden) {
+				t.Fatalf("GET %s left raw placeholder %q", p, forbidden)
+			}
+		}
+	}
+
+	// 2. /api/v1/auth/providers exposes runtime publicBaseUrl & privacyContactEmail.
+	provRec := httptest.NewRecorder()
+	configured.ServeHTTP(provRec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil))
+	if !strings.Contains(provRec.Body.String(), `"publicBaseUrl":"https://games.example.com"`) ||
+		!strings.Contains(provRec.Body.String(), `"privacyContactEmail":"privacy@example.com"`) {
+		t.Fatalf("providers missing runtime privacy fields: %s", provRec.Body.String())
+	}
+
+	// 3. Without PrivacyContactEmail, falls back cleanly to generic wording & escapes HTML.
+	unconfigured := NewHandler(Dependencies{
+		DB: database,
+		Config: config.Config{
+			PublicBaseURL: "https://games.example.com",
+			WebDir:        webDir,
+		},
+	})
+	rec := httptest.NewRecorder()
+	unconfigured.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/privacy", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "your server administrator") {
+		t.Fatalf("unconfigured /privacy status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	xssHandler := NewHandler(Dependencies{
+		DB: database,
+		Config: config.Config{
+			PublicBaseURL:       "https://games.example.com",
+			PrivacyContactEmail: `bad"<script>@example.com`,
+			WebDir:              webDir,
+		},
+	})
+	xssRec := httptest.NewRecorder()
+	xssHandler.ServeHTTP(xssRec, httptest.NewRequest(http.MethodGet, "/privacy", nil))
+	if strings.Contains(xssRec.Body.String(), "<script>") {
+		t.Fatalf("unescaped contact email in /privacy: %s", xssRec.Body.String())
+	}
+
+	cssRec := httptest.NewRecorder()
+	configured.ServeHTTP(cssRec, httptest.NewRequest(http.MethodGet, "/privacy/privacy.css", nil))
+	if cssRec.Code != http.StatusOK {
+		t.Fatalf("GET /privacy/privacy.css status = %d, want 200", cssRec.Code)
+	}
+	if ct := cssRec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/css") {
+		t.Fatalf("GET /privacy/privacy.css Content-Type = %q, want text/css", ct)
+	}
+}

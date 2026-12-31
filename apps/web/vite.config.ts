@@ -1,5 +1,12 @@
 import react from '@vitejs/plugin-react';
-import { cpSync, createReadStream, existsSync, statSync } from 'node:fs';
+import {
+  cpSync,
+  createReadStream,
+  existsSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -7,6 +14,137 @@ import { APP_DISPLAY_NAME } from '../../packages/game-core/src/config';
 
 const VOICE_ASSETS_SRC = resolve(import.meta.dirname, '../../assets/audio/voices');
 const VOICE_URL_PREFIX = '/assets/audio/voices/';
+const PRIVACY_HTML_SRC = resolve(import.meta.dirname, 'public/privacy/index.html');
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function buildContactTokens(email: string | undefined): {
+  readonly inlineHtml: string;
+  readonly boxRowHtml: string;
+} {
+  const clean = email?.trim() ?? '';
+  if (!clean) {
+    return {
+      inlineHtml: 'your server administrator',
+      boxRowHtml:
+        '<br /><strong>Privacy &amp; Data Deletion Contact:</strong> Contact your server administrator.',
+    };
+  }
+  const escaped = escapeHtmlAttr(clean);
+  const subject = encodeURIComponent(`${APP_DISPLAY_NAME} Data Deletion Request`);
+  const mailto = `mailto:${escapeHtmlAttr(clean)}?subject=${subject}`;
+  return {
+    inlineHtml: `<a class="pp-link" href="${mailto}">${escaped}</a>`,
+    boxRowHtml: `<br /><strong>Privacy &amp; Data Deletion Contact:</strong> <a class="pp-link" href="${mailto}">${escaped}</a>`,
+  };
+}
+
+function renderPrivacyHtmlForRequest(raw: string, hostHeader: string | undefined): string {
+  const rawUrl =
+    process.env['VITE_APP_PUBLIC_URL']?.trim().replace(/\/+$/, '') ||
+    (hostHeader ? `http://${hostHeader}` : 'http://localhost:5173');
+  const safeUrl = escapeHtmlAttr(rawUrl);
+  const contact = buildContactTokens(process.env['VITE_PRIVACY_CONTACT_EMAIL']);
+  return raw
+    .replaceAll('%APP_DISPLAY_NAME%', escapeHtmlAttr(APP_DISPLAY_NAME))
+    .replaceAll('%APP_PUBLIC_URL%', safeUrl)
+    .replaceAll('%PRIVACY_CONTACT_HTML%', contact.inlineHtml)
+    .replaceAll('%PRIVACY_CONTACT_BOX_ROW%', contact.boxRowHtml);
+}
+
+function renderPrivacyHtmlForBuild(raw: string): string {
+  let out = raw.replaceAll('%APP_DISPLAY_NAME%', escapeHtmlAttr(APP_DISPLAY_NAME));
+  const envUrl = process.env['VITE_APP_PUBLIC_URL']?.trim().replace(/\/+$/, '');
+  if (envUrl) {
+    out = out.replaceAll('%APP_PUBLIC_URL%', escapeHtmlAttr(envUrl));
+  }
+  const envEmail = process.env['VITE_PRIVACY_CONTACT_EMAIL']?.trim();
+  if (envEmail) {
+    const contact = buildContactTokens(envEmail);
+    out = out
+      .replaceAll('%PRIVACY_CONTACT_HTML%', contact.inlineHtml)
+      .replaceAll('%PRIVACY_CONTACT_BOX_ROW%', contact.boxRowHtml);
+  }
+  // Leave unset placeholders intact so the Go server substitutes runtime env vars.
+  return out;
+}
+
+function serveAndTransformPrivacyPage(): Plugin {
+  let outDir = resolve(import.meta.dirname, 'dist');
+  const attachMiddleware = (middlewares: {
+    use: (
+      handler: (
+        req: {
+          method?: string;
+          url?: string;
+          headers?: Record<string, string | string[] | undefined>;
+        },
+        res: {
+          statusCode: number;
+          setHeader: (name: string, value: string | number) => void;
+          end: (body?: string) => void;
+        },
+        next: () => void,
+      ) => void,
+    ) => void;
+  }) => {
+    middlewares.use((req, res, next) => {
+      const rawUrl = req.url?.split('?')[0] ?? '';
+      if (rawUrl !== '/privacy' && rawUrl !== '/privacy/') {
+        next();
+        return;
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      if (!existsSync(PRIVACY_HTML_SRC)) {
+        res.statusCode = 404;
+        res.end('Not Found');
+        return;
+      }
+      const rawHost = req.headers?.host;
+      const host = Array.isArray(rawHost) ? rawHost[0] : rawHost;
+      const html = renderPrivacyHtmlForRequest(readFileSync(PRIVACY_HTML_SRC, 'utf8'), host);
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Content-Length', Buffer.byteLength(html, 'utf8'));
+      res.end(req.method === 'HEAD' ? undefined : html);
+    });
+  };
+
+  return {
+    name: 'serve-and-transform-privacy-page',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    configureServer(server) {
+      attachMiddleware(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      attachMiddleware(server.middlewares);
+    },
+    closeBundle() {
+      const distPrivacy = resolve(outDir, 'privacy/index.html');
+      if (!existsSync(distPrivacy)) {
+        return;
+      }
+      writeFileSync(
+        distPrivacy,
+        renderPrivacyHtmlForBuild(readFileSync(distPrivacy, 'utf8')),
+        'utf8',
+      );
+    },
+  };
+}
 
 function serveAndCopyVoiceAssets(): Plugin {
   let outDir = resolve(import.meta.dirname, 'dist');
@@ -147,6 +285,7 @@ export default defineConfig({
   plugins: [
     react(),
     injectAppDisplayName(),
+    serveAndTransformPrivacyPage(),
     serveAndCopyVoiceAssets(),
     VitePWA({
       registerType: 'prompt',
@@ -191,7 +330,7 @@ export default defineConfig({
         globIgnores: ['**/assets/audio/**'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/assets\/audio\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/assets\/audio\//, /^\/privacy(\/|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

@@ -117,7 +117,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	testAuthAllowed := cfg.TestAuthEnabled && !cfg.CookieSecure && config.IsLoopbackURL(cfg.PublicBaseURL)
 
 	// Public authentication routes (v3.0.0 Google OIDC-only, D64).
-	mux.HandleFunc("GET /api/v1/auth/providers", providersHandler(oidcClient, testAuthAllowed))
+	mux.HandleFunc("GET /api/v1/auth/providers", providersHandler(oidcClient, testAuthAllowed, cfg.PublicBaseURL, cfg.PrivacyContactEmail))
 	mux.HandleFunc("POST /api/v1/auth/logout", logoutHandler(store, cfg))
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", oidcStartHandler(store, oidcClient, deps.Now, logger))
 	mux.HandleFunc("GET /api/v1/auth/oidc/callback", oidcCallbackHandler(store, oidcClient, cfg, logger))
@@ -195,7 +195,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/", apiNotFoundHandler)
 
 	if cfg.WebDir != "" {
-		mux.Handle("/", newStaticPWAHandler(cfg.WebDir))
+		mux.Handle("/", newStaticPWAHandler(cfg.WebDir, cfg.PublicBaseURL, cfg.PrivacyContactEmail))
 	}
 
 	return RequestIDMiddleware(

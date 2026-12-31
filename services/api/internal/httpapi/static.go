@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"html"
 	"io"
 	"io/fs"
 	"mime"
@@ -101,8 +102,10 @@ func apiNotFoundHandler(w http.ResponseWriter, _ *http.Request) {
 	WriteJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 }
 
-func newStaticPWAHandler(webDir string) http.Handler {
+func newStaticPWAHandler(webDir, publicBaseURL, privacyContactEmail string) http.Handler {
 	fsys := os.DirFS(webDir)
+	trimmedBaseURL := strings.TrimRight(strings.TrimSpace(publicBaseURL), "/")
+	trimmedEmail := strings.TrimSpace(privacyContactEmail)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -115,6 +118,11 @@ func newStaticPWAHandler(webDir string) http.Handler {
 		relPath := strings.TrimPrefix(cleanURL, "/")
 		if relPath == "" {
 			relPath = "index.html"
+		}
+
+		if relPath == "privacy" || relPath == "privacy/index.html" {
+			servePrivacyHTML(w, r, fsys, trimmedBaseURL, trimmedEmail)
+			return
 		}
 
 		info, err := fs.Stat(fsys, relPath)
@@ -144,6 +152,47 @@ func newStaticPWAHandler(webDir string) http.Handler {
 		}
 		serveStaticFile(w, r, fsys, "index.html", indexInfo)
 	})
+}
+
+func servePrivacyHTML(w http.ResponseWriter, r *http.Request, fsys fs.FS, publicBaseURL, contactEmail string) {
+	rawBytes, err := fs.ReadFile(fsys, "privacy/index.html")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	baseURL := publicBaseURL
+	if baseURL == "" {
+		scheme := "http"
+		if r.TLS != nil {
+			scheme = "https"
+		}
+		baseURL = scheme + "://" + r.Host
+	}
+	safeURL := html.EscapeString(baseURL)
+
+	inlineContact := "your server administrator"
+	boxRow := `<br /><strong>Privacy &amp; Data Deletion Contact:</strong> Contact your server administrator.`
+	if contactEmail != "" {
+		safeEmail := html.EscapeString(contactEmail)
+		mailto := "mailto:" + safeEmail + "?subject=" + url.QueryEscape("Hearthside Data Deletion Request")
+		inlineContact = `<a class="pp-link" href="` + mailto + `">` + safeEmail + `</a>`
+		boxRow = `<br /><strong>Privacy &amp; Data Deletion Contact:</strong> ` + inlineContact
+	}
+
+	rendered := string(rawBytes)
+	rendered = strings.ReplaceAll(rendered, "%APP_DISPLAY_NAME%", "Hearthside")
+	rendered = strings.ReplaceAll(rendered, "%APP_PUBLIC_URL%", safeURL)
+	rendered = strings.ReplaceAll(rendered, "%PRIVACY_CONTACT_HTML%", inlineContact)
+	rendered = strings.ReplaceAll(rendered, "%PRIVACY_CONTACT_BOX_ROW%", boxRow)
+
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(len(rendered)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = io.WriteString(w, rendered)
+	}
 }
 
 func serveStaticFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, relPath string, rawInfo fs.FileInfo) {

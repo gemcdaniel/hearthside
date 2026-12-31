@@ -1601,6 +1601,13 @@ export function PlayView({
           onOpenFamily={familyChallenges.onOpenFamily}
         />
       ) : null}
+
+      <footer className="hs-play-footer" aria-label="Legal">
+        <span className="hs-account-meta">Hearthside &middot; Offline-first family games</span>
+        <a className="hs-legal-link" href="/privacy">
+          Privacy Policy
+        </a>
+      </footer>
     </section>
   );
 }

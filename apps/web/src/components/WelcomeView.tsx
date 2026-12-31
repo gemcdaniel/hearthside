@@ -145,8 +145,10 @@ export function WelcomeView({
             <div>
               <h2 className="hs-section-title">Welcome to {appTitle}</h2>
               <p className="hs-library-caption">
-                Sign in with {providerName} to sync progress, play on the family leaderboard, and
-                race Head-to-Head — or jump straight in offline.
+                {appTitle} is a cozy, offline-first family collection of puzzles, card games, board
+                games, and dice games — zero ads, zero trackers, and kid-safe defaults. Play
+                immediately offline, or sign in with {providerName} to sync progress, join the
+                family leaderboard, and play online tables.
               </p>
             </div>
 
@@ -187,11 +189,21 @@ export function WelcomeView({
             </div>
 
             <p className="hs-account-meta">
-              Guest progress stays on this device. You can sign in anytime from Settings.
+              Guest progress stays on this device. You can sign in anytime from Settings.{' '}
+              <a className="hs-legal-link" href="/privacy">
+                Privacy Policy
+              </a>
             </p>
           </section>
         )}
       </main>
+
+      <footer className="hs-welcome-footer" aria-label="Legal">
+        <span>{appTitle} &middot; Offline-first family games</span>
+        <a className="hs-legal-link" href="/privacy">
+          Privacy Policy
+        </a>
+      </footer>
     </div>
   );
 }

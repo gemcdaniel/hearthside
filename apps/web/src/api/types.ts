@@ -29,6 +29,8 @@ export type ApiResult<T> =
 export interface AuthProvidersInfo {
   readonly oidcEnabled: boolean;
   readonly oidcProviderName: string;
+  readonly publicBaseUrl?: string;
+  readonly privacyContactEmail?: string;
 }
 
 export interface RemoteUser {

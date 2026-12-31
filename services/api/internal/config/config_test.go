@@ -309,3 +309,23 @@ func TestTestAuthRequiresLoopbackAndInsecureCookie(t *testing.T) {
 		t.Fatal("expected TestAuthEnabled=true")
 	}
 }
+
+func TestPrivacyContactEmailConfig(t *testing.T) {
+	cfg, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_PRIVACY_CONTACT_EMAIL": "  privacy@example.com  ",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.PrivacyContactEmail != "privacy@example.com" {
+		t.Fatalf("PrivacyContactEmail = %q, want privacy@example.com", cfg.PrivacyContactEmail)
+	}
+
+	emptyCfg, err := LoadFromLookup(mapLookup(nil))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if emptyCfg.PrivacyContactEmail != "" {
+		t.Fatalf("default PrivacyContactEmail = %q, want empty", emptyCfg.PrivacyContactEmail)
+	}
+}
