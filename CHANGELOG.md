@@ -2,6 +2,15 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [3.3.1] - 2026-12-31
+
+Patch release adding an open-source, runtime-configurable public Privacy Policy page at `/privacy` for Google OAuth verification.
+
+### Privacy & Open-Source Configuration
+
+- **Public Privacy Policy (`/privacy`):** Added a public, login-free Privacy Policy route and crawler-safe static HTML/CSS fallback (`apps/web/public/privacy/index.html`, `services/api/internal/httpapi/static.go`, `apps/web/src/components/PrivacyView.tsx`) compliant with Google OAuth verification (CSP-clean external stylesheet, zero login wall, Workbox `navigateFallbackDenylist`, and footer/sign-in links on Welcome, Play, and Settings).
+- **Open-Source Runtime Configuration:** Made the displayed public site URL and privacy contact email runtime-configurable via `HEARTHSIDE_PUBLIC_BASE_URL` and `HEARTHSIDE_PRIVACY_CONTACT_EMAIL` (exposed via `/api/v1/auth/providers` and injected server-side on `/privacy` with HTML/URL escaping and generic fallbacks when unset; documented in `deploy/docker-compose.prod.yml` and `deploy/.env.example`).
+
 ## [3.3.0] - 2026-12-31
 
 Hearthside v3.3.0 brings **5 new games**, global **Pass & Play (Same Device)** support, a comprehensive commercial UI/UX polish wave, restored and expanded **Chirp 3: HD voiced banter** across every game domain, and an automated **GHCR container release pipeline**.
