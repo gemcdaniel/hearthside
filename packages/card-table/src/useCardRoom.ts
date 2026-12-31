@@ -245,12 +245,8 @@ export function useCardRoom<TDriverState = unknown, TSummary = unknown>({
           setRoom(msg.room);
           setLastError(null);
         } else if (msg.type === 'banter' && msg.banter) {
-          if (!activeBanterRef.current) {
-            activeBanterRef.current = msg.banter;
-            setActiveBanter(msg.banter);
-          } else {
-            banterQueueRef.current.push(msg.banter);
-          }
+          activeBanterRef.current = msg.banter;
+          setActiveBanter(msg.banter);
         } else if (msg.type === 'system_notice' && msg.notice) {
           setSystemNotice(msg.notice);
           if (noticeTimerRef.current !== null) {

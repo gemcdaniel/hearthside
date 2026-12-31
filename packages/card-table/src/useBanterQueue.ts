@@ -52,6 +52,7 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
   const [isVoicePlaying, setIsVoicePlaying] = useState(false);
   const [lastVoicePlayback, setLastVoicePlayback] = useState<VoicePlaybackRecord | null>(null);
 
+  const activeBanterIdRef = useRef<string | null>(null);
   const queueRef = useRef<BanterMessage[]>([]);
   const playingRef = useRef(false);
   const totalEnqueuesRef = useRef(0);
@@ -63,6 +64,7 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
   const onFallbackVoiceCueRef = useRef(onFallbackVoiceCue);
   const onFallbackBlipRef = useRef(onFallbackBlip);
 
+  activeBanterIdRef.current = activeBanter?.id ?? null;
   onFallbackVoiceCueRef.current = onFallbackVoiceCue;
   onFallbackBlipRef.current = onFallbackBlip;
 
@@ -174,14 +176,16 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
     [drainNext, enabled, frequency, random],
   );
 
-  const dismiss = useCallback(
-    (messageId?: string) => {
-      if (!messageId || activeBanter?.id === messageId) {
-        playerRef.current?.stopAll();
-      }
-    },
-    [activeBanter?.id],
-  );
+  const dismiss = useCallback((messageId?: string) => {
+    if (messageId && activeBanterIdRef.current !== messageId) {
+      return;
+    }
+    // Never cut off an actively loading/playing .ogg clip; let `onended` finish it.
+    if (playerRef.current?.isAudioElementActive()) {
+      return;
+    }
+    playerRef.current?.stopAll();
+  }, []);
 
   const clear = useCallback(() => {
     queueRef.current = [];

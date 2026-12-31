@@ -280,6 +280,51 @@ describe('CharacterVoicePlayer', () => {
     expect(onFallbackBlip).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
+
+  it('never cuts off a long .ogg clip before onended fires and tracks isAudioElementActive', async () => {
+    vi.useFakeTimers();
+    let activeEl: VoiceAudioElementLike | null = null;
+    const pauseSpy = vi.fn();
+    const player = new CharacterVoicePlayer({
+      voiceEnabled: true,
+      voiceVolume: 0.9,
+      createAudioElement: (src) => {
+        activeEl = {
+          src,
+          volume: 0,
+          onended: null,
+          onerror: null,
+          play: () => Promise.resolve(),
+          pause: pauseSpy,
+        };
+        return activeEl;
+      },
+    });
+
+    let resolved = false;
+    const p = player
+      .playLine({
+        characterId: 'barnaby',
+        lineId: 'barnaby_farkle_bust_01',
+        durationMs: 2000,
+      })
+      .then(() => {
+        resolved = true;
+      });
+
+    expect(player.isAudioElementActive()).toBe(true);
+    // Advance well past estimated durationMs (2000ms) to 6000ms (actual long clip length).
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(resolved).toBe(false);
+    expect(pauseSpy).not.toHaveBeenCalled();
+    expect(player.isAudioElementActive()).toBe(true);
+
+    activeEl!.onended?.();
+    await p;
+    expect(resolved).toBe(true);
+    expect(player.isAudioElementActive()).toBe(false);
+    vi.useRealTimers();
+  });
 });
 
 describe('TableAudioEngine.playCharacterVoiceCue', () => {

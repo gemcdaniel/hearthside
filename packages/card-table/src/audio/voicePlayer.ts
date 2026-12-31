@@ -92,6 +92,10 @@ export class CharacterVoicePlayer {
     }
   }
 
+  public isAudioElementActive(): boolean {
+    return this.activeEl !== null;
+  }
+
   public stopAll(): void {
     this.token += 1;
     if (this.activeTimer !== null) {
@@ -191,15 +195,24 @@ export class CharacterVoicePlayer {
     }
 
     const base = `/assets/audio/voices/${req.characterId}/${req.lineId}`;
+    const stallTimeoutMs = Math.max(15_000, durationMs * 3);
     return new Promise<void>((resolve) => {
       let settled = false;
       this.activeResolve = resolve;
+
+      const clearActiveTimer = () => {
+        if (this.activeTimer !== null) {
+          clearTimeout(this.activeTimer);
+          this.activeTimer = null;
+        }
+      };
 
       const scheduleOfflineFallback = (src: string, err?: unknown) => {
         if (settled || myToken !== this.token) {
           return;
         }
         settled = true;
+        clearActiveTimer();
         this.activeEl = null;
         if (typeof navigator === 'undefined' || navigator.onLine !== false) {
           if (err !== undefined) {
@@ -242,6 +255,7 @@ export class CharacterVoicePlayer {
             return;
           }
           attemptFailed = true;
+          clearActiveTimer();
           this.activeEl = null;
           if (fallbackSrc) {
             tryPlay(fallbackSrc, null);
@@ -256,6 +270,7 @@ export class CharacterVoicePlayer {
             return;
           }
           settled = true;
+          clearActiveTimer();
           this.activeEl = null;
           this.onVoiceActiveChange?.(false);
           this.activeResolve = null;
@@ -264,6 +279,29 @@ export class CharacterVoicePlayer {
         el.onerror = () => {
           handleFailure();
         };
+        // Generous stall guard so real clips always finish on `onended` while a
+        // permanently stalled network stream cannot deadlock the banter queue.
+        clearActiveTimer();
+        this.activeTimer = setTimeout(() => {
+          if (settled || myToken !== this.token) {
+            return;
+          }
+          settled = true;
+          this.activeTimer = null;
+          if (this.activeEl) {
+            this.activeEl.onended = null;
+            this.activeEl.onerror = null;
+            try {
+              this.activeEl.pause();
+            } catch {
+              // Ignore media pause error.
+            }
+            this.activeEl = null;
+          }
+          this.onVoiceActiveChange?.(false);
+          this.activeResolve = null;
+          resolve();
+        }, stallTimeoutMs);
         this.onVoiceActiveChange?.(true);
         let playResult: Promise<void>;
         try {

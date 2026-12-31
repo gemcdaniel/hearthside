@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BanterMessage } from './types';
 import { useBanterQueue } from './useBanterQueue';
 
@@ -97,5 +97,85 @@ describe('useBanterQueue frequency gating', () => {
     });
     act(() => chatty.result.current.enqueue(makeMsg('c-1')));
     expect(chatty.result.current.activeBanter?.id).toBe('c-1');
+  });
+});
+
+describe('useBanterQueue active audio protection', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('does not cut off an actively playing .ogg clip on dismiss(), while clear() and mute still stop it', async () => {
+    const instances: Array<{
+      onended: (() => void) | null;
+      onerror: (() => void) | null;
+      pause: ReturnType<typeof vi.fn>;
+    }> = [];
+    vi.stubGlobal(
+      'Audio',
+      class MockAudio {
+        src = '';
+        volume = 1;
+        onended: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        pause = vi.fn();
+        play = () => Promise.resolve();
+        constructor(src: string) {
+          this.src = src;
+          instances.push(this);
+        }
+      },
+    );
+
+    const { result, rerender } = renderHook(
+      (props: { voiceEnabled: boolean }) =>
+        useBanterQueue({
+          enabled: true,
+          frequency: 'normal',
+          voiceEnabled: props.voiceEnabled,
+          voiceVolume: 0.85,
+        }),
+      { initialProps: { voiceEnabled: true } },
+    );
+
+    act(() => {
+      result.current.enqueue({
+        ...makeMsg('ogg-1'),
+        lineId: 'zorp_game_start_01',
+        durationMs: 2000,
+      });
+    });
+    expect(instances).toHaveLength(1);
+
+    // Timer-driven dismiss must NOT pause active .ogg playback.
+    act(() => {
+      result.current.dismiss('ogg-1');
+    });
+    expect(instances[0]!.pause).not.toHaveBeenCalled();
+    expect(result.current.activeBanter?.id).toBe('ogg-1');
+
+    // Explicit mute stops playback cleanly.
+    rerender({ voiceEnabled: false });
+    expect(instances[0]!.pause).toHaveBeenCalledTimes(1);
+
+    // Re-enable and verify explicit clear() stops playback cleanly.
+    rerender({ voiceEnabled: true });
+    await act(async () => {
+      result.current.clear();
+      await result.current.waitForBanterIdle();
+    });
+    act(() => {
+      result.current.enqueue({
+        ...makeMsg('ogg-3'),
+        lineId: 'zorp_big_play_01',
+        durationMs: 2000,
+      });
+    });
+    expect(instances).toHaveLength(2);
+    act(() => {
+      result.current.clear();
+    });
+    expect(instances[1]!.pause).toHaveBeenCalledTimes(1);
+    expect(result.current.activeBanter).toBeNull();
   });
 });

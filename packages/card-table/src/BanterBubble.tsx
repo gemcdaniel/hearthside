@@ -34,14 +34,21 @@ export function BanterBubble({
   const effectiveDuration = durationMs ?? message?.durationMs ?? DEFAULT_BANTER_DURATION_MS;
 
   useEffect(() => {
-    if (!enabled || !captionsEnabled || !message || !onDismiss || effectiveDuration <= 0) {
+    if (
+      !enabled ||
+      !captionsEnabled ||
+      !message ||
+      !onDismiss ||
+      isVoicePlaying ||
+      effectiveDuration <= 0
+    ) {
       return;
     }
     const timer = window.setTimeout(() => {
       onDismiss(message.id);
     }, effectiveDuration);
     return () => window.clearTimeout(timer);
-  }, [enabled, captionsEnabled, message, effectiveDuration, onDismiss]);
+  }, [enabled, captionsEnabled, message, effectiveDuration, isVoicePlaying, onDismiss]);
 
   if (!enabled || !captionsEnabled || !message || message.line.trim().length === 0) {
     return null;

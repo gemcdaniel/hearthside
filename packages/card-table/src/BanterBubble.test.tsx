@@ -37,6 +37,39 @@ describe('BanterBubble', () => {
     expect(onDismiss).toHaveBeenCalledWith('b-1');
   });
 
+  it('does not auto-dismiss while voice audio is still playing', () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    const { rerender } = render(
+      <BanterBubble
+        message={SAMPLE_BANTER}
+        enabled
+        isVoicePlaying
+        durationMs={2000}
+        onDismiss={onDismiss}
+      />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    rerender(
+      <BanterBubble
+        message={SAMPLE_BANTER}
+        enabled
+        isVoicePlaying={false}
+        durationMs={2000}
+        onDismiss={onDismiss}
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(onDismiss).toHaveBeenCalledWith('b-1');
+  });
+
   it('suppresses output when CPU Banter or captions are disabled', () => {
     const onDismiss = vi.fn();
     const { container, rerender } = render(
