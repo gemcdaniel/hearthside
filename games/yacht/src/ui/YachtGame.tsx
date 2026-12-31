@@ -221,7 +221,22 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
   const lastOnlineBanterRef = useRef<string | null>(null);
   const prevRoundRef = useRef<number>(1);
   const seatRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const scoreScrollRef = useRef<HTMLDivElement | null>(null);
   const [banterAnchorEl, setBanterAnchorEl] = useState<HTMLElement | null>(null);
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const [isScoreScrollable, setIsScoreScrollable] = useState(false);
+
+  const updateScrollCue = useCallback(() => {
+    const el = scoreScrollRef.current;
+    if (!el) {
+      setHasMoreBelow(false);
+      setIsScoreScrollable(false);
+      return;
+    }
+    const scrollable = el.scrollHeight > el.clientHeight + 4;
+    setIsScoreScrollable(scrollable);
+    setHasMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+  }, []);
 
   gameStateRef.current = gameState;
 
@@ -707,6 +722,35 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
     setBanterAnchorEl(seatRefs.current[banterSeatIndex] ?? null);
   }, [banterId, banterSeatIndex, screen, gameState?.seats.length]);
 
+  const activeSeatCount =
+    screen === 'online_playing'
+      ? (cardRoom.room?.driverState?.seats.length ?? 0)
+      : (snapshot?.seats.length ?? 0);
+  const activeYachtBonus =
+    screen === 'online_playing'
+      ? Boolean(cardRoom.room?.driverState?.options.yachtBonus)
+      : Boolean(snapshot?.options.yachtBonus);
+
+  useEffect(() => {
+    if (screen !== 'play' && screen !== 'online_playing') {
+      setHasMoreBelow(false);
+      return;
+    }
+    updateScrollCue();
+    const el = scoreScrollRef.current;
+    const onResize = () => updateScrollCue();
+    window.addEventListener('resize', onResize);
+    let observer: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => updateScrollCue());
+      observer.observe(el);
+    }
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
+  }, [activeSeatCount, activeYachtBonus, screen, updateScrollCue]);
+
   const howToContent = useMemo(
     () => buildHowToPlay(snapshot?.options ?? options),
     [options, snapshot?.options],
@@ -1108,6 +1152,12 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
           </p>
         ) : null}
 
+        {errorMsg ? (
+          <p className="hs-bt-error hs-yd-error-overlay" role="alert">
+            {errorMsg}
+          </p>
+        ) : null}
+
         {showBanter && activeBanter ? (
           <SeatAnchoredBanter
             anchorEl={banterAnchorEl}
@@ -1215,11 +1265,6 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
                   : 'Pick a Category'}
               </button>
             </div>
-            {errorMsg ? (
-              <p className="hs-bt-error" role="alert">
-                {errorMsg}
-              </p>
-            ) : null}
           </div>
         </div>
 
@@ -1228,6 +1273,7 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
           role="region"
           aria-label="Yacht scorecard"
           data-testid="yacht-scorecard"
+          data-seat-count={activeSnap.seats.length}
           style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
         >
           <div className="hs-yd-pad-masthead">
@@ -1235,129 +1281,137 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
             <span className="hs-yd-pad-subtitle">SCORE PAD</span>
           </div>
 
-          <div className="hs-yd-sc-cols">
-            <div className="hs-yd-sc-section" data-section="upper">
-              <div
-                className="hs-yd-grid-row hs-yd-grid-head"
-                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
-              >
-                <span className="hs-yd-sec-label">UPPER SECTION</span>
-                <span className="hs-yd-cue-hdr">HOW TO SCORE</span>
-                {activeSnap.seats.map((seat, idx) => (
-                  <span
-                    key={idx}
-                    className={`hs-yd-pl-hdr${idx === activeSnap.turn ? ' hs-yd-pl-hdr-active' : ''}`}
-                    title={seat.displayName}
+          <div className="hs-yd-sc-scroll-wrap">
+            <div
+              ref={scoreScrollRef}
+              className="hs-yd-sc-cols"
+              data-testid="yacht-scorecard-scroll"
+              role={isScoreScrollable ? 'region' : undefined}
+              aria-label={isScoreScrollable ? 'Scorecard categories' : undefined}
+              tabIndex={isScoreScrollable ? 0 : undefined}
+              onScroll={updateScrollCue}
+            >
+              <div className="hs-yd-sc-section" data-section="upper">
+                <div
+                  className="hs-yd-grid-row hs-yd-grid-head"
+                  style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+                >
+                  <span className="hs-yd-sec-label">UPPER SECTION</span>
+                  <span className="hs-yd-cue-hdr">HOW TO SCORE</span>
+                  {activeSnap.seats.map((seat, idx) => (
+                    <span
+                      key={idx}
+                      className={`hs-yd-pl-hdr${idx === activeSnap.turn ? ' hs-yd-pl-hdr-active' : ''}`}
+                      title={seat.displayName}
+                    >
+                      {seat.displayName.slice(0, 6)}
+                    </span>
+                  ))}
+                </div>
+                {renderSectionRows(UPPER_CATS)}
+                <div
+                  className="hs-yd-grid-row hs-yd-row-upper-summary hs-yd-row-divider"
+                  style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+                >
+                  <span className="hs-yd-cat-cell hs-yd-upper-sum-label">
+                    <span className="hs-yd-cat-name hs-yd-cat-strong">TOTAL (Upper)</span>
+                    <span className="hs-yd-upper-sum-meta">TOTAL SCORE · BONUS</span>
+                  </span>
+                  <span className="hs-yd-cat-cue">If ≥ 63 → +35</span>
+                  {activeSnap.scorecards.map((sc, idx) => (
+                    <span
+                      key={idx}
+                      className={`hs-yd-cell-val hs-yd-cell-done hs-yd-upper-sum-cell${sc.upperBonus > 0 ? ' hs-yd-cell-bonus-hit' : ''}`}
+                      data-testid={`yacht-bonus-${idx}`}
+                    >
+                      <span className="hs-yd-upper-sum-total">{sc.upperTotal + sc.upperBonus}</span>
+                      <span className="hs-yd-upper-sum-bonus">
+                        {sc.upperBonus > 0 ? `+${sc.upperBonus} ✓` : `${sc.upperTotal}/63`}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="hs-yd-sc-section" data-section="lower">
+                <div
+                  className="hs-yd-grid-row hs-yd-grid-head"
+                  style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+                >
+                  <span className="hs-yd-sec-label">LOWER SECTION</span>
+                  <span className="hs-yd-cue-hdr">HOW TO SCORE</span>
+                  {activeSnap.seats.map((seat, idx) => (
+                    <span
+                      key={idx}
+                      className={`hs-yd-pl-hdr${idx === activeSnap.turn ? ' hs-yd-pl-hdr-active' : ''}`}
+                      title={seat.displayName}
+                    >
+                      {seat.displayName.slice(0, 6)}
+                    </span>
+                  ))}
+                </div>
+                {renderSectionRows(LOWER_CATS)}
+                {activeSnap.options.yachtBonus ? (
+                  <div
+                    className="hs-yd-grid-row hs-yd-row-bonus-boxes"
+                    style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+                    data-category="yacht_bonus"
                   >
-                    {seat.displayName.slice(0, 6)}
-                  </span>
-                ))}
-              </div>
-              {renderSectionRows(UPPER_CATS)}
-              <div
-                className="hs-yd-grid-row hs-yd-row-sum hs-yd-row-divider"
-                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
-              >
-                <span className="hs-yd-cat-cell">
-                  <span className="hs-yd-cat-name hs-yd-cat-strong">TOTAL SCORE</span>
-                </span>
-                <span className="hs-yd-cat-cue">Sum of 1–6</span>
-                {activeSnap.scorecards.map((sc, idx) => (
-                  <span key={idx} className="hs-yd-cell-val hs-yd-cell-done">
-                    {sc.upperTotal}
-                  </span>
-                ))}
-              </div>
-              <div
-                className="hs-yd-grid-row hs-yd-row-sum"
-                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
-              >
-                <span className="hs-yd-cat-cell">
-                  <span className="hs-yd-cat-name hs-yd-cat-strong">BONUS</span>
-                </span>
-                <span className="hs-yd-cat-cue">If ≥ 63 → +35</span>
-                {activeSnap.scorecards.map((sc, idx) => (
-                  <span
-                    key={idx}
-                    className={`hs-yd-cell-val hs-yd-cell-done${sc.upperBonus > 0 ? ' hs-yd-cell-bonus-hit' : ''}`}
-                    data-testid={`yacht-bonus-${idx}`}
-                  >
-                    {sc.upperBonus > 0 ? `+${sc.upperBonus} ✓` : `${sc.upperTotal}/63`}
-                  </span>
-                ))}
-              </div>
-              <div
-                className="hs-yd-grid-row hs-yd-row-subtotal"
-                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
-              >
-                <span className="hs-yd-cat-cell">
-                  <span className="hs-yd-cat-name hs-yd-cat-strong">TOTAL (Upper)</span>
-                </span>
-                <span className="hs-yd-cat-cue">Upper + Bonus</span>
-                {activeSnap.scorecards.map((sc, idx) => (
-                  <span key={idx} className="hs-yd-cell-val hs-yd-cell-done">
-                    {sc.upperTotal + sc.upperBonus}
-                  </span>
-                ))}
+                    <span className="hs-yd-cat-cell">
+                      <span className="hs-yd-cat-name">Yacht Bonus</span>
+                    </span>
+                    <span className="hs-yd-cat-cue">+100 each</span>
+                    {activeSnap.scorecards.map((sc, idx) => {
+                      const count = Math.floor(sc.yachtBonus / 100);
+                      return (
+                        <span
+                          key={idx}
+                          className="hs-yd-cell-val hs-yd-cell-checks"
+                          role="img"
+                          aria-label={`${count} yacht bonus${count === 1 ? '' : 'es'}`}
+                        >
+                          {count > 3 ? (
+                            <span className="hs-yd-bonus-count">+{sc.yachtBonus}</span>
+                          ) : (
+                            [0, 1, 2].map((slot) => (
+                              <span
+                                key={slot}
+                                className={`hs-yd-check-box${slot < count ? ' hs-yd-check-filled' : ''}`}
+                              >
+                                {slot < count ? '✓' : ''}
+                              </span>
+                            ))
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </div>
             </div>
 
-            <div className="hs-yd-sc-section" data-section="lower">
-              <div
-                className="hs-yd-grid-row hs-yd-grid-head"
-                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
-              >
-                <span className="hs-yd-sec-label">LOWER SECTION</span>
-                <span className="hs-yd-cue-hdr">HOW TO SCORE</span>
-                {activeSnap.seats.map((seat, idx) => (
-                  <span
-                    key={idx}
-                    className={`hs-yd-pl-hdr${idx === activeSnap.turn ? ' hs-yd-pl-hdr-active' : ''}`}
-                    title={seat.displayName}
-                  >
-                    {seat.displayName.slice(0, 6)}
-                  </span>
-                ))}
-              </div>
-              {renderSectionRows(LOWER_CATS)}
-              {activeSnap.options.yachtBonus ? (
-                <div
-                  className="hs-yd-grid-row hs-yd-row-bonus-boxes"
-                  style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
-                  data-category="yacht_bonus"
-                >
-                  <span className="hs-yd-cat-cell">
-                    <span className="hs-yd-cat-name">Yacht Bonus</span>
-                  </span>
-                  <span className="hs-yd-cat-cue">+100 each</span>
-                  {activeSnap.scorecards.map((sc, idx) => {
-                    const count = Math.floor(sc.yachtBonus / 100);
-                    return (
-                      <span
-                        key={idx}
-                        className="hs-yd-cell-val hs-yd-cell-checks"
-                        role="img"
-                        aria-label={`${count} yacht bonus${count === 1 ? '' : 'es'}`}
-                      >
-                        {count > 3 ? (
-                          <span className="hs-yd-bonus-count">+{sc.yachtBonus}</span>
-                        ) : (
-                          [0, 1, 2].map((slot) => (
-                            <span
-                              key={slot}
-                              className={`hs-yd-check-box${slot < count ? ' hs-yd-check-filled' : ''}`}
-                            >
-                              {slot < count ? '✓' : ''}
-                            </span>
-                          ))
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
+            {hasMoreBelow ? (
+              <div className="hs-yd-scroll-cue" aria-hidden="true" data-testid="yacht-scroll-cue" />
+            ) : null}
           </div>
+
+          {confirmScratch && canScore ? (
+            <div
+              className="hs-yd-scratch-prompt"
+              role="status"
+              aria-live="polite"
+              data-testid="yacht-scratch-prompt"
+            >
+              <span>Tap {SCOREPAD_COPY[confirmScratch].short} again to score 0</span>
+              <button
+                type="button"
+                className="hs-yd-scratch-cancel"
+                onClick={() => setConfirmScratch(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : null}
 
           <div
             className="hs-yd-grand-band"
