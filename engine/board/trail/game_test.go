@@ -421,3 +421,43 @@ func TestClassicStickyMode(t *testing.T) {
 		t.Fatalf("expected escape forward, got pos=%d trapped=%v escapes=%d", st.Positions[0], st.StickyTrapped[0], st.StickyEscapes[0])
 	}
 }
+
+func TestSnapshotEmptyHopPathMarshalsAsArray(t *testing.T) {
+	board := GetBoardDef(ThemeCandyKingdom)
+	lm := board.Landmarks[0]
+
+	opts := DefaultOptions()
+	opts.ForwardOnlyLandmarks = true
+	st, err := NewGame(42, testSeats(2), opts)
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
+	// Seat 0 already past landmark -> zero-hop move with ForwardOnlyLandmarks=true.
+	st.Positions[0] = lm.Index + 2
+	st.Deck = []Card{{
+		ID:           "lm-stay",
+		Kind:         CardKindLandmark,
+		LandmarkID:   lm.ID,
+		LandmarkName: lm.Name,
+	}}
+	st, _, err = ApplyAction(st, 0, Action{Type: ActionDrawCard})
+	if err != nil {
+		t.Fatalf("ApplyAction: %v", err)
+	}
+	if !st.LastMove.LandmarkStayedPut || len(st.LastMove.HopPath) != 0 {
+		t.Fatalf("expected zero-hop landmark stay, got %+v", st.LastMove)
+	}
+
+	snap := SnapshotForSeat(st, 0)
+	b, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatalf("json.Marshal snapshot: %v", err)
+	}
+	js := string(b)
+	if strings.Contains(js, `"hopPath":null`) {
+		t.Fatalf("snapshot marshaled hopPath as null: %s", js)
+	}
+	if !strings.Contains(js, `"hopPath":[]`) {
+		t.Fatalf("expected snapshot to contain \"hopPath\":[], got: %s", js)
+	}
+}

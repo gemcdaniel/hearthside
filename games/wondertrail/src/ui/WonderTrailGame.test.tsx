@@ -1,7 +1,9 @@
 import { createDefaultProfileSettings, type ShellServices } from '@hearthside/game-core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { TrailBoardDef, TrailMoveResult } from '../types';
 import { computePawnClusterOffsets, getBoardPathPoints } from './boardGeometry';
+import { WonderTrailBoard } from './WonderTrailBoard';
 import { WonderTrailGame } from './WonderTrailGame';
 
 function makeServices(isGuest = false): ShellServices {
@@ -81,5 +83,72 @@ describe('WonderTrailGame setup', () => {
     render(<WonderTrailGame services={makeServices(true)} />);
     expect(screen.queryByRole('tab', { name: 'Online Family Tables' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Pass & Play' })).toBeInTheDocument();
+  });
+});
+
+describe('WonderTrailBoard null safety', () => {
+  it('handles zero-hop move with null hopPath without crashing and completes animation', () => {
+    const onAnimationDone = vi.fn();
+    const board: TrailBoardDef = {
+      theme: 'candy_kingdom',
+      name: 'Candy Kingdom',
+      finishIndex: 54,
+      finishName: 'Candy Castle',
+      exactFinishColor: 'red',
+      exactFinishShape: 'circle',
+      pawns: [{ id: 'gingerbread', label: 'Gingerbread' }],
+      shortcuts: [],
+      landmarks: [],
+      stickySpaces: [],
+      tiles: [{ index: 0, kind: 'color', color: 'red', shape: 'circle' }],
+    };
+    const nullHopMove = {
+      seatIndex: 0,
+      drawnCard: { id: 'lm-1', kind: 'landmark', landmarkId: 'lm', landmarkName: 'Gumdrop Pass' },
+      startIndex: 10,
+      endIndex: 10,
+      hopPath: null as unknown as number[],
+      shortcutTaken: null,
+      landmarkJumped: false,
+      landmarkStayedPut: true,
+      stickyTriggered: false,
+      skippedStickyTurn: false,
+      reachedFinish: false,
+      winnerSeat: -1,
+    } satisfies TrailMoveResult;
+
+    const { rerender } = render(
+      <WonderTrailBoard
+        board={board}
+        positions={[10, 0]}
+        seatPawns={['gingerbread', 'cupcake']}
+        seatNames={['Maya', 'Pip']}
+        stickyTrapped={[false, false]}
+        stickySpacesEnabled
+        lastMove={null}
+        moveSeq={0}
+        instant={false}
+        onAnimationDone={onAnimationDone}
+      />,
+    );
+
+    expect(() =>
+      rerender(
+        <WonderTrailBoard
+          board={board}
+          positions={[10, 0]}
+          seatPawns={['gingerbread', 'cupcake']}
+          seatNames={['Maya', 'Pip']}
+          stickyTrapped={[false, false]}
+          stickySpacesEnabled
+          lastMove={nullHopMove}
+          moveSeq={1}
+          instant={false}
+          onAnimationDone={onAnimationDone}
+        />,
+      ),
+    ).not.toThrow();
+
+    expect(onAnimationDone).toHaveBeenCalledTimes(1);
   });
 });

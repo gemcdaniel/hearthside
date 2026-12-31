@@ -51,9 +51,16 @@ export function WonderTrailBoard({
   onStickySound,
   onAnimationDone,
 }: WonderTrailBoardProps) {
+  const safePositions = Array.isArray(positions) ? positions : [];
+  const safePawns = Array.isArray(seatPawns) ? seatPawns : [];
+  const safeNames = Array.isArray(seatNames) ? seatNames : [];
+  const safeSticky = Array.isArray(stickyTrapped) ? stickyTrapped : [];
+  const safeTiles = Array.isArray(board.tiles) ? board.tiles : [];
+  const safeBoardPawns = Array.isArray(board.pawns) ? board.pawns : [];
+
   const pathPoints = useMemo(() => getBoardPathPoints(board.theme), [board.theme]);
   const boardArtUrl = BOARD_ART_URLS[board.theme] ?? candyBoardUrl;
-  const [displayPositions, setDisplayPositions] = useState<readonly number[]>(positions);
+  const [displayPositions, setDisplayPositions] = useState<readonly number[]>(safePositions);
   const [hoppingSeat, setHoppingSeat] = useState<number | null>(null);
   const lastSeqRef = useRef<number>(moveSeq);
   const timersRef = useRef<number[]>([]);
@@ -81,7 +88,7 @@ export function WonderTrailBoard({
 
     if (!lastMove || moveSeq === lastSeqRef.current || reducedMotion) {
       lastSeqRef.current = moveSeq;
-      setDisplayPositions(positions);
+      setDisplayPositions(safePositions);
       setHoppingSeat(null);
       if (lastMove && moveSeq !== lastSeqRef.current) {
         onAnimationDone?.();
@@ -91,11 +98,11 @@ export function WonderTrailBoard({
 
     lastSeqRef.current = moveSeq;
     const seatIdx = lastMove.seatIndex;
-    const steps = lastMove.hopPath.length > 0 ? [...lastMove.hopPath] : [];
+    const steps = Array.isArray(lastMove.hopPath) ? [...lastMove.hopPath] : [];
     const totalSteps = steps.length;
 
     if (totalSteps === 0) {
-      setDisplayPositions(positions);
+      setDisplayPositions(safePositions);
       setHoppingSeat(null);
       if (lastMove.stickyTriggered) {
         onStickySound?.();
@@ -127,7 +134,7 @@ export function WonderTrailBoard({
     }
 
     const doneTimer = window.setTimeout(() => {
-      setDisplayPositions(positions);
+      setDisplayPositions(safePositions);
       setHoppingSeat(null);
       if (lastMove.stickyTriggered) {
         onStickySound?.();
@@ -153,11 +160,13 @@ export function WonderTrailBoard({
       return {
         seatIdx,
         pawnId:
-          seatPawns[seatIdx] ?? board.pawns[seatIdx % board.pawns.length]?.id ?? 'gingerbread',
-        name: seatNames[seatIdx] ?? `Player ${seatIdx + 1}`,
+          safePawns[seatIdx] ??
+          safeBoardPawns[seatIdx % Math.max(1, safeBoardPawns.length)]?.id ??
+          'gingerbread',
+        name: safeNames[seatIdx] ?? `Player ${seatIdx + 1}`,
         x: base.x + offset.x,
         y: base.y + offset.y,
-        trapped: Boolean(stickyTrapped[seatIdx]),
+        trapped: Boolean(safeSticky[seatIdx]),
         hopping: hoppingSeat === seatIdx,
         isActive: seatIdx === activeSeat,
       };
@@ -183,7 +192,7 @@ export function WonderTrailBoard({
           preserveAspectRatio="xMidYMid meet"
           className="hs-tr-board-svg"
           role="img"
-          aria-label={`${board.name} trail board with ${board.tiles.length} spaces`}
+          aria-label={`${board.name} trail board with ${safeTiles.length} spaces`}
         >
           {/* Full-bleed calibrated painted storybook board */}
           <image
@@ -196,7 +205,7 @@ export function WonderTrailBoard({
           />
 
           {/* Subtle calibrated tile markers — zero duplicate text labels over painted art */}
-          {board.tiles.map((tile) => {
+          {safeTiles.map((tile) => {
             const pt = pathPoints[tile.index];
             if (!pt) {
               return null;

@@ -338,22 +338,22 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 
 func cloneState(s *GameState) *GameState {
 	cp := *s
-	cp.Seats = append([]cards.Seat(nil), s.Seats...)
-	cp.SeatPawns = append([]string(nil), s.SeatPawns...)
-	cp.Positions = append([]int(nil), s.Positions...)
-	cp.StickyTrapped = append([]bool(nil), s.StickyTrapped...)
-	cp.Deck = append([]Card(nil), s.Deck...)
-	cp.Discard = append([]Card(nil), s.Discard...)
-	cp.ShortcutsTaken = append([]int(nil), s.ShortcutsTaken...)
-	cp.LandmarksHit = append([]int(nil), s.LandmarksHit...)
-	cp.StickyEscapes = append([]int(nil), s.StickyEscapes...)
+	cp.Seats = append([]cards.Seat{}, s.Seats...)
+	cp.SeatPawns = append([]string{}, s.SeatPawns...)
+	cp.Positions = append([]int{}, s.Positions...)
+	cp.StickyTrapped = append([]bool{}, s.StickyTrapped...)
+	cp.Deck = append([]Card{}, s.Deck...)
+	cp.Discard = append([]Card{}, s.Discard...)
+	cp.ShortcutsTaken = append([]int{}, s.ShortcutsTaken...)
+	cp.LandmarksHit = append([]int{}, s.LandmarksHit...)
+	cp.StickyEscapes = append([]int{}, s.StickyEscapes...)
 	if len(s.Options.SeatPawns) > 0 {
-		cp.Options.SeatPawns = append([]string(nil), s.Options.SeatPawns...)
+		cp.Options.SeatPawns = append([]string{}, s.Options.SeatPawns...)
 	}
 	if s.LastMove != nil {
 		lm := *s.LastMove
-		lm.HopPath = append([]int(nil), s.LastMove.HopPath...)
-		lm.SkippedStickySeats = append([]int(nil), s.LastMove.SkippedStickySeats...)
+		lm.HopPath = append([]int{}, s.LastMove.HopPath...)
+		lm.SkippedStickySeats = append([]int{}, s.LastMove.SkippedStickySeats...)
 		if s.LastMove.ShortcutTaken != nil {
 			sc := *s.LastMove.ShortcutTaken
 			lm.ShortcutTaken = &sc
@@ -677,18 +677,18 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 	if state == nil {
 		return SeatSnapshot{Board: GetBoardDef(ThemeCandyKingdom), WinnerSeat: -1}
 	}
-	seats := append([]cards.Seat(nil), state.Seats...)
-	pawns := append([]string(nil), state.SeatPawns...)
-	positions := append([]int(nil), state.Positions...)
-	sticky := append([]bool(nil), state.StickyTrapped...)
-	scTaken := append([]int(nil), state.ShortcutsTaken...)
-	lmHit := append([]int(nil), state.LandmarksHit...)
-	stEsc := append([]int(nil), state.StickyEscapes...)
+	seats := append([]cards.Seat{}, state.Seats...)
+	pawns := append([]string{}, state.SeatPawns...)
+	positions := append([]int{}, state.Positions...)
+	sticky := append([]bool{}, state.StickyTrapped...)
+	scTaken := append([]int{}, state.ShortcutsTaken...)
+	lmHit := append([]int{}, state.LandmarksHit...)
+	stEsc := append([]int{}, state.StickyEscapes...)
 	var lastMove *MoveResult
 	if state.LastMove != nil {
 		lm := *state.LastMove
-		lm.HopPath = append([]int(nil), state.LastMove.HopPath...)
-		lm.SkippedStickySeats = append([]int(nil), state.LastMove.SkippedStickySeats...)
+		lm.HopPath = append([]int{}, state.LastMove.HopPath...)
+		lm.SkippedStickySeats = append([]int{}, state.LastMove.SkippedStickySeats...)
 		if state.LastMove.ShortcutTaken != nil {
 			sc := *state.LastMove.ShortcutTaken
 			lm.ShortcutTaken = &sc
