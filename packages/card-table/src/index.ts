@@ -50,6 +50,11 @@ export {
 export { createOfflineBanter, type BanterDomain } from './offlineBanter';
 export { formatSanctuaryDate } from './sanctuaryDate';
 export { BanterBubble, DEFAULT_BANTER_DURATION_MS, type BanterBubbleProps } from './BanterBubble';
+export {
+  SeatAnchoredBanter,
+  type BanterPreferredSide,
+  type SeatAnchoredBanterProps,
+} from './SeatAnchoredBanter';
 export { CardTableLobby, formatCardRoomCode, type CardTableLobbyProps } from './CardTableLobby';
 export {
   CardTableShell,

@@ -1,5 +1,5 @@
 import { resolveActiveHoliday, type HolidayId, type HolidayThemeMode } from '@hearthside/ui';
-import type { AmbientTrackId, HolidayMusicMode } from '../types';
+import type { AmbientTrackId, CharacterId, HolidayMusicMode } from '../types';
 
 export type TableMusicMotifId = AmbientTrackId | HolidayId;
 
@@ -8,6 +8,8 @@ export interface TableAudioConfig {
   readonly sfxVolume: number; // 0..1
   readonly musicEnabled: boolean;
   readonly musicVolume: number; // 0..1
+  readonly voiceEnabled?: boolean;
+  readonly voiceVolume?: number; // 0..1
   readonly holidayMusicMode: HolidayMusicMode;
   readonly holidayThemeMode: HolidayThemeMode;
   readonly ambientTrack: AmbientTrackId;
@@ -24,9 +26,105 @@ const DEFAULT_CONFIG: TableAudioConfig = {
   sfxVolume: 0.75,
   musicEnabled: false,
   musicVolume: 0.35,
+  voiceEnabled: true,
+  voiceVolume: 0.85,
   holidayMusicMode: 'auto',
   holidayThemeMode: 'auto',
   ambientTrack: 'fireside_acoustic',
+};
+
+interface CharacterVoiceProfile {
+  readonly baseHz: number;
+  readonly ratios: readonly [number, number, number];
+  readonly glideRatios: readonly [number, number, number];
+  readonly wave: OscillatorType;
+  readonly overtoneWave: OscillatorType;
+  readonly filterHz: number;
+  readonly stepSec: number;
+  readonly noteDurSec: number;
+}
+
+const CHARACTER_VOICE_PROFILES: Readonly<Record<CharacterId, CharacterVoiceProfile>> = {
+  zorp: {
+    baseHz: 392,
+    ratios: [1.0, 1.33, 1.18],
+    glideRatios: [1.12, 1.48, 1.06],
+    wave: 'triangle',
+    overtoneWave: 'sine',
+    filterHz: 2100,
+    stepSec: 0.145,
+    noteDurSec: 0.135,
+  },
+  pip: {
+    baseHz: 540,
+    ratios: [1.0, 1.25, 1.5],
+    glideRatios: [1.18, 1.38, 1.62],
+    wave: 'sine',
+    overtoneWave: 'triangle',
+    filterHz: 2800,
+    stepSec: 0.125,
+    noteDurSec: 0.115,
+  },
+  aurelia: {
+    baseHz: 432,
+    ratios: [1.0, 1.19, 1.34],
+    glideRatios: [1.04, 1.22, 1.28],
+    wave: 'sine',
+    overtoneWave: 'sine',
+    filterHz: 1900,
+    stepSec: 0.17,
+    noteDurSec: 0.175,
+  },
+  barnaby: {
+    baseHz: 235,
+    ratios: [1.0, 1.12, 0.94],
+    glideRatios: [1.08, 1.05, 0.9],
+    wave: 'triangle',
+    overtoneWave: 'sine',
+    filterHz: 1050,
+    stepSec: 0.175,
+    noteDurSec: 0.165,
+  },
+  nana_ruth: {
+    baseHz: 302,
+    ratios: [1.0, 1.18, 1.06],
+    glideRatios: [1.05, 1.2, 1.02],
+    wave: 'sine',
+    overtoneWave: 'triangle',
+    filterHz: 1350,
+    stepSec: 0.18,
+    noteDurSec: 0.18,
+  },
+  leo: {
+    baseHz: 349,
+    ratios: [1.0, 1.2, 1.42],
+    glideRatios: [1.06, 1.26, 1.36],
+    wave: 'triangle',
+    overtoneWave: 'sine',
+    filterHz: 1850,
+    stepSec: 0.14,
+    noteDurSec: 0.135,
+  },
+  captain_sal: {
+    baseHz: 185,
+    ratios: [1.0, 0.92, 1.18],
+    glideRatios: [1.08, 0.88, 1.12],
+    wave: 'sawtooth',
+    overtoneWave: 'triangle',
+    filterHz: 860,
+    stepSec: 0.165,
+    noteDurSec: 0.155,
+  },
+  maya: {
+    baseHz: 370,
+    ratios: [1.0, 1.25, 1.12],
+    glideRatios: [1.04, 1.28, 1.1],
+    wave: 'triangle',
+    overtoneWave: 'sine',
+    filterHz: 1750,
+    stepSec: 0.15,
+    noteDurSec: 0.14,
+  },
 };
 
 interface MotifArrangement {
@@ -533,6 +631,8 @@ export class TableAudioEngine {
       ...patch,
       sfxVolume: clamp01(patch.sfxVolume ?? this.config.sfxVolume),
       musicVolume: clamp01(patch.musicVolume ?? this.config.musicVolume),
+      voiceEnabled: patch.voiceEnabled ?? this.config.voiceEnabled ?? true,
+      voiceVolume: clamp01(patch.voiceVolume ?? this.config.voiceVolume ?? 0.85),
     };
     this.activeMotif = this.resolveMusicMotif(this.now());
     const nextEffective = this.getActiveMotif();
@@ -818,13 +918,106 @@ export class TableAudioEngine {
     this.playTone(620, 0.025, 0.05, 'triangle', 0.05);
   }
 
+  public playCharacterVoiceCue(characterId: CharacterId, volume01?: number): void {
+    if (this.disposed) {
+      return;
+    }
+    const voiceEnabled = this.config.voiceEnabled ?? true;
+    const effectiveVolume =
+      volume01 !== undefined
+        ? clamp01(volume01)
+        : voiceEnabled
+          ? clamp01(this.config.voiceVolume ?? 0.85)
+          : 0;
+    if (effectiveVolume <= 0 || (volume01 === undefined && !voiceEnabled)) {
+      return;
+    }
+
+    if (!this.ctx) {
+      this.ctx = this.createCtx();
+    }
+    if (!this.ctx || this.ctx.state === 'closed') {
+      return;
+    }
+
+    const scheduleCadence = () => {
+      if (this.disposed || !this.ctx || this.ctx.state === 'closed') {
+        return;
+      }
+      try {
+        const profile = CHARACTER_VOICE_PROFILES[characterId] ?? CHARACTER_VOICE_PROFILES.maya;
+        const baseStart = this.ctx.currentTime + 0.01;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(profile.filterHz, baseStart);
+        filter.Q.setValueAtTime(1.4, baseStart);
+        filter.connect(this.ctx.destination);
+
+        const masterPeak = Math.max(0.0001, effectiveVolume * 0.16);
+        for (let i = 0; i < 3; i += 1) {
+          const start = baseStart + i * profile.stepSec;
+          const end = start + profile.noteDurSec;
+          const freq = profile.baseHz * (profile.ratios[i] ?? 1);
+          const glideFreq = profile.baseHz * (profile.glideRatios[i] ?? 1);
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = profile.wave;
+          osc.frequency.setValueAtTime(freq, start);
+          if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+            osc.frequency.exponentialRampToValueAtTime(
+              glideFreq,
+              start + profile.noteDurSec * 0.72,
+            );
+          }
+
+          const syllablePeak = i === 1 ? masterPeak * 1.12 : masterPeak * (i === 0 ? 0.92 : 0.88);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(syllablePeak, start + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+          osc.connect(gain);
+          gain.connect(filter);
+          osc.start(start);
+          osc.stop(end + 0.025);
+
+          const overtone = this.ctx.createOscillator();
+          const overtoneGain = this.ctx.createGain();
+          overtone.type = profile.overtoneWave;
+          overtone.frequency.setValueAtTime(freq * 1.5, start);
+          overtoneGain.gain.setValueAtTime(0.0001, start);
+          overtoneGain.gain.linearRampToValueAtTime(syllablePeak * 0.28, start + 0.02);
+          overtoneGain.gain.exponentialRampToValueAtTime(0.0001, end * 0.99);
+          overtone.connect(overtoneGain);
+          overtoneGain.connect(filter);
+          overtone.start(start);
+          overtone.stop(end + 0.02);
+        }
+      } catch {
+        // Ignore AudioContext errors in headless/SSR/test environments.
+      }
+    };
+
+    if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+      void this.unlock().then(() => {
+        if (!this.disposed && this.ctx && this.ctx.state === 'running') {
+          scheduleCadence();
+        }
+      });
+      return;
+    }
+
+    this.unlocked = true;
+    scheduleCadence();
+  }
+
   public reopen(): void {
     if (!this.disposed) {
       return;
     }
     this.disposed = false;
     if (typeof document !== 'undefined') {
-      this.hidden = document.hidden;
+      this.hidden = document.visibilityState === 'hidden';
       document.addEventListener('visibilitychange', this.handleVisibility);
     }
   }

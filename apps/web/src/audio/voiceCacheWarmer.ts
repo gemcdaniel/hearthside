@@ -1,7 +1,7 @@
 export const VOICE_CACHE_NAME = 'hearthside-character-voices';
 export const VOICE_MANIFEST_CACHE_NAME = 'hearthside-character-voices-manifest';
 const VOICE_MANIFEST_URL = '/assets/audio/voices/manifest.json';
-const CORE_EVENTS = new Set(['game_start', 'big_play', 'win_hand', 'lose_hand']);
+const CORE_EVENTS = new Set(['game_start', 'big_play', 'win_round', 'lose_round']);
 const BATCH_SIZE = 4;
 
 interface VoiceManifestEntry {

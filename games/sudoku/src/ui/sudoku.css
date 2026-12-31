@@ -36,15 +36,16 @@
 }
 
 .hs-sudoku-hud-btn {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: var(--hs-btn-h-sm);
+  min-height: var(--hs-btn-h-sm);
   padding: 0 var(--hs-space-2);
   border: 0;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--hs-pill-radius);
   background-color: transparent;
+  box-shadow: none;
   color: var(--hs-text);
   font: inherit;
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -61,13 +62,15 @@
 }
 
 .hs-sudoku-hud-btn:disabled {
-  opacity: 0.45;
+  opacity: var(--hs-disabled-opacity);
   cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-sudoku-hud-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-sudoku-hud-label {

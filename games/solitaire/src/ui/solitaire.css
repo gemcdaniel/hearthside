@@ -106,7 +106,7 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--hs-pill-radius);
   font-size: var(--hs-text-xs);
   font-weight: 700;
   background-color: var(--hs-surface-elevated);
@@ -154,15 +154,16 @@
 }
 
 .hs-sol-pill-btn {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--hs-radius-pill);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  border-radius: var(--hs-pill-radius);
   border: 1px solid var(--hs-control-border);
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -180,14 +181,14 @@
 }
 
 .hs-sol-btn {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--hs-radius-md);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  border-radius: var(--hs-btn-radius);
   border: 1px solid var(--hs-control-border);
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
@@ -196,12 +197,30 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  box-shadow: inset 0 1px 0 var(--hs-surface-highlight);
+  box-shadow:
+    var(--hs-shadow-xs),
+    inset 0 1px 0 var(--hs-surface-highlight);
+}
+
+.hs-sol-btn:hover:not(:disabled) {
+  background-color: var(--hs-control-hover);
+  box-shadow:
+    var(--hs-shadow-sm),
+    inset 0 1px 0 var(--hs-surface-highlight);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-sol-btn:active:not(:disabled),
+  .hs-sol-pill-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
 }
 
 .hs-sol-btn:disabled {
-  opacity: 0.48;
-  cursor: default;
+  opacity: var(--hs-disabled-opacity);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-sol-btn-primary {
@@ -209,18 +228,25 @@
   border-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
   width: 100%;
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight-accent);
+}
+
+.hs-sol-btn-primary:hover:not(:disabled) {
+  background-color: var(--hs-accent-hover);
+  border-color: var(--hs-accent-hover);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight-accent);
 }
 
 .hs-sol-icon-btn {
-  min-width: 44px;
+  min-width: var(--hs-btn-h-md);
   padding: 0 10px;
 }
 
 .hs-sol-btn:focus-visible,
 .hs-sol-pill-btn:focus-visible,
 .hs-sol-slot-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-sol-stats-strip {
@@ -304,29 +330,43 @@
 }
 
 .hs-sol-hud-btn {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--hs-btn-h-md);
+  min-width: var(--hs-btn-h-md);
   padding: 0 10px;
-  border-radius: var(--hs-radius-md);
+  border-radius: var(--hs-btn-radius);
   border: 1px solid var(--hs-control-border);
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-xs);
+  font-size: var(--hs-btn-font-sm);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
   white-space: nowrap;
 }
 
+.hs-sol-hud-btn:hover:not(:disabled) {
+  background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-sol-hud-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
 .hs-sol-hud-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
+  opacity: var(--hs-disabled-opacity);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-sol-hud-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-sol-hud-metric {

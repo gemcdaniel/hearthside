@@ -218,17 +218,17 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 
 func cloneState(s *GameState) *GameState {
 	cp := *s
-	cp.Seats = append([]cards.Seat(nil), s.Seats...)
-	cp.Scores = append([]int(nil), s.Scores...)
-	cp.ActiveDice = append([]int(nil), s.ActiveDice...)
-	cp.SelectedMask = append([]bool(nil), s.SelectedMask...)
-	cp.EligibleMask = append([]bool(nil), s.EligibleMask...)
-	cp.LockedDice = append([]int(nil), s.LockedDice...)
+	cp.Seats = append([]cards.Seat{}, s.Seats...)
+	cp.Scores = append([]int{}, s.Scores...)
+	cp.ActiveDice = append([]int{}, s.ActiveDice...)
+	cp.SelectedMask = append([]bool{}, s.SelectedMask...)
+	cp.EligibleMask = append([]bool{}, s.EligibleMask...)
+	cp.LockedDice = append([]int{}, s.LockedDice...)
 	cp.LastFarkleDice = append([]int(nil), s.LastFarkleDice...)
-	cp.FinalRoundRemaining = append([]bool(nil), s.FinalRoundRemaining...)
+	cp.FinalRoundRemaining = append([]bool{}, s.FinalRoundRemaining...)
 	cp.WinnerSeats = append([]int(nil), s.WinnerSeats...)
-	cp.BestTurnBank = append([]int(nil), s.BestTurnBank...)
-	cp.HotDiceCount = append([]int(nil), s.HotDiceCount...)
+	cp.BestTurnBank = append([]int{}, s.BestTurnBank...)
+	cp.HotDiceCount = append([]int{}, s.HotDiceCount...)
 	return &cp
 }
 
@@ -519,20 +519,34 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 // SnapshotForSeat returns the public Farkle snapshot for viewerSeat.
 func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 	if state == nil {
-		return SeatSnapshot{WinnerSeat: -1, LastFarkleSeat: -1, FinalRoundTriggerSeat: -1}
+		return SeatSnapshot{
+			Seats:                 []cards.Seat{},
+			Scores:                []int{},
+			ViewerSeat:            viewerSeat,
+			ActiveDice:            []int{},
+			SelectedMask:          []bool{},
+			EligibleMask:          []bool{},
+			LockedDice:            []int{},
+			LastFarkleSeat:        -1,
+			FinalRoundTriggerSeat: -1,
+			FinalRoundRemaining:   []bool{},
+			WinnerSeat:            -1,
+			BestTurnBank:          []int{},
+			HotDiceCount:          []int{},
+		}
 	}
 	return SeatSnapshot{
 		Options:               state.Options,
 		Phase:                 state.Phase,
-		Seats:                 append([]cards.Seat(nil), state.Seats...),
-		Scores:                append([]int(nil), state.Scores...),
+		Seats:                 append([]cards.Seat{}, state.Seats...),
+		Scores:                append([]int{}, state.Scores...),
 		Turn:                  state.Turn,
 		ViewerSeat:            viewerSeat,
 		MoveCount:             state.MoveCount,
-		ActiveDice:            append([]int(nil), state.ActiveDice...),
-		SelectedMask:          append([]bool(nil), state.SelectedMask...),
-		EligibleMask:          append([]bool(nil), state.EligibleMask...),
-		LockedDice:            append([]int(nil), state.LockedDice...),
+		ActiveDice:            append([]int{}, state.ActiveDice...),
+		SelectedMask:          append([]bool{}, state.SelectedMask...),
+		EligibleMask:          append([]bool{}, state.EligibleMask...),
+		LockedDice:            append([]int{}, state.LockedDice...),
 		TurnBank:              state.TurnBank,
 		SelectedScore:         state.SelectedScore,
 		SelectionValid:        state.SelectionValid,
@@ -546,27 +560,33 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 		LastBanner:            state.LastBanner,
 		FinalRoundActive:      state.FinalRoundActive,
 		FinalRoundTriggerSeat: state.FinalRoundTriggerSeat,
-		FinalRoundRemaining:   append([]bool(nil), state.FinalRoundRemaining...),
+		FinalRoundRemaining:   append([]bool{}, state.FinalRoundRemaining...),
 		WinnerSeat:            state.WinnerSeat,
 		WinnerSeats:           append([]int(nil), state.WinnerSeats...),
 		IsTie:                 state.IsTie,
-		BestTurnBank:          append([]int(nil), state.BestTurnBank...),
-		HotDiceCount:          append([]int(nil), state.HotDiceCount...),
+		BestTurnBank:          append([]int{}, state.BestTurnBank...),
+		HotDiceCount:          append([]int{}, state.HotDiceCount...),
 	}
 }
 
 // Summary returns the public match summary for stats & victory UI.
 func Summary(state *GameState) MatchSummary {
 	if state == nil {
-		return MatchSummary{WinnerSeat: -1, WinnerSeats: []int{}}
+		return MatchSummary{
+			WinnerSeat:   -1,
+			WinnerSeats:  []int{},
+			Scores:       []int{},
+			BestTurnBank: []int{},
+			HotDiceCount: []int{},
+		}
 	}
 	return MatchSummary{
 		WinnerSeat:   state.WinnerSeat,
-		WinnerSeats:  append([]int(nil), state.WinnerSeats...),
+		WinnerSeats:  append([]int{}, state.WinnerSeats...),
 		IsTie:        state.IsTie,
-		Scores:       append([]int(nil), state.Scores...),
-		BestTurnBank: append([]int(nil), state.BestTurnBank...),
-		HotDiceCount: append([]int(nil), state.HotDiceCount...),
+		Scores:       append([]int{}, state.Scores...),
+		BestTurnBank: append([]int{}, state.BestTurnBank...),
+		HotDiceCount: append([]int{}, state.HotDiceCount...),
 		MoveCount:    state.MoveCount,
 	}
 }

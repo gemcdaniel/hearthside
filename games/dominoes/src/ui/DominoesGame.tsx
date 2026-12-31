@@ -199,12 +199,24 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
   const emitBanter = useCallback(
     (st: DominoGameState, events: readonly string[]) => {
       if (events.length === 0 || !cardSettings.cpuBanterEnabled) return;
-      const cpuSeat = st.seats.find((s) => s.kind === 'cpu' && s.characterId);
+      const cpuSeat =
+        st.seats.find((s) => s.index !== 0 && s.kind === 'cpu' && s.characterId) ??
+        st.seats.find((s) => s.kind === 'cpu' && s.characterId);
       if (!cpuSeat || !cpuSeat.characterId) return;
+      const priority = [
+        'domino_round_win',
+        'domino_blocked',
+        'domino_all_fives',
+        'domino_double_play',
+        'domino_draw_forced',
+        'win_round',
+        'game_start',
+      ];
+      const event = priority.find((p) => events.includes(p)) ?? events[events.length - 1]!;
       const msg = createOfflineBanter(
         cpuSeat.index,
         cpuSeat.characterId,
-        events[events.length - 1]!,
+        event,
         banterSeqRef.current++,
         effectiveAdultBanter,
         'board',
@@ -843,6 +855,7 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
               {activeSnap.seats.map((seat) => (
                 <span
                   key={seat.index}
+                  data-seat-index={seat.index}
                   className="hs-dom-score-chip"
                   data-active={
                     activeSnap.phase === 'playing' && activeSnap.turn === seat.index

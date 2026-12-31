@@ -194,7 +194,7 @@ for (const vp of [
       expect(b0 && b1 && t0 && t1).toBeTruthy();
       expect(b1!.x).toBeGreaterThanOrEqual(b0!.x + b0!.width - 1);
       expect(t1!.x).toBeGreaterThanOrEqual(t0!.x + t0!.width - 1);
-      // Verify Bonus aligns with Upper section headers and Total aligns with Lower section headers.
+      // Verify Bonus aligns with Upper section headers and Grand Total sits cleanly inside its band.
       const hdrXs = await page.evaluate(() => {
         const heads = Array.from(document.querySelectorAll('.hs-yd-grid-head'));
         return heads.map((h) =>
@@ -204,8 +204,10 @@ for (const vp of [
       expect(hdrXs).toHaveLength(2);
       expect(Math.abs(b0!.x - hdrXs[0]![0]!)).toBeLessThanOrEqual(2);
       expect(Math.abs(b1!.x - hdrXs[0]![1]!)).toBeLessThanOrEqual(2);
-      expect(Math.abs(t0!.x - hdrXs[1]![0]!)).toBeLessThanOrEqual(2);
-      expect(Math.abs(t1!.x - hdrXs[1]![1]!)).toBeLessThanOrEqual(2);
+      const grandBand = await page.locator('.hs-yd-grand-band').boundingBox();
+      expect(grandBand).not.toBeNull();
+      expect(t0!.x).toBeGreaterThanOrEqual(grandBand!.x - 1);
+      expect(t1!.x + t1!.width).toBeLessThanOrEqual(grandBand!.x + grandBand!.width + 1);
 
       const banter = page.getByTestId('yacht-banter');
       if (await banter.isVisible().catch(() => false)) {

@@ -108,6 +108,7 @@ export function CardTableShell({
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const seatSlotRefs = useRef<Partial<Record<CompassPosition, HTMLDivElement | null>>>({});
+  const banterLayerRef = useRef<HTMLDivElement | null>(null);
   const [banterOverlay, setBanterOverlay] = useState<ComputedBanterOverlay>({
     style: undefined,
     tail: 'top',
@@ -150,9 +151,20 @@ export function CardTableShell({
     const vh = window.innerHeight;
     const maxTop = Math.max(52, vh - 110);
 
-    // Mobile & narrow tablet (<960px): globally clamp banter bubbles inside viewport.
+    // Mobile & narrow tablet (<960px): globally clamp banter bubbles inside viewport
+    // and aim the speech tail straight at the speaking portrait's horizontal center.
     if (vw < 960) {
       const top = Math.max(52, Math.min(rect.bottom + 8, maxTop));
+      const bubbleEl = banterLayerRef.current?.querySelector<HTMLElement>('.hs-ct-banter');
+      const bubbleWidth =
+        bubbleEl && bubbleEl.getBoundingClientRect().width > 0
+          ? Math.min(bubbleEl.getBoundingClientRect().width, Math.min(260, vw - 24))
+          : Math.min(260, vw - 24);
+      const bubbleLeft = (vw - bubbleWidth) / 2;
+      const anchorCenterX = rect.left + rect.width / 2;
+      const tailLeft = Math.round(
+        Math.max(16, Math.min(anchorCenterX - bubbleLeft, Math.max(16, bubbleWidth - 16))),
+      );
       setBanterOverlay({
         fallbackClass,
         tail: 'top',
@@ -162,7 +174,7 @@ export function CardTableShell({
           right: 'auto',
           transform: 'translateX(-50%)',
           maxWidth: 'min(260px, calc(100vw - 24px))',
-          '--hs-ct-tail-left': '50%',
+          '--hs-ct-tail-left': `${tailLeft}px`,
         } as CSSProperties,
       });
       return;
@@ -399,7 +411,12 @@ export function CardTableShell({
       </div>
 
       {activeBanter && activeBanterPosition ? (
-        <div className="hs-ct-banter-layer" data-testid="banter-overlay">
+        <div
+          className="hs-ct-banter-layer"
+          data-testid="banter-overlay"
+          data-anchor-seat={activeBanter.seatIndex}
+          ref={banterLayerRef}
+        >
           <BanterBubble
             message={activeBanter}
             enabled={cpuBanterEnabled}

@@ -1,6 +1,8 @@
 package farkle
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/gemcdaniel/hearthside/engine/cards"
@@ -139,5 +141,117 @@ func TestFullFarkleBotMatch(t *testing.T) {
 	}
 	if st.Phase != PhaseFinished {
 		t.Fatalf("expected finished Farkle match, got scores=%v", st.Scores)
+	}
+}
+
+func TestFarkleSelectDiceRejectsInvalidBustWipesBankAndNonNilJSONSlices(t *testing.T) {
+	st, err := NewGame(21, testSeats(3), Options{TargetScore: 5000, OpeningThreshold: 500, FinalRound: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Empty activeDice/lockedDice/selectedMask/eligibleMask must marshal as [] not null even after clone/snapshot.
+	rawNew, err := json.Marshal(SnapshotForSeat(st, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawNew), `"activeDice":null`) || strings.Contains(string(rawNew), `"lockedDice":null`) || strings.Contains(string(rawNew), `"selectedMask":null`) {
+		t.Fatalf("initial snapshot emitted null slice: %s", string(rawNew))
+	}
+
+	st.ActiveDice = []int{1, 5, 2, 3, 4, 6}
+	st.SelectedMask = make([]bool, 6)
+	recomputeDerived(st)
+	// Reject mixed scoring + non-scoring dice, duplicate indices, and out-of-range indices.
+	for _, bad := range [][]int{{0, 2}, {0, 0}, {6}, {}} {
+		if _, _, err := ApplyAction(st, 0, Action{Type: ActionSelectDice, Indices: bad}); err == nil {
+			t.Fatalf("expected error for invalid select_dice %v", bad)
+		}
+	}
+
+	// Opening threshold exact boundary: 450 rejected, 500 allowed.
+	st.TurnBank = 400
+	st.ActiveDice = []int{5, 2, 3, 4, 6, 6}
+	st.SelectedMask = []bool{true, false, false, false, false, false}
+	recomputeDerived(st)
+	if st.CanBank {
+		t.Fatalf("expected CanBank=false at 450 with 500 opening threshold")
+	}
+	if _, _, err := ApplyAction(st, 0, Action{Type: ActionBank}); err == nil {
+		t.Fatalf("expected error banking 450 under 500 opening threshold")
+	}
+	st.ActiveDice = []int{1, 2, 3, 4, 6, 6}
+	st.SelectedMask = []bool{true, false, false, false, false, false}
+	recomputeDerived(st)
+	if !st.CanBank {
+		t.Fatalf("expected CanBank=true at exact 500 opening threshold")
+	}
+
+	// Farkle bust wipes TurnBank without modifying banked score and emits non-nil [] slices.
+	stBust, _ := NewGame(1, testSeats(2), DefaultOptions())
+	stBust.Scores[0] = 1200
+	stBust.TurnBank = 800
+	stBust.ActiveDice = []int{1, 2, 3, 4, 6, 6}
+	stBust.SelectedMask = []bool{true, false, false, false, false, false}
+	recomputeDerived(stBust)
+	var busted *GameState
+	for seed := uint64(1); seed < 500; seed++ {
+		stBust.Seed = seed
+		next, _, err := ApplyAction(stBust, 0, Action{Type: ActionRoll})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if next.Farkled {
+			busted = next
+			break
+		}
+	}
+	if busted == nil {
+		t.Fatalf("could not find deterministic farkle seed")
+	}
+	if busted.Scores[0] != 1200 || busted.TurnBank != 0 || busted.Turn != 1 {
+		t.Fatalf("farkle bust corrupted state: scores=%v turnBank=%d turn=%d", busted.Scores, busted.TurnBank, busted.Turn)
+	}
+	rawBust, err := json.Marshal(SnapshotForSeat(busted, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawBust), `"activeDice":null`) || strings.Contains(string(rawBust), `"lockedDice":null`) || strings.Contains(string(rawBust), `"eligibleMask":null`) {
+		t.Fatalf("post-bust snapshot emitted null slice: %s", string(rawBust))
+	}
+
+	// 3-player Final Round tie resolution.
+	stFinal, _ := NewGame(9, testSeats(3), Options{TargetScore: 5000, FinalRound: true})
+	stFinal.Scores = []int{5100, 5000, 4000}
+	stFinal.FinalRoundActive = true
+	stFinal.FinalRoundTriggerSeat = 0
+	stFinal.FinalRoundRemaining = []bool{false, true, true}
+	stFinal.Turn = 1
+	stFinal.ActiveDice = []int{1, 2, 3, 4, 6, 6}
+	stFinal.SelectedMask = []bool{true, false, false, false, false, false}
+	recomputeDerived(stFinal)
+	stFinal, _, err = ApplyAction(stFinal, 1, Action{Type: ActionBank})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stFinal.Phase != PhasePlaying || stFinal.Turn != 2 {
+		t.Fatalf("expected seat 2 final round turn, got phase=%s turn=%d", stFinal.Phase, stFinal.Turn)
+	}
+	stFinal.ActiveDice = []int{1, 2, 3, 4, 6, 6}
+	stFinal.SelectedMask = []bool{true, false, false, false, false, false}
+	recomputeDerived(stFinal)
+	stFinal, _, err = ApplyAction(stFinal, 2, Action{Type: ActionBank})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stFinal.Phase != PhaseFinished || !stFinal.IsTie || stFinal.WinnerSeat != -1 || len(stFinal.WinnerSeats) != 2 {
+		t.Fatalf("expected final round tie [0,1], got phase=%s isTie=%v winner=%d winners=%v", stFinal.Phase, stFinal.IsTie, stFinal.WinnerSeat, stFinal.WinnerSeats)
+	}
+
+	// Nil snapshot/summary safety.
+	if snap := SnapshotForSeat(nil, 0); snap.ActiveDice == nil || snap.SelectedMask == nil || snap.Scores == nil {
+		t.Fatalf("expected non-nil empty slices on SnapshotForSeat(nil)")
+	}
+	if sum := Summary(nil); sum.Scores == nil || sum.WinnerSeats == nil {
+		t.Fatalf("expected non-nil empty slices on Summary(nil)")
 	}
 }

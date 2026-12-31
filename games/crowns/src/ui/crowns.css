@@ -63,32 +63,36 @@
   align-items: center;
   justify-content: center;
   gap: var(--hs-space-1);
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--hs-space-3);
+  min-width: var(--hs-btn-h-md);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
   border: 1px solid var(--hs-control-border);
-  border-radius: var(--hs-radius-md);
+  border-radius: var(--hs-btn-radius);
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 600;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .hs-cr-icon-btn:hover:not(:disabled) {
   background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
 }
 
 .hs-cr-icon-btn:disabled {
-  opacity: 0.5;
+  opacity: var(--hs-disabled-opacity);
   cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-cr-icon-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-cr-hud {
@@ -402,10 +406,11 @@
   justify-content: center;
   min-height: 44px;
   padding: 0 var(--hs-space-4);
-  border-radius: var(--hs-radius-md);
+  border-radius: var(--hs-btn-radius);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -414,10 +419,12 @@
   border: 1px solid var(--hs-accent);
   background-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight-accent);
 }
 
 .hs-cr-btn-primary:hover {
   background-color: var(--hs-accent-hover);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight-accent);
 }
 
 .hs-cr-btn-secondary {
@@ -428,12 +435,13 @@
 
 .hs-cr-btn-secondary:hover {
   background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
 }
 
 .hs-cr-btn-primary:focus-visible,
 .hs-cr-btn-secondary:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 @media (prefers-reduced-motion: no-preference) {

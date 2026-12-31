@@ -49,11 +49,14 @@
 }
 
 .hs-ce-turn-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
   padding: 2px 10px;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--hs-pill-radius);
   background-color: var(--hs-surface-elevated);
   border: 1px solid var(--hs-border);
-  font-size: var(--hs-text-xs);
+  font-size: clamp(0.68rem, 2.8vw, var(--hs-text-xs));
   font-weight: 700;
   color: var(--hs-text);
   white-space: nowrap;
@@ -169,12 +172,13 @@
 
 .hs-ce-btn-primary,
 .hs-ce-btn-secondary {
-  min-height: 44px;
-  padding: 0 var(--hs-space-3);
-  border-radius: var(--hs-radius-md);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  border-radius: var(--hs-btn-radius);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -183,6 +187,7 @@
   background-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
   border: 2px solid var(--hs-accent);
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight-accent);
 }
 
 .hs-ce-btn-secondary {
@@ -191,17 +196,37 @@
   border: 1px solid var(--hs-control-border);
 }
 
+.hs-ce-btn-primary:hover:not(:disabled) {
+  background-color: var(--hs-accent-hover);
+  border-color: var(--hs-accent-hover);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight-accent);
+}
+
+.hs-ce-btn-secondary:hover:not(:disabled) {
+  background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-ce-btn-primary:active:not(:disabled),
+  .hs-ce-btn-secondary:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
 .hs-ce-btn-primary:disabled,
 .hs-ce-btn-secondary:disabled {
-  opacity: 0.6;
+  opacity: var(--hs-disabled-opacity);
   cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-ce-btn-primary:focus-visible,
 .hs-ce-btn-secondary:focus-visible,
 .hs-ce-suit-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-ce-draw-rule-bar {

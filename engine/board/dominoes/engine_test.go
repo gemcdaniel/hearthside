@@ -188,3 +188,88 @@ func TestCPUGameCompletionAllDifficulties(t *testing.T) {
 		}
 	}
 }
+
+func TestDrawBlockPassRulesAndMidGameConservation(t *testing.T) {
+	// Draw mode: cannot pass while boneyard non-empty; cannot draw when legal play exists;
+	// drawing stops immediately once a playable tile is drawn.
+	st, err := NewGame(33, testSeats(2), Options{Mode: ModeDraw, TargetScore: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Turn = 0
+	st.Chain = []PlacedTile{{Tile: Tile{ID: "6-6", Low: 6, High: 6}, LeftPip: 6, RightPip: 6, IsDouble: true}}
+	st.LeftEnd = 6
+	st.RightEnd = 6
+	st.Hands[0] = []Tile{{ID: "0-1", Low: 0, High: 1}}
+	st.Hands[1] = []Tile{{ID: "0-2", Low: 0, High: 2}}
+	st.Boneyard = []Tile{{ID: "3-6", Low: 3, High: 6}, {ID: "1-2", Low: 1, High: 2}}
+
+	if _, _, err := ApplyAction(st, 0, Action{Type: ActionPass}); err == nil {
+		t.Fatalf("expected error passing while boneyard non-empty in Draw mode")
+	}
+	st, _, err = ApplyAction(st, 0, Action{Type: ActionDraw})
+	if err != nil {
+		t.Fatalf("draw playable tile: %v", err)
+	}
+	if st.Turn != 0 {
+		t.Fatalf("expected turn to remain seat 0 after drawing")
+	}
+	if _, _, err := ApplyAction(st, 0, Action{Type: ActionDraw}); err == nil {
+		t.Fatalf("expected draw rejected once playable tile is in hand")
+	}
+	if _, _, err := ApplyAction(st, 0, Action{Type: ActionPass}); err == nil {
+		t.Fatalf("expected pass rejected once playable tile is in hand")
+	}
+
+	// Block mode: draw always rejected; pass rejected when legal play exists.
+	stBlock, _ := NewGame(44, testSeats(2), Options{Mode: ModeBlock, TargetScore: 100})
+	stBlock.Turn = 0
+	stBlock.Chain = []PlacedTile{{Tile: Tile{ID: "4-4", Low: 4, High: 4}, LeftPip: 4, RightPip: 4, IsDouble: true}}
+	stBlock.LeftEnd = 4
+	stBlock.RightEnd = 4
+	stBlock.Hands[0] = []Tile{{ID: "2-4", Low: 2, High: 4}}
+	if _, _, err := ApplyAction(stBlock, 0, Action{Type: ActionDraw}); err == nil {
+		t.Fatalf("expected draw rejected in Block mode")
+	}
+	if _, _, err := ApplyAction(stBlock, 0, Action{Type: ActionPass}); err == nil {
+		t.Fatalf("expected pass rejected when playable tile exists in Block mode")
+	}
+
+	// Mid-game 28-tile conservation after draws + plays across 2-4 players & all modes.
+	for _, n := range []int{2, 3, 4} {
+		for _, mode := range []string{ModeDraw, ModeBlock, ModeAllFives} {
+			g, err := NewGame(uint64(10*n), testSeats(n), Options{Mode: mode, TargetScore: 100})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 15 {
+				if g.Phase != PhasePlaying {
+					break
+				}
+				act, err := ComputeBotAction(g, g.Turn, cards.BotConfig{Difficulty: cards.DifficultyMedium})
+				if err != nil {
+					t.Fatal(err)
+				}
+				g, _, err = ApplyAction(g, g.Turn, act)
+				if err != nil {
+					t.Fatal(err)
+				}
+				total := len(g.Chain) + len(g.Boneyard)
+				for _, h := range g.Hands {
+					total += len(h)
+				}
+				if total != 28 {
+					t.Fatalf("tile conservation violated (%dp %s): got %d", n, mode, total)
+				}
+			}
+		}
+	}
+
+	// Nil snapshot/summary safety.
+	if snap := SnapshotForSeat(nil, 0); snap.MyHand == nil || snap.Chain == nil || snap.LegalPlays == nil {
+		t.Fatalf("expected non-nil empty slices on SnapshotForSeat(nil)")
+	}
+	if sum := Summary(nil); sum.Scores == nil || sum.Highlights == nil {
+		t.Fatalf("expected non-nil empty slices on Summary(nil)")
+	}
+}

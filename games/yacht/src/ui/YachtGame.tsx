@@ -17,9 +17,17 @@ import {
   type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
-import { BanterBubble, EXPRESSION_FRAME_INDEX } from '@hearthside/card-table';
+import { EXPRESSION_FRAME_INDEX, SeatAnchoredBanter } from '@hearthside/card-table';
 import type { ShellServices } from '@hearthside/game-core';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { parseYachtLaunchMode } from '../metadata';
 import {
   DEFAULT_YACHT_OPTIONS,
@@ -58,6 +66,79 @@ function isFastBots(): boolean {
 
 const UPPER_CATS = YACHT_CATEGORIES.filter((c) => c.section === 'upper');
 const LOWER_CATS = YACHT_CATEGORIES.filter((c) => c.section === 'lower');
+
+const DIE_PIPS: Readonly<Record<number, readonly (readonly [number, number])[]>> = {
+  1: [[12, 12]],
+  2: [
+    [7, 7],
+    [17, 17],
+  ],
+  3: [
+    [7, 7],
+    [12, 12],
+    [17, 17],
+  ],
+  4: [
+    [7, 7],
+    [17, 7],
+    [7, 17],
+    [17, 17],
+  ],
+  5: [
+    [7, 7],
+    [17, 7],
+    [12, 12],
+    [7, 17],
+    [17, 17],
+  ],
+  6: [
+    [7, 6],
+    [17, 6],
+    [7, 12],
+    [17, 12],
+    [7, 18],
+    [17, 18],
+  ],
+};
+
+const UPPER_DIE_VALUE: Readonly<Partial<Record<YachtCategory, number>>> = {
+  ones: 1,
+  twos: 2,
+  threes: 3,
+  fours: 4,
+  fives: 5,
+  sixes: 6,
+};
+
+const SCOREPAD_COPY: Readonly<
+  Record<YachtCategory, { readonly name: string; readonly short: string; readonly cue: string }>
+> = {
+  ones: { name: 'Aces', short: 'Aces', cue: 'Add only 1s' },
+  twos: { name: 'Twos', short: 'Twos', cue: 'Add only 2s' },
+  threes: { name: 'Threes', short: 'Threes', cue: 'Add only 3s' },
+  fours: { name: 'Fours', short: 'Fours', cue: 'Add only 4s' },
+  fives: { name: 'Fives', short: 'Fives', cue: 'Add only 5s' },
+  sixes: { name: 'Sixes', short: 'Sixes', cue: 'Add only 6s' },
+  three_of_a_kind: { name: '3 of a Kind', short: '3 of a Kind', cue: 'Total of all dice' },
+  four_of_a_kind: { name: '4 of a Kind', short: '4 of a Kind', cue: 'Total of all dice' },
+  full_house: { name: 'Full House', short: 'Full House', cue: 'Score 25' },
+  small_straight: { name: 'Sm. Straight', short: 'Sm. Straight', cue: 'Seq. of 4 · 30' },
+  large_straight: { name: 'Lg. Straight', short: 'Lg. Straight', cue: 'Seq. of 5 · 40' },
+  yacht: { name: 'YACHT', short: 'YACHT', cue: '5 of a Kind · 50' },
+  chance: { name: 'Chance', short: 'Chance', cue: 'Total of all dice' },
+};
+
+function UpperDieIcon({ value }: { readonly value: number }) {
+  const pips = DIE_PIPS[value] ?? DIE_PIPS[1]!;
+  return (
+    <svg viewBox="0 0 24 24" className="hs-yd-die-icon" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="21" height="21" rx="4.5" className="hs-yd-die-icon-face" />
+      {pips.map(([cx, cy], idx) => (
+        <circle key={idx} cx={cx} cy={cy} r="2.2" className="hs-yd-die-icon-pip" />
+      ))}
+    </svg>
+  );
+}
 
 function buildHowToPlay(options: YachtOptions): HowToPlayContent {
   return {
@@ -138,6 +219,9 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
   const toastTimerRef = useRef<number | null>(null);
   const prevOnlineMovesRef = useRef<number>(0);
   const lastOnlineBanterRef = useRef<string | null>(null);
+  const prevRoundRef = useRef<number>(1);
+  const seatRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const [banterAnchorEl, setBanterAnchorEl] = useState<HTMLElement | null>(null);
 
   gameStateRef.current = gameState;
 
@@ -224,6 +308,7 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         if (!parsed || parsed.state.phase === 'finished') return;
         const snap = await ensureClient().snapshotForSeat(parsed.state, 0);
         if (cancelled) return;
+        prevRoundRef.current = parsed.state.round;
         setLocalMode(parsed.mode);
         setOptions(parsed.state.options);
         setGameState(parsed.state);
@@ -246,7 +331,16 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         state.seats.find((s, i) => s.kind === 'cpu' && i === actorSeat) ??
         state.seats.find((s) => s.kind === 'cpu');
       if (!cpu?.characterId || events.length === 0) return;
-      const ev = events[0] ?? 'big_play';
+      const priority = [
+        'yacht_five_of_a_kind',
+        'yacht_upper_bonus',
+        'yacht_straight_or_full_house',
+        'yacht_final_round',
+        'yacht_scratch',
+        'win_round',
+        'game_start',
+      ];
+      const ev = priority.find((p) => events.includes(p)) ?? events[0] ?? 'big_play';
       const msg: BanterMessage = createOfflineBanter(
         cpu.index,
         cpu.characterId,
@@ -268,6 +362,32 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
       events: readonly string[],
       actionType: string,
     ) => {
+      const prevRound = prevRoundRef.current;
+      prevRoundRef.current = next.round;
+      const derivedEvents = [...events];
+      if (actionType === 'score_category') {
+        if (
+          (next.lastScoredCategory === 'full_house' ||
+            next.lastScoredCategory === 'small_straight' ||
+            next.lastScoredCategory === 'large_straight') &&
+          next.lastScoredPoints > 0 &&
+          !derivedEvents.includes('yacht_straight_or_full_house')
+        ) {
+          derivedEvents.push('yacht_straight_or_full_house');
+        }
+        if (next.lastScoredPoints === 0 && !derivedEvents.includes('yacht_scratch')) {
+          derivedEvents.push('yacht_scratch');
+        }
+      }
+      if (
+        next.phase === 'playing' &&
+        next.round === 13 &&
+        prevRound < 13 &&
+        !derivedEvents.includes('yacht_final_round')
+      ) {
+        derivedEvents.push('yacht_final_round');
+      }
+
       setGameState(next);
       setSnapshot(snap);
       if (actionType === 'roll') {
@@ -277,19 +397,22 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
           setRolling(true);
           window.setTimeout(() => setRolling(false), 360);
         }
-        if (events.includes('yacht_five_of_a_kind')) {
+        if (derivedEvents.includes('yacht_five_of_a_kind')) {
           audio.playYachtFanfare();
         }
       } else if (actionType === 'score_category') {
         setConfirmScratch(null);
-        if (events.includes('yacht_five_of_a_kind') || events.includes('yacht_upper_bonus')) {
+        if (
+          derivedEvents.includes('yacht_five_of_a_kind') ||
+          derivedEvents.includes('yacht_upper_bonus')
+        ) {
           audio.playYachtFanfare();
         } else {
           audio.playScoreBank();
         }
       }
       if (next.lastBanner) showToast(next.lastBanner);
-      emitBanter(next, actorSeat, events);
+      emitBanter(next, actorSeat, derivedEvents);
       void persistSave(localMode, next);
 
       if (
@@ -344,6 +467,7 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         recordedRef.current = null;
         matchRunIdRef.current += 1;
         cpuInFlightRef.current = false;
+        prevRoundRef.current = res.state.round;
         startTimeRef.current = Date.now();
         setLocalMode('solo');
         setConfirmScratch(null);
@@ -386,6 +510,7 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         recordedRef.current = null;
         matchRunIdRef.current += 1;
         cpuInFlightRef.current = false;
+        prevRoundRef.current = res.state.round;
         startTimeRef.current = Date.now();
         setLocalMode('pass_and_play');
         setConfirmScratch(null);
@@ -569,6 +694,18 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
     onlineSeatCount,
     options,
   ]);
+
+  const currentBanter = banterQueue.activeBanter;
+  const banterSeatIndex = currentBanter?.seatIndex ?? null;
+  const banterId = currentBanter?.id ?? null;
+
+  useLayoutEffect(() => {
+    if (banterSeatIndex === null) {
+      setBanterAnchorEl(null);
+      return;
+    }
+    setBanterAnchorEl(seatRefs.current[banterSeatIndex] ?? null);
+  }, [banterId, banterSeatIndex, screen, gameState?.seats.length]);
 
   const howToContent = useMemo(
     () => buildHowToPlay(snapshot?.options ?? options),
@@ -793,9 +930,20 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
       const open = committed === undefined;
       const preview = open && canScore ? (activeSnap.previewScores[cat.id] ?? 0) : null;
       const isConfirming = confirmScratch === cat.id && preview === 0;
+      const copy = SCOREPAD_COPY[cat.id];
+      const dieVal = UPPER_DIE_VALUE[cat.id];
       return (
-        <div key={cat.id} className="hs-yd-grid-row" style={seatColsStyle} data-category={cat.id}>
-          <span className="hs-yd-cat-name">{cat.shortLabel}</span>
+        <div
+          key={cat.id}
+          className={`hs-yd-grid-row${cat.id === 'yacht' ? ' hs-yd-row-yacht' : ''}`}
+          style={seatColsStyle}
+          data-category={cat.id}
+        >
+          <span className="hs-yd-cat-cell">
+            {dieVal ? <UpperDieIcon value={dieVal} /> : null}
+            <span className="hs-yd-cat-name">{copy.name}</span>
+          </span>
+          <span className="hs-yd-cat-cue">{copy.cue}</span>
           {activeSnap.seats.map((_, sIdx) => {
             const sc = activeSnap.scorecards[sIdx];
             const val = sc?.entries[cat.id];
@@ -822,9 +970,9 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
             return (
               <span
                 key={sIdx}
-                className={`hs-yd-cell-val${val !== undefined ? ' hs-yd-cell-done' : ''}${isActiveCol ? ' hs-yd-cell-active' : ''}`}
+                className={`hs-yd-cell-val${val !== undefined ? ' hs-yd-cell-done' : ''}${val === 0 ? ' hs-yd-cell-zero-done' : ''}${isActiveCol ? ' hs-yd-cell-active' : ''}`}
               >
-                {val !== undefined ? val : '·'}
+                {val !== undefined ? val : ''}
               </span>
             );
           })}
@@ -921,6 +1069,32 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
                     {audioControls.musicEnabled ? 'On' : 'Off'}
                   </button>
                 </div>
+                {audioControls.onToggleVoice ? (
+                  <div className="hs-bt-audio-row">
+                    <span>Voices</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={Boolean(audioControls.voiceEnabled)}
+                      onClick={audioControls.onToggleVoice}
+                    >
+                      {audioControls.voiceEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                ) : null}
+                {audioControls.onToggleCaptions ? (
+                  <div className="hs-bt-audio-row">
+                    <span>Captions</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={Boolean(audioControls.captionsEnabled)}
+                      onClick={audioControls.onToggleCaptions}
+                    >
+                      {audioControls.captionsEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -935,15 +1109,15 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         ) : null}
 
         {showBanter && activeBanter ? (
-          <div className="hs-yd-banter-overlay" data-testid="yacht-banter">
-            <BanterBubble
-              message={activeBanter}
-              isVoicePlaying={banterQueue.isVoicePlaying}
-              overlay
-              tail="top"
-              onDismiss={() => banterQueue.dismiss(activeBanter.id)}
-            />
-          </div>
+          <SeatAnchoredBanter
+            anchorEl={banterAnchorEl}
+            message={activeBanter}
+            enabled={Boolean((isOnline || localMode === 'solo') && cardSettings.cpuBanterEnabled)}
+            captionsEnabled={captionsEnabled}
+            isVoicePlaying={banterQueue.isVoicePlaying}
+            testId="yacht-banter"
+            onDismiss={() => banterQueue.dismiss(activeBanter.id)}
+          />
         ) : null}
 
         <div className="hs-yd-tray-col">
@@ -969,6 +1143,10 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
                     return (
                       <div
                         key={cpu.index}
+                        data-seat-index={cpu.index}
+                        ref={(el) => {
+                          seatRefs.current[cpu.index] = el;
+                        }}
                         className={`hs-yd-opponent-pill${isActive ? ' hs-yd-opponent-active' : ''}`}
                       >
                         <div className="hs-yd-opp-avatar">
@@ -1050,14 +1228,21 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
           role="region"
           aria-label="Yacht scorecard"
           data-testid="yacht-scorecard"
+          style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
         >
+          <div className="hs-yd-pad-masthead">
+            <span className="hs-yd-pad-title">YACHT DICE</span>
+            <span className="hs-yd-pad-subtitle">SCORE PAD</span>
+          </div>
+
           <div className="hs-yd-sc-cols">
-            <div className="hs-yd-sc-section">
+            <div className="hs-yd-sc-section" data-section="upper">
               <div
                 className="hs-yd-grid-row hs-yd-grid-head"
                 style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
               >
-                <span className="hs-yd-sec-label">Upper</span>
+                <span className="hs-yd-sec-label">UPPER SECTION</span>
+                <span className="hs-yd-cue-hdr">HOW TO SCORE</span>
                 {activeSnap.seats.map((seat, idx) => (
                   <span
                     key={idx}
@@ -1070,28 +1255,60 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
               </div>
               {renderSectionRows(UPPER_CATS)}
               <div
+                className="hs-yd-grid-row hs-yd-row-sum hs-yd-row-divider"
+                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+              >
+                <span className="hs-yd-cat-cell">
+                  <span className="hs-yd-cat-name hs-yd-cat-strong">TOTAL SCORE</span>
+                </span>
+                <span className="hs-yd-cat-cue">Sum of 1–6</span>
+                {activeSnap.scorecards.map((sc, idx) => (
+                  <span key={idx} className="hs-yd-cell-val hs-yd-cell-done">
+                    {sc.upperTotal}
+                  </span>
+                ))}
+              </div>
+              <div
                 className="hs-yd-grid-row hs-yd-row-sum"
                 style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
               >
-                <span className="hs-yd-cat-name">Bonus ≥63</span>
+                <span className="hs-yd-cat-cell">
+                  <span className="hs-yd-cat-name hs-yd-cat-strong">BONUS</span>
+                </span>
+                <span className="hs-yd-cat-cue">If ≥ 63 → +35</span>
                 {activeSnap.scorecards.map((sc, idx) => (
                   <span
                     key={idx}
-                    className="hs-yd-cell-val hs-yd-cell-done"
+                    className={`hs-yd-cell-val hs-yd-cell-done${sc.upperBonus > 0 ? ' hs-yd-cell-bonus-hit' : ''}`}
                     data-testid={`yacht-bonus-${idx}`}
                   >
-                    {sc.upperBonus > 0 ? `+${sc.upperBonus}` : `${sc.upperTotal}/63`}
+                    {sc.upperBonus > 0 ? `+${sc.upperBonus} ✓` : `${sc.upperTotal}/63`}
+                  </span>
+                ))}
+              </div>
+              <div
+                className="hs-yd-grid-row hs-yd-row-subtotal"
+                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+              >
+                <span className="hs-yd-cat-cell">
+                  <span className="hs-yd-cat-name hs-yd-cat-strong">TOTAL (Upper)</span>
+                </span>
+                <span className="hs-yd-cat-cue">Upper + Bonus</span>
+                {activeSnap.scorecards.map((sc, idx) => (
+                  <span key={idx} className="hs-yd-cell-val hs-yd-cell-done">
+                    {sc.upperTotal + sc.upperBonus}
                   </span>
                 ))}
               </div>
             </div>
 
-            <div className="hs-yd-sc-section">
+            <div className="hs-yd-sc-section" data-section="lower">
               <div
                 className="hs-yd-grid-row hs-yd-grid-head"
                 style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
               >
-                <span className="hs-yd-sec-label">Lower</span>
+                <span className="hs-yd-sec-label">LOWER SECTION</span>
+                <span className="hs-yd-cue-hdr">HOW TO SCORE</span>
                 {activeSnap.seats.map((seat, idx) => (
                   <span
                     key={idx}
@@ -1103,21 +1320,68 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
                 ))}
               </div>
               {renderSectionRows(LOWER_CATS)}
-              <div
-                className="hs-yd-grid-row hs-yd-row-total"
-                style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
-              >
-                <span className="hs-yd-cat-name">Total</span>
-                {activeSnap.scorecards.map((sc, idx) => (
-                  <span
-                    key={idx}
-                    className="hs-yd-cell-val hs-yd-cell-grand"
-                    data-testid={`yacht-total-${idx}`}
-                  >
-                    {sc.grandTotal}
+              {activeSnap.options.yachtBonus ? (
+                <div
+                  className="hs-yd-grid-row hs-yd-row-bonus-boxes"
+                  style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+                  data-category="yacht_bonus"
+                >
+                  <span className="hs-yd-cat-cell">
+                    <span className="hs-yd-cat-name">Yacht Bonus</span>
                   </span>
-                ))}
-              </div>
+                  <span className="hs-yd-cat-cue">+100 each</span>
+                  {activeSnap.scorecards.map((sc, idx) => {
+                    const count = Math.floor(sc.yachtBonus / 100);
+                    return (
+                      <span
+                        key={idx}
+                        className="hs-yd-cell-val hs-yd-cell-checks"
+                        role="img"
+                        aria-label={`${count} yacht bonus${count === 1 ? '' : 'es'}`}
+                      >
+                        {count > 3 ? (
+                          <span className="hs-yd-bonus-count">+{sc.yachtBonus}</span>
+                        ) : (
+                          [0, 1, 2].map((slot) => (
+                            <span
+                              key={slot}
+                              className={`hs-yd-check-box${slot < count ? ' hs-yd-check-filled' : ''}`}
+                            >
+                              {slot < count ? '✓' : ''}
+                            </span>
+                          ))
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div
+            className="hs-yd-grand-band"
+            style={{ '--yd-seats': activeSnap.seats.length } as CSSProperties}
+          >
+            <div className="hs-yd-grand-meta">
+              <span className="hs-yd-grand-label">GRAND TOTAL</span>
+              <span className="hs-yd-grand-formula">Upper + Lower</span>
+            </div>
+            <div className="hs-yd-grand-scores">
+              {activeSnap.scorecards.map((sc, idx) => {
+                const seat = activeSnap.seats[idx];
+                return (
+                  <div
+                    key={idx}
+                    className={`hs-yd-grand-cell${idx === activeSnap.turn ? ' hs-yd-grand-cell-active' : ''}`}
+                  >
+                    <span className="hs-yd-grand-seat">{seat?.displayName.slice(0, 6)}</span>
+                    <span className="hs-yd-cell-grand" data-testid={`yacht-total-${idx}`}>
+                      {sc.grandTotal}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

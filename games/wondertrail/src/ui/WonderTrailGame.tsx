@@ -16,9 +16,9 @@ import {
   type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
-import { BanterBubble, EXPRESSION_FRAME_INDEX } from '@hearthside/card-table';
+import { EXPRESSION_FRAME_INDEX, SeatAnchoredBanter } from '@hearthside/card-table';
 import type { ShellServices } from '@hearthside/game-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { parseWonderTrailLaunchMode } from '../metadata';
 import {
   DEFAULT_TRAIL_OPTIONS,
@@ -186,6 +186,8 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
   const toastTimerRef = useRef<number | null>(null);
   const prevOnlineMovesRef = useRef<number>(0);
   const lastOnlineBanterIdRef = useRef<string | null>(null);
+  const seatRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const [banterAnchorEl, setBanterAnchorEl] = useState<HTMLElement | null>(null);
 
   gameStateRef.current = gameState;
 
@@ -760,6 +762,18 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
     </div>
   );
 
+  const currentBanter = banterQueue.activeBanter;
+  const banterSeatIndex = currentBanter?.seatIndex ?? null;
+  const banterId = currentBanter?.id ?? null;
+
+  useLayoutEffect(() => {
+    if (banterSeatIndex === null) {
+      setBanterAnchorEl(null);
+      return;
+    }
+    setBanterAnchorEl(seatRefs.current[banterSeatIndex] ?? null);
+  }, [banterId, banterSeatIndex, screen, gameState?.seats.length]);
+
   const howToContent = useMemo(
     () => buildHowToPlay(snapshot?.options ?? options),
     [snapshot?.options, options],
@@ -1039,6 +1053,32 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
                     {audioControls.musicEnabled ? 'On' : 'Off'}
                   </button>
                 </div>
+                {audioControls.onToggleVoice ? (
+                  <div className="hs-bt-audio-row">
+                    <span>Voices</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={Boolean(audioControls.voiceEnabled)}
+                      onClick={audioControls.onToggleVoice}
+                    >
+                      {audioControls.voiceEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                ) : null}
+                {audioControls.onToggleCaptions ? (
+                  <div className="hs-bt-audio-row">
+                    <span>Captions</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={Boolean(audioControls.captionsEnabled)}
+                      onClick={audioControls.onToggleCaptions}
+                    >
+                      {audioControls.captionsEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1064,6 +1104,10 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
               <div
                 key={idx}
                 role="listitem"
+                data-seat-index={idx}
+                ref={(el) => {
+                  seatRefs.current[idx] = el;
+                }}
                 className={`hs-tr-player-chip${isActive ? ' hs-tr-player-active' : ''}`}
                 data-active={isActive ? 'true' : 'false'}
                 data-testid={`trail-seat-${idx}`}
@@ -1100,15 +1144,16 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
         </div>
 
         {showBanter && activeBanter ? (
-          <div className="hs-tr-banter-overlay" data-testid="trail-banter-overlay">
-            <BanterBubble
-              message={activeBanter}
-              isVoicePlaying={banterQueue.isVoicePlaying}
-              overlay
-              tail="top"
-              onDismiss={() => banterQueue.dismiss(activeBanter.id)}
-            />
-          </div>
+          <SeatAnchoredBanter
+            anchorEl={banterAnchorEl}
+            message={activeBanter}
+            enabled={Boolean((isOnline || localMode === 'solo') && cardSettings.cpuBanterEnabled)}
+            captionsEnabled={captionsEnabled}
+            isVoicePlaying={banterQueue.isVoicePlaying}
+            preferredSide="below"
+            testId="trail-banter-overlay"
+            onDismiss={() => banterQueue.dismiss(activeBanter.id)}
+          />
         ) : null}
       </div>
 

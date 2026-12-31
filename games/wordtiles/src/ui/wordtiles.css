@@ -186,7 +186,9 @@
   border: 2px solid var(--hs-wt-tile-empty-border);
   background-color: var(--hs-wt-tile-empty-bg);
   color: var(--hs-wt-tile-filled-text);
-  box-shadow: var(--hs-wt-tile-bevel);
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, var(--hs-wt-tile-filled-border) 12%, transparent),
+    var(--hs-wt-tile-bevel);
   display: grid;
   place-items: center;
   font-family: var(--hs-font-digits);
@@ -196,19 +198,29 @@
   user-select: none;
   transition:
     background-color var(--hs-motion-fast) var(--hs-ease-standard),
-    border-color var(--hs-motion-fast) var(--hs-ease-standard);
+    border-color var(--hs-motion-fast) var(--hs-ease-standard),
+    box-shadow var(--hs-motion-fast) var(--hs-ease-standard);
 }
 
 .hs-wt-tile[data-state='filled'] {
   background-color: var(--hs-wt-tile-filled-bg);
   border-color: var(--hs-wt-tile-filled-border);
   color: var(--hs-wt-tile-filled-text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-surface) 72%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--hs-wt-tile-filled-border) 22%, transparent),
+    0 2px 0 color-mix(in srgb, var(--hs-wt-tile-filled-border) 42%, transparent);
 }
 
 .hs-wt-tile[data-state='correct'] {
   background-color: var(--hs-wt-tile-correct-bg);
   border-color: var(--hs-wt-tile-correct-border);
   color: var(--hs-wt-tile-correct-text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-correct-text) 28%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--hs-wt-tile-correct-border) 45%, transparent),
+    0 2px 0 color-mix(in srgb, var(--hs-wt-tile-correct-border) 78%, transparent);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-correct-border) 68%, transparent);
 }
 
 .hs-wt-tile[data-state='present'] {
@@ -216,12 +228,20 @@
   border-color: var(--hs-wt-tile-present-border);
   color: var(--hs-wt-tile-present-text);
   border-style: dashed;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-present-text) 26%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--hs-wt-tile-present-border) 42%, transparent),
+    0 2px 0 color-mix(in srgb, var(--hs-wt-tile-present-border) 78%, transparent);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-present-border) 68%, transparent);
 }
 
 .hs-wt-tile[data-state='absent'] {
   background-color: var(--hs-wt-tile-absent-bg);
   border-color: var(--hs-wt-tile-absent-border);
   color: var(--hs-wt-tile-absent-text);
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, var(--hs-wt-tile-absent-border) 42%, transparent),
+    0 1px 0 color-mix(in srgb, var(--hs-wt-tile-absent-border) 55%, transparent);
 }
 
 .hs-wt-tile-letter {
@@ -346,6 +366,7 @@
   justify-content: center;
   transition:
     background-color var(--hs-motion-fast) var(--hs-ease-standard),
+    box-shadow var(--hs-motion-fast) var(--hs-ease-standard),
     transform var(--hs-motion-fast) var(--hs-ease-standard);
 }
 
@@ -361,6 +382,7 @@
 
 .hs-wt-key:active:not(:disabled) {
   transform: translateY(1px);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--hs-wt-key-border) 38%, transparent);
 }
 
 .hs-wt-key:disabled {
@@ -377,6 +399,9 @@
   background-color: var(--hs-wt-tile-correct-bg);
   border-color: var(--hs-wt-tile-correct-border);
   color: var(--hs-wt-tile-correct-text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-correct-text) 24%, transparent),
+    0 2px 0 color-mix(in srgb, var(--hs-wt-tile-correct-border) 78%, transparent);
 }
 
 .hs-wt-key[data-state='present'] {
@@ -384,13 +409,16 @@
   border-color: var(--hs-wt-tile-present-border);
   color: var(--hs-wt-tile-present-text);
   border-style: dashed;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-present-text) 22%, transparent),
+    0 2px 0 color-mix(in srgb, var(--hs-wt-tile-present-border) 78%, transparent);
 }
 
 .hs-wt-key[data-state='absent'] {
   background-color: var(--hs-wt-key-absent-bg);
   border-color: var(--hs-wt-key-absent-border);
   color: var(--hs-wt-key-absent-text);
-  box-shadow: none;
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--hs-wt-key-absent-border) 48%, transparent);
 }
 
 .hs-wt-key-cue {
@@ -757,6 +785,7 @@
   border: 1.5px solid var(--hs-wt-tile-empty-border);
   background-color: var(--hs-wt-tile-empty-bg);
   color: var(--hs-text);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--hs-wt-tile-filled-border) 10%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -773,12 +802,17 @@
 
 .hs-wt-quordle-tile[data-state='filled'] {
   border-color: var(--hs-wt-tile-filled-border);
+  background-color: var(--hs-wt-tile-filled-bg);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-filled-border) 38%, transparent);
 }
 
 .hs-wt-quordle-tile[data-state='correct'] {
   background-color: var(--hs-wt-tile-correct-bg);
   border-color: var(--hs-wt-tile-correct-border);
   color: var(--hs-wt-tile-correct-text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-correct-text) 24%, transparent),
+    0 1px 0 color-mix(in srgb, var(--hs-wt-tile-correct-border) 72%, transparent);
 }
 
 .hs-wt-quordle-tile[data-state='present'] {
@@ -786,12 +820,16 @@
   border-color: var(--hs-wt-tile-present-border);
   border-style: dashed;
   color: var(--hs-wt-tile-present-text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hs-wt-tile-present-text) 22%, transparent),
+    0 1px 0 color-mix(in srgb, var(--hs-wt-tile-present-border) 72%, transparent);
 }
 
 .hs-wt-quordle-tile[data-state='absent'] {
   background-color: var(--hs-wt-tile-absent-bg);
   border-color: var(--hs-wt-tile-absent-border);
   color: var(--hs-wt-tile-absent-text);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--hs-wt-tile-absent-border) 36%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -836,7 +874,8 @@
   z-index: 1;
   padding: 1px 4px;
   border-radius: 4px;
-  background-color: color-mix(in srgb, var(--hs-surface-elevated) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hs-border) 62%, transparent);
+  background-color: color-mix(in srgb, var(--hs-surface-elevated) 86%, transparent);
   color: var(--hs-text);
   font-weight: 800;
 }
@@ -953,4 +992,12 @@
 .hs-wt-h2h-countdown-sub {
   font-size: var(--hs-text-sm);
   color: var(--hs-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-wt-tile,
+  .hs-wt-key,
+  .hs-wt-hud-btn {
+    transition: none;
+  }
 }

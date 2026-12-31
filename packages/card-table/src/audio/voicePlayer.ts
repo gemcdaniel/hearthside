@@ -13,7 +13,17 @@ export interface CharacterVoicePlayerOptions {
   readonly voiceEnabled?: boolean;
   readonly voiceVolume?: number; // 0..1
   readonly createAudioElement?: (src: string) => VoiceAudioElementLike;
+  readonly onFallbackVoiceCue?: (characterId: CharacterId, volume: number) => void;
   readonly onFallbackBlip?: (characterId: CharacterId) => void;
+  readonly onVoiceActiveChange?: (playing: boolean) => void;
+  readonly onVoicePlayed?: (info: VoicePlaybackInfo) => void;
+  readonly voiceCueDurationMs?: number;
+}
+
+export interface VoicePlaybackInfo {
+  readonly characterId: CharacterId;
+  readonly mode: 'ogg' | 'cue';
+  readonly lineId?: string;
 }
 
 export interface PlayVoiceLineRequest {
@@ -23,6 +33,7 @@ export interface PlayVoiceLineRequest {
 }
 
 const DEFAULT_FALLBACK_MS = 2200;
+const DEFAULT_VOICE_CUE_MS = 550;
 
 function defaultCreateAudioElement(src: string): VoiceAudioElementLike {
   const el = new Audio(src);
@@ -31,16 +42,21 @@ function defaultCreateAudioElement(src: string): VoiceAudioElementLike {
 
 /**
  * Plays optional voiced banter clips from `/assets/audio/voices/{characterId}/{lineId}.ogg`
- * (with `.mp3` fallback), degrading cleanly to a subtle character blip + duration timer
- * when offline, uncached, or muted.
+ * (with `.mp3` fallback), degrading cleanly to a distinct character voice cue + duration timer
+ * when offline, uncached, or domain-only.
  */
 export class CharacterVoicePlayer {
   private voiceEnabled: boolean;
   private voiceVolume: number;
   private readonly createAudio: (src: string) => VoiceAudioElementLike;
+  private readonly onFallbackVoiceCue?: (characterId: CharacterId, volume: number) => void;
   private readonly onFallbackBlip?: (characterId: CharacterId) => void;
+  private readonly onVoiceActiveChange?: (playing: boolean) => void;
+  private readonly onVoicePlayed?: (info: VoicePlaybackInfo) => void;
+  private readonly voiceCueDurationMs: number;
   private activeEl: VoiceAudioElementLike | null = null;
   private activeTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeCueTimer: ReturnType<typeof setTimeout> | null = null;
   private activeResolve: (() => void) | null = null;
   private token = 0;
 
@@ -48,7 +64,11 @@ export class CharacterVoicePlayer {
     this.voiceEnabled = options.voiceEnabled ?? true;
     this.voiceVolume = Math.max(0, Math.min(1, options.voiceVolume ?? 0.85));
     this.createAudio = options.createAudioElement ?? defaultCreateAudioElement;
+    this.onFallbackVoiceCue = options.onFallbackVoiceCue;
     this.onFallbackBlip = options.onFallbackBlip;
+    this.onVoiceActiveChange = options.onVoiceActiveChange;
+    this.onVoicePlayed = options.onVoicePlayed;
+    this.voiceCueDurationMs = Math.max(100, options.voiceCueDurationMs ?? DEFAULT_VOICE_CUE_MS);
   }
 
   public updateConfig(patch: { voiceEnabled?: boolean; voiceVolume?: number }): void {
@@ -60,9 +80,15 @@ export class CharacterVoicePlayer {
     }
     if (this.activeEl) {
       this.activeEl.volume = this.voiceVolume;
-      if (!this.voiceEnabled) {
+      if (!this.voiceEnabled || this.voiceVolume <= 0) {
         this.stopAll();
       }
+    } else if (!this.voiceEnabled || this.voiceVolume <= 0) {
+      if (this.activeCueTimer !== null) {
+        clearTimeout(this.activeCueTimer);
+        this.activeCueTimer = null;
+      }
+      this.onVoiceActiveChange?.(false);
     }
   }
 
@@ -71,6 +97,10 @@ export class CharacterVoicePlayer {
     if (this.activeTimer !== null) {
       clearTimeout(this.activeTimer);
       this.activeTimer = null;
+    }
+    if (this.activeCueTimer !== null) {
+      clearTimeout(this.activeCueTimer);
+      this.activeCueTimer = null;
     }
     if (this.activeEl) {
       this.activeEl.onended = null;
@@ -82,6 +112,7 @@ export class CharacterVoicePlayer {
       }
       this.activeEl = null;
     }
+    this.onVoiceActiveChange?.(false);
     if (this.activeResolve) {
       const resolve = this.activeResolve;
       this.activeResolve = null;
@@ -89,40 +120,74 @@ export class CharacterVoicePlayer {
     }
   }
 
+  private triggerFallbackCue(
+    characterId: CharacterId,
+    myToken: number,
+    bubbleDurationMs: number,
+  ): void {
+    if (myToken !== this.token || !this.voiceEnabled || this.voiceVolume <= 0) {
+      this.onVoiceActiveChange?.(false);
+      return;
+    }
+    if (this.onFallbackVoiceCue) {
+      this.onFallbackVoiceCue(characterId, this.voiceVolume);
+    } else {
+      this.onFallbackBlip?.(characterId);
+    }
+    this.onVoicePlayed?.({ characterId, mode: 'cue' });
+    this.onVoiceActiveChange?.(true);
+    const cueMs = Math.min(this.voiceCueDurationMs, bubbleDurationMs);
+    if (this.activeCueTimer !== null) {
+      clearTimeout(this.activeCueTimer);
+    }
+    this.activeCueTimer = setTimeout(() => {
+      if (myToken !== this.token) {
+        return;
+      }
+      this.activeCueTimer = null;
+      this.onVoiceActiveChange?.(false);
+    }, cueMs);
+  }
+
   public playLine(req: PlayVoiceLineRequest): Promise<void> {
     this.stopAll();
     const myToken = this.token;
     const durationMs = Math.max(400, req.durationMs ?? DEFAULT_FALLBACK_MS);
 
-    const waitFallback = () =>
+    const waitFallback = (playCue: boolean) =>
       new Promise<void>((resolve) => {
         if (myToken !== this.token) {
           resolve();
           return;
         }
         this.activeResolve = resolve;
-        if (this.voiceEnabled && this.voiceVolume > 0) {
-          this.onFallbackBlip?.(req.characterId);
+        if (playCue && this.voiceEnabled && this.voiceVolume > 0) {
+          this.triggerFallbackCue(req.characterId, myToken, durationMs);
+        } else {
+          this.onVoiceActiveChange?.(false);
         }
         this.activeTimer = setTimeout(() => {
           if (myToken !== this.token) {
             return;
           }
           this.activeTimer = null;
+          if (this.activeCueTimer !== null) {
+            clearTimeout(this.activeCueTimer);
+            this.activeCueTimer = null;
+          }
+          this.onVoiceActiveChange?.(false);
           this.activeResolve = null;
           resolve();
         }, durationMs);
       });
 
+    if (!this.voiceEnabled || this.voiceVolume <= 0) {
+      return waitFallback(false);
+    }
+
     const safeSegment = /^[a-z0-9_-]+$/i;
-    if (
-      !this.voiceEnabled ||
-      this.voiceVolume <= 0 ||
-      !req.lineId ||
-      !safeSegment.test(req.lineId) ||
-      !safeSegment.test(req.characterId)
-    ) {
-      return waitFallback();
+    if (!req.lineId || !safeSegment.test(req.lineId) || !safeSegment.test(req.characterId)) {
+      return waitFallback(true);
     }
 
     const base = `/assets/audio/voices/${req.characterId}/${req.lineId}`;
@@ -143,12 +208,17 @@ export class CharacterVoicePlayer {
             console.warn(`[voice] Failed to load voice clip: ${src}`);
           }
         }
-        this.onFallbackBlip?.(req.characterId);
+        this.triggerFallbackCue(req.characterId, myToken, durationMs);
         this.activeTimer = setTimeout(() => {
           if (myToken !== this.token) {
             return;
           }
           this.activeTimer = null;
+          if (this.activeCueTimer !== null) {
+            clearTimeout(this.activeCueTimer);
+            this.activeCueTimer = null;
+          }
+          this.onVoiceActiveChange?.(false);
           this.activeResolve = null;
           resolve();
         }, durationMs);
@@ -164,7 +234,7 @@ export class CharacterVoicePlayer {
         try {
           el = this.createAudio(src);
         } catch {
-          void waitFallback().then(resolve);
+          void waitFallback(true).then(resolve);
           return;
         }
         const handleFailure = (err?: unknown) => {
@@ -187,12 +257,14 @@ export class CharacterVoicePlayer {
           }
           settled = true;
           this.activeEl = null;
+          this.onVoiceActiveChange?.(false);
           this.activeResolve = null;
           resolve();
         };
         el.onerror = () => {
           handleFailure();
         };
+        this.onVoiceActiveChange?.(true);
         let playResult: Promise<void>;
         try {
           playResult = Promise.resolve(el.play());
@@ -200,9 +272,19 @@ export class CharacterVoicePlayer {
           handleFailure(err);
           return;
         }
-        playResult.catch((err: unknown) => {
-          handleFailure(err);
-        });
+        playResult
+          .then(() => {
+            if (!attemptFailed && !settled && myToken === this.token) {
+              this.onVoicePlayed?.({
+                characterId: req.characterId,
+                mode: 'ogg',
+                lineId: req.lineId,
+              });
+            }
+          })
+          .catch((err: unknown) => {
+            handleFailure(err);
+          });
       };
 
       tryPlay(`${base}.ogg`, null);

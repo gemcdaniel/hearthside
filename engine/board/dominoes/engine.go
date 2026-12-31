@@ -829,6 +829,23 @@ func ApplyAction(st *GameState, seatIndex int, act Action) (*GameState, []cards.
 
 // SnapshotForSeat returns the strict hidden-hand + boneyard-redacted view for seatIndex.
 func SnapshotForSeat(st *GameState, seatIndex int) SeatSnapshot {
+	if st == nil {
+		return SeatSnapshot{
+			ViewerSeat:    seatIndex,
+			Seats:         []cards.Seat{},
+			MyHand:        []Tile{},
+			HandCounts:    []int{},
+			Chain:         []PlacedTile{},
+			LeftEnd:       -1,
+			RightEnd:      -1,
+			LegalPlays:    []LegalPlay{},
+			Scores:        []int{},
+			RoundWinner:   -1,
+			WinnerSeat:    -1,
+			RevealedHands: [][]Tile{},
+			Highlights:    []map[string]int{},
+		}
+	}
 	myHand := make([]Tile, 0)
 	if seatIndex >= 0 && seatIndex < len(st.Hands) {
 		myHand = append(myHand, st.Hands[seatIndex]...)
@@ -898,6 +915,13 @@ func SnapshotForSeat(st *GameState, seatIndex int) SeatSnapshot {
 
 // Summary builds the public end-of-match summary.
 func Summary(st *GameState) MatchSummary {
+	if st == nil {
+		return MatchSummary{
+			WinnerSeat: -1,
+			Scores:     []int{},
+			Highlights: []map[string]int{},
+		}
+	}
 	hlCopy := make([]map[string]int, len(st.Highlights))
 	for i, m := range st.Highlights {
 		cp := make(map[string]int, len(m))

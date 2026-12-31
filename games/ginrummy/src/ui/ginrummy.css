@@ -50,11 +50,14 @@
 }
 
 .hs-gr-turn-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
   padding: 2px 10px;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--hs-pill-radius);
   background-color: var(--hs-surface-elevated);
   border: 1px solid var(--hs-border);
-  font-size: var(--hs-text-xs);
+  font-size: clamp(0.68rem, 2.8vw, var(--hs-text-xs));
   font-weight: 700;
   color: var(--hs-text);
   white-space: nowrap;
@@ -192,27 +195,29 @@
 
 .hs-gr-btn-primary,
 .hs-gr-btn-secondary {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 var(--hs-space-3);
-  border-radius: var(--hs-radius-md);
+  min-height: var(--hs-btn-h-md);
+  min-width: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  border-radius: var(--hs-btn-radius);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .hs-gr-btn-sm {
-  min-height: 44px;
-  padding: 0 var(--hs-space-2);
-  font-size: var(--hs-text-xs);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-sm);
+  font-size: var(--hs-btn-font-sm);
 }
 
 .hs-gr-btn-primary {
   background-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
   border: 2px solid var(--hs-accent);
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight-accent);
 }
 
 .hs-gr-btn-secondary {
@@ -221,16 +226,36 @@
   border: 1px solid var(--hs-control-border);
 }
 
+.hs-gr-btn-primary:hover:not(:disabled) {
+  background-color: var(--hs-accent-hover);
+  border-color: var(--hs-accent-hover);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight-accent);
+}
+
+.hs-gr-btn-secondary:hover:not(:disabled) {
+  background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-gr-btn-primary:active:not(:disabled),
+  .hs-gr-btn-secondary:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
 .hs-gr-btn-primary:disabled,
 .hs-gr-btn-secondary:disabled {
-  opacity: 0.6;
+  opacity: var(--hs-disabled-opacity);
   cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-gr-btn-primary:focus-visible,
 .hs-gr-btn-secondary:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-gr-online-card {

@@ -20,14 +20,15 @@
 }
 
 .hs-fk-header {
-  flex: 0 0 46px;
-  height: 46px;
+  flex: 0 0 auto;
+  min-height: 46px;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  padding: 0 6px;
-  border-radius: var(--hs-radius-lg);
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: var(--hs-card-radius);
   background-color: color-mix(in srgb, var(--hs-surface) 92%, transparent);
   border: 1px solid var(--hs-border);
   box-shadow: var(--hs-shadow-card);
@@ -41,6 +42,7 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  flex: 0 1 auto;
 }
 
 .hs-fk-title {
@@ -53,14 +55,16 @@
 }
 
 .hs-fk-turn-pill {
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  font-size: clamp(0.68rem, 2.9vw, var(--hs-text-xs));
+  white-space: nowrap;
 }
 
 .hs-fk-hdr-btn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--hs-btn-h-md);
+  min-height: var(--hs-btn-h-md);
   padding: 0 8px;
 }
 
@@ -71,28 +75,34 @@
 }
 
 @media (max-width: 639px) {
+  .hs-fk-shell {
+    padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
   .hs-fk-header-left .hs-fk-title {
     display: none;
   }
 
   .hs-fk-header {
-    padding: 0 4px;
+    padding: 2px 4px;
     gap: 4px;
   }
 
   .hs-fk-header-left .hs-bt-btn {
-    padding: 0 6px;
+    padding: 0 8px;
     font-size: var(--hs-text-xs);
   }
 
   .hs-fk-turn-pill {
-    max-width: 92px;
-    padding: 3px 6px;
-    font-size: 0.68rem;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: none;
+    padding: 3px 8px;
+    font-size: clamp(0.68rem, 2.8vw, var(--hs-text-xs));
   }
 
   .hs-fk-hdr-btn {
-    padding: 0 5px;
+    padding: 0 6px;
     font-size: var(--hs-text-xs);
   }
 
@@ -366,26 +376,6 @@
   box-shadow: var(--hs-shadow-card);
   font-size: 0.72rem;
   color: var(--hs-text);
-}
-
-.hs-fk-banter-overlay {
-  position: absolute;
-  top: 4px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 50;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  pointer-events: none;
-}
-
-.hs-fk-banter-bubble {
-  position: relative;
-  top: auto;
-  left: auto;
-  right: auto;
-  transform: none;
-  max-width: 100%;
 }
 
 .hs-fk-bank-strip {

@@ -6,10 +6,47 @@ import type { TrailBoardDef, TrailMoveResult, TrailTheme } from '../types';
 import {
   BOARD_VIEWBOX_H,
   BOARD_VIEWBOX_W,
-  computePawnClusterOffsets,
   getBoardPathPoints,
   getTilePoint,
 } from './boardGeometry';
+
+function computeHeirloomClusterSlot(
+  count: number,
+  slot: number,
+): { readonly x: number; readonly y: number; readonly scale: number } {
+  if (count <= 1) {
+    return { x: 0, y: 0, scale: 1.28 };
+  }
+  const idx = Math.max(0, slot);
+  if (count === 2) {
+    return idx === 0 ? { x: -20, y: -5, scale: 1.06 } : { x: 20, y: 4, scale: 1.06 };
+  }
+  if (count === 3) {
+    const arc: readonly { readonly x: number; readonly y: number }[] = [
+      { x: -21, y: -9 },
+      { x: 21, y: -9 },
+      { x: 0, y: 12 },
+    ];
+    const pt = arc[idx % 3]!;
+    return { x: pt.x, y: pt.y, scale: 0.96 };
+  }
+  if (count === 4) {
+    const fan: readonly { readonly x: number; readonly y: number }[] = [
+      { x: -22, y: -13 },
+      { x: 22, y: -13 },
+      { x: -16, y: 11 },
+      { x: 16, y: 11 },
+    ];
+    const pt = fan[idx % 4]!;
+    return { x: pt.x, y: pt.y, scale: 0.92 };
+  }
+  const angle = (idx / count) * Math.PI * 2 - Math.PI / 2;
+  return {
+    x: Math.round(Math.cos(angle) * 26),
+    y: Math.round(Math.sin(angle) * 18),
+    scale: 0.88,
+  };
+}
 import { TrailPawnArtwork, TrailShapeGlyph, getTileInkVar } from './TrailIcons';
 
 const BOARD_ART_URLS: Readonly<Record<TrailTheme, string>> = {
@@ -152,10 +189,10 @@ export function WonderTrailBoard({
       groups.set(pos, list);
     });
 
-    return displayPositions.map((pos, seatIdx) => {
+    const items = displayPositions.map((pos, seatIdx) => {
       const cluster = groups.get(pos) ?? [seatIdx];
       const slot = cluster.indexOf(seatIdx);
-      const offset = computePawnClusterOffsets(cluster.length, slot);
+      const placement = computeHeirloomClusterSlot(cluster.length, slot);
       const base = getTilePoint(pos, board.theme);
       return {
         seatIdx,
@@ -164,12 +201,24 @@ export function WonderTrailBoard({
           safeBoardPawns[seatIdx % Math.max(1, safeBoardPawns.length)]?.id ??
           'gingerbread',
         name: safeNames[seatIdx] ?? `Player ${seatIdx + 1}`,
-        x: base.x + offset.x,
-        y: base.y + offset.y,
+        x: base.x + placement.x,
+        y: base.y + placement.y,
+        scale: placement.scale,
         trapped: Boolean(safeSticky[seatIdx]),
         hopping: hoppingSeat === seatIdx,
         isActive: seatIdx === activeSeat,
       };
+    });
+
+    // Painter's order: draw higher pawns first so lower/active/hopping pawns sit cleanly in front.
+    return items.sort((a, b) => {
+      if (a.hopping !== b.hopping) {
+        return a.hopping ? 1 : -1;
+      }
+      if (a.y !== b.y) {
+        return a.y - b.y;
+      }
+      return Number(a.isActive) - Number(b.isActive);
     });
   }, [
     displayPositions,
@@ -285,31 +334,50 @@ export function WonderTrailBoard({
             );
           })}
 
-          {/* Expressive scaled SVG pawns (1.3×) with grounded shadows & active-turn ring */}
+          {/* Sculpted heirloom pawns with radial cluster fan, golden active halo & GPU idle bob */}
           {pawnRenderList.map((pawn) => (
             <g
               key={pawn.seatIdx}
               role="img"
-              className={`hs-tr-pawn${pawn.hopping ? ' hs-tr-pawn-hopping' : ''}`}
-              style={{ transform: `translate(${pawn.x}px, ${pawn.y - 16}px)` }}
+              className={`hs-tr-pawn${pawn.isActive ? ' hs-tr-pawn-active' : ''}${pawn.hopping ? ' hs-tr-pawn-hopping' : ''}`}
+              style={{ transform: `translate(${pawn.x}px, ${pawn.y - 14}px)` }}
               data-testid={`trail-pawn-${pawn.seatIdx}`}
               data-pawn-id={pawn.pawnId}
               aria-label={`${pawn.name} pawn at ${displayPositions[pawn.seatIdx] === -1 ? 'Start' : `tile ${displayPositions[pawn.seatIdx]}`}`}
             >
               {pawn.isActive ? (
-                <ellipse cx="0" cy="18" rx="18" ry="8" className="hs-tr-active-pawn-ring" />
+                <ellipse
+                  cx="0"
+                  cy={14.5 * pawn.scale}
+                  rx={16 * pawn.scale}
+                  ry={6.4 * pawn.scale}
+                  className="hs-tr-active-pawn-ring"
+                />
               ) : null}
-              <ellipse cx="0" cy="18" rx="13.5" ry="5.5" fill="var(--hs-tr-pawn-shadow)" />
+              <ellipse
+                cx="0"
+                cy={14.8 * pawn.scale}
+                rx={11.8 * pawn.scale}
+                ry={4.4 * pawn.scale}
+                fill="var(--hs-tr-pawn-shadow)"
+              />
               <g className="hs-tr-pawn-bob">
-                <g transform="scale(1.3)">
+                <g
+                  className={
+                    pawn.isActive
+                      ? 'hs-tr-pawn-figure hs-tr-pawn-figure-active'
+                      : 'hs-tr-pawn-figure'
+                  }
+                  transform={`scale(${pawn.scale})`}
+                >
                   <TrailPawnArtwork pawnId={pawn.pawnId} />
                 </g>
               </g>
               {pawn.trapped ? (
                 <circle
-                  cx="14"
-                  cy="-13"
-                  r="7"
+                  cx={11 * pawn.scale}
+                  cy={-11 * pawn.scale}
+                  r="6.2"
                   fill="var(--hs-tr-sticky)"
                   stroke="var(--hs-tr-card-bg)"
                   strokeWidth="1.8"

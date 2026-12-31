@@ -94,10 +94,34 @@ export function useCardTableRuntime(
     sfxVolume: services.settings.sfxVolume,
     musicEnabled,
     musicVolume: services.settings.musicVolume,
+    voiceEnabled,
+    voiceVolume: cardSettings.voiceVolume,
     holidayMusicMode: cardSettings.holidayMusicMode,
     holidayThemeMode: cardSettings.holidayThemeMode,
     ambientTrack: cardSettings.ambientTrack,
   });
+
+  useEffect(() => {
+    audio.engine.updateConfig({
+      voiceEnabled,
+      voiceVolume: cardSettings.voiceVolume,
+    });
+  }, [audio.engine, voiceEnabled, cardSettings.voiceVolume]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const unlockOnGesture = () => {
+      void audio.unlock();
+    };
+    window.addEventListener('pointerdown', unlockOnGesture, { once: true, passive: true });
+    window.addEventListener('keydown', unlockOnGesture, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
+    };
+  }, [audio]);
 
   const choreography = useCardChoreography({
     audio,
@@ -109,7 +133,8 @@ export function useCardTableRuntime(
     frequency: cardSettings.banterFrequency,
     voiceEnabled,
     voiceVolume: cardSettings.voiceVolume,
-    onFallbackBlip: () => audio.playTurnPing(),
+    onFallbackVoiceCue: (characterId, volume) =>
+      audio.engine.playCharacterVoiceCue(characterId, volume),
   });
 
   // Hard child/guest safety invariant (D74).

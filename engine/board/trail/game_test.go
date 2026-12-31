@@ -461,3 +461,85 @@ func TestSnapshotEmptyHopPathMarshalsAsArray(t *testing.T) {
 		t.Fatalf("expected snapshot to contain \"hopPath\":[], got: %s", js)
 	}
 }
+
+func TestAuditEdgeCasesDeckRebuildStickyBoundsAndNilSlices(t *testing.T) {
+	// Empty deck AND empty discard rebuilds full deck without panic.
+	st, err := NewGame(77, testSeats(2), DefaultOptions())
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
+	st.Deck = []Card{}
+	st.Discard = []Card{}
+	st, _, err = ApplyAction(st, 0, Action{Type: ActionDrawCard})
+	if err != nil {
+		t.Fatalf("empty deck+discard draw: %v", err)
+	}
+	if !st.LastMove.Reshuffled || len(st.Deck) != 57 || len(st.Discard) != 1 {
+		t.Fatalf("expected rebuilt 58-card deck (57 left, 1 discarded), got reshuffled=%v deck=%d discard=%d", st.LastMove.Reshuffled, len(st.Deck), len(st.Discard))
+	}
+
+	// Classic sticky mode with corrupted trapped flag at StartPosition (-1) must not panic.
+	optsClassic := DefaultOptions()
+	optsClassic.StickyMode = "classic"
+	stClassic, err := NewGame(5, testSeats(2), optsClassic)
+	if err != nil {
+		t.Fatalf("NewGame classic: %v", err)
+	}
+	stClassic.StickyTrapped[0] = true
+	stClassic.Positions[0] = StartPosition
+	stClassic.Deck = []Card{{ID: "safe", Kind: CardKindSingle, Color: ColorBlue, Shape: ShapeHeart}}
+	stClassic, _, err = ApplyAction(stClassic, 0, Action{Type: ActionDrawCard})
+	if err != nil {
+		t.Fatalf("classic sticky at start pos: %v", err)
+	}
+	if !stClassic.LastMove.SkippedStickyTurn || stClassic.LastMove.StickyName != "" {
+		t.Fatalf("expected safe skip with empty StickyName, got %+v", stClassic.LastMove)
+	}
+
+	// Four-player sticky skip & automatic release after 1 turn.
+	board := GetBoardDef(ThemeCandyKingdom)
+	stickyIdx := board.StickySpaces[0]
+	stickyColor := board.Tiles[stickyIdx].Color
+	st4, err := NewGame(13, testSeats(4), DefaultOptions())
+	if err != nil {
+		t.Fatalf("NewGame 4p: %v", err)
+	}
+	st4.Positions[0] = stickyIdx - 2
+	st4.Deck = []Card{{ID: "s4-1", Kind: CardKindSingle, Color: stickyColor, Shape: ShapeForColor(stickyColor)}}
+	st4, _, err = ApplyAction(st4, 0, Action{Type: ActionDrawCard})
+	if err != nil {
+		t.Fatalf("4p sticky land: %v", err)
+	}
+	// Seats 1, 2, 3 play; after seat 3, seat 0 must be skipped & freed so turn goes to seat 1.
+	for _, wantSeat := range []int{1, 2, 3} {
+		if st4.Turn != wantSeat {
+			t.Fatalf("expected turn %d, got %d", wantSeat, st4.Turn)
+		}
+		st4.Deck = []Card{{ID: "safe-red", Kind: CardKindSingle, Color: ColorRed, Shape: ShapeCircle}}
+		st4, _, err = ApplyAction(st4, wantSeat, Action{Type: ActionDrawCard})
+		if err != nil {
+			t.Fatalf("4p seat %d move: %v", wantSeat, err)
+		}
+	}
+	if st4.Turn != 1 || st4.StickyTrapped[0] || !st4.LastMove.SkippedStickyTurn || st4.StickyEscapes[0] != 1 {
+		t.Fatalf("expected seat 0 skipped & freed (turn=1), got turn=%d trapped=%v escapes=%v move=%+v", st4.Turn, st4.StickyTrapped, st4.StickyEscapes, st4.LastMove)
+	}
+
+	// Nil SnapshotForSeat & Summary emit [] for all slices (not null).
+	nilSnap, err := json.Marshal(SnapshotForSeat(nil, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{`"seats":[]`, `"seatPawns":[]`, `"positions":[]`, `"stickyTrapped":[]`, `"shortcutsTaken":[]`, `"landmarksHit":[]`, `"stickyEscapes":[]`} {
+		if !strings.Contains(string(nilSnap), field) {
+			t.Fatalf("SnapshotForSeat(nil) missing %s: %s", field, string(nilSnap))
+		}
+	}
+	nilSum, err := json.Marshal(Summary(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(nilSum), ":null") {
+		t.Fatalf("Summary(nil) emitted null fields: %s", string(nilSum))
+	}
+}

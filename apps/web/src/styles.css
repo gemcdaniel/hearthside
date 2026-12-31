@@ -271,14 +271,15 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--hs-space-1);
   text-decoration: none;
-  min-height: 44px;
-  padding: 0 var(--hs-space-3);
-  border-radius: var(--hs-radius-sm);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  border-radius: var(--hs-btn-radius);
   border: 1px solid var(--hs-control-border);
-  box-shadow: var(--hs-shadow-btn), var(--hs-inner-highlight);
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight);
   font: inherit;
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
@@ -289,48 +290,111 @@ body {
     transform var(--hs-motion-fast) var(--hs-ease-standard);
 }
 
+.hs-btn--sm {
+  min-height: var(--hs-btn-h-sm);
+  padding: 0 var(--hs-btn-px-sm);
+  font-size: var(--hs-btn-font-sm);
+}
+
+.hs-btn--md {
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  font-size: var(--hs-btn-font-md);
+}
+
+.hs-btn--lg {
+  min-height: var(--hs-btn-h-lg);
+  padding: 0 var(--hs-btn-px-lg);
+  font-size: var(--hs-btn-font-lg);
+}
+
+@media (max-width: 639px) {
+  .hs-btn--sm {
+    min-height: var(--hs-btn-h-md);
+  }
+}
+
 .hs-btn:disabled {
-  opacity: 0.6;
+  opacity: var(--hs-disabled-opacity);
   cursor: not-allowed;
   box-shadow: none;
+  transform: none;
 }
 
 .hs-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
-.hs-btn-primary {
+.hs-btn-primary,
+.hs-btn--primary {
   background-color: var(--hs-accent);
   border-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
-  box-shadow: var(--hs-shadow-btn), var(--hs-inner-highlight-accent);
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight-accent);
 }
 
-.hs-btn-primary:hover:not(:disabled) {
+.hs-btn-primary:hover:not(:disabled),
+.hs-btn--primary:hover:not(:disabled) {
   background-color: var(--hs-accent-hover);
   border-color: var(--hs-accent-hover);
-  box-shadow: var(--hs-shadow-btn-hover), var(--hs-inner-highlight-accent);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight-accent);
 }
 
-.hs-btn-secondary {
+.hs-btn-secondary,
+.hs-btn--secondary {
   background-color: var(--hs-control-bg);
+  border-color: var(--hs-control-border);
   color: var(--hs-text);
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight);
 }
 
-.hs-btn-secondary:hover:not(:disabled) {
+.hs-btn-secondary:hover:not(:disabled),
+.hs-btn--secondary:hover:not(:disabled) {
   background-color: var(--hs-control-hover);
-  box-shadow: var(--hs-shadow-btn-hover), var(--hs-inner-highlight);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight);
+}
+
+.hs-btn--ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--hs-text);
+  box-shadow: none;
+}
+
+.hs-btn--ghost:hover:not(:disabled) {
+  background-color: var(--hs-surface-elevated);
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduced-motion='true']) .hs-btn:hover:not(:disabled) {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
   }
 
   :root:not([data-reduced-motion='true']) .hs-btn:active:not(:disabled) {
     transform: translateY(1px);
   }
+}
+
+.hs-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--hs-pill-radius);
+  border: 1px solid var(--hs-border);
+  background-color: var(--hs-surface-elevated);
+  color: var(--hs-text);
+  font-size: var(--hs-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .hs-badge {
@@ -344,7 +408,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0.125rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--hs-pill-radius);
   font-size: var(--hs-text-xs);
   font-weight: 700;
   border: 1px solid currentColor;

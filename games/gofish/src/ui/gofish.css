@@ -43,11 +43,14 @@
 }
 
 .hs-gf-turn-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
   padding: 2px 10px;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--hs-pill-radius);
   background-color: var(--hs-surface-elevated);
   border: 1px solid var(--hs-border);
-  font-size: var(--hs-text-xs);
+  font-size: clamp(0.68rem, 2.8vw, var(--hs-text-xs));
   font-weight: 700;
   color: var(--hs-text);
   white-space: nowrap;
@@ -237,18 +240,35 @@
   background-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
   border: 2px solid var(--hs-accent);
+  border-radius: var(--hs-btn-radius);
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight-accent);
 }
 
 .hs-gf-btn-secondary {
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   border: 1px solid var(--hs-control-border);
+  border-radius: var(--hs-btn-radius);
+  box-shadow: var(--hs-shadow-xs);
+}
+
+.hs-gf-btn-primary:hover:not(:disabled) {
+  background-color: var(--hs-accent-hover);
+  border-color: var(--hs-accent-hover);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight-accent);
+}
+
+.hs-gf-btn-secondary:hover:not(:disabled) {
+  background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
 }
 
 .hs-gf-btn-primary:disabled,
 .hs-gf-btn-secondary:disabled {
-  opacity: 0.6;
+  opacity: var(--hs-disabled-opacity);
   cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-gf-online-card {

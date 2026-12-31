@@ -28,15 +28,18 @@
 .hs-dom-score-chip {
   display: inline-flex;
   align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 6px;
   padding: 3px 10px;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--hs-pill-radius);
   border: 1px solid var(--hs-border);
   background-color: var(--hs-surface);
   color: var(--hs-text);
-  font-size: var(--hs-text-xs);
+  font-size: clamp(0.68rem, 2.8vw, var(--hs-text-xs));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .hs-dom-score-chip[data-active='true'] {

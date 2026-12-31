@@ -106,7 +106,7 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--hs-pill-radius);
   font-size: var(--hs-text-xs);
   font-weight: 700;
   background-color: var(--hs-surface-elevated);
@@ -139,15 +139,16 @@
 }
 
 .hs-fc-btn {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--hs-radius-md);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  border-radius: var(--hs-btn-radius);
   border: 1px solid var(--hs-control-border);
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
   white-space: nowrap;
@@ -157,9 +158,24 @@
   gap: 4px;
 }
 
+.hs-fc-btn:hover:not(:disabled) {
+  background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hs-fc-btn:active:not(:disabled),
+  .hs-fc-pill-btn:active:not(:disabled),
+  .hs-fc-hud-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
 .hs-fc-btn:disabled {
-  opacity: 0.48;
-  cursor: default;
+  opacity: var(--hs-disabled-opacity);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-fc-btn-primary {
@@ -167,18 +183,26 @@
   border-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
   width: 100%;
+  box-shadow: var(--hs-shadow-xs), var(--hs-inner-highlight-accent);
+}
+
+.hs-fc-btn-primary:hover:not(:disabled) {
+  background-color: var(--hs-accent-hover);
+  border-color: var(--hs-accent-hover);
+  box-shadow: var(--hs-shadow-sm), var(--hs-inner-highlight-accent);
 }
 
 .hs-fc-pill-btn {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--hs-radius-pill);
+  min-height: var(--hs-btn-h-md);
+  padding: 0 var(--hs-btn-px-md);
+  border-radius: var(--hs-pill-radius);
   border: 1px solid var(--hs-control-border);
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-sm);
+  font-size: var(--hs-btn-font-md);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
 }
 
@@ -274,19 +298,25 @@
 }
 
 .hs-fc-hud-btn {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--hs-btn-h-md);
+  min-width: var(--hs-btn-h-md);
   padding: 0 9px;
-  border-radius: var(--hs-radius-md);
+  border-radius: var(--hs-btn-radius);
   border: 1px solid var(--hs-control-border);
   background-color: var(--hs-control-bg);
   color: var(--hs-text);
   font-family: var(--hs-font-sans);
-  font-size: var(--hs-text-xs);
+  font-size: var(--hs-btn-font-sm);
   font-weight: 700;
+  box-shadow: var(--hs-shadow-xs);
   cursor: pointer;
   touch-action: manipulation;
   white-space: nowrap;
+}
+
+.hs-fc-hud-btn:hover:not(:disabled) {
+  background-color: var(--hs-control-hover);
+  box-shadow: var(--hs-shadow-sm);
 }
 
 .hs-fc-hud-btn[aria-pressed='true'] {
@@ -295,16 +325,18 @@
 }
 
 .hs-fc-hud-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
+  opacity: var(--hs-disabled-opacity);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .hs-fc-hud-btn:focus-visible,
 .hs-fc-btn:focus-visible,
 .hs-fc-pill-btn:focus-visible,
 .hs-fc-slot-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-fc-hud-metric {

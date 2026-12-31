@@ -50,10 +50,14 @@ const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   trail_close_finish: 'happy',
   yacht_five_of_a_kind: 'celebrating',
   yacht_upper_bonus: 'celebrating',
+  yacht_straight_or_full_house: 'happy',
   yacht_scratch: 'shocked',
+  yacht_final_round: 'thinking',
   farkle_hot_dice: 'celebrating',
+  farkle_greedy_roll: 'thinking',
   farkle_big_bank: 'happy',
   farkle_bust: 'shocked',
+  farkle_final_round: 'thinking',
   domino_double_play: 'happy',
   domino_all_fives: 'celebrating',
   domino_draw_forced: 'shocked',
@@ -96,10 +100,14 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   trail_close_finish: 'big_play',
   yacht_five_of_a_kind: 'win_round',
   yacht_upper_bonus: 'big_play',
+  yacht_straight_or_full_house: 'big_play',
   yacht_scratch: 'bad_draw',
+  yacht_final_round: 'big_play',
   farkle_hot_dice: 'big_play',
+  farkle_greedy_roll: 'big_play',
   farkle_big_bank: 'big_play',
   farkle_bust: 'got_blocked',
+  farkle_final_round: 'big_play',
   domino_double_play: 'big_play',
   domino_all_fives: 'big_play',
   domino_draw_forced: 'bad_draw',
@@ -131,26 +139,30 @@ export function createOfflineBanter(
   const domainMatches = (entry: OfflineBanterLine) =>
     entry.characterId === characterId && matchesDomain(entry, domain);
 
-  const exactDomainFamily = OFFLINE_BANTER_LINES.filter(
-    (entry) =>
-      entry.characterId === characterId &&
-      entry.event === canonicalEvent &&
-      entry.tier === 'family' &&
-      entry.domains.includes(domain),
+  // 1. Prefer exact event-specific lines before collapsing through CANONICAL_EVENT_MAP.
+  const exactFamilyPool = OFFLINE_BANTER_LINES.filter(
+    (entry) => domainMatches(entry) && entry.event === event && entry.tier === 'family',
   );
-  const familyPool =
-    exactDomainFamily.length > 0 && domain !== 'card'
-      ? exactDomainFamily
-      : OFFLINE_BANTER_LINES.filter(
-          (entry) =>
-            domainMatches(entry) && entry.event === canonicalEvent && entry.tier === 'family',
-        );
-  const adultPool = allowAdult
+  const exactAdultPool = allowAdult
+    ? OFFLINE_BANTER_LINES.filter(
+        (entry) => domainMatches(entry) && entry.event === event && entry.tier === 'adult',
+      )
+    : [];
+  const exactPool = exactAdultPool.length > 0 && seq % 3 === 0 ? exactAdultPool : exactFamilyPool;
+
+  // 2. Fall back to canonical event combining domain-specific AND manifest-backed 'any' .ogg lines.
+  const canonicalFamilyPool = OFFLINE_BANTER_LINES.filter(
+    (entry) => domainMatches(entry) && entry.event === canonicalEvent && entry.tier === 'family',
+  );
+  const canonicalAdultPool = allowAdult
     ? OFFLINE_BANTER_LINES.filter(
         (entry) => domainMatches(entry) && entry.event === canonicalEvent && entry.tier === 'adult',
       )
     : [];
-  const pool = adultPool.length > 0 && seq % 3 === 0 ? adultPool : familyPool;
+  const canonicalPool =
+    canonicalAdultPool.length > 0 && seq % 3 === 0 ? canonicalAdultPool : canonicalFamilyPool;
+
+  const pool = exactPool.length > 0 ? exactPool : canonicalPool;
   const fallbackPool =
     pool.length > 0
       ? pool

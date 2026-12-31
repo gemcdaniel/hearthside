@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CharacterVoicePlayer } from './audio/voicePlayer';
-import type { BanterFrequency, BanterMessage } from './types';
+import { CharacterVoicePlayer, type VoicePlaybackInfo } from './audio/voicePlayer';
+import type { BanterFrequency, BanterMessage, CharacterId } from './types';
+
+export interface VoicePlaybackRecord extends VoicePlaybackInfo {
+  readonly seq: number;
+}
 
 export interface UseBanterQueueOptions {
   readonly enabled?: boolean;
@@ -8,6 +12,7 @@ export interface UseBanterQueueOptions {
   readonly random?: () => number;
   readonly voiceEnabled?: boolean;
   readonly voiceVolume?: number;
+  readonly onFallbackVoiceCue?: (characterId: CharacterId, volume: number) => void;
   readonly onFallbackBlip?: () => void;
 }
 
@@ -15,6 +20,7 @@ export interface UseBanterQueueResult {
   readonly activeBanter: BanterMessage | null;
   readonly speakingSeatIndex: number | null;
   readonly isVoicePlaying: boolean;
+  readonly lastVoicePlayback: VoicePlaybackRecord | null;
   readonly enqueue: (message: BanterMessage) => void;
   readonly dismiss: (messageId?: string) => void;
   readonly clear: () => void;
@@ -39,24 +45,49 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
     random = Math.random,
     voiceEnabled = true,
     voiceVolume = 0.85,
+    onFallbackVoiceCue,
     onFallbackBlip,
   } = options;
   const [activeBanter, setActiveBanter] = useState<BanterMessage | null>(null);
   const [isVoicePlaying, setIsVoicePlaying] = useState(false);
+  const [lastVoicePlayback, setLastVoicePlayback] = useState<VoicePlaybackRecord | null>(null);
 
   const queueRef = useRef<BanterMessage[]>([]);
   const playingRef = useRef(false);
   const totalEnqueuesRef = useRef(0);
   const eventsSinceLastSpokenRef = useRef(0);
+  const voiceSeqRef = useRef(0);
   const idleResolversRef = useRef<(() => void)[]>([]);
   const playerRef = useRef<CharacterVoicePlayer | null>(null);
   const mountedRef = useRef(true);
+  const onFallbackVoiceCueRef = useRef(onFallbackVoiceCue);
+  const onFallbackBlipRef = useRef(onFallbackBlip);
+
+  onFallbackVoiceCueRef.current = onFallbackVoiceCue;
+  onFallbackBlipRef.current = onFallbackBlip;
 
   if (!playerRef.current) {
     playerRef.current = new CharacterVoicePlayer({
       voiceEnabled,
       voiceVolume,
-      onFallbackBlip: onFallbackBlip ? () => onFallbackBlip() : undefined,
+      onFallbackVoiceCue: (characterId, volume) => {
+        if (onFallbackVoiceCueRef.current) {
+          onFallbackVoiceCueRef.current(characterId, volume);
+        } else {
+          onFallbackBlipRef.current?.();
+        }
+      },
+      onVoiceActiveChange: (playing) => {
+        if (mountedRef.current) {
+          setIsVoicePlaying(playing);
+        }
+      },
+      onVoicePlayed: (info) => {
+        if (mountedRef.current) {
+          voiceSeqRef.current += 1;
+          setLastVoicePlayback({ ...info, seq: voiceSeqRef.current });
+        }
+      },
     });
   }
 
@@ -84,7 +115,6 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
     }
     playingRef.current = true;
     setActiveBanter(next);
-    setIsVoicePlaying(voiceEnabled);
     void playerRef.current
       ?.playLine({
         characterId: next.characterId,
@@ -99,7 +129,7 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
           flushIdleResolvers();
         }
       });
-  }, [flushIdleResolvers, voiceEnabled]);
+  }, [flushIdleResolvers]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -177,11 +207,12 @@ export function useBanterQueue(options: UseBanterQueueOptions = {}): UseBanterQu
       activeBanter,
       speakingSeatIndex: activeBanter ? activeBanter.seatIndex : null,
       isVoicePlaying,
+      lastVoicePlayback,
       enqueue,
       dismiss,
       clear,
       waitForBanterIdle,
     }),
-    [activeBanter, isVoicePlaying, enqueue, dismiss, clear, waitForBanterIdle],
+    [activeBanter, isVoicePlaying, lastVoicePlayback, enqueue, dismiss, clear, waitForBanterIdle],
   );
 }

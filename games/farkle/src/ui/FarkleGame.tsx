@@ -17,9 +17,9 @@ import {
   type PassAndPlayPlayerConfig,
   type TableSetupConfig,
 } from '@hearthside/board-table';
-import { BanterBubble, EXPRESSION_FRAME_INDEX } from '@hearthside/card-table';
+import { EXPRESSION_FRAME_INDEX, SeatAnchoredBanter } from '@hearthside/card-table';
 import type { ShellServices } from '@hearthside/game-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { parseFarkleLaunchMode } from '../metadata';
 import {
   DEFAULT_FARKLE_OPTIONS,
@@ -197,6 +197,9 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
   const toastTimerRef = useRef<number | null>(null);
   const prevOnlineMovesRef = useRef<number>(0);
   const lastOnlineBanterRef = useRef<string | null>(null);
+  const prevFinalRoundRef = useRef<boolean>(false);
+  const seatRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const [banterAnchorEl, setBanterAnchorEl] = useState<HTMLElement | null>(null);
 
   gameStateRef.current = gameState;
 
@@ -284,6 +287,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         if (!parsed || parsed.state.phase === 'finished') return;
         const snap = await ensureClient().snapshotForSeat(parsed.state, 0);
         if (cancelled) return;
+        prevFinalRoundRef.current = parsed.state.finalRoundActive;
         setLocalMode(parsed.mode);
         setOptions(parsed.state.options);
         setGameState(parsed.state);
@@ -306,10 +310,20 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         state.seats.find((s, i) => s.kind === 'cpu' && i === actorSeat) ??
         state.seats.find((s) => s.kind === 'cpu');
       if (!cpu?.characterId) return;
+      const priority = [
+        'farkle_hot_dice',
+        'farkle_bust',
+        'farkle_final_round',
+        'farkle_big_bank',
+        'farkle_greedy_roll',
+        'win_round',
+        'game_start',
+      ];
+      const ev = priority.find((p) => events.includes(p)) ?? events[0] ?? 'big_play';
       const msg: BanterMessage = createOfflineBanter(
         cpu.index,
         cpu.characterId,
-        events[0] ?? 'big_play',
+        ev,
         banterSeqRef.current++,
         effectiveAdultBanter,
         'dice',
@@ -327,6 +341,29 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
       events: readonly string[],
       actionType: string,
     ) => {
+      const prevFinal = prevFinalRoundRef.current;
+      prevFinalRoundRef.current = next.finalRoundActive;
+      const derivedEvents = [...events];
+      if (
+        actionType === 'roll' &&
+        !next.farkled &&
+        !next.hotDice &&
+        next.turnBank >= 350 &&
+        next.activeDice.length > 0 &&
+        next.activeDice.length <= 3 &&
+        !derivedEvents.includes('farkle_greedy_roll')
+      ) {
+        derivedEvents.push('farkle_greedy_roll');
+      }
+      if (
+        !prevFinal &&
+        next.finalRoundActive &&
+        next.phase === 'playing' &&
+        !derivedEvents.includes('farkle_final_round')
+      ) {
+        derivedEvents.push('farkle_final_round');
+      }
+
       setGameState(next);
       setSnapshot(snap);
       if (actionType === 'roll') {
@@ -348,7 +385,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         audio.playScoreBank();
         if (next.lastBanner) showToast(next.lastBanner, 'info');
       }
-      emitBanter(next, actorSeat, events);
+      emitBanter(next, actorSeat, derivedEvents);
       void persistSave(localMode, next);
 
       if (
@@ -399,6 +436,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         recordedRef.current = null;
         matchRunIdRef.current += 1;
         cpuInFlightRef.current = false;
+        prevFinalRoundRef.current = res.state.finalRoundActive;
         startTimeRef.current = Date.now();
         setLocalMode('solo');
         setGameState(res.state);
@@ -440,6 +478,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         recordedRef.current = null;
         matchRunIdRef.current += 1;
         cpuInFlightRef.current = false;
+        prevFinalRoundRef.current = res.state.finalRoundActive;
         startTimeRef.current = Date.now();
         setLocalMode('pass_and_play');
         setGameState(res.state);
@@ -618,6 +657,18 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
     onlineSeatCount,
     options,
   ]);
+
+  const currentBanter = banterQueue.activeBanter;
+  const banterSeatIndex = currentBanter?.seatIndex ?? null;
+  const banterId = currentBanter?.id ?? null;
+
+  useLayoutEffect(() => {
+    if (banterSeatIndex === null) {
+      setBanterAnchorEl(null);
+      return;
+    }
+    setBanterAnchorEl(seatRefs.current[banterSeatIndex] ?? null);
+  }, [banterId, banterSeatIndex, screen, gameState?.seats.length]);
 
   const howToContent = useMemo(
     () => buildHowToPlay(snapshot?.options ?? options),
@@ -965,6 +1016,32 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
                     {audioControls.musicEnabled ? 'On' : 'Off'}
                   </button>
                 </div>
+                {audioControls.onToggleVoice ? (
+                  <div className="hs-bt-audio-row">
+                    <span>Voices</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={Boolean(audioControls.voiceEnabled)}
+                      onClick={audioControls.onToggleVoice}
+                    >
+                      {audioControls.voiceEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                ) : null}
+                {audioControls.onToggleCaptions ? (
+                  <div className="hs-bt-audio-row">
+                    <span>Captions</span>
+                    <button
+                      type="button"
+                      className="hs-bt-btn"
+                      aria-pressed={Boolean(audioControls.captionsEnabled)}
+                      onClick={audioControls.onToggleCaptions}
+                    >
+                      {audioControls.captionsEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -996,6 +1073,10 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
             <div
               key={idx}
               role="listitem"
+              data-seat-index={idx}
+              ref={(el) => {
+                seatRefs.current[idx] = el;
+              }}
               className={`hs-fk-score-card${active ? ' hs-fk-score-active' : ''}`}
               data-testid={`farkle-seat-${idx}`}
             >
@@ -1055,16 +1136,16 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         ) : null}
 
         {showBanter && activeBanter ? (
-          <div className="hs-fk-banter-overlay" data-testid="farkle-banter">
-            <BanterBubble
-              message={activeBanter}
-              isVoicePlaying={banterQueue.isVoicePlaying}
-              overlay
-              tail="top"
-              className="hs-fk-banter-bubble"
-              onDismiss={() => banterQueue.dismiss(activeBanter.id)}
-            />
-          </div>
+          <SeatAnchoredBanter
+            anchorEl={banterAnchorEl}
+            message={activeBanter}
+            enabled={Boolean((isOnline || localMode === 'solo') && cardSettings.cpuBanterEnabled)}
+            captionsEnabled={captionsEnabled}
+            isVoicePlaying={banterQueue.isVoicePlaying}
+            preferredSide="below"
+            testId="farkle-banter"
+            onDismiss={() => banterQueue.dismiss(activeBanter.id)}
+          />
         ) : null}
 
         <div className="hs-fk-play-grid">

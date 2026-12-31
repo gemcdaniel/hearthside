@@ -224,9 +224,10 @@
 .hs-ch-promo-btn {
   width: 54px;
   height: 54px;
-  border-radius: var(--hs-radius-md);
+  border-radius: var(--hs-btn-radius);
   border: 2px solid var(--hs-control-border);
   background-color: var(--hs-control-bg);
+  box-shadow: var(--hs-shadow-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -236,11 +237,12 @@
 .hs-ch-promo-btn:hover {
   border-color: var(--hs-accent);
   background-color: var(--hs-surface-elevated);
+  box-shadow: var(--hs-shadow-sm);
 }
 
 .hs-ch-promo-btn:focus-visible {
-  outline: 3px solid var(--hs-focus-ring);
-  outline-offset: 2px;
+  outline: var(--hs-focus-outline);
+  outline-offset: var(--hs-focus-offset);
 }
 
 .hs-ch-online-actions {

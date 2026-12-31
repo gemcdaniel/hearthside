@@ -1,8 +1,8 @@
 import {
-  BanterBubble,
   EXPRESSION_FRAME_INDEX,
   getCharacterById,
   HowToPlayDrawer,
+  SeatAnchoredBanter,
   type BanterMessage,
   type CharacterId,
   type Expression,
@@ -10,7 +10,7 @@ import {
   type TableAudioQuickControls,
 } from '@hearthside/card-table';
 import { Avatar } from '@hearthside/ui';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import './board-table.css';
 
 const DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
@@ -84,15 +84,7 @@ export function BoardTableShell({
 }: BoardTableShellProps) {
   const [howToOpen, setHowToOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
-  const [isDesktopBanter, setIsDesktopBanter] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 960 : true,
-  );
-
-  useEffect(() => {
-    const onResize = () => setIsDesktopBanter(window.innerWidth >= 960);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const [opponentBarEl, setOpponentBarEl] = useState<HTMLDivElement | null>(null);
   const showBanter =
     Boolean(cpuBanterEnabled && captionsEnabled && activeBanter) &&
     activeBanter?.seatIndex === opponent.seatIndex;
@@ -158,6 +150,32 @@ export function BoardTableShell({
                       {audioControls.musicEnabled ? 'On' : 'Off'}
                     </button>
                   </div>
+                  {audioControls.onToggleVoice ? (
+                    <div className="hs-bt-audio-row">
+                      <span>Voices</span>
+                      <button
+                        type="button"
+                        className="hs-bt-btn"
+                        aria-pressed={Boolean(audioControls.voiceEnabled)}
+                        onClick={audioControls.onToggleVoice}
+                      >
+                        {audioControls.voiceEnabled ? 'On' : 'Off'}
+                      </button>
+                    </div>
+                  ) : null}
+                  {audioControls.onToggleCaptions ? (
+                    <div className="hs-bt-audio-row">
+                      <span>Captions</span>
+                      <button
+                        type="button"
+                        className="hs-bt-btn"
+                        aria-pressed={Boolean(audioControls.captionsEnabled)}
+                        onClick={audioControls.onToggleCaptions}
+                      >
+                        {audioControls.captionsEnabled ? 'On' : 'Off'}
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -166,6 +184,7 @@ export function BoardTableShell({
       </header>
 
       <div
+        ref={setOpponentBarEl}
         className="hs-bt-opponent-bar"
         role="group"
         aria-label={`Opponent: ${opponent.displayName}`}
@@ -211,7 +230,9 @@ export function BoardTableShell({
                     />
                   </div>
                 ) : (
-                  <Avatar name={opponent.displayName} size="sm" />
+                  <div className="hs-bt-opponent-avatar-fallback">
+                    <Avatar name={opponent.displayName} size="sm" />
+                  </div>
                 )}
                 <div className="hs-bt-opponent-meta">
                   <span className="hs-bt-opponent-name">{opponent.displayName}</span>
@@ -242,20 +263,20 @@ export function BoardTableShell({
             </>
           );
         })()}
-
-        {showBanter && activeBanter ? (
-          <div className="hs-bt-banter-wrap" data-testid="banter-overlay">
-            <BanterBubble
-              message={activeBanter}
-              isVoicePlaying={isVoicePlaying && isSpeaking}
-              overlay
-              tail={isDesktopBanter ? 'left' : 'top'}
-              className="hs-bt-banter-bubble"
-              onDismiss={onDismissBanter}
-            />
-          </div>
-        ) : null}
       </div>
+
+      {showBanter && activeBanter ? (
+        <SeatAnchoredBanter
+          anchorEl={opponentBarEl}
+          message={activeBanter}
+          enabled={cpuBanterEnabled}
+          captionsEnabled={captionsEnabled}
+          isVoicePlaying={isVoicePlaying && isSpeaking}
+          preferredSide="left"
+          testId="banter-overlay"
+          onDismiss={onDismissBanter}
+        />
+      ) : null}
 
       <div className="hs-bt-stage">
         {systemNotice ? (

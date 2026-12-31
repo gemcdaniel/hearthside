@@ -518,6 +518,10 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 		}
 		canEscape := card.Kind == CardKindLandmark || (tileColor != "" && string(card.Color) == tileColor)
 		if !canEscape {
+			stickyTileName := ""
+			if startPos >= 0 && startPos < board.FinishIndex {
+				stickyTileName = board.Tiles[startPos].StickyName
+			}
 			next.MoveCount++
 			res := &MoveResult{
 				SeatIndex:          seatIndex,
@@ -527,7 +531,7 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 				HopPath:            []int{},
 				SkippedStickyTurn:  true,
 				SkippedStickySeats: []int{seatIndex},
-				StickyName:         board.Tiles[startPos].StickyName,
+				StickyName:         stickyTileName,
 				WinnerSeat:         -1,
 				Reshuffled:         reshuffled,
 			}
@@ -675,7 +679,18 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 // SnapshotForSeat produces a deck-redacted SeatSnapshot safe for client/WebSocket broadcast.
 func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 	if state == nil {
-		return SeatSnapshot{Board: GetBoardDef(ThemeCandyKingdom), WinnerSeat: -1}
+		return SeatSnapshot{
+			Board:          GetBoardDef(ThemeCandyKingdom),
+			Seats:          []cards.Seat{},
+			SeatPawns:      []string{},
+			Positions:      []int{},
+			StickyTrapped:  []bool{},
+			ViewerSeat:     viewerSeat,
+			WinnerSeat:     -1,
+			ShortcutsTaken: []int{},
+			LandmarksHit:   []int{},
+			StickyEscapes:  []int{},
+		}
 	}
 	seats := append([]cards.Seat{}, state.Seats...)
 	pawns := append([]string{}, state.SeatPawns...)
@@ -719,7 +734,14 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 // Summary returns the public match summary for stats recording and victory UI.
 func Summary(state *GameState) MatchSummary {
 	if state == nil {
-		return MatchSummary{WinnerSeat: -1, WinnerSeats: []int{}}
+		return MatchSummary{
+			WinnerSeat:     -1,
+			WinnerSeats:    []int{},
+			Positions:      []int{},
+			ShortcutsTaken: []int{},
+			LandmarksHit:   []int{},
+			StickyEscapes:  []int{},
+		}
 	}
 	winners := []int{}
 	if state.WinnerSeat >= 0 {

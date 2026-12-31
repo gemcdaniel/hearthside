@@ -179,14 +179,14 @@ func NewGame(seed uint64, seats []cards.Seat, opts Options) (*GameState, error) 
 
 func cloneState(s *GameState) *GameState {
 	cp := *s
-	cp.Seats = append([]cards.Seat(nil), s.Seats...)
+	cp.Seats = append([]cards.Seat{}, s.Seats...)
 	cp.Scorecards = make([]Scorecard, len(s.Scorecards))
 	for i, sc := range s.Scorecards {
 		cp.Scorecards[i] = cloneScorecard(sc)
 	}
 	cp.WinnerSeats = append([]int(nil), s.WinnerSeats...)
-	cp.Yachts = append([]int(nil), s.Yachts...)
-	cp.UpperBonuses = append([]int(nil), s.UpperBonuses...)
+	cp.Yachts = append([]int{}, s.Yachts...)
+	cp.UpperBonuses = append([]int{}, s.UpperBonuses...)
 	cp.PreviewScores = make(map[Category]int, len(s.PreviewScores))
 	for k, v := range s.PreviewScores {
 		cp.PreviewScores[k] = v
@@ -373,7 +373,16 @@ func ApplyAction(state *GameState, seatIndex int, action Action) (*GameState, []
 // SnapshotForSeat returns the public Yacht Dice snapshot for viewerSeat.
 func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 	if state == nil {
-		return SeatSnapshot{WinnerSeat: -1, LastScoredSeat: -1, PreviewScores: make(map[Category]int)}
+		return SeatSnapshot{
+			Seats:          []cards.Seat{},
+			Scorecards:     []Scorecard{},
+			ViewerSeat:     viewerSeat,
+			WinnerSeat:     -1,
+			LastScoredSeat: -1,
+			PreviewScores:  make(map[Category]int),
+			Yachts:         []int{},
+			UpperBonuses:   []int{},
+		}
 	}
 	scCopy := make([]Scorecard, len(state.Scorecards))
 	for i, sc := range state.Scorecards {
@@ -386,7 +395,7 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 	return SeatSnapshot{
 		Options:        state.Options,
 		Phase:          state.Phase,
-		Seats:          append([]cards.Seat(nil), state.Seats...),
+		Seats:          append([]cards.Seat{}, state.Seats...),
 		Scorecards:     scCopy,
 		Dice:           state.Dice,
 		Held:           state.Held,
@@ -404,15 +413,21 @@ func SnapshotForSeat(state *GameState, viewerSeat int) SeatSnapshot {
 		LastScoredPts:  state.LastScoredPts,
 		LastYachtBonus: state.LastYachtBonus,
 		PreviewScores:  previews,
-		Yachts:         append([]int(nil), state.Yachts...),
-		UpperBonuses:   append([]int(nil), state.UpperBonuses...),
+		Yachts:         append([]int{}, state.Yachts...),
+		UpperBonuses:   append([]int{}, state.UpperBonuses...),
 	}
 }
 
 // Summary returns the match summary for stats recording and victory UI.
 func Summary(state *GameState) MatchSummary {
 	if state == nil {
-		return MatchSummary{WinnerSeat: -1, WinnerSeats: []int{}}
+		return MatchSummary{
+			WinnerSeat:   -1,
+			WinnerSeats:  []int{},
+			HighScores:   []int{},
+			Yachts:       []int{},
+			UpperBonuses: []int{},
+		}
 	}
 	highScores := make([]int, len(state.Scorecards))
 	for i, sc := range state.Scorecards {
@@ -420,11 +435,11 @@ func Summary(state *GameState) MatchSummary {
 	}
 	return MatchSummary{
 		WinnerSeat:   state.WinnerSeat,
-		WinnerSeats:  append([]int(nil), state.WinnerSeats...),
+		WinnerSeats:  append([]int{}, state.WinnerSeats...),
 		IsTie:        state.IsTie,
 		HighScores:   highScores,
-		Yachts:       append([]int(nil), state.Yachts...),
-		UpperBonuses: append([]int(nil), state.UpperBonuses...),
+		Yachts:       append([]int{}, state.Yachts...),
+		UpperBonuses: append([]int{}, state.UpperBonuses...),
 		MoveCount:    state.MoveCount,
 	}
 }

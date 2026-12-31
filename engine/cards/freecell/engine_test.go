@@ -145,3 +145,76 @@ func TestAutoCompleteAndHintLoopAvoidance(t *testing.T) {
 		t.Fatalf("expected non-nil hint on fresh game")
 	}
 }
+
+func TestSupermoveExactBoundaryMultiUndoAndDailyValidation(t *testing.T) {
+	// Invalid daily date rejected; distinct dates produce distinct seeds.
+	if _, err := DailySeed("not-a-date"); err == nil {
+		t.Fatalf("expected invalid daily date error")
+	}
+	sA, err := DailySeed("2026-12-30")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sB, err := DailySeed("2026-12-31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sA == sB {
+		t.Fatalf("expected distinct daily seeds for consecutive dates")
+	}
+
+	// Exact supermove boundary: 1 empty free cell + 1 empty cascade.
+	// Into non-empty col: (1+1)*2^1 = 4 cards allowed, 5 rejected.
+	// Into empty col:     (1+1)*2^0 = 2 cards allowed, 3 rejected.
+	st := NewGame(3, 3, false)
+	for i := 0; i < 8; i++ {
+		st.Cascades[i] = nil
+	}
+	st.FreeCells = [4]*cards.Card{}
+	for i := 0; i < 3; i++ {
+		c := card(cards.King, cards.Clubs)
+		st.FreeCells[i] = &c
+	}
+	st.Cascades[0] = []cards.Card{
+		card(cards.Six, cards.Spades),
+		card(cards.Five, cards.Hearts),
+		card(cards.Four, cards.Clubs),
+		card(cards.Three, cards.Diamonds),
+		card(cards.Two, cards.Spades),
+	}
+	st.Cascades[1] = []cards.Card{card(cards.Six, cards.Clubs)}
+	for i := 3; i < 8; i++ {
+		st.Cascades[i] = []cards.Card{card(cards.Queen, cards.Clubs)}
+	}
+	// col 2 is sole empty cascade.
+	st.Cascades[7] = []cards.Card{card(cards.Seven, cards.Diamonds)}
+	if _, err := ApplyMove(st, Move{FromPile: PileCascade, FromIndex: 0, CardIndex: 0, ToPile: PileCascade, ToIndex: 7}); err == nil {
+		t.Fatalf("expected 5-card move to non-empty col (limit 4) to fail")
+	}
+	if _, err := ApplyMove(st, Move{FromPile: PileCascade, FromIndex: 0, CardIndex: 2, ToPile: PileCascade, ToIndex: 2}); err == nil {
+		t.Fatalf("expected 3-card move to sole empty col (limit 2) to fail")
+	}
+	moved4, err := ApplyMove(st, Move{FromPile: PileCascade, FromIndex: 0, CardIndex: 1, ToPile: PileCascade, ToIndex: 1})
+	if err != nil {
+		t.Fatalf("expected 4-card move to non-empty col (exact limit 4) to succeed: %v", err)
+	}
+	moved2, err := ApplyMove(st, Move{FromPile: PileCascade, FromIndex: 0, CardIndex: 3, ToPile: PileCascade, ToIndex: 2})
+	if err != nil {
+		t.Fatalf("expected 2-card move to sole empty col (exact limit 2) to succeed: %v", err)
+	}
+	// Undo restores exact move count, piles, and free cells.
+	u1, err := Undo(moved4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u1.Moves != 0 || len(u1.Cascades[0]) != 5 || len(u1.Cascades[1]) != 1 {
+		t.Fatalf("undo moved4 mismatch: moves=%d c0=%d c1=%d", u1.Moves, len(u1.Cascades[0]), len(u1.Cascades[1]))
+	}
+	u2, err := Undo(moved2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u2.Moves != 0 || len(u2.Cascades[0]) != 5 || len(u2.Cascades[2]) != 0 {
+		t.Fatalf("undo moved2 mismatch: moves=%d c0=%d c2=%d", u2.Moves, len(u2.Cascades[0]), len(u2.Cascades[2]))
+	}
+}

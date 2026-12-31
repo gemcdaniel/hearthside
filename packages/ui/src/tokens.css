@@ -25,11 +25,16 @@
   --hs-shadow-modal:
     0 20px 48px rgba(36, 33, 30, 0.22), 0 6px 16px rgba(36, 33, 30, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --hs-shadow-popover:
+  --hs-shadow-xs: 0 1px 2px rgba(36, 33, 30, 0.06);
+  --hs-shadow-sm: 0 2px 5px rgba(36, 33, 30, 0.08), 0 1px 1px rgba(36, 33, 30, 0.05);
+  --hs-shadow-md: 0 6px 14px rgba(36, 33, 30, 0.12), 0 2px 4px rgba(36, 33, 30, 0.06);
+  --hs-shadow-raised:
     0 10px 26px rgba(36, 33, 30, 0.16), 0 3px 8px rgba(36, 33, 30, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --hs-shadow-btn: 0 2px 5px rgba(36, 33, 30, 0.08), 0 1px 1px rgba(36, 33, 30, 0.05);
-  --hs-shadow-btn-hover: 0 6px 14px rgba(36, 33, 30, 0.12), 0 2px 4px rgba(36, 33, 30, 0.06);
+  --hs-shadow-popover: var(--hs-shadow-raised);
+  --hs-shadow-btn: var(--hs-shadow-sm);
+  --hs-shadow-btn-hover: var(--hs-shadow-md);
+  --hs-btn-sheen: rgba(255, 255, 255, 0.24);
   --hs-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   --hs-inner-highlight-accent: inset 0 1px 0 rgba(255, 255, 255, 0.28);
   --hs-shadow-avatar: 0 2px 6px rgba(36, 33, 30, 0.14);
@@ -396,6 +401,23 @@
   --hs-radius-md: 0.75rem;
   --hs-radius-lg: 1rem;
   --hs-radius-board: 0.625rem;
+
+  /* Phase 45 canonical control tokens */
+  --hs-btn-radius: 10px;
+  --hs-pill-radius: 9999px;
+  --hs-card-radius: 14px;
+  --hs-btn-h-sm: 36px;
+  --hs-btn-h-md: 44px;
+  --hs-btn-h-lg: 48px;
+  --hs-btn-px-sm: 0.75rem;
+  --hs-btn-px-md: 1rem;
+  --hs-btn-px-lg: 1.25rem;
+  --hs-btn-font-sm: var(--hs-text-xs);
+  --hs-btn-font-md: var(--hs-text-sm);
+  --hs-btn-font-lg: var(--hs-text-base);
+  --hs-disabled-opacity: 0.48;
+  --hs-focus-outline: 2px solid var(--hs-accent);
+  --hs-focus-offset: 2px;
 }
 
 :root[data-mode='dark'],
@@ -425,11 +447,16 @@
   --hs-shadow-modal:
     0 22px 52px rgba(0, 0, 0, 0.68), 0 8px 20px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  --hs-shadow-popover:
+  --hs-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --hs-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --hs-shadow-md: 0 7px 18px rgba(0, 0, 0, 0.46), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --hs-shadow-raised:
     0 12px 30px rgba(0, 0, 0, 0.58), 0 4px 10px rgba(0, 0, 0, 0.36),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  --hs-shadow-btn: 0 2px 6px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
-  --hs-shadow-btn-hover: 0 7px 18px rgba(0, 0, 0, 0.46), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --hs-shadow-popover: var(--hs-shadow-raised);
+  --hs-shadow-btn: var(--hs-shadow-sm);
+  --hs-shadow-btn-hover: var(--hs-shadow-md);
+  --hs-btn-sheen: rgba(255, 255, 255, 0.12);
   --hs-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --hs-inner-highlight-accent: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --hs-shadow-avatar: 0 2px 8px rgba(0, 0, 0, 0.42);
