@@ -386,7 +386,14 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
           if (ev && botSeat.characterId) {
             banterSeqRef.current += 1;
             setSoloBanter(
-              createOfflineBanter(botSeat.index, botSeat.characterId, ev, banterSeqRef.current),
+              createOfflineBanter(
+                botSeat.index,
+                botSeat.characterId,
+                ev,
+                banterSeqRef.current,
+                false,
+                'card',
+              ),
             );
           }
         } catch (err) {
@@ -450,6 +457,8 @@ export function HeartsGame({ services, initialMode }: HeartsGameProps) {
             firstCpu.characterId,
             'game_start',
             banterSeqRef.current,
+            false,
+            'card',
           ),
         );
       }

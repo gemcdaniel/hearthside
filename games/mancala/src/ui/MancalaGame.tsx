@@ -274,6 +274,7 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
         events[events.length - 1]!,
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'board',
       );
       setSoloBanter({ ...msg, speakerName: cpuSeat.displayName });
     },
@@ -725,7 +726,7 @@ export function MancalaGame({ services, initialMode, wasmClientFactory }: Mancal
       <div className="hs-bt-setup-screen" data-testid="mancala-online-entry">
         <div className="hs-bt-setup-topbar">
           <button type="button" className="hs-bt-btn" onClick={() => setMode('setup')}>
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-bt-setup-title">Mancala Online</h2>
           <span />

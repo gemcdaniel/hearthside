@@ -377,6 +377,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
                 activeSeat.characterId,
                 ev,
                 banterSeqRef.current,
+                false,
+                'card',
               ),
             );
           }
@@ -441,6 +443,8 @@ export function CrazyEightsGame({ services, initialMode }: CrazyEightsGameProps)
             firstCpu.characterId,
             'game_start',
             banterSeqRef.current,
+            false,
+            'card',
           ),
         );
       }

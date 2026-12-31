@@ -1,6 +1,7 @@
 import {
   CardBack,
   getCardGamesSettings,
+  formatSanctuaryDate,
   HowToPlayDrawer,
   parseCardCode,
   PlayingCard,
@@ -754,12 +755,12 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
     >
       <header className="hs-sol-hud">
         <div className="hs-sol-hud-left">
-          <button type="button" className="hs-sol-hud-btn" onClick={() => setMode('setup')}>
-            ← Back
+          <button type="button" className="hs-sol-hud-btn" onClick={services.onExitToLibrary}>
+            ← Play
           </button>
           <span className="hs-sol-hud-metric hs-sol-hud-mode">
             {gameState.dailyDate
-              ? `Daily ${gameState.dailyDate}`
+              ? `Daily ${formatSanctuaryDate(gameState.dailyDate)}`
               : `Draw ${gameState.options.drawCount}`}
           </span>
         </div>
@@ -772,7 +773,7 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
             {gameState.moves} moves
           </span>
           <span className="hs-sol-hud-metric" data-testid="solitaire-score">
-            {formatScore(gameState.score, gameState.options.scoringMode)}
+            Score: {formatScore(gameState.score, gameState.options.scoringMode)}
           </span>
         </div>
 

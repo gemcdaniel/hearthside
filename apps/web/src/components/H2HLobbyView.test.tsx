@@ -148,7 +148,7 @@ describe('H2HLobbyView', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Wordtiles Race Room' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Word Tiles Race Room' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Quordle' }));
     expect(onUpdateSettings).toHaveBeenCalledWith({ wordtilesMode: 'quordle' });
 

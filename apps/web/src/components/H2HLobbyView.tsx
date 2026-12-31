@@ -162,11 +162,11 @@ export function H2HLobbyView({
           <p className="hs-eyebrow">Head-to-Head Lobby</p>
           <h2 className="hs-section-title">
             {room?.gameId === 'wordtiles'
-              ? 'Wordtiles Race Room'
+              ? 'Word Tiles Race Room'
               : room?.gameId === 'wordsearch'
                 ? 'Word Search Race Room'
                 : room?.gameId === 'lettergrid'
-                  ? 'Lettergrid Race Room'
+                  ? 'Letter Grid Race Room'
                   : room?.gameId === 'nonograms'
                     ? 'Nonograms Race Room'
                     : room?.gameId === 'clearings'

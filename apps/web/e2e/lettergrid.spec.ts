@@ -1273,7 +1273,9 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       await expectAllVisibleImagesLoaded(page, 'Play screen with Lettergrid cover');
 
       await selectGameCategory(page, 'Word & Letter');
-      const lgCard = page.locator('.hs-boutique-game-card', { hasText: 'Lettergrid' });
+      const lgCard = page
+        .locator('.hs-boutique-game-card')
+        .filter({ has: page.getByRole('heading', { name: 'Letter Grid' }) });
       await expect(lgCard).toBeVisible();
 
       await lgCard.getByRole('button', { name: /^Easy/ }).click();
@@ -1372,7 +1374,7 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       // Launch Daily Easy Lettergrid
       await goToTab(page, 'Play');
       const dailyRegion = page.getByRole('region', { name: 'Daily Puzzle' });
-      await dailyRegion.getByRole('tab', { name: /Lettergrid/i }).click();
+      await dailyRegion.getByRole('tab', { name: /Letter Grid/i }).click();
       await dailyRegion.getByRole('button', { name: /Play Daily/i }).click();
 
       await expect(page.getByRole('grid', { name: '4 by 4 Lettergrid board' })).toBeVisible({
@@ -1400,7 +1402,7 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       await expect(page.getByRole('heading', { name: 'Leaderboards' })).toBeVisible({
         timeout: 10_000,
       });
-      await expect(page.getByRole('tab', { name: 'Lettergrid' })).toHaveAttribute(
+      await expect(page.getByRole('tab', { name: 'Letter Grid' })).toHaveAttribute(
         'aria-selected',
         'true',
       );
@@ -1458,11 +1460,11 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       const hostH2H = hostPage.getByRole('region', { name: 'Head-to-Head Race' });
       await hostH2H.getByRole('button', { name: 'Host Race' }).click();
       const hostOptions = hostH2H.getByRole('region', { name: 'Host Race Options' });
-      await hostOptions.getByRole('button', { name: 'Lettergrid', exact: true }).click();
+      await hostOptions.getByRole('button', { name: 'Letter Grid', exact: true }).click();
       await hostOptions.getByRole('button', { name: 'Create Room' }).click();
 
       const hostLobby = hostPage.getByRole('region', { name: 'Head-to-Head Lobby' });
-      await expect(hostLobby.getByRole('heading', { name: 'Lettergrid Race Room' })).toBeVisible({
+      await expect(hostLobby.getByRole('heading', { name: 'Letter Grid Race Room' })).toBeVisible({
         timeout: 15_000,
       });
       const codeText = await hostLobby.getByTestId('h2h-room-code').innerText();
@@ -1473,7 +1475,7 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       await guestPage.goto(`${serverOrigin}/?room=${rawCode}`);
       await expect(guestPage).toHaveURL(`${serverOrigin}/`);
       const guestLobby = guestPage.getByRole('region', { name: 'Head-to-Head Lobby' });
-      await expect(guestLobby.getByRole('heading', { name: 'Lettergrid Race Room' })).toBeVisible({
+      await expect(guestLobby.getByRole('heading', { name: 'Letter Grid Race Room' })).toBeVisible({
         timeout: 15_000,
       });
 
@@ -1534,10 +1536,10 @@ test.describe('Phase 12 Lettergrid E2E & WCAG 2.1 AA Suite', () => {
       await auditAllFourThemeModes(hostPage, 'Lettergrid H2H Match Podium Modal');
 
       await hostPodium.getByRole('button', { name: 'Rematch' }).click();
-      await expect(hostLobby.getByRole('heading', { name: 'Lettergrid Race Room' })).toBeVisible({
+      await expect(hostLobby.getByRole('heading', { name: 'Letter Grid Race Room' })).toBeVisible({
         timeout: 15_000,
       });
-      await expect(guestLobby.getByRole('heading', { name: 'Lettergrid Race Room' })).toBeVisible({
+      await expect(guestLobby.getByRole('heading', { name: 'Letter Grid Race Room' })).toBeVisible({
         timeout: 15_000,
       });
 

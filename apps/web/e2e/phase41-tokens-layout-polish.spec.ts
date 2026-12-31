@@ -180,7 +180,7 @@ test.describe('Phase 41 design system tokens, CSS isolation & shell layout polis
     await launchGuest(page, 1280, 800);
     await selectGameCategory(page, 'Word & Letter');
     await page
-      .locator('.hs-boutique-game-card', { hasText: 'Wordtiles' })
+      .locator('.hs-boutique-game-card', { hasText: 'Word Tiles' })
       .getByRole('button', { name: '5-Letter', exact: true })
       .click();
 
@@ -334,7 +334,7 @@ test.describe('Phase 41 design system tokens, CSS isolation & shell layout polis
 
     await selectGameCategory(page, 'Word & Letter');
     await page
-      .locator('.hs-boutique-game-card', { hasText: 'Wordtiles' })
+      .locator('.hs-boutique-game-card', { hasText: 'Word Tiles' })
       .getByRole('button', { name: '5-Letter', exact: true })
       .click();
     await expect(page.getByText(/Guess 1 of 6/i)).toBeVisible({ timeout: 8000 });

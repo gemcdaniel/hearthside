@@ -59,6 +59,8 @@ test.describe('Phase 25 Card Choreography, Foley Audio & Reduced Motion E2E', ()
     await openSettingsTab(page, 'Sound, Music & Voices');
 
     await expect(page.locator('#hs-music-track-select option')).toHaveCount(6);
+    await expect(page.getByText(/Holiday Override Active:/i)).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Background music' }).check();
     await expect(page.getByText(/Holiday Override Active:/i)).toBeVisible();
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop Preview', exact: true })).toBeVisible();
@@ -66,7 +68,6 @@ test.describe('Phase 25 Card Choreography, Foley Audio & Reduced Motion E2E', ()
 
     await page.getByLabel('Music Track').selectOption('parlor_ragtime');
     await expect(page.getByText(/Holiday Override Active:/i)).toHaveCount(0);
-    await page.getByRole('checkbox', { name: 'Background music' }).check();
     await auditAllFourThemeModes(page, 'Settings Sound & Music');
 
     await page.reload();

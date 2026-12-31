@@ -3,7 +3,7 @@ import { LETTERGRID_ENGINE_VERSION } from './engine/daily';
 
 export const lettergridMetadata: GameMetadata = {
   id: 'lettergrid',
-  name: 'Lettergrid',
+  name: 'Letter Grid',
   description: 'Race the clock to trace connected words across ceramic letter cubes with Qu tiles.',
   category: 'puzzle',
   icon: 'lettergrid-cubes',

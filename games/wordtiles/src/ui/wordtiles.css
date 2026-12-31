@@ -299,6 +299,7 @@
 @media (max-width: 600px) {
   .hs-wt-keyboard {
     gap: 5px;
+    padding-inline: 4px;
   }
 
   .hs-wt-kb-row {
@@ -306,7 +307,13 @@
   }
 
   .hs-wt-key {
-    min-height: 45px;
+    min-height: 48px;
+  }
+
+  .hs-wt-key::after {
+    content: '';
+    position: absolute;
+    inset: -3px -1.5px;
   }
 }
 
@@ -618,8 +625,8 @@
 }
 
 .hs-wt-quordle-pill {
-  min-height: 36px;
-  min-width: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 4px 10px;
   border-radius: var(--hs-radius-full);
   border: 1.5px solid var(--hs-border);

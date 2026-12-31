@@ -64,18 +64,26 @@
 }
 
 .hs-rv-frame {
-  padding: clamp(6px, 1.5vw, 12px);
+  padding: clamp(8px, 1.8vw, 14px);
   border-radius: calc(var(--hs-radius-lg) + 4px);
-  background: linear-gradient(
-    180deg,
-    var(--hs-bt-frame-light),
-    var(--hs-bt-frame-mid) 54%,
-    var(--hs-bt-frame-dark)
-  );
-  border: 2px solid var(--hs-bt-frame-border);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0 2px,
+      rgba(0, 0, 0, 0.04) 2px 6px,
+      transparent 6px 14px
+    ),
+    linear-gradient(
+      180deg,
+      var(--hs-bt-frame-light),
+      var(--hs-bt-frame-mid) 52%,
+      var(--hs-bt-frame-dark)
+    );
+  border: 2.5px solid var(--hs-bt-frame-border);
   box-shadow:
-    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 55%, transparent),
-    var(--hs-shadow-card);
+    inset 0 2px 0 color-mix(in srgb, var(--hs-bt-frame-bevel) 72%, transparent),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.28),
+    0 12px 26px rgba(0, 0, 0, 0.32);
   width: var(--rv-board-size);
   height: var(--rv-board-size);
   aspect-ratio: 1 / 1;

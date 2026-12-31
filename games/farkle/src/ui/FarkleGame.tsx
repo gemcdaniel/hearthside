@@ -312,6 +312,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
         events[0] ?? 'big_play',
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'dice',
       );
       banterQueue.enqueue(msg);
     },
@@ -671,7 +672,7 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
       <div className="hs-bt-setup-screen hs-bt-setup-screen-wide" data-testid="farkle-online-entry">
         <div className="hs-bt-setup-topbar">
           <button type="button" className="hs-bt-btn" onClick={() => setScreen('setup')}>
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-bt-setup-title">Farkle Online</h2>
           <span />
@@ -870,6 +871,21 @@ export function FarkleGame({ services, initialMode }: FarkleGameProps) {
           <button
             type="button"
             className="hs-bt-btn"
+            onClick={() => {
+              if (isOnline) {
+                cardRoom.leave();
+                setOnlineCode(null);
+              }
+              services.onExitToLibrary();
+            }}
+          >
+            Exit
+          </button>
+          <button
+            type="button"
+            className="hs-bt-btn hs-fk-hdr-btn"
+            aria-label="Table setup"
+            title="Table setup"
             onClick={() => {
               if (isOnline) {
                 cardRoom.leave();

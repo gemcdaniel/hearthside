@@ -711,6 +711,15 @@ export function NonogramsGame({ services, initialMode, wasmClient }: NonogramsGa
           >
             {filledCount}/{state.totalFilled}
           </span>
+          {!isH2H && launch.playType !== 'daily' ? (
+            <button
+              type="button"
+              className="hs-btn hs-btn-secondary hs-ng-hud-btn"
+              onClick={() => void handlePlayAgain()}
+            >
+              New
+            </button>
+          ) : null}
           {!isH2H && state.status === 'won' ? (
             <button
               type="button"

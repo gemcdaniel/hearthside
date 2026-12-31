@@ -276,6 +276,24 @@
   gap: 8px;
 }
 
+@media (max-width: 479px) {
+  .hs-mc-board {
+    grid-template-columns: 38px minmax(0, 1fr) 38px;
+    padding: 6px;
+    gap: 4px;
+  }
+
+  .hs-mc-row {
+    gap: 2px;
+  }
+
+  .hs-mc-pit {
+    min-width: 44px;
+    min-height: 54px;
+    padding: 2px 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hs-mc-pit,
   .hs-mc-store,

@@ -236,6 +236,7 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
         events[events.length - 1]!,
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'board',
       );
       setSoloBanter({ ...msg, speakerName: cpuSeat.displayName });
     },
@@ -708,7 +709,7 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
       <div className="hs-bt-setup-screen" data-testid="backgammon-online-entry">
         <div className="hs-bt-setup-topbar">
           <button type="button" className="hs-bt-btn" onClick={() => setMode('setup')}>
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-bt-setup-title">Backgammon Online</h2>
           <span />
@@ -919,10 +920,8 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
               ? `${activeName} — Roll Dice`
               : `${activeName}'s Move`
             : isMyTurn
-              ? activeSnap.phase === 'rolling'
-                ? 'Roll Dice'
-                : 'Your Move'
-              : `${oppSeat.displayName}…`;
+              ? 'Your Move'
+              : `${oppSeat.displayName}'s Turn`;
 
   return (
     <BoardTableShell
@@ -1111,28 +1110,28 @@ export function BackgammonGame({ services, initialMode, wasmClientFactory }: Bac
                 {BOT_RIGHT_POINTS.map((p, i) => renderPoint(p, false, i))}
               </div>
             </div>
-          </div>
 
-          {/* Bear-off trays */}
-          <div className="hs-bg-bearoff">
-            <div
-              className="hs-bg-tray"
-              aria-label={`Opponent off: ${(activeSnap.borneOff ?? [0, 0])[oppSeatIdx] ?? 0}`}
-            >
-              <span>Off</span>
-              <span>{(activeSnap.borneOff ?? [0, 0])[oppSeatIdx] ?? 0}</span>
+            {/* Integrated bear-off rail inside walnut case */}
+            <div className="hs-bg-bearoff">
+              <div
+                className="hs-bg-tray"
+                aria-label={`Opponent off: ${(activeSnap.borneOff ?? [0, 0])[oppSeatIdx] ?? 0}`}
+              >
+                <span>Off</span>
+                <span>{(activeSnap.borneOff ?? [0, 0])[oppSeatIdx] ?? 0}</span>
+              </div>
+              <button
+                type="button"
+                className={`hs-bg-tray${destSet.has(24) ? ' hs-bg-tray-dest' : ''}`}
+                disabled={!destSet.has(24)}
+                onClick={() => handlePointClick(24)}
+              >
+                <span>Off</span> <span>{(activeSnap.borneOff ?? [0, 0])[viewerSeat] ?? 0}</span>
+                <span className="hs-dt-sr-only">
+                  {destSet.has(24) ? ' bear off tray, click to bear off' : ' bear off tray'}
+                </span>
+              </button>
             </div>
-            <button
-              type="button"
-              className={`hs-bg-tray${destSet.has(24) ? ' hs-bg-tray-dest' : ''}`}
-              disabled={!destSet.has(24)}
-              onClick={() => handlePointClick(24)}
-            >
-              <span>Off</span> <span>{(activeSnap.borneOff ?? [0, 0])[viewerSeat] ?? 0}</span>
-              <span className="hs-dt-sr-only">
-                {destSet.has(24) ? ' bear off tray, click to bear off' : ' bear off tray'}
-              </span>
-            </button>
           </div>
         </div>
       </div>

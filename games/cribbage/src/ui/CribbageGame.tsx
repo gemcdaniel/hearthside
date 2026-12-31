@@ -220,6 +220,7 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
         events[events.length - 1]!,
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'card',
       );
       setSoloBanter({ ...msg, speakerName: cpuSeat.displayName });
     },
@@ -686,7 +687,7 @@ export function CribbageGame({ services, initialMode, wasmClientFactory }: Cribb
               setMode('setup');
             }}
           >
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-cr-title">Cribbage Online</h2>
           <span />

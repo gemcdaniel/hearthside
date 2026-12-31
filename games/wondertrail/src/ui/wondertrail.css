@@ -53,6 +53,35 @@
   text-overflow: ellipsis;
 }
 
+@media (max-width: 639px) {
+  .hs-tr-title {
+    display: none;
+  }
+
+  .hs-tr-header {
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  .hs-tr-header-left,
+  .hs-tr-header-right {
+    gap: 4px;
+  }
+
+  .hs-tr-header .hs-bt-btn {
+    padding: 0 6px;
+    font-size: var(--hs-text-xs);
+  }
+
+  .hs-tr-header .hs-bt-pill-accent {
+    max-width: 100px;
+    padding: 3px 7px;
+    font-size: 0.68rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 .hs-tr-roster-wrap {
   position: relative;
   flex: 0 0 auto;

@@ -81,8 +81,8 @@
 
   .hs-sudoku-hud-btn {
     padding: 0 var(--hs-space-1);
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
@@ -1370,4 +1370,28 @@
   font-weight: 800;
   line-height: 1;
   color: var(--hs-accent);
+}
+
+/* Mobile 44px numpad touch-target compliance & tighter top spacing (Phase 43) */
+@media (max-width: 639px) {
+  .hs-sudoku-board-col {
+    justify-content: flex-start;
+    padding-top: 2px;
+  }
+}
+
+@media (max-width: 479px) {
+  .hs-sudoku-frame {
+    --hs-board-size: min(100%, calc(100dvh - 338px), 440px);
+  }
+
+  .hs-sudoku-numpad {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .hs-sudoku-num-btn {
+    min-width: 44px;
+    min-height: 48px;
+  }
 }

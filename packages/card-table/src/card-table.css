@@ -322,6 +322,7 @@
 .hs-ct-compass-1 {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 10px;
   grid-template-areas:
     'north'
     'center';
@@ -337,6 +338,7 @@
 .hs-ct-compass-3 {
   grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(64px, auto);
   grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 10px;
   grid-template-areas:
     'west north east'
     'west center east';
@@ -360,6 +362,7 @@
   justify-content: center;
   align-items: flex-start;
   min-width: 0;
+  padding-bottom: 6px;
   z-index: 2;
 }
 
@@ -485,6 +488,12 @@
   min-height: 0;
   min-width: 0;
   overflow: visible;
+}
+
+.hs-ct-compass-1 .hs-ct-center,
+.hs-ct-compass-3 .hs-ct-center {
+  padding-top: 8px;
+  align-items: safe center;
 }
 
 .hs-ct-player-zone {
@@ -923,6 +932,15 @@ button.hs-ct-card:focus-visible {
 
 .hs-ct-banter-overlay {
   position: fixed;
+}
+
+@media (max-width: 959px) {
+  .hs-ct-banter-overlay {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    max-width: min(260px, calc(100vw - 24px));
+  }
 }
 
 .hs-ct-banter-pos-north {
@@ -1881,11 +1899,11 @@ button.hs-ct-card:focus-visible {
   gap: 6px;
   width: 100%;
   max-width: 460px;
-  padding: 6px 8px;
+  padding: 0;
   border-radius: var(--hs-radius-lg);
-  background-color: var(--hs-surface);
-  border: 1px solid var(--hs-border);
-  box-shadow: var(--hs-shadow-card);
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
   box-sizing: border-box;
 }
 
@@ -2078,8 +2096,9 @@ button.hs-ct-card:focus-visible {
 .hs-ct-fanned-empty,
 .hs-ct-melds-empty {
   font-size: var(--hs-text-xs);
-  color: var(--hs-text-muted);
-  font-weight: 600;
+  color: var(--hs-ct-felt-ink, var(--hs-ct-felt-text));
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .hs-ct-fanned-hint {
@@ -2157,8 +2176,9 @@ button.hs-ct-card:focus-visible {
 }
 
 .hs-ct-layoff-btn {
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
   border-radius: var(--hs-radius-pill);
   border: 1px solid var(--hs-accent);
   background-color: var(--hs-accent);

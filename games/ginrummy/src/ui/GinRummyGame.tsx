@@ -306,6 +306,8 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                 activeSeat.characterId,
                 ev,
                 banterSeqRef.current,
+                false,
+                'card',
               ),
             );
           }
@@ -364,7 +366,9 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
       setViewMode('solo');
       void persistSoloState(res.state);
       banterSeqRef.current += 1;
-      setSoloBanter(createOfflineBanter(1, opp.id, 'game_start', banterSeqRef.current));
+      setSoloBanter(
+        createOfflineBanter(1, opp.id, 'game_start', banterSeqRef.current, false, 'card'),
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to start Gin Rummy.');
     } finally {

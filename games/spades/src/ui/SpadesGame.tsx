@@ -347,6 +347,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
                 activeSeat.characterId,
                 ev,
                 banterSeqRef.current,
+                false,
+                'card',
               ),
             );
           }
@@ -414,6 +416,8 @@ export function SpadesGame({ services, initialMode }: SpadesGameProps) {
             partner.characterId,
             'game_start',
             banterSeqRef.current,
+            false,
+            'card',
           ),
         );
       }

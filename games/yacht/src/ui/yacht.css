@@ -55,6 +55,29 @@
   .hs-yd-title {
     display: none;
   }
+
+  .hs-yd-header {
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  .hs-yd-header-left,
+  .hs-yd-header-right {
+    gap: 4px;
+  }
+
+  .hs-yd-header .hs-bt-btn {
+    padding: 0 6px;
+    font-size: var(--hs-text-xs);
+  }
+
+  .hs-yd-header .hs-bt-pill-accent {
+    max-width: 98px;
+    padding: 3px 7px;
+    font-size: 0.68rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .hs-yd-stage {

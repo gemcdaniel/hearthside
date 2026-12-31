@@ -1,5 +1,11 @@
-import { OFFLINE_BANTER_LINES } from './offlineBanterData';
+import {
+  OFFLINE_BANTER_LINES,
+  type BanterDomain,
+  type OfflineBanterLine,
+} from './offlineBanterData';
 import type { BanterMessage, CharacterId, Expression } from './types';
+
+export type { BanterDomain };
 
 const BANTER_EXPR: Readonly<Record<string, Expression>> = {
   game_start: 'happy',
@@ -101,9 +107,17 @@ const CANONICAL_EVENT_MAP: Readonly<Record<string, string>> = {
   domino_round_win: 'win_round',
 };
 
+function matchesDomain(entry: OfflineBanterLine, domain: BanterDomain): boolean {
+  if (domain === 'any') {
+    return entry.domains.includes('any');
+  }
+  return entry.domains.includes(domain) || entry.domains.includes('any');
+}
+
 /**
  * Selects a canonical banter line from the generated voice manifest so offline Solo
  * matches carry a real `lineId` matching `assets/audio/voices/{characterId}/{lineId}.ogg`.
+ * Filters strictly by game domain so card-shuffling jargon never leaks into board, dice, or trail games.
  */
 export function createOfflineBanter(
   seatIndex: number,
@@ -111,20 +125,29 @@ export function createOfflineBanter(
   event: string,
   seq: number,
   allowAdult = false,
+  domain: BanterDomain = 'card',
 ): BanterMessage {
   const canonicalEvent = CANONICAL_EVENT_MAP[event] ?? event;
-  const familyPool = OFFLINE_BANTER_LINES.filter(
+  const domainMatches = (entry: OfflineBanterLine) =>
+    entry.characterId === characterId && matchesDomain(entry, domain);
+
+  const exactDomainFamily = OFFLINE_BANTER_LINES.filter(
     (entry) =>
       entry.characterId === characterId &&
       entry.event === canonicalEvent &&
-      entry.tier === 'family',
+      entry.tier === 'family' &&
+      entry.domains.includes(domain),
   );
+  const familyPool =
+    exactDomainFamily.length > 0 && domain !== 'card'
+      ? exactDomainFamily
+      : OFFLINE_BANTER_LINES.filter(
+          (entry) =>
+            domainMatches(entry) && entry.event === canonicalEvent && entry.tier === 'family',
+        );
   const adultPool = allowAdult
     ? OFFLINE_BANTER_LINES.filter(
-        (entry) =>
-          entry.characterId === characterId &&
-          entry.event === canonicalEvent &&
-          entry.tier === 'adult',
+        (entry) => domainMatches(entry) && entry.event === canonicalEvent && entry.tier === 'adult',
       )
     : [];
   const pool = adultPool.length > 0 && seq % 3 === 0 ? adultPool : familyPool;
@@ -132,7 +155,7 @@ export function createOfflineBanter(
     pool.length > 0
       ? pool
       : OFFLINE_BANTER_LINES.filter(
-          (entry) => entry.characterId === characterId && (allowAdult || entry.tier === 'family'),
+          (entry) => domainMatches(entry) && (allowAdult || entry.tier === 'family'),
         );
   const picked = fallbackPool[Math.abs(seq) % Math.max(1, fallbackPool.length)];
   const expression = BANTER_EXPR[event] ?? 'idle';
@@ -154,7 +177,7 @@ export function createOfflineBanter(
     seatIndex,
     characterId,
     expression,
-    lineId: picked.lineId,
+    ...(picked.hasAudio === false ? {} : { lineId: picked.lineId }),
     tier: picked.tier,
     line: picked.text,
     durationMs: picked.durationMs,

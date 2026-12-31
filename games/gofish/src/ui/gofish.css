@@ -122,11 +122,24 @@
 
 .hs-gf-books-strip {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: var(--hs-space-1);
-  max-width: 300px;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.hs-gf-books-strip[data-seats='4'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, auto));
+  justify-content: center;
+  gap: 6px;
+}
+
+@media (max-width: 359px) {
+  .hs-gf-books-strip {
+    flex-wrap: wrap;
+  }
 }
 
 .hs-gf-book-chip {

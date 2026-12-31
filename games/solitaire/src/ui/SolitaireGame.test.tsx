@@ -194,7 +194,7 @@ describe('SolitaireGame', () => {
         expect.objectContaining({ scoringMode: 'standard', winnable: false }),
         '2026-12-28',
       );
-      expect(screen.getByText('Daily 2026-12-28')).toBeInTheDocument();
+      expect(screen.getByText('Daily Mon, Dec 28')).toBeInTheDocument();
     });
   });
 });

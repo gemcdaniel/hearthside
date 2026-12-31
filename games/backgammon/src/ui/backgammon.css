@@ -28,8 +28,7 @@
 .hs-bg-board-row {
   display: flex;
   align-items: stretch;
-  gap: 6px;
-  width: min(100%, 700px);
+  width: min(100%, 720px);
   min-height: 0;
   box-sizing: border-box;
 }
@@ -38,7 +37,7 @@
   flex: 1 1 auto;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) clamp(32px, 7.2vw, 46px);
   gap: 4px;
   padding: clamp(5px, 1.2vw, 10px);
   border-radius: var(--hs-radius-lg);
@@ -301,12 +300,13 @@
 }
 
 .hs-bg-bearoff {
-  width: clamp(34px, 7.2vw, 48px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 6px;
-  flex-shrink: 0;
+  padding-left: 4px;
+  border-left: 1.5px solid color-mix(in srgb, var(--hs-bt-frame-border) 72%, transparent);
+  min-width: 0;
 }
 
 .hs-bg-tray {
@@ -316,12 +316,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 2px;
-  border-radius: 8px;
+  border-radius: 6px;
   background: linear-gradient(180deg, var(--hs-bt-well-bg), var(--hs-bt-well-deep));
-  border: 2px solid var(--hs-bt-frame-border);
-  box-shadow:
-    inset 2px 3px 8px rgba(0, 0, 0, 0.52),
-    0 8px 18px rgba(0, 0, 0, 0.28);
+  border: 1.5px solid color-mix(in srgb, var(--hs-bt-frame-border) 80%, transparent);
+  box-shadow: inset 2px 3px 6px rgba(0, 0, 0, 0.52);
   color: var(--hs-peg-label);
   font-size: 0.65rem;
   font-weight: 800;

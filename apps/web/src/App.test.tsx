@@ -222,9 +222,9 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     );
     const gamesRegion = screen.getByRole('region', { name: 'Games' });
     expect(within(gamesRegion).getByRole('heading', { name: 'Sudoku' })).toBeInTheDocument();
-    expect(within(gamesRegion).getByRole('heading', { name: 'Wordtiles' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Word Tiles' })).toBeInTheDocument();
     expect(within(gamesRegion).getByRole('heading', { name: 'Word Search' })).toBeInTheDocument();
-    expect(within(gamesRegion).getByRole('heading', { name: 'Lettergrid' })).toBeInTheDocument();
+    expect(within(gamesRegion).getByRole('heading', { name: 'Letter Grid' })).toBeInTheDocument();
     expect(within(gamesRegion).getByRole('heading', { name: 'Nonograms' })).toBeInTheDocument();
     expect(within(gamesRegion).getByRole('heading', { name: 'Clearings' })).toBeInTheDocument();
     expect(within(gamesRegion).getByRole('heading', { name: 'Crowns' })).toBeInTheDocument();
@@ -243,7 +243,7 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
       'aria-selected',
       'true',
     );
-    fireEvent.click(within(dailyTabs).getByRole('tab', { name: /^Wordtiles/ }));
+    fireEvent.click(within(dailyTabs).getByRole('tab', { name: /^Word Tiles/ }));
     expect(within(dailyRegion).getByRole('button', { name: /^4-Letter/ })).toBeInTheDocument();
 
     fireEvent.click(within(dailyTabs).getByRole('tab', { name: /^Word Search/ }));

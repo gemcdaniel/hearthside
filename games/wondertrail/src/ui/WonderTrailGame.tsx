@@ -324,6 +324,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           event,
           banterSeqRef.current++,
           effectiveAdultBanter,
+          'trail',
         );
         banterQueue.enqueue(msg);
       }
@@ -772,7 +773,7 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
       >
         <div className="hs-bt-setup-topbar">
           <button type="button" className="hs-bt-btn" onClick={() => setScreen('setup')}>
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-bt-setup-title">Wonder Trail Online</h2>
           <span />
@@ -964,6 +965,21 @@ export function WonderTrailGame({ services, initialMode }: WonderTrailGameProps)
           <button
             type="button"
             className="hs-bt-btn"
+            onClick={() => {
+              if (isOnline) {
+                cardRoom.leave();
+                setOnlineCode(null);
+              }
+              services.onExitToLibrary();
+            }}
+          >
+            Exit
+          </button>
+          <button
+            type="button"
+            className="hs-bt-btn"
+            aria-label="Table setup"
+            title="Table setup"
             onClick={() => {
               if (isOnline) {
                 cardRoom.leave();

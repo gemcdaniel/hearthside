@@ -1,4 +1,5 @@
 import {
+  formatSanctuaryDate,
   HowToPlayDrawer,
   PlayingCard,
   getCardGamesSettings,
@@ -133,6 +134,13 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
   const [hint, setHint] = useState<FreeCellHint | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    audio.engine.updateConfig({ sfxEnabled: !next });
+  };
   const [busy, setBusy] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
@@ -649,7 +657,9 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
             <div className="hs-fc-card-head">
               <div>
                 <p className="hs-fc-eyebrow">Shared Family Deal</p>
-                <h3 className="hs-fc-card-title">Daily FreeCell · {todayDate}</h3>
+                <h3 className="hs-fc-card-title">
+                  Daily FreeCell · {formatSanctuaryDate(todayDate)}
+                </h3>
               </div>
               <span className="hs-fc-badge" data-tone={dailySolvedToday ? 'success' : 'accent'}>
                 {dailySolvedToday ? 'Solved' : `${stats.dailyStreak}d Streak`}
@@ -763,7 +773,7 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
             ← Play
           </button>
           <span className="hs-fc-hud-metric">
-            {st.dailyDate ? `Daily ${st.dailyDate}` : 'FreeCell'}
+            {st.dailyDate ? `Daily ${formatSanctuaryDate(st.dailyDate)}` : 'FreeCell'}
           </span>
         </div>
 
@@ -810,6 +820,15 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
             }}
           >
             New
+          </button>
+          <button
+            type="button"
+            className="hs-fc-hud-btn"
+            aria-label={muted ? 'Muted: unmute audio' : 'SFX: mute audio'}
+            aria-pressed={muted}
+            onClick={toggleMute}
+          >
+            {muted ? 'Muted' : 'SFX'}
           </button>
           <button
             type="button"

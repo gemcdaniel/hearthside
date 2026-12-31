@@ -194,6 +194,7 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
         events[events.length - 1]!,
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'board',
       );
       setSoloBanter({ ...msg, speakerName: cpuSeat.displayName });
     },
@@ -613,7 +614,7 @@ export function ReversiGame({ services, initialMode, wasmClientFactory }: Revers
       <div className="hs-bt-setup-screen" data-testid="reversi-online-entry">
         <div className="hs-bt-setup-topbar">
           <button type="button" className="hs-bt-btn" onClick={() => setMode('setup')}>
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-bt-setup-title">Reversi Online</h2>
           <span />

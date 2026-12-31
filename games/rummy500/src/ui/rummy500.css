@@ -210,8 +210,9 @@
   margin: 0;
   min-height: 18px;
   font-size: var(--hs-text-xs);
-  font-weight: 600;
-  color: var(--hs-text);
+  font-weight: 700;
+  color: var(--hs-ct-felt-ink, var(--hs-ct-felt-text));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   text-align: center;
 }
 
@@ -272,6 +273,7 @@
 }
 
 .hs-r5-btn {
+  min-width: 44px;
   min-height: 44px;
   padding: 0 var(--hs-space-3);
   border-radius: var(--hs-radius-md);

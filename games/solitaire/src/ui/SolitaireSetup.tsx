@@ -1,4 +1,8 @@
-import { HowToPlayDrawer, type HowToPlayContent } from '@hearthside/card-table';
+import {
+  formatSanctuaryDate,
+  HowToPlayDrawer,
+  type HowToPlayContent,
+} from '@hearthside/card-table';
 import { useState } from 'react';
 import type { SolitaireOptions, SolitaireScoringMode, SolitaireStats } from '../types';
 
@@ -27,14 +31,7 @@ function formatMMSS(ms: number | null): string {
 }
 
 function formatDateHeading(dateStr: string): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  if (!y || !m || !d) return dateStr;
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(y, m - 1, d, 12, 0, 0)));
+  return formatSanctuaryDate(dateStr);
 }
 
 export function SolitaireSetup({
@@ -58,7 +55,7 @@ export function SolitaireSetup({
     <div className="hs-sol-setup-screen" data-testid="solitaire-setup">
       <div className="hs-sol-setup-topbar">
         <button type="button" className="hs-sol-btn" onClick={onExit}>
-          ← Back
+          ← Play
         </button>
         <h2 className="hs-sol-setup-title">Klondike Solitaire</h2>
         <button

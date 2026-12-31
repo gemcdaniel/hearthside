@@ -164,7 +164,7 @@ describe('SettingsView', () => {
     );
 
     fireEvent.click(screen.getByRole('tab', { name: 'Gameplay & Pacing' }));
-    expect(screen.getByRole('heading', { name: 'Card Games' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tabletop & CPU Pacing' })).toBeInTheDocument();
     const freqSelect = screen.getByLabelText('Banter Frequency');
     expect(freqSelect).toHaveValue('normal');
 

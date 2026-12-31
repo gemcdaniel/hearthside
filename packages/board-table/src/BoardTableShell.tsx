@@ -10,7 +10,7 @@ import {
   type TableAudioQuickControls,
 } from '@hearthside/card-table';
 import { Avatar } from '@hearthside/ui';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import './board-table.css';
 
 const DIFFICULTY_LABELS: Readonly<Record<string, string>> = {
@@ -84,6 +84,15 @@ export function BoardTableShell({
 }: BoardTableShellProps) {
   const [howToOpen, setHowToOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  const [isDesktopBanter, setIsDesktopBanter] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 960 : true,
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsDesktopBanter(window.innerWidth >= 960);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const showBanter =
     Boolean(cpuBanterEnabled && captionsEnabled && activeBanter) &&
     activeBanter?.seatIndex === opponent.seatIndex;
@@ -240,7 +249,7 @@ export function BoardTableShell({
               message={activeBanter}
               isVoicePlaying={isVoicePlaying && isSpeaking}
               overlay
-              tail="top"
+              tail={isDesktopBanter ? 'left' : 'top'}
               className="hs-bt-banter-bubble"
               onDismiss={onDismissBanter}
             />

@@ -137,6 +137,7 @@
   background-color: var(--hs-accent);
   border-color: var(--hs-accent);
   color: var(--hs-accent-contrast);
+  flex-shrink: 0;
 }
 
 .hs-bt-opponent-bar {
@@ -258,14 +259,35 @@
 }
 
 .hs-bt-banter-wrap {
-  position: absolute;
-  top: calc(100% + 8px);
+  position: fixed;
+  top: 108px;
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
   max-width: min(260px, calc(100vw - 24px));
   z-index: 65;
   pointer-events: none;
+}
+
+@media (min-width: 960px) {
+  .hs-bt-banter-wrap {
+    position: absolute;
+    top: 4px;
+    left: 224px;
+    right: auto;
+    transform: none;
+    max-width: min(260px, calc(100% - 340px));
+  }
+}
+
+@media (min-width: 1180px) {
+  .hs-bt-banter-wrap {
+    top: 50%;
+    left: calc(100% + 12px);
+    right: auto;
+    transform: translateY(-50%);
+    max-width: min(240px, calc((100vw - 680px) / 2 - 24px));
+  }
 }
 
 .hs-bt-banter-bubble {

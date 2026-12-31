@@ -120,7 +120,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await expectAllVisibleImagesLoaded(page, 'Play screen with Wordtiles cover');
 
       await selectGameCategory(page, 'Word & Letter');
-      const wordtilesCard = page.locator('.hs-boutique-game-card', { hasText: 'Wordtiles' });
+      const wordtilesCard = page.locator('.hs-boutique-game-card', { hasText: 'Word Tiles' });
       await expect(wordtilesCard).toBeVisible();
 
       // Verify 4-Letter & 6-Letter launch and 100dvh zero-scroll
@@ -207,7 +207,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await completeOfflineOnboarding(page);
 
       await selectGameCategory(page, 'Word & Letter');
-      const wordtilesCard = page.locator('.hs-boutique-game-card', { hasText: 'Wordtiles' });
+      const wordtilesCard = page.locator('.hs-boutique-game-card', { hasText: 'Word Tiles' });
       await wordtilesCard.getByRole('button', { name: 'Quordle', exact: true }).click();
 
       const quordleWrap = page.locator('.hs-wt-quordle-wrap');
@@ -370,12 +370,12 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       const h2hEntryHost = hostPage.getByRole('region', { name: 'Head-to-Head Race' });
       await h2hEntryHost.getByRole('button', { name: 'Host Race' }).click();
       const hostOptions = h2hEntryHost.getByRole('region', { name: 'Host Race Options' });
-      await hostOptions.getByRole('button', { name: 'Wordtiles', exact: true }).click();
+      await hostOptions.getByRole('button', { name: 'Word Tiles', exact: true }).click();
       await hostOptions.getByRole('button', { name: '5-Letter', exact: true }).click();
       await hostOptions.getByRole('button', { name: 'Create Room' }).click();
 
       const hostLobby = hostPage.getByRole('region', { name: 'Head-to-Head Lobby' });
-      await expect(hostLobby.getByRole('heading', { name: 'Wordtiles Race Room' })).toBeVisible({
+      await expect(hostLobby.getByRole('heading', { name: 'Word Tiles Race Room' })).toBeVisible({
         timeout: 15_000,
       });
       const displayedCode = await hostLobby.getByTestId('h2h-room-code').innerText();
@@ -392,7 +392,7 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
       await guestPage.goto(`${serverOrigin}/?room=${rawCode}`);
       await expect(guestPage).toHaveURL(`${serverOrigin}/`);
       const guestLobby = guestPage.getByRole('region', { name: 'Head-to-Head Lobby' });
-      await expect(guestLobby.getByRole('heading', { name: 'Wordtiles Race Room' })).toBeVisible({
+      await expect(guestLobby.getByRole('heading', { name: 'Word Tiles Race Room' })).toBeVisible({
         timeout: 15_000,
       });
 
@@ -535,10 +535,10 @@ test.describe('Phase 10 Wordtiles E2E & WCAG 2.1 AA Suite', () => {
 
       // Host triggers Rematch -> both players return cleanly to Lobby
       await hostDialog.getByRole('button', { name: 'Rematch' }).click();
-      await expect(hostLobby.getByRole('heading', { name: 'Wordtiles Race Room' })).toBeVisible({
+      await expect(hostLobby.getByRole('heading', { name: 'Word Tiles Race Room' })).toBeVisible({
         timeout: 15_000,
       });
-      await expect(guestLobby.getByRole('heading', { name: 'Wordtiles Race Room' })).toBeVisible({
+      await expect(guestLobby.getByRole('heading', { name: 'Word Tiles Race Room' })).toBeVisible({
         timeout: 15_000,
       });
 

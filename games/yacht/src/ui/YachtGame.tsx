@@ -253,6 +253,7 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
         ev,
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'dice',
       );
       banterQueue.enqueue(msg);
     },
@@ -593,7 +594,7 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
       <div className="hs-bt-setup-screen hs-bt-setup-screen-wide" data-testid="yacht-online-entry">
         <div className="hs-bt-setup-topbar">
           <button type="button" className="hs-bt-btn" onClick={() => setScreen('setup')}>
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-bt-setup-title">Yacht Dice Online</h2>
           <span />
@@ -843,6 +844,21 @@ export function YachtGame({ services, initialMode }: YachtGameProps) {
           <button
             type="button"
             className="hs-bt-btn"
+            onClick={() => {
+              if (isOnline) {
+                cardRoom.leave();
+                setOnlineCode(null);
+              }
+              services.onExitToLibrary();
+            }}
+          >
+            Exit
+          </button>
+          <button
+            type="button"
+            className="hs-bt-btn"
+            aria-label="Table setup"
+            title="Table setup"
             onClick={() => {
               if (isOnline) {
                 cardRoom.leave();

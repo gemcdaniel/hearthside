@@ -30,7 +30,22 @@ body {
 }
 
 .hs-shell[data-view='shell'] {
-  padding-bottom: 6rem;
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .hs-shell[data-view='shell'] {
+    padding-bottom: var(--hs-space-6);
+  }
+
+  .hs-shell[data-view='shell'] .hs-header .hs-title,
+  .hs-shell[data-view='shell'] .hs-header .hs-profile-trigger {
+    display: none;
+  }
+
+  .hs-shell[data-view='shell'] .hs-header {
+    padding-bottom: var(--hs-space-2);
+  }
 }
 
 .hs-header {
@@ -1167,6 +1182,46 @@ input[type='range'] {
   border-radius: var(--hs-radius-sm);
 }
 
+.hs-accordion-summary {
+  justify-content: space-between;
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-2);
+  list-style: none;
+}
+
+.hs-accordion-summary::-webkit-details-marker {
+  display: none;
+}
+
+.hs-accordion-summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hs-accordion-summary-title {
+  font-size: var(--hs-text-sm);
+  font-weight: 700;
+  color: var(--hs-text);
+}
+
+.hs-accordion-summary-sub {
+  font-size: var(--hs-text-xs);
+  font-weight: 500;
+  color: var(--hs-text-muted);
+}
+
+.hs-accordion-chevron {
+  flex-shrink: 0;
+  color: var(--hs-text-muted);
+  transition: transform var(--hs-motion-fast) ease;
+}
+
+details[open] > .hs-accordion-summary .hs-accordion-chevron {
+  transform: rotate(180deg);
+}
+
 .hs-gameplay-groups {
   display: flex;
   flex-direction: column;
@@ -2265,6 +2320,7 @@ input[type='range'] {
 
 /* Featured Games Carousel & Category Tabs */
 .hs-featured-section {
+  margin-bottom: var(--hs-space-4);
   display: flex;
   flex-direction: column;
   gap: var(--hs-space-3);
@@ -2688,6 +2744,24 @@ input[type='range'] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: var(--hs-space-2);
+}
+
+@media (max-width: 639px) {
+  .hs-daily-tier-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .hs-daily-tier-btn {
+    padding: 6px 6px;
+    min-width: 0;
+    align-items: center;
+    text-align: center;
+  }
+
+  .hs-daily-tier-label {
+    font-size: var(--hs-text-xs);
+  }
 }
 
 .hs-daily-tier-btn {

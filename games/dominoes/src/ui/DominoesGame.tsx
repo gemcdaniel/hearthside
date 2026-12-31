@@ -207,6 +207,7 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
         events[events.length - 1]!,
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'board',
       );
       setSoloBanter({ ...msg, speakerName: cpuSeat.displayName });
     },
@@ -639,7 +640,7 @@ export function DominoesGame({ services, initialMode, wasmClientFactory }: Domin
       <div className="hs-bt-setup-screen" data-testid="dominoes-online-entry">
         <div className="hs-bt-setup-topbar">
           <button type="button" className="hs-bt-btn" onClick={() => setMode('setup')}>
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-bt-setup-title">Dominoes Online</h2>
           <span />

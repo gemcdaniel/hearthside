@@ -150,7 +150,8 @@ export function CardTableShell({
     const vh = window.innerHeight;
     const maxTop = Math.max(52, vh - 110);
 
-    if (activeBanterPosition === 'north') {
+    // Mobile & narrow tablet (<960px): globally clamp banter bubbles inside viewport.
+    if (vw < 960) {
       const top = Math.max(52, Math.min(rect.bottom + 8, maxTop));
       setBanterOverlay({
         fallbackClass,
@@ -160,73 +161,60 @@ export function CardTableShell({
           left: '50%',
           right: 'auto',
           transform: 'translateX(-50%)',
+          maxWidth: 'min(260px, calc(100vw - 24px))',
           '--hs-ct-tail-left': '50%',
         } as CSSProperties,
       });
       return;
     }
 
+    // Desktop (>=960px): side-anchor North-seat banter beside the portrait so it never
+    // drops down over center score pills, Cribbage pegboard, Euchre order-up, or Rummy piles.
+    if (activeBanterPosition === 'north') {
+      const left = Math.max(12, Math.min(rect.right + 12, vw - 276));
+      const top = Math.max(52, Math.min(rect.top + 4, maxTop));
+      setBanterOverlay({
+        fallbackClass,
+        tail: 'left',
+        style: {
+          top: `${Math.round(top)}px`,
+          left: `${Math.round(left)}px`,
+          right: 'auto',
+          transform: 'none',
+        } as CSSProperties,
+      });
+      return;
+    }
+
     if (activeBanterPosition === 'west') {
-      if (vw < 640) {
-        const top = Math.max(52, Math.min(rect.bottom + 8, maxTop));
-        const tailLeft = Math.max(18, Math.min(rect.left + rect.width / 2 - 8, 224));
-        setBanterOverlay({
-          fallbackClass,
-          tail: 'top',
-          style: {
-            top: `${Math.round(top)}px`,
-            left: '8px',
-            right: 'auto',
-            transform: 'none',
-            '--hs-ct-tail-left': `${Math.round(tailLeft)}px`,
-          } as CSSProperties,
-        });
-      } else {
-        const left = Math.max(12, Math.min(rect.right + 10, vw - 272));
-        const top = Math.max(52, Math.min(rect.top + 6, maxTop));
-        setBanterOverlay({
-          fallbackClass,
-          tail: 'left',
-          style: {
-            top: `${Math.round(top)}px`,
-            left: `${Math.round(left)}px`,
-            right: 'auto',
-            transform: 'none',
-          } as CSSProperties,
-        });
-      }
+      const left = Math.max(12, Math.min(rect.right + 10, vw - 272));
+      const top = Math.max(52, Math.min(rect.top + 6, maxTop));
+      setBanterOverlay({
+        fallbackClass,
+        tail: 'left',
+        style: {
+          top: `${Math.round(top)}px`,
+          left: `${Math.round(left)}px`,
+          right: 'auto',
+          transform: 'none',
+        } as CSSProperties,
+      });
       return;
     }
 
     // east
-    if (vw < 640) {
-      const top = Math.max(52, Math.min(rect.bottom + 8, maxTop));
-      const tailRight = Math.max(18, Math.min(vw - (rect.left + rect.width / 2) - 8, 224));
-      setBanterOverlay({
-        fallbackClass,
-        tail: 'top',
-        style: {
-          top: `${Math.round(top)}px`,
-          right: '8px',
-          left: 'auto',
-          transform: 'none',
-          '--hs-ct-tail-right': `${Math.round(tailRight)}px`,
-        } as CSSProperties,
-      });
-    } else {
-      const right = Math.max(12, Math.min(vw - rect.left + 10, vw - 272));
-      const top = Math.max(52, Math.min(rect.top + 6, maxTop));
-      setBanterOverlay({
-        fallbackClass,
-        tail: 'right',
-        style: {
-          top: `${Math.round(top)}px`,
-          right: `${Math.round(right)}px`,
-          left: 'auto',
-          transform: 'none',
-        } as CSSProperties,
-      });
-    }
+    const right = Math.max(12, Math.min(vw - rect.left + 10, vw - 272));
+    const top = Math.max(52, Math.min(rect.top + 6, maxTop));
+    setBanterOverlay({
+      fallbackClass,
+      tail: 'right',
+      style: {
+        top: `${Math.round(top)}px`,
+        right: `${Math.round(right)}px`,
+        left: 'auto',
+        transform: 'none',
+      } as CSSProperties,
+    });
   }, [activeBanterPosition]);
 
   useLayoutEffect(() => {

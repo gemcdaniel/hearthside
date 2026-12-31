@@ -318,6 +318,8 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
                 activeSeat.characterId,
                 ev,
                 banterSeqRef.current,
+                false,
+                'card',
               ),
             );
           }
@@ -383,6 +385,8 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
             firstCpu.characterId,
             'game_start',
             banterSeqRef.current,
+            false,
+            'card',
           ),
         );
       }
@@ -457,7 +461,14 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
         const cpuEv = ev === 'win_round' ? 'lose_round' : ev;
         banterSeqRef.current += 1;
         setSoloBanter(
-          createOfflineBanter(targetCpu.index, targetCpu.characterId, cpuEv, banterSeqRef.current),
+          createOfflineBanter(
+            targetCpu.index,
+            targetCpu.characterId,
+            cpuEv,
+            banterSeqRef.current,
+            false,
+            'card',
+          ),
         );
       }
     } catch (err) {
@@ -943,7 +954,11 @@ export function GoFishGame({ services, initialMode }: GoFishGameProps) {
                 <span className="hs-gf-pile-label">Pond</span>
               </div>
 
-              <div className="hs-gf-books-strip" aria-label="Completed books">
+              <div
+                className="hs-gf-books-strip"
+                aria-label="Completed books"
+                data-seats={activeSnapshot.seats.length}
+              >
                 {activeSnapshot.seats.map((seat) => (
                   <span
                     key={seat.index}

@@ -386,6 +386,8 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
                 activeSeat.characterId,
                 ev,
                 banterSeqRef.current,
+                false,
+                'card',
               ),
             );
           }
@@ -450,6 +452,8 @@ export function EuchreGame({ services, initialMode }: EuchreGameProps) {
             firstCpu.characterId,
             'game_start',
             banterSeqRef.current,
+            false,
+            'card',
           ),
         );
       }

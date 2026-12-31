@@ -217,6 +217,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
         events[events.length - 1]!,
         banterSeqRef.current++,
         effectiveAdultBanter,
+        'card',
       );
       setSoloBanter({ ...msg, speakerName: cpuSeat.displayName });
     },
@@ -694,7 +695,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
               setMode('setup');
             }}
           >
-            ← Back
+            ← Play
           </button>
           <h2 className="hs-r5-title">Rummy 500 Online</h2>
           <span />

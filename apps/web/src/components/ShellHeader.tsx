@@ -47,7 +47,7 @@ export function ShellHeader({
           </button>
         </h1>
         <p className="hs-subtitle">
-          {isPlayingGame ? `${activeGameName} · Offline Ready` : 'Offline Family Puzzle Studio'}
+          {isPlayingGame ? `${activeGameName} · Offline Ready` : 'Offline Family Games & Puzzles'}
         </p>
       </div>
 

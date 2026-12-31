@@ -636,7 +636,7 @@ export function SettingsView({
                     />
                   </div>
 
-                  {activeHolidayMusic ? (
+                  {activeHolidayMusic && settings.musicEnabled ? (
                     <div className="hs-holiday-music-banner" role="status">
                       <span className="hs-badge" data-tone="warning">
                         Holiday Override Active: {HOLIDAY_LABELS[activeHolidayMusic]}
@@ -753,7 +753,7 @@ export function SettingsView({
 
                 <div className="hs-gameplay-groups">
                   <div className="hs-gameplay-section">
-                    <h4 className="hs-settings-subheading">Card Games</h4>
+                    <h4 className="hs-settings-subheading">Tabletop &amp; CPU Pacing</h4>
                     <div className="hs-theme-group">
                       <label className="hs-field-label" htmlFor="hs-banter-frequency-select">
                         Banter Frequency
@@ -905,7 +905,29 @@ export function SettingsView({
 
               <section className="hs-card hs-settings-card" aria-label="Data and Diagnostics">
                 <details className="hs-settings-accordion">
-                  <summary className="hs-diagnostics-summary">Data &amp; Diagnostics</summary>
+                  <summary className="hs-diagnostics-summary hs-accordion-summary">
+                    <span className="hs-accordion-summary-text">
+                      <span className="hs-accordion-summary-title">Data &amp; Diagnostics</span>
+                      <span className="hs-accordion-summary-sub">
+                        Persistent storage, JSON backup export/import &amp; developer tools
+                      </span>
+                    </span>
+                    <svg
+                      className="hs-accordion-chevron"
+                      viewBox="0 0 24 24"
+                      width="20"
+                      height="20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </summary>
                   <div className="hs-settings-accordion-body">
                     <div className="hs-diag-row">
                       <span className="hs-diag-label">

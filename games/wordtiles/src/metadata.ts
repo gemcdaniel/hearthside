@@ -3,7 +3,7 @@ import { WORDTILES_ENGINE_VERSION } from './engine/daily';
 
 export const wordtilesMetadata: GameMetadata = {
   id: 'wordtiles',
-  name: 'Wordtiles',
+  name: 'Word Tiles',
   description:
     'Guess hidden 4-, 5-, or 6-letter words in 6 tries, or tackle 4-board Quordle in 9 tries.',
   category: 'puzzle',

@@ -17,6 +17,7 @@ export {
   CardTableLobby,
   CPU_CHARACTERS,
   createOfflineBanter,
+  type BanterDomain,
   getCardGamesSettings,
   getCharacterById,
   HowToPlayDrawer,

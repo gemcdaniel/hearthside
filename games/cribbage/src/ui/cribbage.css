@@ -106,7 +106,7 @@
 .hs-cr-starter-lbl {
   font-size: 0.65rem;
   font-weight: 700;
-  color: var(--hs-text-muted);
+  color: var(--hs-ct-felt-ink, var(--hs-ct-felt-text));
 }
 
 .hs-cr-peg-strip {
@@ -127,8 +127,9 @@
 .hs-cr-banner {
   margin: 0;
   font-size: var(--hs-text-xs);
-  font-weight: 600;
-  color: var(--hs-text);
+  font-weight: 700;
+  color: var(--hs-ct-felt-ink, var(--hs-ct-felt-text));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   text-align: center;
 }
 
@@ -164,6 +165,8 @@
 }
 
 .hs-cr-breakdown-chip {
+  position: relative;
+  min-height: 28px;
   padding: 2px 7px;
   border-radius: var(--hs-radius-pill);
   border: 1px solid var(--hs-border);
@@ -172,6 +175,12 @@
   font-weight: 700;
   color: var(--hs-text);
   cursor: pointer;
+}
+
+.hs-cr-breakdown-chip::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
 }
 
 .hs-cr-breakdown-chip[aria-pressed='true'] {
@@ -189,6 +198,7 @@
 }
 
 .hs-cr-btn {
+  min-width: 44px;
   min-height: 44px;
   padding: 0 var(--hs-space-3);
   border-radius: var(--hs-radius-md);
