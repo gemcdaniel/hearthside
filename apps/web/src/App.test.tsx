@@ -327,7 +327,7 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
     const dataCard = await screen.findByRole('region', { name: 'Data and Diagnostics' });
     expect(dataCard.querySelector('details.hs-settings-accordion')).not.toHaveAttribute('open');
     fireEvent.click(within(dataCard).getByText('Data & Diagnostics'));
-    expect(within(dataCard).getByText('Hearthside v3.2.0')).toBeInTheDocument();
+    expect(within(dataCard).getByText('Hearthside v3.3.0')).toBeInTheDocument();
   });
 
   it('shows Solved instead of Resume on completed mode buttons and hides completed saves from Continue Playing', async () => {

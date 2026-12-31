@@ -2,6 +2,38 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [3.3.0] - 2026-12-31
+
+Hearthside v3.3.0 brings **5 new games**, global **Pass & Play (Same Device)** support, a comprehensive commercial UI/UX polish wave, restored and expanded **Chirp 3: HD voiced banter** across every game domain, and an automated **GHCR container release pipeline**.
+
+### New Games
+
+- **Yacht Dice (`engine/dice/yacht`, `games/yacht`):** 1–4 player dice classic with an authentic ruled cream paper scorepad (Upper Section with SVG die-face pips `1`–`6`, `TOTAL SCORE`, `BONUS ≥ 63 → +35`, Lower Section with `HOW TO SCORE` cues, `Yacht Bonus` checkmarks, `GRAND TOTAL`, pencil previews, and red-ink zero scratches).
+- **Farkle (`engine/dice/farkle`, `games/farkle`):** 2–4 player push-your-luck dice game on a parlor rolling mat with Hot Dice resets, opening threshold & target-score house rules, and Final Round tie resolution.
+- **Dominoes (`engine/board/dominoes`, `games/dominoes`):** 2–4 player Double-6 dominoes with Draw / Block / All Fives modes, walnut tile rack, continuous 90° winding snake chain, perpendicular double pip counting, and Resume restore.
+- **FreeCell Solitaire (`engine/cards/freecell`, `games/freecell`):** Full-bleed card table sanctuary with exact supermove calculation, unlimited Undo, smart hints, and deterministic **Daily FreeCell Deal** leaderboards.
+- **Wonder Trail (`engine/board/trail`, `games/wondertrail`):** 2–4 player illustrated storybook trail game with 3 full-bleed painted boards (**Candy Kingdom**, **Enchanted Woodland**, **Starlight Spaceway**), 12 sculpted heirloom SVG pawns, tactile **Choose Your Piece** picker across Solo / Pass & Play / Online lobbies, and per-profile slot persistence.
+
+### Global Pass & Play
+
+- Offline Same-Device **Pass & Play** added across all board games (**Connect Four**, **Checkers**, **Reversi**, **Mancala**, **Backgammon**, **Chess**), **Wonder Trail**, **Yacht Dice**, **Farkle**, and **Dominoes** (with privacy curtains for hidden-hand games).
+
+### Commercial UI/UX Polish
+
+- **Unified Design System:** Canonical button/pill/card radii, size scales, elevation tokens, semantic `--hs-warning`/`--hs-danger`/`--hs-success` and Connect Four Red/Gold disc tokens across light and dark modes.
+- **Zero Clipping & Ergonomics:** Eliminated viewport overflow across desktop (`1280×800`) and mobile (`390×844`), unlocked overflowing turn indicators, standardized `≥44×44px` mobile touch targets, fixed instant **Resume** sync on exit, persisted the **Play** category filter on return, and defaulted all CPU setup slots to **Random**.
+- **Reliability Fixes:** Resolved `useEffect` CPU deadlocks in Farkle, Yacht Dice, and Wonder Trail; prevented null JSON slice serialization across Go engines (`trail`, `yacht`, `farkle`, `dominoes`); tightened sticky-space bounds guards.
+
+### Voiced Character Banter
+
+- **Restored Audio & Full Playback:** Fixed silent non-card banter audio, added 8-character procedural voice cues as graceful offline fallback, prevented `BanterBubble` auto-dismiss timers from cutting off active `.ogg` clips mid-sentence, and added `Voices`/`Captions` quick toggles to table audio popovers.
+- **Portrait-Anchored Speech Bubbles:** Introduced reusable viewport-clamped `SeatAnchoredBanter` pointing directly at the speaking CPU portrait across Card, Board, Dice, and Trail games.
+- **Expanded TTS Catalog (888 Clips):** Preserved all 288 original lines and added 600 TTS-friendly, domain-tagged (`trail`, `dice`, `board`) lines mirrored 1-to-1 across `engine/cards`, `assets/audio/voices/manifest.json`, and `packages/card-table/src/offlineBanterData.ts` (with provenance registered in `assets/manifest.json` and zero card jargon outside card games). Updated **Nana Ruth** to the warmer mature Google Cloud `en-US-Chirp3-HD-Gacrux` voice (`speakingRate: 0.91`).
+
+### Container Release Pipeline
+
+- Added `.github/workflows/release-containers.yml` (least-privilege GHCR builds on `v*.*.*` tags and `workflow_dispatch`), BuildKit-cached `deploy/Dockerfile` (including `assets/boards` & `assets/audio`), `deploy/docker-compose.prod.yml` pull-based deployment, and `docs/deployment.md`.
+
 ## [3.2.0] - 2026-12-28
 
 Hearthside v3.2.0 — Parlor Classics & Solo Sanctuary adds **Mancala (Kalah)**, **Backgammon**, **Chess**, and **Klondike Solitaire** with **Daily Solitaire Deal** leaderboards, selectable **Board Surface Themes**, zero-layout-shift tabletop stability, and pre-release security & game-logic audit hardening.
