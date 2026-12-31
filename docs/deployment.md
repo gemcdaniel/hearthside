@@ -61,4 +61,19 @@ To build directly from source on a local machine or dev server instead of pullin
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
+---
+
+## 4. Invite-Only Google Sign-In
+
+Guest offline play always remains open. To restrict Google Sign-In to specific emails while keeping Guest play available:
+
+```env
+HEARTHSIDE_AUTH_INVITE_ONLY=true
+HEARTHSIDE_ADMIN_EMAILS=admin@example.com,parent@example.com
+```
+
+- When `HEARTHSIDE_AUTH_INVITE_ONLY=true`, only bootstrap admins (`HEARTHSIDE_ADMIN_EMAILS`, or legacy `HEARTHSIDE_ADMIN_EMAIL`) and emails stored in SQLite (`invited_emails`) can sign in via Google OAuth. Uninvited attempts redirect to `/?auth_error=invite_only` with zero account or session rows created.
+- Bootstrap admins can add or remove invited emails live (zero restart) in **Settings → Profile & Account → Invite Access Control**. Removing an invite immediately signs out that email's active sessions without deleting saved game history.
+- Invites can also be pre-staged while `HEARTHSIDE_AUTH_INVITE_ONLY=false`.
+
 For WAL-safe SQLite backups, restore procedures, and data safety notes, see [docs/ops/backup-and-restore.md](ops/backup-and-restore.md).

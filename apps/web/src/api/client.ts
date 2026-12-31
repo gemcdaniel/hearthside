@@ -15,6 +15,7 @@ import type {
   SyncedProfilePreferences,
 } from '@hearthside/game-core';
 import type {
+  AdminInvitesResponse,
   AdminUpdateUserRequest,
   AdminUsersResponse,
   ApiResult,
@@ -23,6 +24,7 @@ import type {
   CreateRoomRequest,
   DailyAllResponse,
   DailySingleResponse,
+  InvitedEmailRecord,
   PreapprovedEmail,
   PullSyncResponse,
   PushPreferencesResponse,
@@ -241,25 +243,39 @@ export function buildOidcStartUrl(redirect?: string): string {
 }
 
 export async function getMe(): Promise<ApiResult<RemoteUser>> {
-  const res = await requestJson<{ readonly user: RemoteUser }>('/api/v1/me', {
-    treat404AsUnavailable: true,
-  });
+  const res = await requestJson<{ readonly user: RemoteUser; readonly isAdmin?: boolean }>(
+    '/api/v1/me',
+    {
+      treat404AsUnavailable: true,
+    },
+  );
   if (res.status !== 'ok') {
     return res;
   }
   setSessionHint();
-  return { status: 'ok', data: res.data.user };
+  const user =
+    res.data.isAdmin !== undefined
+      ? { ...res.data.user, isAdmin: res.data.isAdmin }
+      : res.data.user;
+  return { status: 'ok', data: user };
 }
 
 export async function updateMe(patch: SelfUpdateRequest): Promise<ApiResult<RemoteUser>> {
-  const res = await requestJson<{ readonly user: RemoteUser }>('/api/v1/me', {
-    method: 'PATCH',
-    body: patch,
-  });
+  const res = await requestJson<{ readonly user: RemoteUser; readonly isAdmin?: boolean }>(
+    '/api/v1/me',
+    {
+      method: 'PATCH',
+      body: patch,
+    },
+  );
   if (res.status !== 'ok') {
     return res;
   }
-  return { status: 'ok', data: res.data.user };
+  const user =
+    res.data.isAdmin !== undefined
+      ? { ...res.data.user, isAdmin: res.data.isAdmin }
+      : res.data.user;
+  return { status: 'ok', data: user };
 }
 
 export async function logout(): Promise<ApiResult<{ readonly ok: boolean }>> {
@@ -315,6 +331,32 @@ export async function adminUpdateUser(
     return res;
   }
   return { status: 'ok', data: res.data.user };
+}
+
+export function listAdminInvites(): Promise<ApiResult<AdminInvitesResponse>> {
+  return requestJson<AdminInvitesResponse>('/api/admin/invites');
+}
+
+export function createAdminInvite(input: {
+  readonly email: string;
+  readonly note?: string;
+}): Promise<ApiResult<InvitedEmailRecord>> {
+  return requestJson<InvitedEmailRecord>('/api/admin/invites', {
+    method: 'POST',
+    body: {
+      email: input.email,
+      ...(input.note !== undefined ? { note: input.note } : {}),
+    },
+  });
+}
+
+export function deleteAdminInvite(
+  id: number,
+): Promise<ApiResult<{ readonly ok: boolean; readonly revokedSessions?: number }>> {
+  return requestJson<{ readonly ok: boolean; readonly revokedSessions?: number }>(
+    `/api/admin/invites/${encodeURIComponent(String(id))}`,
+    { method: 'DELETE' },
+  );
 }
 
 export function getDailyPuzzle(

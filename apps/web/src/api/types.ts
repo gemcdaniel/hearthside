@@ -40,6 +40,7 @@ export interface RemoteUser {
   readonly role: UserRole;
   readonly status: UserStatus;
   readonly isChild: boolean;
+  readonly isAdmin?: boolean;
   readonly avatarSource: AvatarSource;
   readonly presetAvatarId: string;
   readonly avatarUrl?: string;
@@ -71,6 +72,21 @@ export interface AdminUpdateUserRequest {
   readonly status?: UserStatus;
   readonly isChild?: boolean;
   readonly role?: UserRole;
+}
+
+export interface InvitedEmailRecord {
+  readonly id: number;
+  readonly email: string;
+  readonly note: string;
+  readonly invitedBy: string;
+  readonly createdAt: string;
+  readonly usedAt: string | null;
+}
+
+export interface AdminInvitesResponse {
+  readonly inviteOnly: boolean;
+  readonly adminEmails: readonly string[];
+  readonly invites: readonly InvitedEmailRecord[];
 }
 
 export interface RemotePuzzleRecord {

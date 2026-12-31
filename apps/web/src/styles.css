@@ -429,6 +429,12 @@ body {
   color: var(--hs-error-text);
 }
 
+.hs-badge[data-tone='info'] {
+  background-color: var(--hs-surface-raised);
+  color: var(--hs-text);
+  border-color: var(--hs-border-strong, var(--hs-border));
+}
+
 .hs-sr-only {
   position: absolute;
   width: 1px;
@@ -3949,6 +3955,130 @@ details[open] > .hs-accordion-summary .hs-accordion-chevron {
 
 .hs-admin-preapprove-form .hs-btn {
   min-height: 44px;
+}
+
+.hs-auth-notice-banner {
+  position: fixed;
+  left: var(--hs-space-4);
+  right: var(--hs-space-4);
+  bottom: var(--hs-space-4);
+  margin: 0 auto;
+  max-width: 34rem;
+  background-color: var(--hs-surface);
+  color: var(--hs-text);
+  border: 2px solid var(--hs-warning);
+  border-radius: var(--hs-radius-md);
+  box-shadow: var(--hs-shadow-banner);
+  padding: var(--hs-space-3) var(--hs-space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-3);
+  z-index: 40;
+}
+
+.hs-invite-card-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-1);
+  min-width: 0;
+}
+
+.hs-invite-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hs-space-2);
+}
+
+.hs-invite-touch-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.hs-invite-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--hs-space-3);
+}
+
+.hs-invite-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.hs-invite-field .hs-input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.hs-invite-inline-error {
+  margin: 0;
+  color: var(--hs-danger);
+}
+
+.hs-invite-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.hs-invite-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hs-space-3);
+  width: 100%;
+}
+
+.hs-invite-row-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.hs-invite-email {
+  overflow-wrap: anywhere;
+}
+
+.hs-invite-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-3);
+  border-radius: var(--hs-radius-sm);
+  border: 1px solid var(--hs-warning);
+  background: var(--hs-warning-bg);
+  color: var(--hs-warning-text);
+}
+
+.hs-invite-confirm .hs-account-meta {
+  color: var(--hs-warning-text);
+  margin: 0;
+}
+
+.hs-admin-email-pills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hs-space-2);
+}
+
+.hs-admin-email-pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: var(--hs-space-1) var(--hs-space-3);
 }
 
 /* Card Games horizontal shelf on Play screen (Phase 18, Run 2) */

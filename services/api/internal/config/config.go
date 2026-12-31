@@ -62,6 +62,8 @@ type Config struct {
 	CookieSecure        bool
 	LogLevel            slog.Level
 	AdminEmail          string
+	AuthInviteOnly      bool
+	AuthAdminEmails     []string
 	BootstrapToken      string
 	TrustedProxies      []netip.Prefix
 	RateLimitEnabled    bool
@@ -127,8 +129,27 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 		cfg.LogLevel = lvl
 	}
 
+	var rawAdminLists []string
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_ADMIN_EMAILS"); ok {
+		rawAdminLists = append(rawAdminLists, v)
+	}
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_ADMIN_EMAIL"); ok {
 		cfg.AdminEmail = strings.ToLower(strings.TrimSpace(v))
+		rawAdminLists = append(rawAdminLists, v)
+	}
+	if len(rawAdminLists) > 0 {
+		cfg.AuthAdminEmails = ParseEmailList(strings.Join(rawAdminLists, ","))
+		if cfg.AdminEmail == "" && len(cfg.AuthAdminEmails) > 0 {
+			cfg.AdminEmail = cfg.AuthAdminEmails[0]
+		}
+	}
+
+	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_AUTH_INVITE_ONLY"); ok {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid HEARTHSIDE_AUTH_INVITE_ONLY %q: %w", v, err)
+		}
+		cfg.AuthInviteOnly = b
 	}
 
 	if v, ok := lookupNonEmpty(lookup, "HEARTHSIDE_PRIVACY_CONTACT_EMAIL"); ok {
@@ -186,6 +207,60 @@ func LoadFromLookup(lookup LookupFunc) (Config, error) {
 	cfg.Puzzles = puzzleCfg
 
 	return cfg, nil
+}
+
+// ParseEmailList splits a comma-separated email list, normalizes entries to lowercase,
+// skips empty entries, and deduplicates preserving order.
+func ParseEmailList(raw string) []string {
+	parts := strings.Split(raw, ",")
+	seen := make(map[string]struct{}, len(parts))
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		norm := strings.ToLower(strings.TrimSpace(part))
+		if norm == "" {
+			continue
+		}
+		if _, exists := seen[norm]; exists {
+			continue
+		}
+		seen[norm] = struct{}{}
+		out = append(out, norm)
+	}
+	return out
+}
+
+// IsAdminEmail reports whether email (normalized) is present in adminEmails.
+func IsAdminEmail(adminEmails []string, email string) bool {
+	norm := strings.ToLower(strings.TrimSpace(email))
+	if norm == "" {
+		return false
+	}
+	for _, entry := range adminEmails {
+		if strings.ToLower(strings.TrimSpace(entry)) == norm {
+			return true
+		}
+	}
+	return false
+}
+
+// AllAdminEmails returns the deduplicated, normalized list combining HEARTHSIDE_ADMIN_EMAILS
+// and the legacy single-email HEARTHSIDE_ADMIN_EMAIL field.
+func (c Config) AllAdminEmails() []string {
+	parts := make([]string, 0, len(c.AuthAdminEmails)+1)
+	parts = append(parts, c.AuthAdminEmails...)
+	if strings.TrimSpace(c.AdminEmail) != "" {
+		parts = append(parts, c.AdminEmail)
+	}
+	if len(parts) == 0 {
+		return []string{}
+	}
+	return ParseEmailList(strings.Join(parts, ","))
+}
+
+// IsAdminEmail reports whether email (normalized) is configured in HEARTHSIDE_ADMIN_EMAILS
+// or legacy HEARTHSIDE_ADMIN_EMAIL.
+func (c Config) IsAdminEmail(email string) bool {
+	return IsAdminEmail(c.AllAdminEmails(), email)
 }
 
 // ParseLogLevel parses a string log level name into slog.Level.

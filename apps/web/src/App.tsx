@@ -172,6 +172,7 @@ export function App() {
   const [backendOnline, setBackendOnline] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [inviteOnlyNotice, setInviteOnlyNotice] = useState<string | null>(null);
 
   const [activeProfile, setActiveProfile] = useState<Profile>(GUEST_PROFILE);
   const [settings, setSettings] = useState<ProfileSettings>(createInitialFallbackSettings);
@@ -538,14 +539,28 @@ export function App() {
       return;
     }
     const url = new URL(window.location.href);
+    let urlChanged = false;
     const roomParam = url.searchParams.get('room');
     if (roomParam !== null) {
       url.searchParams.delete('room');
+      urlChanged = true;
       const normalized = normalizeRoomCode(roomParam);
       if (normalized) {
         setPendingRoomCode(normalized);
         setPendingRoomError(null);
       }
+    }
+    const authErrorParam = url.searchParams.get('auth_error');
+    if (authErrorParam !== null) {
+      url.searchParams.delete('auth_error');
+      urlChanged = true;
+      if (authErrorParam === 'invite_only') {
+        setInviteOnlyNotice(
+          'Sign-in on this Hearthside server is invite-only. You can still play all games locally as a Guest, or ask the host to add your Google email.',
+        );
+      }
+    }
+    if (urlChanged) {
       const nextUrl = `${url.pathname}${url.search}${url.hash}`;
       window.history.replaceState({}, '', nextUrl);
     }
@@ -985,6 +1000,24 @@ export function App() {
     return <div className="hs-welcome-shell" data-view="loading" aria-busy="true" />;
   }
 
+  const inviteOnlyBanner = inviteOnlyNotice ? (
+    <aside
+      className="hs-auth-notice-banner"
+      role="alert"
+      aria-live="assertive"
+      data-testid="invite-only-banner"
+    >
+      <p className="hs-pwa-banner-text">{inviteOnlyNotice}</p>
+      <button
+        type="button"
+        className="hs-btn hs-btn-secondary hs-invite-touch-btn"
+        onClick={() => setInviteOnlyNotice(null)}
+      >
+        Dismiss
+      </button>
+    </aside>
+  ) : null;
+
   if (authGate === 'sign_in' || authGate === 'pending' || authGate === 'denied') {
     return (
       <>
@@ -1000,6 +1033,7 @@ export function App() {
           onCheckAgain={handleCheckAgain}
           onSignOut={handleSignOut}
         />
+        {inviteOnlyBanner}
         <PwaUpdateBanner />
       </>
     );
@@ -1211,6 +1245,7 @@ export function App() {
         </aside>
       ) : null}
 
+      {inviteOnlyBanner}
       <PwaUpdateBanner />
     </div>
   );

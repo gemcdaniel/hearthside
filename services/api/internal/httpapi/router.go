@@ -115,6 +115,9 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("GET /api/v1/healthz", healthHandler(deps.DB))
 
 	testAuthAllowed := cfg.TestAuthEnabled && !cfg.CookieSecure && config.IsLoopbackURL(cfg.PublicBaseURL)
+	if cfg.AuthInviteOnly && len(cfg.AllAdminEmails()) == 0 {
+		logger.Warn("HEARTHSIDE_AUTH_INVITE_ONLY is enabled but HEARTHSIDE_ADMIN_EMAILS is empty; no bootstrap admins configured")
+	}
 
 	// Public authentication routes (v3.0.0 Google OIDC-only, D64).
 	mux.HandleFunc("GET /api/v1/auth/providers", providersHandler(oidcClient, testAuthAllowed, cfg.PublicBaseURL, cfg.PrivacyContactEmail))
@@ -127,10 +130,15 @@ func NewHandler(deps Dependencies) http.Handler {
 	}
 
 	// Authenticated session profile routes (accessible while pending/denied).
-	mux.Handle("GET /api/v1/me", requireAuth(store, meHandler(store)))
-	mux.Handle("PATCH /api/v1/me", requireAuth(store, updateMeHandler(store, logger)))
-	mux.Handle("GET /api/v1/auth/me", requireAuth(store, meHandler(store)))
+	mux.Handle("GET /api/v1/me", requireAuth(store, meHandler(store, cfg)))
+	mux.Handle("PATCH /api/v1/me", requireAuth(store, updateMeHandler(store, cfg, logger)))
+	mux.Handle("GET /api/v1/auth/me", requireAuth(store, meHandler(store, cfg)))
 	mux.Handle("GET /api/v1/users/{id}/avatar", requireAuth(store, userAvatarHandler(store, deps.OIDCHTTPClient, avatars, deps.Now, logger)))
+
+	// Admin-only invite allowlist routes (server-derived from HEARTHSIDE_ADMIN_EMAILS).
+	mux.Handle("GET /api/admin/invites", requireEnvAdmin(store, cfg, adminListInvitesHandler(store, cfg, logger)))
+	mux.Handle("POST /api/admin/invites", requireEnvAdmin(store, cfg, adminCreateInviteHandler(store, logger)))
+	mux.Handle("DELETE /api/admin/invites/{id}", requireEnvAdmin(store, cfg, adminDeleteInviteHandler(store, cfg, logger)))
 
 	// Admin-only family access control routes (D64).
 	mux.Handle("GET /api/v1/admin/users", requireAdmin(store, adminListUsersHandler(store, logger)))

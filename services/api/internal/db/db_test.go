@@ -51,14 +51,15 @@ func TestOpenPragmasAndMigrateIdempotent(t *testing.T) {
 	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migrationCount); err != nil {
 		t.Fatalf("count schema_migrations failed: %v", err)
 	}
-	if migrationCount != 19 {
-		t.Fatalf("migrationCount = %d, want 19", migrationCount)
+	if migrationCount != 20 {
+		t.Fatalf("migrationCount = %d, want 20", migrationCount)
 	}
 
 	tables := []string{
 		"app_meta",
 		"users",
 		"preapproved_emails",
+		"invited_emails",
 		"sessions",
 		"oidc_states",
 		"puzzles",

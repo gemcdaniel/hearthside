@@ -329,3 +329,72 @@ func TestPrivacyContactEmailConfig(t *testing.T) {
 		t.Fatalf("default PrivacyContactEmail = %q, want empty", emptyCfg.PrivacyContactEmail)
 	}
 }
+
+func TestInviteOnlyAndAdminEmailsConfig(t *testing.T) {
+	defCfg, err := LoadFromLookup(mapLookup(nil))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if defCfg.AuthInviteOnly {
+		t.Fatal("default AuthInviteOnly = true, want false")
+	}
+	if len(defCfg.AuthAdminEmails) != 0 {
+		t.Fatalf("default AuthAdminEmails = %v, want empty", defCfg.AuthAdminEmails)
+	}
+
+	cfg, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_AUTH_INVITE_ONLY": "true",
+		"HEARTHSIDE_ADMIN_EMAILS":     " Alice@Example.com , , bob@example.com, alice@example.com , ",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !cfg.AuthInviteOnly {
+		t.Fatal("AuthInviteOnly = false, want true")
+	}
+	if len(cfg.AuthAdminEmails) != 2 || cfg.AuthAdminEmails[0] != "alice@example.com" || cfg.AuthAdminEmails[1] != "bob@example.com" {
+		t.Fatalf("AuthAdminEmails = %v, want [alice@example.com bob@example.com]", cfg.AuthAdminEmails)
+	}
+	if !cfg.IsAdminEmail("  ALICE@example.com ") {
+		t.Fatal("expected IsAdminEmail to match normalized admin email")
+	}
+	if cfg.IsAdminEmail("guest@example.com") {
+		t.Fatal("expected IsAdminEmail to reject non-admin email")
+	}
+	if cfg.IsAdminEmail("   ") {
+		t.Fatal("expected IsAdminEmail to reject blank email")
+	}
+	if cfg.AdminEmail != "alice@example.com" {
+		t.Fatalf("AdminEmail = %q, want alice@example.com", cfg.AdminEmail)
+	}
+
+	legacyOnly, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_ADMIN_EMAIL": " Owner@Example.com ",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if all := legacyOnly.AllAdminEmails(); len(all) != 1 || all[0] != "owner@example.com" {
+		t.Fatalf("legacyOnly.AllAdminEmails() = %v, want [owner@example.com]", all)
+	}
+	if !legacyOnly.IsAdminEmail("owner@example.com") {
+		t.Fatal("expected legacy HEARTHSIDE_ADMIN_EMAIL to satisfy IsAdminEmail")
+	}
+
+	combined, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_ADMIN_EMAILS": "alice@example.com, bob@example.com",
+		"HEARTHSIDE_ADMIN_EMAIL":  "BOB@example.com, carol@example.com",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if all := combined.AllAdminEmails(); len(all) != 3 || all[0] != "alice@example.com" || all[1] != "bob@example.com" || all[2] != "carol@example.com" {
+		t.Fatalf("combined.AllAdminEmails() = %v, want [alice bob carol]", all)
+	}
+
+	if _, err := LoadFromLookup(mapLookup(map[string]string{
+		"HEARTHSIDE_AUTH_INVITE_ONLY": "maybe",
+	})); err == nil {
+		t.Fatal("expected error for invalid HEARTHSIDE_AUTH_INVITE_ONLY")
+	}
+}

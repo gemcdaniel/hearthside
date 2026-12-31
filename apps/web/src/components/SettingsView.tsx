@@ -48,6 +48,7 @@ import {
   importAllData,
   requestStoragePersistence,
 } from '../storage/hearthsideDb';
+import { AdminInviteCard } from './AdminInviteCard';
 import { AdminSettingsSection } from './AdminSettingsSection';
 import { ProfileSettingsSection } from './ProfileSettingsSection';
 
@@ -901,6 +902,8 @@ export function SettingsView({
                   onOpenConflicts={onOpenConflicts}
                 />
               ) : null}
+
+              {!isGuest && remoteUser?.isAdmin === true ? <AdminInviteCard /> : null}
 
               {!isGuest && remoteUser?.role === 'admin' ? (
                 <AdminSettingsSection currentUserId={remoteUser.id} />

@@ -75,6 +75,21 @@ func requireAdmin(store *auth.Store, next http.Handler) http.Handler {
 	}))
 }
 
+func requireEnvAdmin(store *auth.Store, cfg config.Config, next http.Handler) http.Handler {
+	return requireAuth(store, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sc, ok := sessionFromContext(r.Context())
+		if !ok {
+			WriteError(w, r, http.StatusUnauthorized, "unauthorized", "authentication required")
+			return
+		}
+		if !cfg.IsAdminEmail(sc.User.Email) {
+			WriteError(w, r, http.StatusForbidden, "forbidden", "admin access required")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
 type authProvidersResponse struct {
 	OIDCEnabled         bool   `json:"oidcEnabled"`
 	OIDCProviderName    string `json:"oidcProviderName"`
@@ -100,10 +115,11 @@ func providersHandler(oidcClient *auth.OIDCClient, testAuthEnabled bool, publicB
 }
 
 type testLoginRequest struct {
-	Email      string `json:"email"`
-	Sub        string `json:"sub"`
-	Name       string `json:"name"`
-	PictureURL string `json:"pictureUrl"`
+	Email         string `json:"email"`
+	Sub           string `json:"sub"`
+	Name          string `json:"name"`
+	PictureURL    string `json:"pictureUrl"`
+	EmailVerified *bool  `json:"emailVerified,omitempty"`
 }
 
 func testLoginHandler(store *auth.Store, cfg config.Config, logger *slog.Logger) http.HandlerFunc {
@@ -130,21 +146,35 @@ func testLoginHandler(store *auth.Store, cfg config.Config, logger *slog.Logger)
 			local, _, _ := strings.Cut(email, "@")
 			name = local
 		}
+		emailVerified := true
+		if req.EmailVerified != nil {
+			emailVerified = *req.EmailVerified
+		}
 		claims := &auth.OIDCClaims{
 			Issuer:        "https://accounts.google.com",
 			Subject:       sub,
 			Email:         email,
-			EmailVerified: true,
+			EmailVerified: emailVerified,
 			DisplayName:   name,
 			Picture:       strings.TrimSpace(req.PictureURL),
 		}
-		result, err := store.LoginWithGoogleOIDC(r.Context(), claims, cfg.AdminEmail, r.UserAgent())
+		result, err := store.LoginWithGoogleOIDCWithOptions(r.Context(), claims, auth.OIDCLoginOptions{
+			AdminEmail:  cfg.AdminEmail,
+			InviteOnly:  cfg.AuthInviteOnly,
+			AdminEmails: cfg.AllAdminEmails(),
+		}, r.UserAgent())
 		if err != nil {
+			if errors.Is(err, auth.ErrInviteRequired) {
+				logger.Warn("test login rejected: invite_only",
+					slog.String("request_id", RequestIDFromContext(r.Context())),
+				)
+			}
 			writeAuthError(w, r, logger, "test login failed", err)
 			return
 		}
+		result.User.IsAdmin = cfg.IsAdminEmail(result.User.Email)
 		auth.SetSessionCookie(w, result.Token, cfg.CookieSecure, result.ExpiresAt)
-		WriteJSON(w, http.StatusOK, map[string]any{"user": result.User})
+		WriteJSON(w, http.StatusOK, map[string]any{"user": result.User, "isAdmin": result.User.IsAdmin})
 	}
 }
 
@@ -160,7 +190,7 @@ func logoutHandler(store *auth.Store, cfg config.Config) http.HandlerFunc {
 	}
 }
 
-func meHandler(store *auth.Store) http.HandlerFunc {
+func meHandler(store *auth.Store, cfg config.Config) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sc, ok := sessionFromContext(r.Context())
 		if !ok {
@@ -172,11 +202,12 @@ func meHandler(store *auth.Store) http.HandlerFunc {
 			WriteError(w, r, http.StatusInternalServerError, "internal_error", "failed to load profile")
 			return
 		}
-		WriteJSON(w, http.StatusOK, map[string]any{"user": user})
+		user.IsAdmin = cfg.IsAdminEmail(user.Email)
+		WriteJSON(w, http.StatusOK, map[string]any{"user": user, "isAdmin": user.IsAdmin})
 	}
 }
 
-func updateMeHandler(store *auth.Store, logger *slog.Logger) http.HandlerFunc {
+func updateMeHandler(store *auth.Store, cfg config.Config, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sc, ok := sessionFromContext(r.Context())
 		if !ok {
@@ -192,7 +223,8 @@ func updateMeHandler(store *auth.Store, logger *slog.Logger) http.HandlerFunc {
 			writeAuthError(w, r, logger, "update self failed", err)
 			return
 		}
-		WriteJSON(w, http.StatusOK, map[string]any{"user": user})
+		user.IsAdmin = cfg.IsAdminEmail(user.Email)
+		WriteJSON(w, http.StatusOK, map[string]any{"user": user, "isAdmin": user.IsAdmin})
 	}
 }
 
@@ -281,8 +313,26 @@ func oidcCallbackHandler(store *auth.Store, oidcClient *auth.OIDCClient, cfg con
 			return
 		}
 
-		result, err := store.LoginWithGoogleOIDC(r.Context(), claims, cfg.AdminEmail, r.UserAgent())
+		result, err := store.LoginWithGoogleOIDCWithOptions(r.Context(), claims, auth.OIDCLoginOptions{
+			AdminEmail:  cfg.AdminEmail,
+			InviteOnly:  cfg.AuthInviteOnly,
+			AdminEmails: cfg.AllAdminEmails(),
+		}, r.UserAgent())
 		if err != nil {
+			if errors.Is(err, auth.ErrInviteRequired) {
+				logger.Warn("oidc sign-in rejected: invite_only",
+					slog.String("request_id", RequestIDFromContext(r.Context())),
+				)
+				http.Redirect(w, r, "/?auth_error=invite_only", http.StatusFound)
+				return
+			}
+			if errors.Is(err, auth.ErrEmailNotVerified) {
+				logger.Warn("oidc sign-in rejected: email_not_verified",
+					slog.String("request_id", RequestIDFromContext(r.Context())),
+				)
+				WriteError(w, r, http.StatusForbidden, "email_not_verified", "google email must be verified")
+				return
+			}
 			writeAuthError(w, r, logger, "oidc login failed", err)
 			return
 		}
@@ -313,6 +363,12 @@ func writeAuthError(w http.ResponseWriter, r *http.Request, logger *slog.Logger,
 		WriteError(w, r, http.StatusForbidden, "account_denied", "this account is not permitted to access Hearthside")
 	case errors.Is(err, auth.ErrNotFound):
 		WriteError(w, r, http.StatusNotFound, "not_found", "resource not found")
+	case errors.Is(err, auth.ErrInviteRequired):
+		WriteError(w, r, http.StatusForbidden, "invite_only", "sign-in on this server is invite-only")
+	case errors.Is(err, auth.ErrEmailNotVerified):
+		WriteError(w, r, http.StatusForbidden, "email_not_verified", "google email must be verified")
+	case errors.Is(err, auth.ErrConflict):
+		WriteError(w, r, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, auth.ErrLastAdmin):
 		WriteError(w, r, http.StatusConflict, "last_admin", err.Error())
 	case errors.Is(err, auth.ErrInvalidInput):

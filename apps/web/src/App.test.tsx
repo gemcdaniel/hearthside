@@ -409,4 +409,29 @@ describe('Hearthside v3.0.0 Shell (Phase 16 Run 2)', () => {
       'false',
     );
   });
+
+  it('shows invite-only banner for ?auth_error=invite_only, strips param, and keeps Guest play working', async () => {
+    window.history.replaceState({}, '', '/?auth_error=invite_only');
+    setGuestModeEnabled(true);
+    render(<App />);
+
+    const banner = await screen.findByTestId('invite-only-banner');
+    expect(banner).toHaveTextContent(
+      'Sign-in on this Hearthside server is invite-only. You can still play all games locally as a Guest, or ask the host to add your Google email.',
+    );
+    expect(window.location.search).not.toContain('auth_error');
+    expect(await screen.findByText('Welcome, Guest')).toBeInTheDocument();
+
+    fireEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('invite-only-banner')).not.toBeInTheDocument();
+
+    // AdminInviteCard is completely hidden for Guest users
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', {
+        name: 'Settings',
+      }),
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Profile & Account' }));
+    expect(screen.queryByRole('region', { name: 'Invite Access Control' })).not.toBeInTheDocument();
+  });
 });

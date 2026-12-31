@@ -10,19 +10,25 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode"
+
+	"github.com/gemcdaniel/hearthside/services/api/internal/config"
 )
 
 // Domain sentinel errors returned by Store operations.
 var (
-	ErrUnauthorized   = errors.New("unauthorized")
-	ErrForbidden      = errors.New("forbidden")
-	ErrAccountPending = errors.New("account pending approval")
-	ErrAccountDenied  = errors.New("account denied")
-	ErrNotFound       = errors.New("not found")
-	ErrInvalidInput   = errors.New("invalid input")
-	ErrLastAdmin      = errors.New("cannot remove or demote the last admin")
-	ErrOIDCDisabled   = errors.New("oidc is not configured")
-	ErrInvalidState   = errors.New("invalid or expired oidc state")
+	ErrUnauthorized     = errors.New("unauthorized")
+	ErrForbidden        = errors.New("forbidden")
+	ErrAccountPending   = errors.New("account pending approval")
+	ErrAccountDenied    = errors.New("account denied")
+	ErrNotFound         = errors.New("not found")
+	ErrInvalidInput     = errors.New("invalid input")
+	ErrInviteRequired   = errors.New("sign-in is invite-only")
+	ErrEmailNotVerified = errors.New("google email must be verified")
+	ErrConflict         = errors.New("already exists")
+	ErrLastAdmin        = errors.New("cannot remove or demote the last admin")
+	ErrOIDCDisabled     = errors.New("oidc is not configured")
+	ErrInvalidState     = errors.New("invalid or expired oidc state")
 )
 
 // Account roles, statuses, and avatar source values.
@@ -69,6 +75,7 @@ type User struct {
 	Role            string `json:"role"`
 	Status          string `json:"status"`
 	IsChild         bool   `json:"isChild"`
+	IsAdmin         bool   `json:"isAdmin"`
 	AvatarSource    string `json:"avatarSource"`
 	GoogleAvatarURL string `json:"-"`
 	AvatarURL       string `json:"avatarUrl,omitempty"`
@@ -92,6 +99,23 @@ type PreapprovedEmail struct {
 	IsChild   bool   `json:"isChild"`
 	AddedBy   string `json:"addedBy"`
 	CreatedAt string `json:"createdAt"`
+}
+
+// InvitedEmail represents a row in the zero-restart SQLite invited_emails allowlist.
+type InvitedEmail struct {
+	ID        int64   `json:"id"`
+	Email     string  `json:"email"`
+	Note      string  `json:"note"`
+	InvitedBy string  `json:"invitedBy"`
+	CreatedAt string  `json:"createdAt"`
+	UsedAt    *string `json:"usedAt"`
+}
+
+// OIDCLoginOptions configures bootstrap admins and invite-only enforcement for Google OIDC login.
+type OIDCLoginOptions struct {
+	AdminEmail  string
+	InviteOnly  bool
+	AdminEmails []string
 }
 
 // Session represents an active server-side session record.
@@ -168,6 +192,33 @@ func NormalizeEmail(raw string) (string, error) {
 	return trimmed, nil
 }
 
+// ValidateInviteEmail strictly validates and normalizes an email address for invite allowlisting.
+func ValidateInviteEmail(raw string) (string, error) {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	if trimmed == "" || len(trimmed) > 254 {
+		return "", fmt.Errorf("%w: invalid email address", ErrInvalidInput)
+	}
+	for _, r := range trimmed {
+		if unicode.IsSpace(r) {
+			return "", fmt.Errorf("%w: invalid email address", ErrInvalidInput)
+		}
+	}
+	addr, err := mail.ParseAddress(trimmed)
+	if err != nil || strings.ToLower(addr.Address) != trimmed {
+		return "", fmt.Errorf("%w: invalid email address", ErrInvalidInput)
+	}
+	local, domain, ok := strings.Cut(trimmed, "@")
+	if !ok || local == "" || domain == "" {
+		return "", fmt.Errorf("%w: invalid email address", ErrInvalidInput)
+	}
+	if strings.HasPrefix(local, ".") || strings.HasSuffix(local, ".") ||
+		strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") ||
+		!strings.Contains(domain, ".") || strings.Contains(domain, "..") {
+		return "", fmt.Errorf("%w: invalid email address", ErrInvalidInput)
+	}
+	return trimmed, nil
+}
+
 // LoginWithGoogleOIDC authenticates or provisions a v3 user from verified Google OIDC claims.
 func (s *Store) LoginWithGoogleOIDC(
 	ctx context.Context,
@@ -175,18 +226,33 @@ func (s *Store) LoginWithGoogleOIDC(
 	adminEmail string,
 	userAgent string,
 ) (*Result, error) {
+	return s.LoginWithGoogleOIDCWithOptions(ctx, claims, OIDCLoginOptions{
+		AdminEmail: adminEmail,
+	}, userAgent)
+}
+
+// LoginWithGoogleOIDCWithOptions authenticates or provisions a v3 user from verified Google OIDC claims
+// while enforcing optional invite-only allowlisting and bootstrap admin lists.
+func (s *Store) LoginWithGoogleOIDCWithOptions(
+	ctx context.Context,
+	claims *OIDCClaims,
+	opts OIDCLoginOptions,
+	userAgent string,
+) (*Result, error) {
 	if claims == nil || strings.TrimSpace(claims.Subject) == "" {
 		return nil, fmt.Errorf("%w: missing google subject claim", ErrInvalidInput)
 	}
 	if !claims.EmailVerified {
-		return nil, fmt.Errorf("%w: google email must be verified", ErrInvalidInput)
+		return nil, ErrEmailNotVerified
 	}
 	email, err := NormalizeEmail(claims.Email)
 	if err != nil {
 		return nil, err
 	}
-	adminNorm := strings.ToLower(strings.TrimSpace(adminEmail))
-	isBootstrapAdmin := adminNorm != "" && email == adminNorm
+	adminNorm := strings.ToLower(strings.TrimSpace(opts.AdminEmail))
+	isEnvAdmin := config.IsAdminEmail(opts.AdminEmails, email)
+	isLegacyAdmin := adminNorm != "" && email == adminNorm
+	isBootstrapAdmin := isEnvAdmin || isLegacyAdmin
 	now := s.now().UTC()
 	nowStr := FormatTime(now)
 	picture := strings.TrimSpace(claims.Picture)
@@ -197,6 +263,17 @@ func (s *Store) LoginWithGoogleOIDC(
 		return nil, fmt.Errorf("begin oidc login tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	var invitedID int64
+	invErr := tx.QueryRowContext(ctx, `SELECT id FROM invited_emails WHERE email = ?`, email).Scan(&invitedID)
+	invitedFound := invErr == nil
+	if invErr != nil && !errors.Is(invErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("lookup invited email: %w", invErr)
+	}
+
+	if opts.InviteOnly && !isEnvAdmin && !invitedFound {
+		return nil, ErrInviteRequired
+	}
 
 	var user User
 	var isChildInt int
@@ -222,6 +299,8 @@ func (s *Store) LoginWithGoogleOIDC(
 		if isBootstrapAdmin {
 			nextRole = RoleAdmin
 			nextStatus = StatusApproved
+		} else if invitedFound && user.Status == StatusPending {
+			nextStatus = StatusApproved
 		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE users
@@ -244,20 +323,24 @@ func (s *Store) LoginWithGoogleOIDC(
 		if isBootstrapAdmin {
 			role = RoleAdmin
 			status = StatusApproved
-		} else {
-			var preChildInt int
-			preErr := tx.QueryRowContext(ctx, `
-				SELECT is_child FROM preapproved_emails WHERE email = ?
-			`, email).Scan(&preChildInt)
-			if preErr == nil {
+		} else if invitedFound {
+			status = StatusApproved
+		}
+
+		var preChildInt int
+		preErr := tx.QueryRowContext(ctx, `
+			SELECT is_child FROM preapproved_emails WHERE email = ?
+		`, email).Scan(&preChildInt)
+		if preErr == nil {
+			if !isBootstrapAdmin {
 				status = StatusApproved
-				isChild = preChildInt == 1
-				if _, err := tx.ExecContext(ctx, `DELETE FROM preapproved_emails WHERE email = ?`, email); err != nil {
-					return nil, fmt.Errorf("consume preapproved email: %w", err)
-				}
-			} else if !errors.Is(preErr, sql.ErrNoRows) {
-				return nil, fmt.Errorf("lookup preapproved email: %w", preErr)
 			}
+			isChild = preChildInt == 1
+			if _, err := tx.ExecContext(ctx, `DELETE FROM preapproved_emails WHERE email = ?`, email); err != nil {
+				return nil, fmt.Errorf("consume preapproved email: %w", err)
+			}
+		} else if !errors.Is(preErr, sql.ErrNoRows) {
+			return nil, fmt.Errorf("lookup preapproved email: %w", preErr)
 		}
 
 		nickname := sanitizeInitialNickname(claims.DisplayName, email)
@@ -303,6 +386,14 @@ func (s *Store) LoginWithGoogleOIDC(
 		return nil, fmt.Errorf("lookup oidc user: %w", err)
 	}
 
+	if invitedFound {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE invited_emails SET used_at = COALESCE(used_at, ?) WHERE email = ?
+		`, nowStr, email); err != nil {
+			return nil, fmt.Errorf("mark invited email used: %w", err)
+		}
+	}
+
 	rawToken, err := GenerateToken()
 	if err != nil {
 		return nil, err
@@ -326,6 +417,7 @@ func (s *Store) LoginWithGoogleOIDC(
 		return nil, fmt.Errorf("commit oidc login tx: %w", err)
 	}
 
+	user.IsAdmin = isEnvAdmin
 	user.populateAvatarURL()
 	return &Result{
 		User:      user,
@@ -572,6 +664,117 @@ func (s *Store) DeletePreapprovedEmail(ctx context.Context, rawEmail string) err
 		return ErrNotFound
 	}
 	return nil
+}
+
+// ListInvitedEmails returns all invited_emails rows ordered newest-first.
+func (s *Store) ListInvitedEmails(ctx context.Context) ([]InvitedEmail, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, email, note, invited_by, created_at, used_at
+		FROM invited_emails
+		ORDER BY created_at DESC, id DESC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list invited emails: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	invites := []InvitedEmail{}
+	for rows.Next() {
+		var inv InvitedEmail
+		var usedAt sql.NullString
+		if err := rows.Scan(&inv.ID, &inv.Email, &inv.Note, &inv.InvitedBy, &inv.CreatedAt, &usedAt); err != nil {
+			return nil, fmt.Errorf("scan invited email: %w", err)
+		}
+		if usedAt.Valid {
+			v := usedAt.String
+			inv.UsedAt = &v
+		}
+		invites = append(invites, inv)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate invited emails: %w", err)
+	}
+	return invites, nil
+}
+
+// CreateInvitedEmail validates and inserts a new invited email into SQLite.
+func (s *Store) CreateInvitedEmail(ctx context.Context, rawEmail, rawNote, invitedBy string) (*InvitedEmail, error) {
+	email, err := ValidateInviteEmail(rawEmail)
+	if err != nil {
+		return nil, err
+	}
+	note := strings.TrimSpace(rawNote)
+	if runes := []rune(note); len(runes) > 120 {
+		note = string(runes[:120])
+	}
+	inviter := strings.ToLower(strings.TrimSpace(invitedBy))
+	nowStr := FormatTime(s.now().UTC())
+
+	res, err := s.db.ExecContext(ctx, `
+		INSERT INTO invited_emails (email, note, invited_by, created_at, used_at)
+		VALUES (?, ?, ?, ?, NULL)
+	`, email, note, inviter, nowStr)
+	if err != nil {
+		if strings.Contains(strings.ToUpper(err.Error()), "UNIQUE CONSTRAINT FAILED") {
+			return nil, fmt.Errorf("%w: email is already invited", ErrConflict)
+		}
+		return nil, fmt.Errorf("insert invited email: %w", err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("read invited email id: %w", err)
+	}
+	return &InvitedEmail{
+		ID:        id,
+		Email:     email,
+		Note:      note,
+		InvitedBy: inviter,
+		CreatedAt: nowStr,
+		UsedAt:    nil,
+	}, nil
+}
+
+// DeleteInvitedEmail deletes an invite by ID and revokes active sessions for that email
+// unless the email is listed in adminEmails.
+func (s *Store) DeleteInvitedEmail(ctx context.Context, id int64, adminEmails []string) (int64, error) {
+	if id <= 0 {
+		return 0, fmt.Errorf("%w: invalid invite id", ErrInvalidInput)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("begin delete invite tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var email string
+	err = tx.QueryRowContext(ctx, `SELECT email FROM invited_emails WHERE id = ?`, id).Scan(&email)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("lookup invited email: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM invited_emails WHERE id = ?`, id); err != nil {
+		return 0, fmt.Errorf("delete invited email: %w", err)
+	}
+
+	var revoked int64
+	if !config.IsAdminEmail(adminEmails, email) {
+		res, err := tx.ExecContext(ctx, `
+			DELETE FROM sessions
+			WHERE user_id IN (SELECT id FROM users WHERE LOWER(email) = ?)
+		`, strings.ToLower(strings.TrimSpace(email)))
+		if err != nil {
+			return 0, fmt.Errorf("revoke sessions for removed invite: %w", err)
+		}
+		revoked, _ = res.RowsAffected()
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit delete invite tx: %w", err)
+	}
+	return revoked, nil
 }
 
 // AdminUpdateUser updates a user's status, isChild, or role while preventing lockout of the last approved admin.
