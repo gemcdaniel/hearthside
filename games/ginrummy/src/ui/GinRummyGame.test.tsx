@@ -147,7 +147,7 @@ describe('GinRummyGame & modals', () => {
     expect(screen.getByText(/Hand 2: Knock/i)).toBeInTheDocument();
     expect(screen.getByText(/Laid off: 7H/i)).toBeInTheDocument();
     expect(screen.getByText(/Alex scores \+16 pts/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next Hand' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Deal Hand 3' })).toBeInTheDocument();
   });
 
   it('renders winner in MatchEndModal', () => {

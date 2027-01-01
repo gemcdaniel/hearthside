@@ -541,6 +541,8 @@ export const WOODLAND_COZY_DECK: CardDeckDefinition = {
     faceBorder: '#C8BCA6',
     redSuit: '#B93B2A',
     blackSuit: '#1F3A2E',
+    fourColorDiamond: '#1d4ed8',
+    fourColorClub: '#15803d',
     goldAccent: '#D49A3A',
     goldSoft: 'rgba(212, 154, 58, 0.2)',
     frameStroke: 'rgba(31, 58, 46, 0.28)',

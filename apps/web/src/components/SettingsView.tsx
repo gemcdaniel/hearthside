@@ -227,6 +227,7 @@ export function SettingsView({
       boardTheme: BoardThemeId;
       cardBack: CardBackId;
       cardFaceStyle: CardFaceStyleId;
+      fourColorDeck: boolean;
       holidayThemeMode: HolidayThemeMode;
       holidayMusicMode: HolidayMusicMode;
       ambientTrack: AmbientTrackId;
@@ -488,19 +489,27 @@ export function SettingsView({
                             <PlayingCard
                               card={{ suit: 'S', rank: 14 }}
                               faceStyle={deck.id}
+                              fourColor={cardSettings.fourColorDeck}
                               size="sm"
                             />
                             <PlayingCard
                               card={{ suit: 'H', rank: 12 }}
                               faceStyle={deck.id}
+                              fourColor={cardSettings.fourColorDeck}
                               size="sm"
                             />
                             <PlayingCard
-                              card={{ suit: 'C', rank: 13 }}
+                              card={{ suit: 'D', rank: 13 }}
                               faceStyle={deck.id}
+                              fourColor={cardSettings.fourColorDeck}
                               size="sm"
                             />
-                            <CardBack size="sm" pattern={deck.defaultBack} deckId={deck.id} />
+                            <PlayingCard
+                              card={{ suit: 'C', rank: 11 }}
+                              faceStyle={deck.id}
+                              fourColor={cardSettings.fourColorDeck}
+                              size="sm"
+                            />
                           </span>
                           <span className="hs-deck-gallery-meta">
                             <span className="hs-swatch-label">{deck.name}</span>
@@ -516,6 +525,19 @@ export function SettingsView({
                         </button>
                       );
                     })}
+                  </div>
+
+                  <div className="hs-setting-row">
+                    <label className="hs-checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={cardSettings.fourColorDeck}
+                        onChange={(event) =>
+                          updateCardTheme({ fourColorDeck: event.target.checked })
+                        }
+                      />
+                      <span>4-Color Deck (Blue Diamonds &amp; Green Clubs)</span>
+                    </label>
                   </div>
                 </div>
 

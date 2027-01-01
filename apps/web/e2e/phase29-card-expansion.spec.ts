@@ -178,7 +178,7 @@ test.describe('Phase 29 Card Room Expansion (Cribbage & Rummy 500)', () => {
       await stockBtn.click();
       const lastCard = page.locator('.hs-ct-hand button.hs-ct-card').last();
       await lastCard.click();
-      await page.getByRole('button', { name: 'Discard', exact: true }).click();
+      await page.getByTestId('rummy500-discard-btn').click();
     }
 
     // Reload and verify in-progress Solo save resumes directly to the table.

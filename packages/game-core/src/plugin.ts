@@ -69,6 +69,7 @@ export interface ShellServices {
   readonly leaderboards?: LeaderboardService;
   readonly headToHead?: HeadToHeadMatchService;
   readonly challenges?: FamilyWordChallengeService;
+  readonly onUpdateSettings?: (next: ProfileSettings) => void;
   readonly onExitToLibrary: () => void;
 }
 

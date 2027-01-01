@@ -145,4 +145,77 @@ describe('PlayingCard court & Joker artwork', () => {
     fireEvent.keyDown(ref.current!, { key: 'ArrowRight' });
     expect(onKeyDown).toHaveBeenCalledTimes(1);
   });
+
+  it('renders top-bar rank and suit strip across all 6 decks and applies 4-color suit palettes', () => {
+    const decks = [
+      'classic_ivory',
+      'crisp_contrast',
+      'royal_hearth',
+      'midnight_gilded',
+      'woodland_cozy',
+      'retro_arcade',
+    ] as const;
+
+    for (const deckId of decks) {
+      const { container, unmount } = render(
+        <PlayingCard
+          card={{ rank: 10, suit: 'D' }}
+          faceStyle={deckId}
+          indexLayout="top-bar"
+          fourColor={true}
+        />,
+      );
+      const cardEl = container.querySelector('[data-index-layout="top-bar"]') as HTMLElement;
+      expect(cardEl).not.toBeNull();
+      expect(cardEl).toHaveAttribute('data-four-color', 'true');
+      expect(cardEl).toHaveAttribute('data-suit', 'D');
+      expect(cardEl).toHaveClass(
+        'hs-ct-card-topbar-layout',
+        'hs-ct-card-four-color',
+        'hs-ct-suit-d',
+      );
+
+      const topBar = container.querySelector('[data-card-topbar="true"]');
+      expect(topBar).not.toBeNull();
+      expect(topBar!.querySelector('.hs-ct-card-rank')).toHaveAttribute('data-rank', '10');
+      expect(topBar!.querySelector('.hs-ct-card-suit-topbar')).not.toBeNull();
+      const diamondColor = cardEl.style.color;
+      unmount();
+
+      const { container: hWrap, unmount: unmountH } = render(
+        <PlayingCard
+          card={{ rank: 10, suit: 'H' }}
+          faceStyle={deckId}
+          indexLayout="top-bar"
+          fourColor={true}
+        />,
+      );
+      const heartColor = (hWrap.querySelector('[data-suit="H"]') as HTMLElement).style.color;
+      expect(diamondColor).not.toBe(heartColor);
+      unmountH();
+
+      const { container: cWrap, unmount: unmountC } = render(
+        <PlayingCard
+          card={{ rank: 10, suit: 'C' }}
+          faceStyle={deckId}
+          indexLayout="top-bar"
+          fourColor={true}
+        />,
+      );
+      const clubColor = (cWrap.querySelector('[data-suit="C"]') as HTMLElement).style.color;
+      unmountC();
+
+      const { container: sWrap, unmount: unmountS } = render(
+        <PlayingCard
+          card={{ rank: 10, suit: 'S' }}
+          faceStyle={deckId}
+          indexLayout="top-bar"
+          fourColor={true}
+        />,
+      );
+      const spadeColor = (sWrap.querySelector('[data-suit="S"]') as HTMLElement).style.color;
+      expect(clubColor).not.toBe(spadeColor);
+      unmountS();
+    }
+  });
 });

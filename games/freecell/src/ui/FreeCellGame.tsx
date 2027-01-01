@@ -1,4 +1,5 @@
 import {
+  CARD_GAMES_SETTINGS_KEY,
   formatSanctuaryDate,
   HowToPlayDrawer,
   PlayingCard,
@@ -8,7 +9,7 @@ import {
   useCardTableRuntime,
   type HowToPlayContent,
 } from '@hearthside/card-table';
-import type { ShellServices } from '@hearthside/game-core';
+import { updateGameSettings, type ShellServices } from '@hearthside/game-core';
 import {
   useCallback,
   useEffect,
@@ -135,6 +136,24 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
   const [toast, setToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [fourColorDeck, setFourColorDeck] = useState<boolean>(cardSettings.fourColorDeck);
+
+  useEffect(() => {
+    setFourColorDeck(cardSettings.fourColorDeck);
+  }, [cardSettings.fourColorDeck]);
+
+  const toggleFourColor = useCallback(() => {
+    setFourColorDeck((curr) => {
+      const next = !curr;
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.fourColorDeck = next ? 'true' : 'false';
+      }
+      services.onUpdateSettings?.(
+        updateGameSettings(services.settings, CARD_GAMES_SETTINGS_KEY, { fourColorDeck: next }),
+      );
+      return next;
+    });
+  }, [services]);
 
   const toggleMute = () => {
     const next = !muted;
@@ -146,6 +165,7 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
   const [autoRunning, setAutoRunning] = useState(false);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [tableauHeight, setTableauHeight] = useState<number>(420);
+  const [tableauWidth, setTableauWidth] = useState<number>(360);
 
   const clientRef = useRef<FreeCellWasmClient | null>(null);
   const tableauRef = useRef<HTMLDivElement | null>(null);
@@ -194,12 +214,13 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
     };
   }, [services.storage]);
 
-  // Measure tableau height so cascading cards NEVER clip at viewport bottom.
+  // Measure tableau height/width so cascading cards NEVER clip or hide the top-bar strip.
   useEffect(() => {
     if (screen !== 'playing' || !tableauRef.current) return;
     const el = tableauRef.current;
     const measure = () => {
       if (el.clientHeight > 0) setTableauHeight(el.clientHeight);
+      if (el.clientWidth > 0) setTableauWidth(el.clientWidth);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -746,14 +767,11 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
   }
 
   const st = bundle.state;
-  const approxCardW =
-    typeof window !== 'undefined'
-      ? window.innerWidth < 640
-        ? (window.innerWidth - 45) / 8
-        : Math.min(102, Math.max(40, (Math.min(window.innerWidth, 960) - 72) / 8))
-      : 80;
-  const approxCardH =
-    approxCardW * (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.44 : 1.4);
+  const isNarrowMobile = typeof window !== 'undefined' ? window.innerWidth < 640 : false;
+  const approxCardW = isNarrowMobile
+    ? Math.max(38, (tableauWidth - 21) / 8)
+    : Math.min(102, Math.max(40, (Math.min(tableauWidth || 880, 960) - 72) / 8));
+  const approxCardH = approxCardW * (isNarrowMobile ? 1.44 : 1.4);
 
   return (
     <section
@@ -810,6 +828,17 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
             onClick={() => void handleToggleSafeAuto()}
           >
             Auto
+          </button>
+          <button
+            type="button"
+            className="hs-fc-hud-btn"
+            data-testid="freecell-four-color-toggle"
+            aria-label="4-Color deck"
+            aria-pressed={fourColorDeck}
+            title={fourColorDeck ? 'Switch to 2-color deck' : 'Switch to 4-color deck'}
+            onClick={toggleFourColor}
+          >
+            4-Color
           </button>
           <button
             type="button"
@@ -882,6 +911,7 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
                     <PlayingCard
                       card={parseCardCode(cardCode)!}
                       faceStyle={deckId}
+                      fourColor={fourColorDeck}
                       className="hs-fc-card-fill"
                     />
                   </button>
@@ -942,6 +972,7 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
                     <PlayingCard
                       card={parseCardCode(top)!}
                       faceStyle={deckId}
+                      fourColor={fourColorDeck}
                       className="hs-fc-card-fill"
                     />
                   ) : (
@@ -963,12 +994,12 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
           aria-label="FreeCell tableau columns"
         >
           {st.cascades.map((col, colIdx) => {
-            const idealStep = Math.round(approxCardH * 0.27);
+            const idealStep = Math.max(22, Math.round(approxCardH * 0.34));
             const maxStep =
               col.length <= 1
                 ? 0
-                : Math.floor(Math.max(10, tableauHeight - approxCardH - 8) / (col.length - 1));
-            const stepY = col.length <= 1 ? 0 : Math.min(idealStep, Math.max(10, maxStep));
+                : Math.floor(Math.max(12, tableauHeight - approxCardH - 6) / (col.length - 1));
+            const stepY = col.length <= 1 ? 0 : Math.min(idealStep, Math.max(12, maxStep));
             const isHintDest = hint?.move.toPile === 'cascade' && hint.move.toIndex === colIdx;
 
             return (
@@ -1061,6 +1092,8 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
                           <PlayingCard
                             card={parseCardCode(cardCode)!}
                             faceStyle={deckId}
+                            indexLayout="top-bar"
+                            fourColor={fourColorDeck}
                             className="hs-fc-card-fill"
                           />
                         </button>
@@ -1109,6 +1142,8 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
               <PlayingCard
                 card={parseCardCode(c)!}
                 faceStyle={deckId}
+                indexLayout="top-bar"
+                fourColor={fourColorDeck}
                 className="hs-fc-card-fill"
               />
             </div>

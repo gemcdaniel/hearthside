@@ -17,6 +17,8 @@ export interface CardDeckPalette {
   readonly blackSuit: string;
   readonly diamondSuit?: string;
   readonly clubSuit?: string;
+  readonly fourColorDiamond?: string;
+  readonly fourColorClub?: string;
   readonly goldAccent: string;
   readonly goldSoft: string;
   readonly frameStroke: string;

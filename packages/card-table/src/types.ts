@@ -163,6 +163,7 @@ export interface CardGamesSettings {
   readonly boardTheme: BoardThemeId;
   readonly cardBack: CardBackId;
   readonly cardFaceStyle: CardFaceStyleId;
+  readonly fourColorDeck: boolean;
   readonly holidayThemeMode: HolidayThemeMode;
   readonly holidayMusicMode: HolidayMusicMode;
   readonly ambientTrack: AmbientTrackId;
@@ -182,6 +183,7 @@ export const DEFAULT_CARD_GAMES_SETTINGS: CardGamesSettings = {
   boardTheme: DEFAULT_TABLETOP_THEME_PREFERENCE.boardTheme ?? 'classic_walnut',
   cardBack: DEFAULT_TABLETOP_THEME_PREFERENCE.cardBack,
   cardFaceStyle: DEFAULT_TABLETOP_THEME_PREFERENCE.cardFaceStyle,
+  fourColorDeck: false,
   holidayThemeMode: DEFAULT_TABLETOP_THEME_PREFERENCE.holidayThemeMode,
   holidayMusicMode: 'auto',
   ambientTrack: 'fireside_acoustic',
@@ -202,6 +204,7 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
   const rawBoard = section['boardTheme'];
   const rawBack = section['cardBack'];
   const rawFace = section['cardFaceStyle'];
+  const rawFourColor = section['fourColorDeck'];
   const rawHoliday = section['holidayThemeMode'];
   const rawHolidayMusic = section['holidayMusicMode'];
   const rawAmbient = section['ambientTrack'];
@@ -227,6 +230,8 @@ export function getCardGamesSettings(settings: ProfileSettings): CardGamesSettin
     boardTheme: isBoardThemeId(rawBoard) ? rawBoard : DEFAULT_CARD_GAMES_SETTINGS.boardTheme,
     cardBack: isCardBackId(rawBack) ? rawBack : DEFAULT_CARD_GAMES_SETTINGS.cardBack,
     cardFaceStyle: isCardFaceStyleId(rawFace) ? rawFace : DEFAULT_CARD_GAMES_SETTINGS.cardFaceStyle,
+    fourColorDeck:
+      typeof rawFourColor === 'boolean' ? rawFourColor : DEFAULT_CARD_GAMES_SETTINGS.fourColorDeck,
     holidayThemeMode: isHolidayThemeMode(rawHoliday)
       ? rawHoliday
       : DEFAULT_CARD_GAMES_SETTINGS.holidayThemeMode,

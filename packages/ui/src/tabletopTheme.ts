@@ -31,6 +31,7 @@ export interface TabletopThemePreference {
   readonly boardTheme?: BoardThemeId;
   readonly cardBack: CardBackId;
   readonly cardFaceStyle: CardFaceStyleId;
+  readonly fourColorDeck?: boolean;
   readonly holidayThemeMode: HolidayThemeMode;
 }
 
@@ -95,6 +96,7 @@ export const DEFAULT_TABLETOP_THEME_PREFERENCE: TabletopThemePreference = {
   boardTheme: 'classic_walnut',
   cardBack: 'botanical',
   cardFaceStyle: 'classic',
+  fourColorDeck: false,
   holidayThemeMode: 'auto',
 };
 
@@ -212,6 +214,7 @@ export function applyTabletopThemeToDocument(
   root.dataset.boardTheme = preference.boardTheme ?? 'classic_walnut';
   root.dataset.cardBack = preference.cardBack;
   root.dataset.cardFace = preference.cardFaceStyle;
+  root.dataset.fourColorDeck = preference.fourColorDeck ? 'true' : 'false';
   if (activeHoliday) {
     root.dataset.holidayTheme = activeHoliday;
   } else {

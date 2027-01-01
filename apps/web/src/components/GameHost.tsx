@@ -26,6 +26,7 @@ interface GameHostProps {
   readonly leaderboardService?: LeaderboardService;
   readonly headToHeadService?: HeadToHeadMatchService;
   readonly challengeService?: FamilyWordChallengeService;
+  readonly onUpdateSettings?: (next: ProfileSettings) => void;
   readonly onExitToLibrary: () => void;
 }
 
@@ -41,6 +42,7 @@ export function GameHost({
   leaderboardService,
   headToHeadService,
   challengeService,
+  onUpdateSettings,
   onExitToLibrary,
 }: GameHostProps) {
   const entry = shellGameRegistry.get(gameId);
@@ -73,6 +75,7 @@ export function GameHost({
     ...(leaderboardService ? { leaderboards: leaderboardService } : {}),
     ...(headToHeadService ? { headToHead: headToHeadService } : {}),
     ...(challengeService ? { challenges: challengeService } : {}),
+    ...(onUpdateSettings ? { onUpdateSettings } : {}),
     onExitToLibrary,
   };
 

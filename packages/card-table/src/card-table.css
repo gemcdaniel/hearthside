@@ -710,6 +710,65 @@ button.hs-ct-card:focus-visible {
   pointer-events: none;
 }
 
+.hs-ct-card-topbar-layout {
+  padding: 2px 3px 3px;
+}
+
+.hs-ct-card-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1px;
+  width: 100%;
+  line-height: 1;
+}
+
+.hs-ct-card-topbar .hs-ct-card-rank {
+  font-size: clamp(0.7rem, 2.7vw, 0.96rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.hs-ct-card-bold-idx.hs-ct-card-topbar-layout .hs-ct-card-rank {
+  font-size: clamp(0.72rem, 2.8vw, 1rem);
+  font-weight: 900;
+}
+
+.hs-ct-card-suit-topbar {
+  width: clamp(11px, 2.8vw, 15px);
+  height: clamp(11px, 2.8vw, 15px);
+  flex: 0 0 auto;
+  display: block;
+}
+
+.hs-ct-card-center-topbar {
+  top: 26%;
+  bottom: 4%;
+}
+
+@media (max-width: 639px) {
+  .hs-ct-card-topbar-layout {
+    padding: 2px 2px 2px;
+  }
+
+  .hs-ct-card-topbar .hs-ct-card-rank {
+    font-size: 0.72rem;
+    letter-spacing: -0.06em;
+  }
+
+  .hs-ct-card-bold-idx.hs-ct-card-topbar-layout .hs-ct-card-rank {
+    font-size: 0.74rem;
+  }
+
+  .hs-ct-card-suit-topbar {
+    width: 11px;
+    height: 11px;
+  }
+}
+
 .hs-ct-card-suit-lg {
   width: 24px;
   height: 24px;
@@ -2174,6 +2233,16 @@ button.hs-ct-card:focus-visible {
   max-width: 100%;
   min-width: 0;
   overflow: visible;
+}
+
+.hs-ct-fanned-discard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
 }
 
 .hs-ct-fanned-track {

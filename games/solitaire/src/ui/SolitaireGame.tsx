@@ -1,4 +1,5 @@
 import {
+  CARD_GAMES_SETTINGS_KEY,
   CardBack,
   getCardGamesSettings,
   formatSanctuaryDate,
@@ -11,7 +12,7 @@ import {
   type HowToPlayContent,
   type Suit,
 } from '@hearthside/card-table';
-import type { ShellServices } from '@hearthside/game-core';
+import { updateGameSettings, type ShellServices } from '@hearthside/game-core';
 import {
   useCallback,
   useEffect,
@@ -117,14 +118,14 @@ export function computeColumnOffsets(
 
   const faceDownCount = cards.slice(0, -1).filter((c) => !c.faceUp).length;
   const faceUpCount = n - 1 - faceDownCount;
-  const baseDown = Math.max(9, Math.round(cardHeight * 0.14));
-  const baseUp = Math.max(20, Math.round(cardHeight * 0.28));
-  const maxSpan = Math.max(24, availHeight - cardHeight - 48);
+  const baseDown = Math.max(8, Math.round(cardHeight * 0.13));
+  const baseUp = Math.max(22, Math.round(cardHeight * 0.34));
+  const maxSpan = Math.max(24, availHeight - cardHeight - 16);
   const desiredSpan = faceDownCount * baseDown + faceUpCount * baseUp;
   const scale = desiredSpan > maxSpan ? maxSpan / desiredSpan : 1;
 
   const stepDown = Math.max(5, baseDown * scale);
-  const stepUp = Math.max(11, baseUp * scale);
+  const stepUp = Math.max(12, baseUp * scale);
 
   const offsets: number[] = [0];
   let y = 0;
@@ -200,6 +201,24 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [muted, setMuted] = useState(!services.settings.sfxEnabled);
+  const [fourColorDeck, setFourColorDeck] = useState<boolean>(cardSettings.fourColorDeck);
+
+  useEffect(() => {
+    setFourColorDeck(cardSettings.fourColorDeck);
+  }, [cardSettings.fourColorDeck]);
+
+  const toggleFourColor = useCallback(() => {
+    setFourColorDeck((curr) => {
+      const next = !curr;
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.fourColorDeck = next ? 'true' : 'false';
+      }
+      services.onUpdateSettings?.(
+        updateGameSettings(services.settings, CARD_GAMES_SETTINGS_KEY, { fourColorDeck: next }),
+      );
+      return next;
+    });
+  }, [services]);
   const [autoRunning, setAutoRunning] = useState(false);
   const [personalBestBeat, setPersonalBestBeat] = useState(false);
   const [drag, setDrag] = useState<DragSource | null>(null);
@@ -805,6 +824,17 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
           <button
             type="button"
             className="hs-sol-hud-btn"
+            data-testid="solitaire-four-color-toggle"
+            aria-label="4-Color deck"
+            aria-pressed={fourColorDeck}
+            title={fourColorDeck ? 'Switch to 2-color deck' : 'Switch to 4-color deck'}
+            onClick={toggleFourColor}
+          >
+            4-Color
+          </button>
+          <button
+            type="button"
+            className="hs-sol-hud-btn"
             aria-label={muted ? 'Muted: unmute audio' : 'SFX: mute audio'}
             aria-pressed={muted}
             onClick={toggleMute}
@@ -896,6 +926,7 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
                       <PlayingCard
                         card={card}
                         faceStyle={cardSettings.cardFaceStyle}
+                        fourColor={fourColorDeck}
                         className="hs-sol-card-fill"
                       />
                     </button>
@@ -903,6 +934,7 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
                     <PlayingCard
                       card={card}
                       faceStyle={cardSettings.cardFaceStyle}
+                      fourColor={fourColorDeck}
                       className="hs-sol-card-fill"
                     />
                   )}
@@ -940,6 +972,7 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
                     <PlayingCard
                       card={topCard}
                       faceStyle={cardSettings.cardFaceStyle}
+                      fourColor={fourColorDeck}
                       className="hs-sol-card-fill"
                     />
                   </button>
@@ -1031,6 +1064,8 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
                             <PlayingCard
                               card={parsedCard}
                               faceStyle={cardSettings.cardFaceStyle}
+                              indexLayout="top-bar"
+                              fourColor={fourColorDeck}
                               className="hs-sol-card-fill"
                             />
                           </button>
@@ -1091,6 +1126,8 @@ export function SolitaireGame({ services, initialMode, wasmClientFactory }: Soli
               <PlayingCard
                 card={card}
                 faceStyle={cardSettings.cardFaceStyle}
+                indexLayout="top-bar"
+                fourColor={fourColorDeck}
                 className="hs-sol-card-fill"
               />
             </div>

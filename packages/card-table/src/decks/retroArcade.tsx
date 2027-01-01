@@ -405,6 +405,8 @@ export const RETRO_ARCADE_DECK: CardDeckDefinition = {
     faceBorder: '#3D4775',
     redSuit: '#FF4D79',
     blackSuit: '#4CE0FF',
+    fourColorDiamond: '#60a5fa',
+    fourColorClub: '#34d399',
     goldAccent: '#FFD23F',
     goldSoft: 'rgba(255, 210, 63, 0.16)',
     frameStroke: 'rgba(76, 224, 255, 0.36)',

@@ -1083,6 +1083,7 @@ export function App() {
               audio={audioService}
               isSignedIn={isApproved}
               headToHeadService={activeHeadToHeadService}
+              onUpdateSettings={handleUpdateSettings}
               onExitToLibrary={handleLeaveRoom}
             />
           ) : (
@@ -1112,6 +1113,7 @@ export function App() {
             syncService={activeGameSyncService}
             leaderboardService={activeGameLeaderboardService}
             challengeService={activeGameChallengeService}
+            onUpdateSettings={handleUpdateSettings}
             onExitToLibrary={handleExitToLibrary}
           />
         ) : activeTab === 'play' ? (

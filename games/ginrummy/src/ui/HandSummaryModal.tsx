@@ -131,8 +131,13 @@ export function HandSummaryModal({
         </ul>
 
         <div className="hs-gr-modal-actions">
-          <button type="button" className="hs-gr-btn-primary" onClick={onNextHand}>
-            Next Hand
+          <button
+            type="button"
+            className="hs-gr-btn-primary"
+            data-testid="ginrummy-next-hand-btn"
+            onClick={onNextHand}
+          >
+            Deal Hand {handNumber + 1}
           </button>
         </div>
       </div>

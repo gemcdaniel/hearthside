@@ -35,7 +35,30 @@ function resolveActiveDeckId(explicit?: CardFaceStyleId | CardDeckId): string | 
   return undefined;
 }
 
-function suitColorFor(suit: Suit, deck: ReturnType<typeof resolveCardDeck>): string {
+function resolveFourColor(explicit?: boolean): boolean {
+  if (explicit !== undefined) {
+    return explicit;
+  }
+  if (typeof document !== 'undefined') {
+    return document.documentElement.dataset.fourColorDeck === 'true';
+  }
+  return false;
+}
+
+function suitColorFor(
+  suit: Suit,
+  deck: ReturnType<typeof resolveCardDeck>,
+  fourColor: boolean,
+): string {
+  if (fourColor) {
+    if (suit === 'D') {
+      return deck.palette.fourColorDiamond ?? '#1d4ed8';
+    }
+    if (suit === 'C') {
+      return deck.palette.fourColorClub ?? '#15803d';
+    }
+    return isRedSuit(suit) ? deck.palette.redSuit : deck.palette.blackSuit;
+  }
   if (suit === 'D' && deck.palette.diamondSuit) {
     return deck.palette.diamondSuit;
   }
@@ -45,7 +68,11 @@ function suitColorFor(suit: Suit, deck: ReturnType<typeof resolveCardDeck>): str
   return isRedSuit(suit) ? deck.palette.redSuit : deck.palette.blackSuit;
 }
 
-function deckStyleVars(deck: ReturnType<typeof resolveCardDeck>, suit?: Suit): CSSProperties {
+function deckStyleVars(
+  deck: ReturnType<typeof resolveCardDeck>,
+  suit?: Suit,
+  fourColor = false,
+): CSSProperties {
   const vars: Record<string, string> = {
     '--hs-ct-card-bg': deck.palette.faceBg,
     '--hs-ct-card-border': deck.palette.faceBorder,
@@ -57,7 +84,7 @@ function deckStyleVars(deck: ReturnType<typeof resolveCardDeck>, suit?: Suit): C
     '--hs-ct-corner-font': deck.palette.cornerFont,
   };
   if (suit) {
-    vars['color'] = suitColorFor(suit, deck);
+    vars['color'] = suitColorFor(suit, deck, fourColor);
   }
   return vars as CSSProperties;
 }
@@ -189,6 +216,8 @@ export interface PlayingCardProps {
   readonly faceDown?: boolean;
   readonly backPattern?: CardBackId;
   readonly faceStyle?: CardFaceStyleId | CardDeckId;
+  readonly indexLayout?: 'corner' | 'top-bar';
+  readonly fourColor?: boolean;
   readonly playable?: boolean;
   readonly selected?: boolean;
   readonly disabled?: boolean;
@@ -206,6 +235,8 @@ export function PlayingCard({
   faceDown = false,
   backPattern,
   faceStyle,
+  indexLayout = 'corner',
+  fourColor,
   playable = false,
   selected = false,
   disabled = false,
@@ -241,7 +272,9 @@ export function PlayingCard({
   const cardCode = formatCardCode(card);
   const deck = resolveCardDeck(resolveActiveDeckId(faceStyle));
   const activePattern = resolvePattern(backPattern, deck.defaultBack);
-  const styleVars = faceDown ? undefined : deckStyleVars(deck, card.suit);
+  const effectiveFourColor = resolveFourColor(fourColor);
+  const styleVars = faceDown ? undefined : deckStyleVars(deck, card.suit, effectiveFourColor);
+  const isTopBar = !faceDown && indexLayout === 'top-bar';
 
   const stateParts: string[] = [];
   if (selected) stateParts.push('selected');
@@ -261,6 +294,9 @@ export function PlayingCard({
     `hs-ct-card-${size}`,
     faceDown ? 'hs-ct-card-back' : 'hs-ct-card-face',
     !faceDown && (red ? 'hs-ct-suit-red' : 'hs-ct-suit-black'),
+    !faceDown && `hs-ct-suit-${card.suit.toLowerCase()}`,
+    !faceDown && effectiveFourColor && 'hs-ct-card-four-color',
+    isTopBar && 'hs-ct-card-topbar-layout',
     !faceDown && deck.ornateCorners && 'hs-ct-card-ornate',
     !faceDown && deck.boldIndices && 'hs-ct-card-bold-idx',
     playable && !disabled && 'hs-ct-card-playable',
@@ -273,6 +309,18 @@ export function PlayingCard({
 
   const content = faceDown ? (
     renderCardBackPattern(activePattern, deck)
+  ) : isTopBar ? (
+    <>
+      <span className="hs-ct-card-topbar" data-card-topbar="true" aria-hidden="true">
+        <span className="hs-ct-card-rank" data-rank={rankLabel} />
+        {deck.renderSuitPip(card.suit, 'hs-ct-card-suit-topbar')}
+      </span>
+      <span className="hs-ct-card-center hs-ct-card-center-topbar" aria-hidden="true">
+        {card.rank === 11 || card.rank === 12 || card.rank === 13
+          ? deck.renderCourtArt(card.rank, card.suit)
+          : deck.renderSuitPip(card.suit, 'hs-ct-card-suit-lg')}
+      </span>
+    </>
   ) : (
     <>
       <span className="hs-ct-card-corner hs-ct-card-corner-top" aria-hidden="true">
@@ -304,6 +352,9 @@ export function PlayingCard({
         data-card={faceDown ? 'back' : cardCode}
         data-card-back={faceDown ? activePattern : undefined}
         data-card-face={!faceDown ? deck.id : undefined}
+        data-suit={!faceDown ? card.suit : undefined}
+        data-index-layout={!faceDown ? indexLayout : undefined}
+        data-four-color={!faceDown ? (effectiveFourColor ? 'true' : 'false') : undefined}
         data-playable={playable && !disabled ? 'true' : undefined}
         data-selected={selected ? 'true' : undefined}
         tabIndex={tabIndex}
@@ -324,6 +375,9 @@ export function PlayingCard({
       data-card={faceDown ? 'back' : cardCode}
       data-card-back={faceDown ? activePattern : undefined}
       data-card-face={!faceDown ? deck.id : undefined}
+      data-suit={!faceDown ? card.suit : undefined}
+      data-index-layout={!faceDown ? indexLayout : undefined}
+      data-four-color={!faceDown ? (effectiveFourColor ? 'true' : 'false') : undefined}
       data-playable={playable && !disabled ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
     >

@@ -951,6 +951,9 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                   type="button"
                   className="hs-gr-pile-btn"
                   aria-label="Draw from stock"
+                  data-draw-ready={
+                    isMyTurn && isDraw && activeSnapshot.canDrawStock ? 'true' : undefined
+                  }
                   disabled={!activeSnapshot.canDrawStock}
                   onClick={() => void dispatchAction({ kind: 'draw_stock' })}
                 >
@@ -967,9 +970,28 @@ export function GinRummyGame({ services, initialMode }: GinRummyGameProps) {
                   <button
                     type="button"
                     className="hs-gr-pile-btn"
-                    aria-label="Take top discard"
-                    disabled={!activeSnapshot.canDrawDiscard}
-                    onClick={() => void dispatchAction({ kind: 'draw_discard' })}
+                    aria-label={
+                      canDiscardSelected && validSelected
+                        ? `Discard ${validSelected} onto discard pile`
+                        : 'Take top discard'
+                    }
+                    data-draw-ready={
+                      (isMyTurn && (isDraw || isFirstDraw) && activeSnapshot.canDrawDiscard) ||
+                      (canDiscardSelected && Boolean(validSelected))
+                        ? 'true'
+                        : undefined
+                    }
+                    disabled={
+                      !activeSnapshot.canDrawDiscard &&
+                      !(canDiscardSelected && Boolean(validSelected))
+                    }
+                    onClick={() => {
+                      if (canDiscardSelected && validSelected) {
+                        void dispatchAction({ kind: 'discard', card: validSelected });
+                      } else {
+                        void dispatchAction({ kind: 'draw_discard' });
+                      }
+                    }}
                   >
                     <PlayingCard
                       card={codeToCard(activeSnapshot.discardTop)}

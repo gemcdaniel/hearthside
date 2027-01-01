@@ -28,6 +28,13 @@ import {
 import type { ShellServices } from '@hearthside/game-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RUMMY500_SCHEMA_VERSION, parseRummy500LaunchMode } from '../metadata';
+import {
+  canLayoffOnMeld,
+  findPlayableDiscardPickup,
+  formatShortCodeLabel,
+  sortRummyHand,
+  validateMeldSelection,
+} from '../rules';
 import type {
   Rummy500Action,
   Rummy500GameState,
@@ -145,7 +152,11 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
   const [gameState, setGameState] = useState<Rummy500GameState | null>(null);
   const [snapshot, setSnapshot] = useState<Rummy500SeatSnapshot | null>(null);
   const [soloBanter, setSoloBanter] = useState<BanterMessage | null>(null);
-  const [selectedIndices, setSelectedIndices] = useState<Set<number>>(new Set());
+  const [selectedCodesSet, setSelectedCodesSet] = useState<Set<string>>(new Set());
+  const [sortMode, setSortMode] = useState<'rank' | 'suit'>('rank');
+  const [pendingPickupIdx, setPendingPickupIdx] = useState<number | null>(null);
+  const [viewingFinalResults, setViewingFinalResults] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [howToOpen, setHowToOpen] = useState(false);
   const [joinCode, setJoinCode] = useState(launch.roomCode ?? '');
@@ -160,6 +171,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
   const lastEnqueuedBanterRef = useRef<string | null>(null);
   const recordedMatchRef = useRef<string | null>(null);
   const prevOnlineTurnRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const fastBots =
     typeof window !== 'undefined' &&
     Boolean((window as unknown as { __HEARTHSIDE_FAST_BOTS__?: boolean }).__HEARTHSIDE_FAST_BOTS__);
@@ -171,8 +183,18 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
     return clientRef.current;
   }, [wasmClientFactory]);
 
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
   useEffect(() => {
     return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       clientRef.current?.dispose();
       clientRef.current = null;
     };
@@ -229,7 +251,11 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
       const snap = await getClient().snapshotForSeat(st, 0);
       setGameState(st);
       setSnapshot(snap);
-      setSelectedIndices(new Set());
+      setSelectedCodesSet(new Set());
+      setPendingPickupIdx(null);
+      if (st.phase !== 'finished') {
+        setViewingFinalResults(false);
+      }
 
       if (st.phase === 'finished' && recordedMatchRef.current !== `r5-${st.seed}`) {
         recordedMatchRef.current = `r5-${st.seed}`;
@@ -295,6 +321,9 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
       setBusy(true);
       setSetupConfig(cfg);
       setErrorMsg(null);
+      setToastMsg(null);
+      setPendingPickupIdx(null);
+      setViewingFinalResults(false);
       recordedMatchRef.current = null;
       savePreset({
         opponentCount: cfg.opponentCount,
@@ -347,14 +376,18 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
           audio.playChime();
         } else if (action.type === 'discard') {
           audio.playCardSnap();
+        } else if (action.type === 'next_hand') {
+          audio.playShuffle();
         }
         emitBanterEvents(res.state, res.events);
         await syncSnapshot(res.state);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Invalid move.');
+        const msg = err instanceof Error ? err.message : 'Invalid move.';
+        setErrorMsg(msg);
+        showToast(msg);
       }
     },
-    [audio, emitBanterEvents, gameState, getClient, syncSnapshot],
+    [audio, emitBanterEvents, gameState, getClient, showToast, syncSnapshot],
   );
 
   useEffect(() => {
@@ -861,16 +894,83 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
 
   const viewerSeat = activeSnap.viewerSeat;
   const isMyTurn = activeSnap.turn === viewerSeat;
-  const handCards = (activeSnap.myHand ?? [])
+  const canDrawNow = isMyTurn && activeSnap.phase === 'draw';
+  const canPlayNow = isMyTurn && activeSnap.phase === 'meld_and_layoff';
+  const sortedHandCodes = sortRummyHand(activeSnap.myHand ?? [], sortMode);
+  const handCards = sortedHandCodes
     .map((code) => parseCardCode(code))
     .filter((c): c is Card => c !== null);
   const discardCards = (activeSnap.discardPile ?? [])
     .map((code) => parseCardCode(code))
     .filter((c): c is Card => c !== null);
-  const selectedCodes = Array.from(selectedIndices)
-    .map((i) => handCards[i])
-    .filter((c): c is Card => Boolean(c))
-    .map(formatCardCode);
+  const selectedIndices = new Set<number>();
+  const selectedCodes: string[] = [];
+  sortedHandCodes.forEach((code, idx) => {
+    if (selectedCodesSet.has(code)) {
+      selectedIndices.add(idx);
+      selectedCodes.push(code);
+    }
+  });
+  const selectedCards = selectedCodes
+    .map((code) => parseCardCode(code))
+    .filter((c): c is Card => c !== null);
+  const meldCheck = validateMeldSelection(selectedCards, activeSnap.options.aceValue);
+  const canDiscardSingle = canPlayNow && selectedCodes.length === 1 && !activeSnap.mustMeldCard;
+  const parsedTableMelds = (activeSnap.tableMelds ?? []).map((m) => ({
+    ...m,
+    parsedCards: (m.cards ?? []).map((c) => parseCardCode(c)).filter((c): c is Card => c !== null),
+  }));
+  const legalLayoffMeldIds =
+    canPlayNow && selectedCards.length === 1 && selectedCards[0]
+      ? parsedTableMelds
+          .filter((m) => canLayoffOnMeld(selectedCards[0]!, { kind: m.kind, cards: m.parsedCards }))
+          .map((m) => m.id)
+      : [];
+
+  const handleDiscardPickupAttempt = (idx: number) => {
+    if (!canDrawNow) return;
+    const picked = discardCards[idx];
+    if (!picked) return;
+    const cardsAbove = discardCards.slice(idx + 1);
+    const legal = findPlayableDiscardPickup(
+      picked,
+      cardsAbove,
+      handCards,
+      parsedTableMelds.map((m) => ({ kind: m.kind, cards: m.parsedCards })),
+    );
+    if (!legal) {
+      showToast(
+        `${formatShortCodeLabel(formatCardCode(picked))} can't be melded or laid off yet — draw from Stock instead.`,
+      );
+      return;
+    }
+    if (idx < discardCards.length - 1) {
+      setPendingPickupIdx(idx);
+      return;
+    }
+    setPendingPickupIdx(null);
+    void sendAction({ type: 'draw_discard', discardIndex: idx });
+  };
+
+  const pendingPickupValid =
+    canDrawNow &&
+    pendingPickupIdx !== null &&
+    pendingPickupIdx >= 0 &&
+    pendingPickupIdx < discardCards.length;
+
+  const activePlayerName = activeSnap.seats[activeSnap.turn]?.displayName ?? 'Opponent';
+  const turnPrompt =
+    activeSnap.phase === 'hand_summary'
+      ? `Hand ${activeSnap.handNumber} complete`
+      : activeSnap.phase === 'finished'
+        ? 'Match complete'
+        : canDrawNow
+          ? 'Tap Stock or Discard to draw'
+          : canPlayNow
+            ? activeSnap.mustMeldCard
+              ? `Meld or lay off ${formatShortCodeLabel(activeSnap.mustMeldCard)} before discarding`
+              : 'Meld, Lay Off, or pick 1 card to Discard'
+            : `${activePlayerName} is playing…`;
 
   const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
   const opponents: SeatDisplayInfo[] = activeSnap.seats
@@ -904,245 +1004,401 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
       };
     });
 
-  const tableMelds: TableMeldDisplay[] = (activeSnap.tableMelds ?? []).map((m) => ({
+  const tableMelds: TableMeldDisplay[] = parsedTableMelds.map((m) => ({
     id: m.id,
     ownerName: activeSnap.seats[m.ownerSeat]?.displayName ?? `Seat ${m.ownerSeat + 1}`,
     kind: m.kind,
-    cards: (m.cards ?? []).map((c) => parseCardCode(c)).filter((c): c is Card => c !== null),
-    canLayoffSelected:
-      isMyTurn && activeSnap.phase === 'meld_and_layoff' && selectedCodes.length === 1,
+    cards: m.parsedCards,
+    canLayoffSelected: legalLayoffMeldIds.includes(m.id),
   }));
 
   const playableSet = new Set<number>();
-  if (isMyTurn && activeSnap.phase === 'meld_and_layoff') {
+  if (canPlayNow) {
     handCards.forEach((_, i) => playableSet.add(i));
   }
 
+  const showHandSummaryModal =
+    (activeSnap.phase === 'hand_summary' ||
+      (activeSnap.phase === 'finished' && !viewingFinalResults)) &&
+    Boolean(activeSnap.lastRound);
+  const canDealNextHand =
+    !isOnline ||
+    activeSnap.turn === viewerSeat ||
+    activeSnap.seats[activeSnap.turn]?.kind === 'cpu';
+  const lastRound = activeSnap.lastRound;
+  const handEndReason = lastRound
+    ? lastRound.stockEmptied
+      ? 'Stock ran out — remaining cards deducted.'
+      : `${activeSnap.seats[lastRound.outSeat]?.displayName ?? 'A player'} went out!`
+    : '';
+  const hasRummyBonus = Boolean(lastRound?.rows.some((r) => r.rummyBonus));
+  const selectedDiscardLabel = selectedCodes[0] ? formatShortCodeLabel(selectedCodes[0]) : '';
+  const noticeText = toastMsg ?? errorMsg;
+
   return (
-    <CardTableShell
-      ariaLabel="Rummy 500 table"
-      header={
-        <div className="hs-r5-topbar">
-          <button
-            type="button"
-            className="hs-r5-btn"
-            onClick={() => {
-              if (isOnline) {
-                cardRoom.leave();
-                setOnlineCode(null);
-              }
-              services.onExitToLibrary();
-            }}
-          >
-            Exit
-          </button>
-          <h1 className="hs-r5-title">Rummy 500</h1>
-          <span className="hs-r5-pill">Hand {activeSnap.handNumber}</span>
-        </div>
-      }
-      opponents={opponents}
-      activeBanter={banterQueue.activeBanter}
-      speakingSeatIndex={banterQueue.speakingSeatIndex}
-      isVoicePlaying={banterQueue.isVoicePlaying}
-      captionsEnabled={captionsEnabled}
-      cpuBanterEnabled={cardSettings.cpuBanterEnabled}
-      cardBack={cardSettings.cardBack}
-      tableTheme={cardSettings.tableTheme}
-      faceStyle={cardSettings.cardFaceStyle}
-      howToPlay={howToPlayContent}
-      choreography={choreography}
-      audioControls={audioControls}
-      systemNotice={isOnline ? cardRoom.systemNotice : null}
-      onDismissBanter={(id) => {
-        banterQueue.dismiss(id);
-        if (isOnline) {
-          cardRoom.dismissBanter(id);
-        } else {
-          setSoloBanter((curr) => (curr?.id === id ? null : curr));
-        }
-      }}
-      onHostTakeoverSeat={
-        isOnline
-          ? (seatIndex) => {
-              void cardRoom.takeoverSeatWithCpu(seatIndex).catch((err) => {
-                setErrorMsg(err instanceof Error ? err.message : 'CPU takeover failed.');
-              });
-            }
-          : undefined
-      }
-      centerContent={
-        <div className="hs-r5-felt-zone">
-          <div className="hs-r5-scores-row">
-            <span className="hs-r5-pill hs-r5-pill-accent">
-              You: {activeSnap.scores[viewerSeat] ?? 0}/{activeSnap.options.targetScore}
+    <>
+      <CardTableShell
+        ariaLabel="Rummy 500 table"
+        header={
+          <div className="hs-r5-topbar">
+            <button
+              type="button"
+              className="hs-r5-btn"
+              onClick={() => {
+                if (isOnline) {
+                  cardRoom.leave();
+                  setOnlineCode(null);
+                }
+                services.onExitToLibrary();
+              }}
+            >
+              Exit
+            </button>
+            <h1 className="hs-r5-title">Rummy 500</h1>
+            <span className="hs-r5-pill" data-testid="rummy500-hand-badge">
+              Hand {activeSnap.handNumber}
             </span>
-            <span className="hs-r5-pill">Melded: {activeSnap.meldedPoints[viewerSeat] ?? 0}</span>
           </div>
+        }
+        opponents={opponents}
+        activeBanter={banterQueue.activeBanter}
+        speakingSeatIndex={banterQueue.speakingSeatIndex}
+        isVoicePlaying={banterQueue.isVoicePlaying}
+        captionsEnabled={captionsEnabled}
+        cpuBanterEnabled={cardSettings.cpuBanterEnabled}
+        cardBack={cardSettings.cardBack}
+        tableTheme={cardSettings.tableTheme}
+        faceStyle={cardSettings.cardFaceStyle}
+        howToPlay={howToPlayContent}
+        choreography={choreography}
+        audioControls={audioControls}
+        systemNotice={isOnline ? cardRoom.systemNotice : null}
+        onDismissBanter={(id) => {
+          banterQueue.dismiss(id);
+          if (isOnline) {
+            cardRoom.dismissBanter(id);
+          } else {
+            setSoloBanter((curr) => (curr?.id === id ? null : curr));
+          }
+        }}
+        onHostTakeoverSeat={
+          isOnline
+            ? (seatIndex) => {
+                void cardRoom.takeoverSeatWithCpu(seatIndex).catch((err) => {
+                  setErrorMsg(err instanceof Error ? err.message : 'CPU takeover failed.');
+                });
+              }
+            : undefined
+        }
+        centerContent={
+          <div className="hs-r5-felt-zone">
+            {noticeText ? (
+              <div className="hs-r5-toast-slot" role="status" aria-live="polite">
+                <span className="hs-r5-toast" data-testid="rummy500-toast">
+                  {noticeText}
+                </span>
+              </div>
+            ) : null}
 
-          {activeSnap.mustMeldCard && isMyTurn ? (
-            <span className="hs-r5-pill hs-r5-pill-accent" role="alert">
-              Meld {activeSnap.mustMeldCard} this turn
-            </span>
-          ) : null}
-
-          <div className="hs-r5-draw-row">
-            <div className="hs-r5-stock-wrap">
-              <span className="hs-r5-stock-badge">{activeSnap.stockCount}</span>
-              <button
-                type="button"
-                className="hs-r5-stock-btn"
-                disabled={!isMyTurn || activeSnap.phase !== 'draw'}
-                aria-label="Draw from stock pile"
-                onClick={() => void sendAction({ type: 'draw_stock' })}
-              >
-                <CardBack size="sm" pattern={cardSettings.cardBack} />
-              </button>
-              <span className="hs-r5-label">Stock</span>
+            <div className="hs-r5-scores-row">
+              <span className="hs-r5-pill hs-r5-pill-accent">
+                You: {activeSnap.scores[viewerSeat] ?? 0}/{activeSnap.options.targetScore}
+              </span>
+              <span className="hs-r5-pill">Melded: {activeSnap.meldedPoints[viewerSeat] ?? 0}</span>
             </div>
 
-            <FannedDiscardPile
-              cards={discardCards}
-              canPickup={isMyTurn && activeSnap.phase === 'draw'}
-              faceStyle={cardSettings.cardFaceStyle}
-              onPickupFromIndex={(idx) =>
-                void sendAction({ type: 'draw_discard', discardIndex: idx })
-              }
-            />
-          </div>
-
-          <TableMeldsZone
-            melds={tableMelds}
-            faceStyle={cardSettings.cardFaceStyle}
-            onLayoffToMeld={(meldId) => {
-              if (selectedCodes.length === 1 && selectedCodes[0]) {
-                void sendAction({ type: 'layoff', card: selectedCodes[0], meldId });
-              }
-            }}
-          />
-
-          {activeSnap.phase === 'hand_summary' && activeSnap.lastRound ? (
-            <div className="hs-r5-modal-card" role="dialog" aria-label="Hand Complete">
-              <strong className="hs-r5-title">
-                Hand {activeSnap.lastRound.handNumber} Summary
-              </strong>
-              <table className="hs-r5-score-table">
-                <thead>
-                  <tr>
-                    <th>Player</th>
-                    <th>Melded</th>
-                    <th>Left</th>
-                    <th>Round</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeSnap.lastRound.rows.map((row) => (
-                    <tr key={row.seat}>
-                      <td>{activeSnap.seats[row.seat]?.displayName ?? `Seat ${row.seat + 1}`}</td>
-                      <td>
-                        +{row.meldedPoints}
-                        {row.rummyBonus ? ' (2×)' : ''}
-                      </td>
-                      <td>-{row.deadwood}</td>
-                      <td>{row.roundDelta >= 0 ? `+${row.roundDelta}` : row.roundDelta}</td>
-                      <td>{row.totalAfter}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!isOnline || activeSnap.turn === viewerSeat ? (
+            <div className="hs-r5-draw-row">
+              <div className="hs-r5-stock-wrap">
+                <span className="hs-r5-stock-badge">{activeSnap.stockCount}</span>
                 <button
                   type="button"
-                  className="hs-r5-btn hs-r5-btn-primary"
+                  className={`hs-r5-stock-btn${canDrawNow ? ' hs-r5-draw-target-active' : ''}`}
+                  data-testid="rummy500-stock-btn"
+                  disabled={!canDrawNow}
+                  aria-label="Draw from stock pile"
+                  onClick={() => {
+                    setPendingPickupIdx(null);
+                    void sendAction({ type: 'draw_stock' });
+                  }}
+                >
+                  <CardBack size="sm" pattern={cardSettings.cardBack} />
+                </button>
+                <span className="hs-r5-label">Stock</span>
+              </div>
+
+              <div
+                className={`hs-r5-discard-wrap${canDrawNow ? ' hs-r5-draw-target-active' : ''}${canDiscardSingle ? ' hs-r5-discard-drop-active' : ''}`}
+                onClick={
+                  canDiscardSingle && selectedCodes[0]
+                    ? () => void sendAction({ type: 'discard', card: selectedCodes[0]! })
+                    : undefined
+                }
+              >
+                <FannedDiscardPile
+                  cards={discardCards}
+                  canPickup={canDrawNow}
+                  faceStyle={cardSettings.cardFaceStyle}
+                  onPickupFromIndex={handleDiscardPickupAttempt}
+                />
+              </div>
+            </div>
+
+            {pendingPickupValid && pendingPickupIdx !== null ? (
+              <div
+                className="hs-r5-pickup-confirm"
+                role="group"
+                aria-label="Confirm buried discard pickup"
+                data-testid="rummy500-pickup-confirm"
+              >
+                <span>
+                  Pick up {discardCards.length - pendingPickupIdx} cards &amp; meld{' '}
+                  {formatShortCodeLabel(formatCardCode(discardCards[pendingPickupIdx]!))}?
+                </span>
+                <div className="hs-r5-actions-row">
+                  <button
+                    type="button"
+                    className="hs-r5-btn hs-r5-btn-primary"
+                    onClick={() => {
+                      const idx = pendingPickupIdx;
+                      setPendingPickupIdx(null);
+                      void sendAction({ type: 'draw_discard', discardIndex: idx });
+                    }}
+                  >
+                    Pick Up {discardCards.length - pendingPickupIdx}
+                  </button>
+                  <button
+                    type="button"
+                    className="hs-r5-btn"
+                    onClick={() => setPendingPickupIdx(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            <TableMeldsZone
+              melds={tableMelds}
+              faceStyle={cardSettings.cardFaceStyle}
+              onLayoffToMeld={(meldId) => {
+                if (selectedCodes.length === 1 && selectedCodes[0]) {
+                  void sendAction({ type: 'layoff', card: selectedCodes[0], meldId });
+                }
+              }}
+            />
+
+            {activeSnap.lastBanner ? (
+              <p className="hs-r5-banner" role="status">
+                {activeSnap.lastBanner}
+              </p>
+            ) : null}
+          </div>
+        }
+        hand={
+          <div className="hs-r5-hand-zone">
+            <p className="hs-r5-turn-prompt" data-testid="rummy500-turn-prompt" aria-live="polite">
+              {turnPrompt}
+            </p>
+            <div className="hs-r5-actions-row hs-r5-hand-actions">
+              <button
+                type="button"
+                className="hs-r5-btn"
+                data-testid="rummy500-sort-btn"
+                title={`Sort hand by ${sortMode === 'rank' ? 'suit' : 'rank'}`}
+                onClick={() => setSortMode((curr) => (curr === 'rank' ? 'suit' : 'rank'))}
+              >
+                Sort: {sortMode === 'rank' ? 'Rank' : 'Suit'}
+              </button>
+              {canPlayNow ? (
+                <>
+                  <button
+                    type="button"
+                    className={`hs-r5-btn${meldCheck.valid ? ' hs-r5-btn-primary' : ''}`}
+                    data-testid="rummy500-meld-btn"
+                    disabled={!meldCheck.valid}
+                    onClick={() => void sendAction({ type: 'meld', cards: selectedCodes })}
+                  >
+                    {meldCheck.valid ? `Meld (+${meldCheck.points} pts)` : 'Meld'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`hs-r5-btn${legalLayoffMeldIds.length > 0 && !meldCheck.valid ? ' hs-r5-btn-primary' : ''}`}
+                    data-testid="rummy500-layoff-btn"
+                    disabled={selectedCodes.length !== 1 || legalLayoffMeldIds.length === 0}
+                    onClick={() => {
+                      const targetId = legalLayoffMeldIds[0];
+                      if (selectedCodes[0] && targetId) {
+                        void sendAction({
+                          type: 'layoff',
+                          card: selectedCodes[0],
+                          meldId: targetId,
+                        });
+                      }
+                    }}
+                  >
+                    Lay Off
+                  </button>
+                  <button
+                    type="button"
+                    className={`hs-r5-btn${canDiscardSingle && !meldCheck.valid && legalLayoffMeldIds.length === 0 ? ' hs-r5-btn-primary' : ''}`}
+                    data-testid="rummy500-discard-btn"
+                    disabled={!canDiscardSingle}
+                    onClick={() =>
+                      selectedCodes[0]
+                        ? void sendAction({ type: 'discard', card: selectedCodes[0] })
+                        : undefined
+                    }
+                  >
+                    {canDiscardSingle ? `Discard ${selectedDiscardLabel}` : 'Discard'}
+                  </button>
+                </>
+              ) : null}
+            </div>
+            <PlayerHand
+              cards={handCards}
+              playableIndices={playableSet}
+              selectedIndices={selectedIndices}
+              faceStyle={cardSettings.cardFaceStyle}
+              tapToConfirmMode="off"
+              onCardActivate={(_card, idx) => {
+                if (!canPlayNow) return;
+                const code = sortedHandCodes[idx];
+                if (!code) return;
+                setSelectedCodesSet((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(code)) {
+                    next.delete(code);
+                  } else {
+                    next.add(code);
+                  }
+                  return next;
+                });
+              }}
+            />
+          </div>
+        }
+      />
+
+      {showHandSummaryModal && lastRound ? (
+        <div className="hs-r5-modal-backdrop" data-testid="rummy500-hand-summary">
+          <div
+            className="hs-r5-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Hand ${lastRound.handNumber} Complete`}
+          >
+            <div className="hs-r5-modal-header">
+              <h2 className="hs-r5-modal-title">Hand {lastRound.handNumber} Complete</h2>
+              <p className="hs-r5-modal-subtitle">
+                {handEndReason}
+                {hasRummyBonus ? ' Rummy 2× Bonus!' : ''}
+              </p>
+            </div>
+            <table className="hs-r5-score-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Melds</th>
+                  <th>Deadwood</th>
+                  <th>Hand</th>
+                  <th>Total / {activeSnap.options.targetScore}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lastRound.rows.map((row) => (
+                  <tr key={row.seat}>
+                    <td>{activeSnap.seats[row.seat]?.displayName ?? `Seat ${row.seat + 1}`}</td>
+                    <td>
+                      +{row.meldedPoints}
+                      {row.rummyBonus ? ' (2×)' : ''}
+                    </td>
+                    <td>−{row.deadwood}</td>
+                    <td>{row.roundDelta >= 0 ? `+${row.roundDelta}` : row.roundDelta}</td>
+                    <td>{row.totalAfter}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="hs-r5-modal-actions">
+              {activeSnap.phase === 'finished' ? (
+                <button
+                  type="button"
+                  className="hs-r5-btn hs-r5-btn-primary hs-r5-modal-cta"
+                  data-testid="rummy500-view-final-btn"
+                  onClick={() => setViewingFinalResults(true)}
+                >
+                  View Final Results
+                </button>
+              ) : canDealNextHand ? (
+                <button
+                  type="button"
+                  className="hs-r5-btn hs-r5-btn-primary hs-r5-modal-cta"
+                  data-testid="rummy500-next-hand-btn"
                   onClick={() => void sendAction({ type: 'next_hand' })}
                 >
-                  Deal Next Hand
+                  Deal Hand {lastRound.handNumber + 1}
                 </button>
               ) : (
                 <span className="hs-r5-pill">Waiting for dealer…</span>
               )}
             </div>
-          ) : activeSnap.phase === 'finished' ? (
-            <div className="hs-r5-modal-card" role="dialog" aria-label="Rummy 500 Match Complete">
-              <strong className="hs-r5-title">
+          </div>
+        </div>
+      ) : null}
+
+      {activeSnap.phase === 'finished' && (!activeSnap.lastRound || viewingFinalResults) ? (
+        <div className="hs-r5-modal-backdrop" data-testid="rummy500-match-complete">
+          <div
+            className="hs-r5-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rummy 500 Match Complete"
+          >
+            <div className="hs-r5-modal-header">
+              <h2 className="hs-r5-modal-title">
                 {activeSnap.isTie
                   ? 'Match Tied!'
                   : activeSnap.winnerSeat === viewerSeat
                     ? 'Victory!'
                     : 'Match Complete'}
-              </strong>
-              <p className="hs-r5-banner">Final Scores: {activeSnap.scores.join(' – ')}</p>
-              <div className="hs-r5-actions-row">
-                {!isOnline ? (
-                  <button
-                    type="button"
-                    className="hs-r5-btn hs-r5-btn-primary"
-                    onClick={() => void startSolo()}
-                  >
-                    Play Again
-                  </button>
-                ) : null}
-                <button type="button" className="hs-r5-btn" onClick={services.onExitToLibrary}>
-                  Back to Play
-                </button>
-              </div>
+              </h2>
+              <p className="hs-r5-modal-subtitle">
+                Target Score: {activeSnap.options.targetScore} pts
+              </p>
             </div>
-          ) : (
-            <p className="hs-r5-banner" role="status">
-              {errorMsg ?? activeSnap.lastBanner}
-            </p>
-          )}
-        </div>
-      }
-      hand={
-        <div className="hs-r5-hand-zone">
-          <div className="hs-r5-actions-row hs-r5-hand-actions">
-            {isMyTurn && activeSnap.phase === 'meld_and_layoff' ? (
-              <>
+            <table className="hs-r5-score-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Final Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeSnap.seats.map((seat) => (
+                  <tr key={seat.index}>
+                    <td>{seat.displayName}</td>
+                    <td>{activeSnap.scores[seat.index] ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="hs-r5-modal-actions">
+              {!isOnline ? (
                 <button
                   type="button"
-                  className="hs-r5-btn hs-r5-btn-primary"
-                  disabled={selectedCodes.length < 3}
-                  onClick={() => void sendAction({ type: 'meld', cards: selectedCodes })}
+                  className="hs-r5-btn hs-r5-btn-primary hs-r5-modal-cta"
+                  onClick={() => void startSolo()}
                 >
-                  Meld Selected ({selectedCodes.length})
+                  Play Again
                 </button>
-                <button
-                  type="button"
-                  className="hs-r5-btn"
-                  disabled={selectedCodes.length !== 1 || Boolean(activeSnap.mustMeldCard)}
-                  onClick={() =>
-                    selectedCodes[0]
-                      ? void sendAction({ type: 'discard', card: selectedCodes[0] })
-                      : undefined
-                  }
-                >
-                  Discard
-                </button>
-              </>
-            ) : null}
+              ) : null}
+              <button type="button" className="hs-r5-btn" onClick={services.onExitToLibrary}>
+                Back to Play
+              </button>
+            </div>
           </div>
-          <PlayerHand
-            cards={handCards}
-            playableIndices={playableSet}
-            selectedIndices={selectedIndices}
-            faceStyle={cardSettings.cardFaceStyle}
-            tapToConfirmMode="off"
-            onCardActivate={(_card, idx) => {
-              if (!isMyTurn || activeSnap.phase !== 'meld_and_layoff') return;
-              setSelectedIndices((prev) => {
-                const next = new Set(prev);
-                if (next.has(idx)) {
-                  next.delete(idx);
-                } else {
-                  next.add(idx);
-                }
-                return next;
-              });
-            }}
-          />
         </div>
-      }
-    />
+      ) : null}
+    </>
   );
 }
