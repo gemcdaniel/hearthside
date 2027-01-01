@@ -769,7 +769,7 @@ export function FreeCellGame({ services, initialMode, wasmClientFactory }: FreeC
   const st = bundle.state;
   const isNarrowMobile = typeof window !== 'undefined' ? window.innerWidth < 640 : false;
   const approxCardW = isNarrowMobile
-    ? Math.max(38, (tableauWidth - 21) / 8)
+    ? Math.max(34, (tableauWidth - 21) / 8)
     : Math.min(102, Math.max(40, (Math.min(tableauWidth || 880, 960) - 72) / 8));
   const approxCardH = approxCardW * (isNarrowMobile ? 1.44 : 1.4);
 

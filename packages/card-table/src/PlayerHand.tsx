@@ -13,6 +13,7 @@ export interface PlayerHandProps {
   readonly cards: readonly Card[];
   readonly playableIndices?: ReadonlySet<number>;
   readonly selectedIndices?: ReadonlySet<number>;
+  readonly selectionMode?: 'single' | 'multi';
   readonly disabled?: boolean;
   readonly size?: CardSize;
   readonly faceStyle?: CardFaceStyleId;
@@ -47,6 +48,7 @@ export function PlayerHand({
   cards,
   playableIndices,
   selectedIndices,
+  selectionMode = 'single',
   disabled = false,
   size = 'md',
   faceStyle,
@@ -133,11 +135,20 @@ export function PlayerHand({
   const pendingIsPlayable =
     pendingConfirmIndex !== null && (!playableIndices || playableIndices.has(pendingConfirmIndex));
 
-  const classes = ['hs-ct-hand', className].filter(Boolean).join(' ');
+  const isMultiSelect = selectionMode === 'multi';
+  const classes = ['hs-ct-hand', isMultiSelect ? 'hs-ct-hand-multiselect' : null, className]
+    .filter(Boolean)
+    .join(' ');
+  const containerClasses = [
+    'hs-ct-hand-container',
+    isMultiSelect ? 'hs-ct-hand-container-multiselect' : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const mid = (cards.length - 1) / 2;
 
   return (
-    <div className="hs-ct-hand-container">
+    <div className={containerClasses}>
       {pendingCard && pendingConfirmIndex !== null && pendingIsPlayable && onCardActivate ? (
         <div className="hs-ct-tap-confirm-bar">
           <button
@@ -159,6 +170,7 @@ export function PlayerHand({
         className={classes}
         role="group"
         aria-label={ariaLabel}
+        data-selection-mode={isMultiSelect ? 'multi' : undefined}
         style={{ '--hs-ct-hand-count': Math.max(1, cards.length) } as CSSProperties}
       >
         {cards.map((card, index) => {
@@ -167,18 +179,16 @@ export function PlayerHand({
             ? selectedIndices.has(index)
             : useTwoStep && pendingConfirmIndex === index;
           const offsetFromCenter = index - mid;
-          const fanAngle = Math.max(
-            -10,
-            Math.min(10, offsetFromCenter * (cards.length > 7 ? 1.4 : 2.1)),
-          );
-          const fanDrop = Math.min(
-            14,
-            Math.abs(offsetFromCenter) * Math.abs(offsetFromCenter) * 0.45,
-          );
+          const fanAngle = isMultiSelect
+            ? 0
+            : Math.max(-10, Math.min(10, offsetFromCenter * (cards.length > 7 ? 1.4 : 2.1)));
+          const fanDrop = isMultiSelect
+            ? 0
+            : Math.min(14, Math.abs(offsetFromCenter) * Math.abs(offsetFromCenter) * 0.45);
           const slotStyle = {
             '--hs-ct-fan-angle': `${fanAngle.toFixed(2)}deg`,
             '--hs-ct-fan-drop': `${fanDrop.toFixed(2)}px`,
-            zIndex: isSelected ? 50 : index + 1,
+            zIndex: isMultiSelect ? index + 1 : isSelected ? 50 : index + 1,
           } as CSSProperties;
 
           return (

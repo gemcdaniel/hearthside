@@ -34,7 +34,13 @@ export function TableMeldsZone({
   }
 
   return (
-    <div className={classes} role="region" aria-label="Table melds" data-testid="table-melds-zone">
+    <div
+      className={classes}
+      role="region"
+      aria-label="Table melds"
+      data-testid="table-melds-zone"
+      tabIndex={0}
+    >
       {melds.map((meld) => {
         const canLayoff = Boolean(meld.canLayoffSelected && onLayoffToMeld);
         return (

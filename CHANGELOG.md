@@ -2,6 +2,25 @@
 
 All notable changes to Hearthside are documented in this file.
 
+## [3.3.3] - 2026-12-31
+
+Patch release fixing Yacht Dice scorecard clipping, improving mobile card cascade legibility and rail spacing in FreeCell and Klondike Solitaire, and polishing Rummy 500 and Gin Rummy gameplay flow and mobile multi-select ergonomics.
+
+### Yacht Dice
+
+- **Scorecard Stability & Full Visibility:** Eliminated intermittent vertical layout shifts and scorecard clipping so **Chance** and **Grand Total** remain visible and reachable across desktop, tablet, mobile, and zoomed viewports (condensed upper summary band, scrollable body with focusable cue, and 2-column desktop layout for 1–2 players).
+
+### FreeCell & Klondike Solitaire Mobile Card Faces
+
+- **Top-Bar Cascade Indices:** Added a horizontal `top-bar` card-face index layout (Rank top-left, Suit top-right) across all 6 card decks so buried cascade suits stay fully legible on mobile.
+- **4-Color Deck Toggle:** Added an optional **4-Color Deck** preference (Blue Diamonds, Green Clubs; WCAG AA+) in Settings → Card Decks & Tabletop plus quick 1-tap header toggles in FreeCell and Klondike Solitaire.
+- **FreeCell Mobile Rail Clearance:** Slimmed the mobile wooden rail and switched mobile card sizing to container-relative `100cqw` units with generous felt padding so Free Cells, Foundations, and outer tableau columns clear the viewport edges cleanly.
+
+### Rummy 500 & Gin Rummy Flow
+
+- **Hand Progression & Action Ergonomics:** Added a viewport-centered **Hand Complete** modal with a prominent **`Deal Hand 2`** (`Deal Hand N`) CTA (and sticky actions in Gin Rummy), step-by-step turn-phase prompts, readable fanned discard pile pickup/confirm/toast handling, one-tap **Sort (Rank / Suit)** toggle, auto-detected **`Meld (+X pts)`**, highlighted legal **`Lay Off`** targets, contextual **`Discard`** button, and one-tap **`Clear`**.
+- **Mobile Melds & Multi-Select Tray:** Made table melds flexibly scrollable and keyboard-focusable with higher-contrast owner labels and an unclipped 2-line status banner; introduced a flat, horizontal-swipe multi-select hand tray with monotonic z-index, bottom-left `✓` selection badge, and suppressed sticky-hover lifting so adjacent cards stay easy to tap and never shift when deselected.
+
 ## [3.3.2] - 2026-12-31
 
 Patch release adding a zero-restart, SQLite-backed invite-only allowlist for Google Sign-In while keeping offline Guest play open.

@@ -967,9 +967,11 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
         : canDrawNow
           ? 'Tap Stock or Discard to draw'
           : canPlayNow
-            ? activeSnap.mustMeldCard
-              ? `Meld or lay off ${formatShortCodeLabel(activeSnap.mustMeldCard)} before discarding`
-              : 'Meld, Lay Off, or pick 1 card to Discard'
+            ? selectedCodes.length > 0
+              ? `Selected (${selectedCodes.length}): ${selectedCodes.map(formatShortCodeLabel).join(' ')}`
+              : activeSnap.mustMeldCard
+                ? `Meld or lay off ${formatShortCodeLabel(activeSnap.mustMeldCard)} before discarding`
+                : 'Meld, Lay Off, or pick 1 card to Discard'
             : `${activePlayerName} is playing…`;
 
   const viewerIsHost = isOnline ? Boolean(cardRoom.room?.seats[viewerSeat]?.isHost) : true;
@@ -1188,7 +1190,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
             />
 
             {activeSnap.lastBanner ? (
-              <p className="hs-r5-banner" role="status">
+              <p className="hs-r5-banner" role="status" data-testid="rummy500-banner">
                 {activeSnap.lastBanner}
               </p>
             ) : null}
@@ -1251,6 +1253,16 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
                   >
                     {canDiscardSingle ? `Discard ${selectedDiscardLabel}` : 'Discard'}
                   </button>
+                  {selectedCodes.length > 0 ? (
+                    <button
+                      type="button"
+                      className="hs-r5-btn"
+                      data-testid="rummy500-clear-btn"
+                      onClick={() => setSelectedCodesSet(new Set())}
+                    >
+                      Clear
+                    </button>
+                  ) : null}
                 </>
               ) : null}
             </div>
@@ -1258,6 +1270,7 @@ export function Rummy500Game({ services, initialMode, wasmClientFactory }: Rummy
               cards={handCards}
               playableIndices={playableSet}
               selectedIndices={selectedIndices}
+              selectionMode="multi"
               faceStyle={cardSettings.cardFaceStyle}
               tapToConfirmMode="off"
               onCardActivate={(_card, idx) => {

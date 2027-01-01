@@ -217,11 +217,18 @@ describe('Rummy500Game progression & ergonomics', () => {
     expect(screen.getByTestId('rummy500-discard-btn')).toBeEnabled();
     expect(screen.getByTestId('rummy500-discard-btn')).toHaveTextContent('Discard 7♥');
 
-    // Selecting 3 Sevens lights up Meld (+15 pts)
+    // Selecting 3 Sevens lights up Meld (+15 pts) and shows live selection + Clear button
     fireEvent.click(screen.getByRole('button', { name: /Seven of Diamonds/i }));
     fireEvent.click(screen.getByRole('button', { name: /Seven of Spades/i }));
     const meldBtn = screen.getByTestId('rummy500-meld-btn');
     expect(meldBtn).toBeEnabled();
     expect(meldBtn).toHaveTextContent('Meld (+15 pts)');
+    expect(screen.getByTestId('rummy500-turn-prompt')).toHaveTextContent(/^Selected \(3\):/);
+
+    fireEvent.click(screen.getByTestId('rummy500-clear-btn'));
+    expect(meldBtn).toBeDisabled();
+    expect(screen.getByTestId('rummy500-turn-prompt')).toHaveTextContent(
+      'Meld, Lay Off, or pick 1 card to Discard',
+    );
   });
 });
